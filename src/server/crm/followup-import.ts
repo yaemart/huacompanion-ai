@@ -387,7 +387,7 @@ async function runImport(p: Payload, user: CrmActor, raw: unknown, undo: boolean
             report.imported++;
           }
           const blocked = item.state === "blocked";
-          if (!blocked) await suppressUnattemptedMail(p, req, gate.suppress);
+          if (!blocked) await suppressUnattemptedMail(p, req, gate.suppress, Number(actor.id));
           const data = {
             inquiry: q.id,
             sourceKey: `legacy-inquiry:${q.id}`,

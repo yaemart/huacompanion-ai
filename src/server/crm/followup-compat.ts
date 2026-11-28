@@ -183,7 +183,7 @@ export async function schedulePrimary(
     throw followupConflict();
   const gate = await cutoverMailGate(p, req, anchor.id);
   if (gate.blocked) throw new CrmError("旧发送仍待核实，不能接管", 409);
-  await suppressUnattemptedMail(p, req, gate.suppress);
+  await suppressUnattemptedMail(p, req, gate.suppress, Number(actor.id));
   const task = await create(anchor, input);
   const data = {
     inquiry: anchor.id,
@@ -194,6 +194,7 @@ export async function schedulePrimary(
     cutoverState: "managed" as const,
     provenance: {
       source: "staff-arrangement",
+      suppressedMailIDs: gate.suppress,
       actor: Number(actor.id),
       at: new Date().toISOString(),
     },
