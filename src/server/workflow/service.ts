@@ -749,10 +749,29 @@ export async function runWorkflowJobs(payload: Payload) {
   for (const j of jobs.docs) {
     const lease = randomUUID();
     let dispatchReserved = false,
-      transportStarted = false;
+      transportStarted = false,
+      sourceReadFailed = false;
     const claimed = await updateMailJob(payload, j.id, async (current, req) => {
-      if (current.updatedAt !== j.updatedAt || (await isManagedMailSource(payload, current, req)))
-        return null;
+      if (current.updatedAt !== j.updatedAt) return null;
+      try {
+        if (await isManagedMailSource(payload, current, req)) return null;
+      } catch {
+        // An unknown source must not reserve transport or consume a send attempt.
+        sourceReadFailed = true;
+        const uncertain = ["uncertain", "running"].includes(current.status);
+        const terminal =
+          (current.attempts ?? 0) >= 5 || Date.now() - Date.parse(current.createdAt) > 23 * 3600000;
+        return {
+          status: uncertain ? "uncertain" : terminal ? "failed" : "retry",
+          lease: null,
+          leaseUntil: null,
+          nextAt: terminal
+            ? null
+            : new Date(
+                Date.now() + Math.min(3600000, 30000 * 2 ** (current.attempts ?? 0)),
+              ).toISOString(),
+        };
+      }
       if (settings.emailEnabled && configuredMailEnabled()) {
         const wait = await admitDispatch(
           async (statement) =>
@@ -771,6 +790,10 @@ export async function runWorkflowJobs(payload: Payload) {
       };
     });
     if (!claimed) continue;
+    if (sourceReadFailed) {
+      processed++;
+      continue;
+    }
     const deliver = (message: MailMessage) =>
       withLocalTransport(payload, `workflow:${lease}`, () => {
         transportStarted = true;

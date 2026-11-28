@@ -25,6 +25,7 @@ if (
     "followup-compat",
     "followup-workflow",
     "followup-history",
+    "mail-dispatch",
   ].includes(mode)
 )
   throw Error("Unknown CRM test mode");
@@ -34,6 +35,7 @@ if (mode === "test") {
     "followup-compat",
     "followup-workflow",
     "followup-history",
+    "mail-dispatch",
   ])
     execFileSync(process.execPath, ["scripts/test-crm.mjs", childMode], {
       stdio: "inherit",
@@ -116,6 +118,9 @@ try {
       run(["--import", "tsx", "tests/helpers/isolated-module-bootstrap.ts"]);
       for (const suite of ["intake-followups", "staff-monthly-performance", "staff-today"])
         run(["--import", "tsx", `tests/integration/${suite}.ts`]);
+    } else if (mode === "mail-dispatch") {
+      run(["--import", "tsx", "tests/helpers/isolated-module-bootstrap.ts"]);
+      run(["--import", "tsx", "tests/integration/crm-mail-dispatch.ts"]);
     } else if (mode === "status") {
       run(["--import", "tsx", "tests/helpers/isolated-module-bootstrap.ts"]);
       run(["--import", "tsx", "tests/integration/inquiry-status.ts"]);

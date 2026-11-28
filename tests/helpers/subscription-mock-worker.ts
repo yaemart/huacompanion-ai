@@ -1,3 +1,4 @@
+import { assertCrmTarget } from "../../scripts/lib/crm-test-target.mjs";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { getPayload } from "payload";
@@ -14,11 +15,14 @@ assert.equal(process.env.APP_ENV, "local");
 assert.equal(process.env.HUA_DEMO_SCHEMA_PUSH, "false");
 assert.equal(url.protocol, "postgresql:");
 assert.equal(url.hostname, "127.0.0.1");
-assert.ok(!url.search && !url.hash && /^\/hua_subscriptions_[a-f0-9]{32}$/.test(url.pathname));
-assert.ok(
-  (url.port === "55442" && url.username === "hua_demo") ||
-    (process.env.GITHUB_ACTIONS === "true" && url.port === "55438" && url.username === "hua"),
-);
+if (process.env.HUA_CRM_ISOLATED === "true") assertCrmTarget(url.toString());
+else {
+  assert.ok(!url.search && !url.hash && /^\/hua_subscriptions_[a-f0-9]{32}$/.test(url.pathname));
+  assert.ok(
+    (url.port === "55442" && url.username === "hua_demo") ||
+      (process.env.GITHUB_ACTIONS === "true" && url.port === "55438" && url.username === "hua"),
+  );
+}
 const p = await getPayload({ config });
 process.on(
   "message",

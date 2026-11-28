@@ -1,5 +1,20 @@
 # 当前开发交接
 
+## PR142 CI投递读取故障修复（2026-11-29）
+
+已核对pull_request 46195754896/job141136503924与push 46195750477/job141136488967：
+均在最后Verify private subscription consent and credentials失败；迁移、构建及此前集成通过，CRM独立回归与单元/类型两个job为success。
+确切错误是local-mail-dispatch.ts注入fictional pre-send read failure，被C2领取前isManagedMailSource提前触发，未进入旧投递try/catch，导致整个worker抛出。
+此前本机test:crm未覆盖这条原订阅全站投递故障分支；原CI测试和断言保留，没有调大超时或跳过用例。
+
+修复只在726282内捕获单条来源读取失败：不投递、不预占通道、不增加attempts；普通任务retry，既有uncertain/过期running保持uncertain，清除过期lease并按原窗口安排重查；终端窗口不自动重发。
+后续同批任务继续处理；旧CRM接管来源成功命中时仍在attempts增加前直接跳过，既有发送/恢复门禁不变。
+新增test-crm mail-dispatch模式及独立虚构政策前置夹具，复用原testLocalMailDispatch；子进程只增加assertCrmTarget认可的隔离55443路径，原演示/CI守卫不放宽。
+原投递套件及新增retry/uncertain/expired-running零尝试、无通道占位、同批后续处理通过；C2领取/今日切换竞态与50项范围回归通过。
+本机从同一堆栈真实RED到GREEN；npm run check 943/943、lint0错误/445既有警告、typecheck/987源码行长通过。
+加入原投递新套件后的完整npm run test:crm退出0，包含生产构建和真实HTTP；云端新结果待推送后核对，不把本机通过写成CI通过。
+只使用独立CRM集群55443随机虚构库，所有提供者调用均为既有测试stub；无真实发送、原演示/备份操作或.env/依赖/schema变化；继续PR142原分支，不自动合并。
+
 ## CRM C2旧来源切换与兼容（PR142待审）
 
 最终本机验收（2026-11-29）：完成分支codex/crm-phase-c2-completion，[草稿PR142](https://github.com/yaemart/huacompanion-ai/pull/142)。

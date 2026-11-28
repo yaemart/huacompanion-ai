@@ -475,7 +475,15 @@ export async function testLocalMailDispatch(p: Payload, url: URL) {
       "UPDATE local_mail_dispatch SET owner=NULL,next_at=clock_timestamp()-interval '1 second'",
     );
     // Review regression: no transport releases its own hold; provider uncertainty keeps old status.
-    for (const variant of ["unconfigured", "expired", "denied", "read-failure", "send-failure"]) {
+    for (const variant of [
+      "unconfigured",
+      "expired",
+      "denied",
+      "read-failure",
+      "uncertain-read-failure",
+      "running-read-failure",
+      "send-failure",
+    ]) {
       await advance();
       const n = await p.create({
         collection: "workflow-notifications",
@@ -491,8 +499,16 @@ export async function testLocalMailDispatch(p: Payload, url: URL) {
         data: {
           key: randomUUID(),
           notification: n.id,
-          status: "queued",
-          attempts: 0,
+          status:
+            variant === "uncertain-read-failure"
+              ? "uncertain"
+              : variant === "running-read-failure"
+                ? "running"
+                : "queued",
+          attempts: ["uncertain-read-failure", "running-read-failure"].includes(variant) ? 1 : 0,
+          lease: variant === "running-read-failure" ? "fictional-expired-lease" : null,
+          leaseUntil:
+            variant === "running-read-failure" ? new Date(Date.now() - 1000).toISOString() : null,
           nextAt: new Date(Date.now() - 1000).toISOString(),
         },
       });
@@ -517,7 +533,7 @@ export async function testLocalMailDispatch(p: Payload, url: URL) {
       };
       const proxy = new Proxy(p, {
         get(target, key) {
-          if (key === "findByID" && variant === "read-failure")
+          if (key === "findByID" && variant.endsWith("read-failure"))
             return (args: Parameters<typeof p.findByID>[0]) => {
               if (args.collection === "workflow-notifications")
                 throw Error("fictional pre-send read failure");
@@ -533,13 +549,19 @@ export async function testLocalMailDispatch(p: Payload, url: URL) {
         output.status,
         variant === "expired"
           ? "failed"
-          : variant === "send-failure"
+          : ["send-failure", "uncertain-read-failure", "running-read-failure"].includes(variant)
             ? "uncertain"
             : variant === "read-failure"
               ? "retry"
               : "disabled",
       );
       assert.equal(calls, variant === "send-failure" ? 1 : 0);
+      if (variant.endsWith("read-failure")) {
+        assert.equal(output.attempts, variant === "read-failure" ? 0 : 1);
+        assert.equal(output.lease, null);
+        assert.equal(output.leaseUntil, null);
+        assert.ok(output.nextAt && Date.parse(output.nextAt) > Date.now());
+      }
       const clock = (
         await db.query(
           "SELECT owner, next_at <= clock_timestamp()+interval '1500 milliseconds' AS released FROM local_mail_dispatch WHERE key='local'",
