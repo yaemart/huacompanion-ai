@@ -3,7 +3,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth, useDocumentInfo, useField, useForm, useFormProcessing } from "@payloadcms/ui";
 import type { DateFieldClientComponent } from "payload";
 import type { readPrimaryFollowup } from "../../server/crm/followup-compat";
-import { beijingInput, beijingUTC, primaryBaseline } from "../../lib/crm-primary-control";
+import {
+  beijingInput,
+  beijingUTC,
+  primaryBaseline,
+  canArrangePrimary,
+} from "../../lib/crm-primary-control";
 import { randomClientID } from "../../lib/client-id";
 type Snapshot = Awaited<ReturnType<typeof readPrimaryFollowup>>;
 type Pending = { body: string };
@@ -211,7 +216,7 @@ export const PrimaryFollowupControl: DateFieldClientComponent = ({ readOnly }) =
             核对旧日期并导入待核对事项
           </button>
         )}
-        {snapshot?.state !== "blocked" && !task && !snapshot?.nextFollowUp && (
+        {snapshot && canArrangePrimary(snapshot) && (
           <button
             type="button"
             disabled={!due || (!snapshot?.ownerID && !snapshot?.canImport)}

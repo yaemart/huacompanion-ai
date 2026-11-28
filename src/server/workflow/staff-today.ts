@@ -1,3 +1,5 @@
+import { followupToday } from "../crm/followup-today";
+import { legacySourceSet } from "../crm/followup-sources";
 import type { Payload } from "payload";
 import {
   canAccessContentKind,
@@ -27,6 +29,19 @@ export async function readStaffToday(p: Payload, user: Staff, now = Date.now()) 
   const { date, end } = chinaDay(now);
   const access = { ...query, user: actor, overrideAccess: false } as const;
   const items: TodayItem[] = [];
+  const [primaryToday, oldSources, managed] = await Promise.all([
+    followupToday(p, actor, now),
+    legacySourceSet(p),
+    p.find({
+      collection: "crm-followup-slots",
+      where: { cutoverState: { equals: "managed" } },
+      pagination: false,
+      depth: 0,
+      select: { inquiry: true },
+    }),
+  ]);
+  const managedIDs = new Set(managed.docs.map((s) => relationID(s.inquiry)));
+  items.push(...primaryToday.items);
   const canReview = canReviewContent(actor) && contentScope(actor) !== false;
   const policy = visaCheckerEnabled() && canAccessContentKind(actor, "immigration-policy");
   const legacyPolicy = policy && !(await p.count({ collection: "policy-groups" })).totalDocs;
@@ -87,6 +102,7 @@ export async function readStaffToday(p: Payload, user: Staff, now = Date.now()) 
         where: {
           and: [
             { assignee: { equals: actor.id } },
+            { id: { not_in: oldSources.tasks } },
             { status: { equals: "open" } },
             {
               or: [
@@ -101,8 +117,11 @@ export async function readStaffToday(p: Payload, user: Staff, now = Date.now()) 
       .then((r) => r.docs),
   ]);
   for (const inquiry of inquiries) {
+    if (managedIDs.has(inquiry.id) && inquiry.status !== "new") continue;
     const dueAt =
-      inquiry.nextFollowUp && Date.parse(inquiry.nextFollowUp) < Date.parse(end)
+      !managedIDs.has(inquiry.id) &&
+      inquiry.nextFollowUp &&
+      Date.parse(inquiry.nextFollowUp) < Date.parse(end)
         ? inquiry.nextFollowUp
         : undefined;
     items.push({
@@ -174,7 +193,7 @@ export async function readStaffToday(p: Payload, user: Staff, now = Date.now()) 
   );
   items.push(...visibleTasks.filter((item) => item !== null));
   if (isManager(actor)) items.push(...(await quoteTasks(p, access)));
-  return { date, items: sortToday(items) };
+  return { date, items: sortToday(items), followupHasMore: primaryToday.hasMore };
 }
 
 async function quoteTasks(

@@ -23,3 +23,14 @@ export function primaryBaseline(
     updatedAt: saved.context.updatedAt,
   };
 }
+
+export function canArrangePrimary(snapshot: {
+  state: string;
+  currentTask: unknown;
+  nextFollowUp: string | null;
+}) {
+  return (
+    !snapshot.currentTask &&
+    (snapshot.state === "managed" || (snapshot.state === "unmapped" && !snapshot.nextFollowUp))
+  );
+}

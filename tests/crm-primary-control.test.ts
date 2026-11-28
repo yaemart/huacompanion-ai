@@ -37,3 +37,27 @@ test("primary success baseline updates only related persisted fields without rep
   });
   assert.equal(old.updatedAt, "old");
 });
+
+test("reopened managed empty slot can arrange a new episode despite retained historical date", async () => {
+  const { canArrangePrimary } = await import("../src/lib/crm-primary-control.ts");
+  assert.equal(
+    canArrangePrimary({
+      state: "managed",
+      currentTask: null,
+      nextFollowUp: "2026-11-01T01:00:00Z",
+    }),
+    true,
+  );
+  assert.equal(
+    canArrangePrimary({
+      state: "unmapped",
+      currentTask: null,
+      nextFollowUp: "2026-11-01T01:00:00Z",
+    }),
+    false,
+  );
+  assert.equal(
+    canArrangePrimary({ state: "blocked", currentTask: null, nextFollowUp: null }),
+    false,
+  );
+});

@@ -1,3 +1,8 @@
+import { crmAction } from "../../src/server/crm/service";
+import { crmAssignmentsRead } from "../../src/server/crm/assignment-read";
+import type { TransferPreview } from "../../src/lib/crm-assignments";
+import { readMonthlyPerformance } from "../../src/server/performance/monthly";
+import { monthlyPerformanceCsv } from "../../src/lib/staff-monthly-csv";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
@@ -80,11 +85,25 @@ try {
   const legacyGrants = (await databaseFingerprints(pool)).filter((x) =>
     ["customer_accounts", "customer_inquiry_links"].includes(x.table),
   );
+  const historical = async () =>
+    Promise.all(
+      ["2026-11", "2026-12"].map(async (month) => {
+        const report = await readMonthlyPerformance(
+          p,
+          actor,
+          { month },
+          Date.parse("2027-01-10T00:00:00Z"),
+        );
+        return { report, csv: monthlyPerformanceCsv([report]) };
+      }),
+    );
+  const historyBeforeImport = await historical();
   await importLegacyFollowups(p, user, {
     action: "importLegacyFollowups",
     operationKey: key(),
     items: [{ inquiryID: q.id, expectedUpdatedAt: q.updatedAt, expectedSlotRevision: 0 }],
   });
+  assert.deepEqual(await historical(), historyBeforeImport);
   let primary = await readPrimaryFollowup(p, actor, q.id);
   assert.equal(primary.state, "managed");
   assert.ok(primary.currentTask);
@@ -337,6 +356,107 @@ try {
   assert.equal(primary.legacyFollowUps.length, 2);
   pass(
     "racing postponements serialize; close/reopen requires review; cancellation clears date without fabricated result",
+  );
+
+  const receiver = await p.create({
+    collection: "staff",
+    req,
+    data: {
+      name: "C2 transfer receiver",
+      email: `${key()}@example.invalid`,
+      password: key(),
+      role: "operations",
+      team: team.id,
+      active: true,
+    },
+  });
+  await executeFollowup(p, actor, {
+    action: "schedulePrimaryFollowup",
+    context: primary.context,
+    operationKey: key(),
+    expectedSlotRevision: primary.slotRevision,
+    title: "Transfer primary",
+    dueAt: "2026-12-08T01:00:00Z",
+    assigneeID: op.id,
+  });
+  const client = await crmAction(p, user, {
+    action: "createClient",
+    operationKey: key(),
+    kind: "company",
+    displayName: "C2 transfer customer",
+    language: "zh",
+    teamID: team.id,
+    ownerID: op.id,
+  });
+  await crmAction(p, user, {
+    action: "linkInquiry",
+    operationKey: key(),
+    clientID: client.clientID,
+    inquiryID: q.id,
+    expectedClientRevision: 1,
+    expectedLinkRevision: 0,
+    reason: "C2 transfer existing source binding",
+  });
+  const preview = (await crmAssignmentsRead(p, user, {
+    action: "transferPreview",
+    clientID: client.clientID,
+  })) as TransferPreview;
+  const selected = preview.inquiries.find((i) => i.inquiryID === q.id);
+  assert.ok(selected);
+  await crmAction(p, user, {
+    action: "transferAssignments",
+    operationKey: key(),
+    clientID: client.clientID,
+    expectedClientRevision: preview.expectedClientRevision,
+    recipientID: receiver.id,
+    transferClient: false,
+    inquiries: [
+      {
+        inquiryID: q.id,
+        expectedUpdatedAt: selected.expectedUpdatedAt,
+        expectedOwnerID: selected.expectedOwnerID,
+        expectedCaseRevision: selected.expectedCaseRevision,
+      },
+    ],
+    reason: "C2 explicit same team responsibility transfer",
+  });
+  await assert.rejects(() => readPrimaryFollowup(p, actor, q.id), { status: 404 });
+  const receiving = { ...receiver, collection: "staff" as const };
+  primary = await readPrimaryFollowup(p, receiving, q.id);
+  assert.ok(primary.currentTask);
+  assert.equal(primary.currentTask.assigneeID, op.id);
+  assert.equal(primary.currentTask.needsAssignment, true);
+  const target = {
+    taskID: primary.currentTask.id,
+    expectedRevision: primary.currentTask.revision,
+    expectedSlotRevision: primary.slotRevision,
+  };
+  await assert.rejects(
+    () =>
+      executeFollowup(p, receiving, {
+        action: "postponeFollowup",
+        operationKey: key(),
+        context: primary.context,
+        ...target,
+        dueAt: "2026-12-09T01:00:00Z",
+        reason: "Cannot execute old assignment",
+      }),
+    { status: 403 },
+  );
+  const assigned = await executeFollowup(p, user, {
+    action: "assignFollowups",
+    operationKey: key(),
+    context: primary.context,
+    assigneeID: receiver.id,
+    tasks: [target],
+  });
+  assert.equal(assigned.changedCount, 1);
+  primary = await readPrimaryFollowup(p, receiving, q.id);
+  assert.equal(primary.currentTask?.assigneeID, receiver.id);
+  assert.equal(primary.legacyFollowUps.length, 2);
+  assert.deepEqual(await databaseFingerprints(pool, legacyGrants), legacyGrants);
+  pass(
+    "actual B2 transfer preserves primary assignment and external grants; old scope revoked, recipient must be explicitly assigned",
   );
 } finally {
   await p.destroy();

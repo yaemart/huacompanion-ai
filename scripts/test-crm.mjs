@@ -23,9 +23,23 @@ if (
     "status",
     "followup-migration",
     "followup-compat",
+    "followup-workflow",
+    "followup-history",
   ].includes(mode)
 )
   throw Error("Unknown CRM test mode");
+if (mode === "test") {
+  for (const childMode of [
+    "followup-migration",
+    "followup-compat",
+    "followup-workflow",
+    "followup-history",
+  ])
+    execFileSync(process.execPath, ["scripts/test-crm.mjs", childMode], {
+      stdio: "inherit",
+      timeout: 600000,
+    });
+}
 const ci = process.env.GITHUB_ACTIONS === "true";
 const name = "hua_crm_test_" + randomUUID().replaceAll("-", "");
 const target = new URL("postgresql://crm_owner@127.0.0.1:55443/" + name);
@@ -96,7 +110,13 @@ try {
       run(["--import", "tsx", "tests/integration/crm-followup-migration.ts"]);
     else if (mode === "followup-compat")
       run(["--import", "tsx", "tests/integration/crm-followup-compat.ts"]);
-    else if (mode === "status") {
+    else if (mode === "followup-workflow")
+      run(["--import", "tsx", "tests/integration/crm-followup-workflow.ts"]);
+    else if (mode === "followup-history") {
+      run(["--import", "tsx", "tests/helpers/isolated-module-bootstrap.ts"]);
+      for (const suite of ["intake-followups", "staff-monthly-performance", "staff-today"])
+        run(["--import", "tsx", `tests/integration/${suite}.ts`]);
+    } else if (mode === "status") {
       run(["--import", "tsx", "tests/helpers/isolated-module-bootstrap.ts"]);
       run(["--import", "tsx", "tests/integration/inquiry-status.ts"]);
     } else if (mode === "session") run(["--import", "tsx", "tests/integration/crm-session.ts"]);
