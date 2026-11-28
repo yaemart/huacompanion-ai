@@ -1,9 +1,12 @@
+import { primaryQuery } from "./crm-primary-query.ts";
 import { parseFollowupQuery } from "./crm-followups.ts";
 import { assignmentActions, parseAssignmentURL, type AssignmentQuery } from "./crm-assignments.ts";
 import { overviewActions, parseCrmOverviewQuery, type OverviewQuery } from "./crm-overview.ts";
 import { CrmError } from "./crm.ts";
 export function crmQuery(url: string) {
   const q = new URL(url).searchParams;
+  if (["primaryFollowup", "preflightFollowupImport"].includes(q.get("action") ?? ""))
+    return primaryQuery(url);
   if (["followupList", "followupEvents"].includes(q.get("action") ?? ""))
     return parseFollowupQuery(url);
   if (assignmentActions.includes(q.get("action") as AssignmentQuery["action"]))

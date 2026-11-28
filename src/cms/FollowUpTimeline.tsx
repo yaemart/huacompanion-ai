@@ -1,18 +1,20 @@
 "use client";
 import { useRef, useState } from "react";
-import { useDocumentInfo, useField } from "@payloadcms/ui";
+import { useDocumentInfo, useField, useFormProcessing } from "@payloadcms/ui";
 import type { JSONFieldClientComponent } from "payload";
 import { followUps } from "../lib/intake-followups";
 import { randomClientID } from "../lib/client-id";
 import { FollowUpHistory } from "./FollowUpHistory";
 export const FollowUpTimeline: JSONFieldClientComponent = ({ path }) => {
   const { value, setValue } = useField({ path, disableFormData: true });
+  const processing = useFormProcessing();
   const { id, collectionSlug } = useDocumentInfo();
   const [body, setBody] = useState(""),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   const request = useRef<{ body: string; key: string } | null>(null);
   async function append() {
+    if (processing || busy) return;
     setBusy(true);
     setMessage("");
     try {
@@ -51,14 +53,14 @@ export const FollowUpTimeline: JSONFieldClientComponent = ({ path }) => {
         id={`${path}-append`}
         value={body}
         maxLength={10000}
-        disabled={busy}
+        disabled={busy || processing}
         onChange={(e) => setBody(e.target.value)}
         style={{ display: "block", width: "100%", minHeight: 100, boxSizing: "border-box" }}
       />
       <p>
         跟进单独保存，自动记录时间和记录人；上方资料修改时间不变。其他修改请用顶部“保存”。已保存记录不能修改或删除。
       </p>
-      <button type="button" disabled={busy || !body.trim()} onClick={append}>
+      <button type="button" disabled={busy || processing || !body.trim()} onClick={append}>
         {busy ? "正在追加…" : "追加跟进（立即保存）"}
       </button>
       <p role="status">{message}</p>

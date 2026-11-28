@@ -16,7 +16,11 @@ import {
 } from "./followup-access";
 import { followupReadTransaction } from "./followup-read";
 import { sourceRows, cutoverMailGate, suppressUnattemptedMail } from "./followup-sources";
-export async function primarySlot(p: Payload, inquiryID: number, req: Partial<PayloadRequest>) {
+export async function primarySlot(
+  p: Payload,
+  inquiryID: number,
+  req: Partial<PayloadRequest>,
+): Promise<CrmFollowupSlot | undefined> {
   return (
     await p.find({
       collection: "crm-followup-slots",
