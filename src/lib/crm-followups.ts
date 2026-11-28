@@ -19,28 +19,36 @@ export type Target = {
   expectedRevision: number;
   expectedInquiryUpdatedAt?: string;
   expectedLinkRevision?: number;
+  expectedSlotRevision?: number;
 };
 export type FollowupCommand = Base &
   (
     | ({ action: "createFollowup" } & FollowupDraft)
+    | ({ action: "schedulePrimaryFollowup"; expectedSlotRevision: number } & FollowupDraft)
     | ({ action: "completeFollowup"; body: string; continuation: Continuation } & Target)
     | ({ action: "postponeFollowup"; dueAt: string; reason: string } & Target)
     | ({ action: "cancelFollowup"; reason: string; management: boolean } & Target)
     | ({ action: "appendFollowupNote"; body: string; management: boolean } & Target)
     | ({ action: "correctFollowup"; body: string; reason: string; management: boolean } & Target)
     | ({ action: "confirmFollowupReview" } & Target)
+    | ({ action: "confirmLegacyFollowup" } & Target)
     | { action: "assignFollowups"; assigneeID: number; tasks: Target[] }
   );
 export interface FollowupReceipt {
   kind: "followup";
   operationKey: string;
-  tasks: { taskID: number; revision: number }[];
+  tasks: { taskID: number; revision: number; slotRevision?: number }[];
   eventIDs: number[];
   changedCount: number;
+  slotRevision?: number;
+  inquiryUpdatedAt?: string;
+  nextFollowUp?: string | null;
 }
 export interface FollowupItem {
   id: number;
   reference: string;
+  type: "primary" | "adhoc";
+  slotRevision?: number;
   anchorKind: "client" | "inquiry";
   anchorID: number;
   parentVersion: FollowupContext;
@@ -112,6 +120,9 @@ function target(o: Record<string, unknown>): Target {
     ...(o.expectedInquiryUpdatedAt === undefined
       ? {}
       : { expectedInquiryUpdatedAt: date(o.expectedInquiryUpdatedAt) }),
+    ...(o.expectedSlotRevision === undefined
+      ? {}
+      : { expectedSlotRevision: id(o.expectedSlotRevision) }),
     ...(o.expectedLinkRevision === undefined
       ? {}
       : { expectedLinkRevision: id(o.expectedLinkRevision) }),
@@ -135,10 +146,27 @@ export function parseFollowupCommand(value: unknown): FollowupCommand {
   const base = { context, operationKey },
     action = o.action;
   const common = ["action", "context", "operationKey"],
-    t = ["taskID", "expectedRevision", "expectedInquiryUpdatedAt", "expectedLinkRevision"];
+    t = [
+      "taskID",
+      "expectedRevision",
+      "expectedInquiryUpdatedAt",
+      "expectedLinkRevision",
+      "expectedSlotRevision",
+    ];
   if (action === "createFollowup") {
     keys(o, [...common, "title", "description", "dueAt", "assigneeID"]);
     return { ...base, action, ...draft(o) };
+  }
+  if (action === "schedulePrimaryFollowup") {
+    keys(o, [...common, "title", "description", "dueAt", "assigneeID", "expectedSlotRevision"]);
+    if (
+      context.kind !== "inquiry" ||
+      typeof o.expectedSlotRevision !== "number" ||
+      !Number.isSafeInteger(o.expectedSlotRevision) ||
+      o.expectedSlotRevision < 0
+    )
+      throw bad();
+    return { ...base, action, ...draft(o), expectedSlotRevision: o.expectedSlotRevision };
   }
   if (action === "assignFollowups") {
     keys(o, [...common, "assigneeID", "tasks"]);
@@ -152,7 +180,7 @@ export function parseFollowupCommand(value: unknown): FollowupCommand {
     return { ...base, action, assigneeID: id(o.assigneeID), tasks };
   }
   const dest = target(o);
-  if (action === "confirmFollowupReview") {
+  if (action === "confirmFollowupReview" || action === "confirmLegacyFollowup") {
     keys(o, [...common, ...t]);
     return { ...base, action, ...dest };
   }
@@ -234,4 +262,6 @@ export const followupActions = [
   "assignFollowups",
   "confirmFollowupReview",
   "correctFollowup",
+  "schedulePrimaryFollowup",
+  "confirmLegacyFollowup",
 ] as const;

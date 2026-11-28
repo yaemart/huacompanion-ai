@@ -1,3 +1,4 @@
+import { guardPrimaryProjection, isPrimaryProjection } from "./crm/primary-projection";
 import { followupLifecycle } from "../server/crm/followup-lifecycle";
 import { serviceCategoryOptions } from "../lib/routes";
 import { followupField, guardIntakeFollowups } from "./intake-followups";
@@ -74,6 +75,9 @@ const audit: CollectionAfterChangeHook = async ({
     req,
     overrideAccess: true,
     data: {
+      ...(isPrimaryProjection(req) && typeof req.context.primaryAuditAt === "string"
+        ? { createdAt: req.context.primaryAuditAt }
+        : {}),
       entity: collection.slug,
       recordId: String(doc.id),
       action: operation,
@@ -430,6 +434,7 @@ export const Inquiries: CollectionConfig = {
     beforeOperation: [lockInquiryWrite],
     beforeChange: [
       guardInquiryStatus,
+      guardPrimaryProjection,
       guardIntakeFollowups,
       guardBusinessAssignment,
       guardHomeWorkflow,

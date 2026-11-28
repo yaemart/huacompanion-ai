@@ -22,6 +22,7 @@ if (
     "followups",
     "status",
     "followup-migration",
+    "followup-compat",
   ].includes(mode)
 )
   throw Error("Unknown CRM test mode");
@@ -91,6 +92,8 @@ try {
     else if (mode === "followups") run(["--import", "tsx", "tests/integration/crm-followups.ts"]);
     else if (mode === "followup-migration")
       run(["--import", "tsx", "tests/integration/crm-followup-migration.ts"]);
+    else if (mode === "followup-compat")
+      run(["--import", "tsx", "tests/integration/crm-followup-compat.ts"]);
     else if (mode === "status") {
       run(["--import", "tsx", "tests/helpers/isolated-module-bootstrap.ts"]);
       run(["--import", "tsx", "tests/integration/inquiry-status.ts"]);

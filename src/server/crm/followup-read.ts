@@ -1,3 +1,4 @@
+import { primarySlot } from "./followup-compat";
 import { followupEventDetails } from "../../lib/crm-followup-events";
 import type { Payload, PayloadRequest } from "payload";
 import { relationID } from "../../cms/access";
@@ -70,9 +71,13 @@ export async function followupList(
       const executable =
         task.state === "pending" && !suspended && !needsAssignment && !task.needsReview;
       const due = Date.parse(task.dueAt);
+      const slot = task.type === "primary" ? await primarySlot(p, own.id, req) : undefined;
+      if (task.type === "primary" && !slot) throw new CrmError("主来源槽缺失", 503);
       items.push({
         id: task.id,
         reference: task.reference,
+        type: task.type,
+        ...(slot ? { slotRevision: slot.revision } : {}),
         anchorKind: task.anchorKind,
         anchorID: own.id,
         parentVersion: own.version,

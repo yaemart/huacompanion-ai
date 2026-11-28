@@ -1,3 +1,4 @@
+import { schedulePrimary, preparePrimaryChange, finishPrimaryChange } from "./followup-compat";
 import { createHmac, randomUUID } from "node:crypto";
 import type { Payload, PayloadRequest } from "payload";
 import type { CrmFollowup } from "../../../payload-types";
@@ -82,7 +83,9 @@ async function createTask(
   anchor: Anchor,
   data: FollowupDraft,
   req: Partial<PayloadRequest>,
+  type: "primary" | "adhoc" = "adhoc",
 ) {
+  if (type === "primary" && anchor.kind !== "inquiry") throw new CrmError("主事项必须绑定咨询");
   if (anchor.suspended) throw followupConflict();
   await assignee(p, actor, anchor, data.assigneeID, req);
   const count = await p.count({
@@ -98,7 +101,7 @@ async function createTask(
       reference: `FUP-${randomUUID()}`,
       anchorKind: anchor.kind,
       [anchor.kind]: anchor.id,
-      type: "adhoc",
+      type,
       title: data.title,
       description: data.description,
       dueAt: data.dueAt,
@@ -137,7 +140,15 @@ function validReceipt(value: unknown, key: string): value is FollowupReceipt {
         Number.isSafeInteger(t.revision) &&
         t.revision > 0,
     ) &&
-    r.eventIDs.every((id) => Number.isSafeInteger(id) && id > 0)
+    r.eventIDs.every((id) => Number.isSafeInteger(id) && id > 0) &&
+    (r.slotRevision === undefined ||
+      (Number.isSafeInteger(r.slotRevision) && r.slotRevision > 0)) &&
+    (r.inquiryUpdatedAt === undefined ||
+      (typeof r.inquiryUpdatedAt === "string" &&
+        Number.isFinite(Date.parse(r.inquiryUpdatedAt)))) &&
+    (r.nextFollowUp === undefined ||
+      r.nextFollowUp === null ||
+      (typeof r.nextFollowUp === "string" && Number.isFinite(Date.parse(r.nextFollowUp))))
   );
 }
 export async function executeFollowup(
@@ -196,22 +207,37 @@ export async function executeFollowup(
         task: CrmFollowup,
         action: string,
         details: Record<string, unknown>,
+        slotRevision?: number,
       ) => {
-        receipt.tasks.push({ taskID: task.id, revision: task.revision });
+        receipt.tasks.push({
+          taskID: task.id,
+          revision: task.revision,
+          ...(slotRevision === undefined ? {} : { slotRevision }),
+        });
         receipt.eventIDs.push(await appendFollowupEvent(p, req, task, action, details));
         receipt.changedCount++;
       };
       if (input.action === "createFollowup") {
         const task = await createTask(p, actor, anchor, input, req);
         await record(task, "created", {});
+      } else if (input.action === "schedulePrimaryFollowup") {
+        const scheduled = await schedulePrimary(p, actor, anchor, input, req, (own, draft) =>
+          createTask(p, actor, own, draft, req, "primary"),
+        );
+        Object.assign(receipt, {
+          slotRevision: scheduled.slotRevision,
+          inquiryUpdatedAt: scheduled.inquiryUpdatedAt,
+          nextFollowUp: scheduled.nextFollowUp,
+        });
+        await record(scheduled.task, "primary-scheduled", {}, scheduled.slotRevision);
       } else if (input.action === "assignFollowups") {
         for (const choice of input.tasks) {
           const resolved = await followupTask(p, actor, input.context, choice.taskID, req);
           childVersion(input.context, choice, resolved);
           const { task, anchor: own } = resolved;
-          if (task.type !== "adhoc" || task.state !== "pending" || own.suspended)
-            throw followupConflict();
+          if (task.state !== "pending" || own.suspended) throw followupConflict();
           version(task.revision, choice.expectedRevision);
+          const slot = await preparePrimaryChange(p, task, choice.expectedSlotRevision, req);
           await assignee(p, actor, own, input.assigneeID, req);
           if (relationID(task.assignee) === input.assigneeID) continue;
           const saved = await p.update({
@@ -220,7 +246,17 @@ export async function executeFollowup(
             req,
             data: { assignee: input.assigneeID, revision: task.revision + 1 },
           });
-          await record(saved, "assigned", { before: followupState(task) });
+          const meta = await finishPrimaryChange(
+            p,
+            actor,
+            input,
+            task,
+            saved,
+            slot,
+            undefined,
+            req,
+          );
+          await record(saved, "assigned", { before: followupState(task) }, meta.slotRevision);
         }
         if (!receipt.changedCount) throw followupConflict();
       } else {
@@ -228,12 +264,14 @@ export async function executeFollowup(
         childVersion(input.context, input, resolved);
         const { task, anchor: own } = resolved;
         if (
-          task.type !== "adhoc" ||
           own.suspended ||
           (input.action === "correctFollowup" ? task.state === "pending" : task.state !== "pending")
         )
           throw followupConflict();
         version(task.revision, input.expectedRevision);
+        const slot = await preparePrimaryChange(p, task, input.expectedSlotRevision, req);
+        if (input.action === "confirmLegacyFollowup" && task.type !== "primary")
+          throw new CrmError("不是待核对主事项");
         const management =
           (input.action === "cancelFollowup" ||
             input.action === "appendFollowupNote" ||
@@ -246,14 +284,19 @@ export async function executeFollowup(
             own,
             task,
             req,
-            input.action === "confirmFollowupReview" || input.action === "correctFollowup",
+            input.action === "confirmFollowupReview" ||
+              input.action === "confirmLegacyFollowup" ||
+              input.action === "correctFollowup",
           );
         const changes: Partial<CrmFollowup> = { revision: task.revision + 1 };
         const details: Record<string, unknown> = { before: followupState(task) };
         if (input.action === "correctFollowup") {
           details.body = input.body;
           details.reason = input.reason;
-        } else if (input.action === "confirmFollowupReview") {
+        } else if (
+          input.action === "confirmFollowupReview" ||
+          input.action === "confirmLegacyFollowup"
+        ) {
           if (!task.needsReview) throw followupConflict();
           changes.needsReview = false;
         } else if (input.action === "postponeFollowup") {
@@ -301,9 +344,20 @@ export async function executeFollowup(
         });
         let successor: CrmFollowup | undefined;
         if (input.action === "completeFollowup" && input.continuation.kind === "create") {
-          successor = await createTask(p, actor, own, input.continuation, req);
+          successor = await createTask(p, actor, own, input.continuation, req, task.type);
           details.continuationTaskID = successor.id;
         }
+        const primaryMeta = await finishPrimaryChange(
+          p,
+          actor,
+          input,
+          task,
+          saved,
+          slot,
+          successor,
+          req,
+        );
+        Object.assign(receipt, primaryMeta);
         const eventAction = management
           ? input.action === "cancelFollowup"
             ? "management-canceled"
@@ -311,8 +365,9 @@ export async function executeFollowup(
               ? "management-correction"
               : "management-note"
           : input.action;
-        await record(saved, eventAction, details);
-        if (successor) await record(successor, "created", { previousTaskID: task.id });
+        await record(saved, eventAction, details, primaryMeta.slotRevision);
+        if (successor)
+          await record(successor, "created", { previousTaskID: task.id }, primaryMeta.slotRevision);
       }
       await p.create({
         collection: "crm-operations",
