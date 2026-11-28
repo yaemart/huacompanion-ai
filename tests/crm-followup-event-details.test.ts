@@ -8,6 +8,8 @@ test("staff followup event details expose only safe action fields and state", ()
       reason: "Correction",
       source: "legacy-import",
       originalActorKnown: false,
+      legacyOwnerID: 999,
+      legacyTeamID: 888,
       inputDigest: "private-digest",
       originalRecord: { email: "secret@example.invalid" },
       before: {

@@ -8,6 +8,7 @@ import {
   beijingUTC,
   primaryBaseline,
   canArrangePrimary,
+  primaryImportMessage,
 } from "../../lib/crm-primary-control";
 import { randomClientID } from "../../lib/client-id";
 type Snapshot = Awaited<ReturnType<typeof readPrimaryFollowup>>;
@@ -165,7 +166,10 @@ export const PrimaryFollowupControl: DateFieldClientComponent = ({ readOnly }) =
       setDue(canonical.nextFollowUp ? beijingInput(canonical.nextFollowUp) : "");
       setReason("");
       confirmed = true;
-      setMessage(`已核实保存；实际变更 ${result.changedCount ?? result.imported ?? 0} 项。`);
+      setMessage(
+        primaryImportMessage(result, Number(info.id)) ??
+          `已核实保存；实际变更 ${result.changedCount ?? result.imported ?? 0} 项。`,
+      );
     } catch (e) {
       setMessage(
         `${e instanceof Error ? e.message : "操作未完成"}${confirmed ? "。输入已保留，请刷新核对版本后重试。" : "。结果待核实，请用原操作重试。"}`,
@@ -219,7 +223,7 @@ export const PrimaryFollowupControl: DateFieldClientComponent = ({ readOnly }) =
         {snapshot && canArrangePrimary(snapshot) && (
           <button
             type="button"
-            disabled={!due || (!snapshot?.ownerID && !snapshot?.canImport)}
+            disabled={!due || (!snapshot?.ownerID && !snapshot?.canArrangeUnassigned)}
             onClick={() => void submit("schedulePrimaryFollowup")}
           >
             安排主跟进

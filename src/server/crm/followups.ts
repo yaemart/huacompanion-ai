@@ -1,3 +1,4 @@
+import { transactionSession } from "../db-types";
 import { schedulePrimary, preparePrimaryChange, finishPrimaryChange } from "./followup-compat";
 import { createHmac, randomUUID } from "node:crypto";
 import type { Payload, PayloadRequest } from "payload";
@@ -160,6 +161,10 @@ export async function executeFollowup(
   return customerTransaction(
     p,
     async (req) => {
+      if (input.action === "schedulePrimaryFollowup")
+        await transactionSession(p, (await req.transactionID)!).db.execute(
+          "SELECT pg_advisory_xact_lock(726282)",
+        );
       const actor = await currentActor(p, user, req);
       req.user = { ...actor, collection: "staff" };
       const anchor = await followupAnchor(p, actor, input.context, req);

@@ -1,4 +1,4 @@
-import { primaryFollowupHTTP } from "./crm-followup-http";
+import { primaryFollowupHTTP, cutoverMailSessionHTTP } from "./crm-followup-http";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawn, execFileSync } from "node:child_process";
@@ -580,9 +580,10 @@ try {
     });
     await primaryFollowupHTTP(
       p,
-      { admin: adminHeaders, op: opHeaders, editor: editorHeaders },
+      { admin: adminHeaders, op: opHeaders, editor: editorHeaders, manager: managerHeaders },
       { admin: admin.id, op: operator.id, team: team.id },
     );
+    await cutoverMailSessionHTTP(p, admin.id, team.id, operator.id);
     const c1Body = {
       action: "createFollowup",
       operationKey: randomUUID(),

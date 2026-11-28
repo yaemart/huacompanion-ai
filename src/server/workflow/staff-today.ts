@@ -1,11 +1,9 @@
 import { followupToday } from "../crm/followup-today";
-import { legacySourceSet } from "../crm/followup-sources";
 import type { Payload } from "payload";
 import {
   canAccessContentKind,
   canReviewContent,
   contentScope,
-  inquiryScope,
   isActiveStaff,
   isManager,
   relationID,
@@ -29,39 +27,15 @@ export async function readStaffToday(p: Payload, user: Staff, now = Date.now()) 
   const { date, end } = chinaDay(now);
   const access = { ...query, user: actor, overrideAccess: false } as const;
   const items: TodayItem[] = [];
-  const [primaryToday, oldSources, managed] = await Promise.all([
-    followupToday(p, actor, now),
-    legacySourceSet(p),
-    p.find({
-      collection: "crm-followup-slots",
-      where: { cutoverState: { equals: "managed" } },
-      pagination: false,
-      depth: 0,
-      select: { inquiry: true },
-    }),
-  ]);
-  const managedIDs = new Set(managed.docs.map((s) => relationID(s.inquiry)));
+  const primaryToday = await followupToday(p, actor, now);
+  const managedIDs = new Set(primaryToday.managedInquiryIDs);
+  const oldSources = { tasks: primaryToday.legacyTaskIDs };
   items.push(...primaryToday.items);
   const canReview = canReviewContent(actor) && contentScope(actor) !== false;
   const policy = visaCheckerEnabled() && canAccessContentKind(actor, "immigration-policy");
   const legacyPolicy = policy && !(await p.count({ collection: "policy-groups" })).totalDocs;
   const [inquiries, drafts, facts, notes, tasks] = await Promise.all([
-    inquiryScope(actor) !== false
-      ? p
-          .find({
-            ...access,
-            collection: "inquiries",
-            where: {
-              and: [
-                { owner: { equals: actor.id } },
-                { status: { not_equals: "closed" } },
-                { or: [{ status: { equals: "new" } }, { nextFollowUp: { less_than: end } }] },
-              ],
-            },
-            select: { reference: true, status: true, nextFollowUp: true, createdAt: true },
-          })
-          .then((r) => r.docs)
-      : [],
+    primaryToday.legacyInquiries,
     canReview
       ? p
           .find({

@@ -1,3 +1,5 @@
+import type { Inquiry } from "../../../payload-types";
+import { legacySourceSet } from "./followup-sources";
 import { validOwner } from "../../cms/staff-guards";
 import type { Payload } from "payload";
 import { isOperator, relationID, type Staff } from "../../cms/access";
@@ -7,7 +9,17 @@ import { followupReadTransaction } from "./followup-read";
 import { chinaDay, type TodayItem } from "../../lib/staff-today";
 /** Scope and review/assignment predicates precede the bounded page and count. */
 export async function followupToday(p: Payload, user: Staff, now: number) {
-  if (!isOperator(user)) return { items: [] as TodayItem[], hasMore: false };
+  if (!isOperator(user))
+    return {
+      items: [] as TodayItem[],
+      hasMore: false,
+      managedInquiryIDs: [] as number[],
+      legacyTaskIDs: [] as number[],
+      legacyInquiries: [] as Pick<
+        Inquiry,
+        "id" | "reference" | "status" | "nextFollowUp" | "createdAt"
+      >[],
+    };
   return followupReadTransaction(p, { ...user!, collection: "staff" }, async (actor, req) => {
     const inquiries = await p.find({
       collection: "inquiries",
@@ -71,7 +83,35 @@ export async function followupToday(p: Payload, user: Staff, now: number) {
       depth: 0,
       req,
     });
+    const oldSources = await legacySourceSet(p, req);
+    const managed = await p.find({
+      collection: "crm-followup-slots",
+      where: { cutoverState: { equals: "managed" } },
+      pagination: false,
+      depth: 0,
+      select: { inquiry: true },
+      req,
+    });
+    const legacyInquiries = await p.find({
+      collection: "inquiries",
+      user: actor,
+      overrideAccess: false,
+      req,
+      depth: 0,
+      pagination: false,
+      where: {
+        and: [
+          { owner: { equals: actor.id } },
+          { status: { not_equals: "closed" } },
+          { or: [{ status: { equals: "new" } }, { nextFollowUp: { less_than: end } }] },
+        ],
+      },
+      select: { reference: true, status: true, nextFollowUp: true, createdAt: true },
+    });
     return {
+      managedInquiryIDs: managed.docs.map((slot) => Number(relationID(slot.inquiry))),
+      legacyTaskIDs: oldSources.tasks,
+      legacyInquiries: legacyInquiries.docs,
       hasMore: result.hasNextPage,
       items: result.docs.map((task) => ({
         id: `crm-followup:${task.id}`,

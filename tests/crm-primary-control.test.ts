@@ -61,3 +61,16 @@ test("reopened managed empty slot can arrange a new episode despite retained his
     false,
   );
 });
+
+test("blocked imports show the safe reason instead of a zero-change success", async () => {
+  const { primaryImportMessage } = await import("../src/lib/crm-primary-control.ts");
+  assert.match(
+    primaryImportMessage({ issues: [{ inquiryID: 2, code: "delivery-recovery-required" }] }, 2) ??
+      "",
+    /阻断|核实/,
+  );
+  assert.equal(
+    primaryImportMessage({ issues: [{ inquiryID: 3, code: "private-unknown" }] }, 2),
+    null,
+  );
+});

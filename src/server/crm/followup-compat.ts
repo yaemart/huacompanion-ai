@@ -1,7 +1,7 @@
 import { Locked, type Payload, type PayloadRequest } from "payload";
 import { sql } from "@payloadcms/db-postgres";
 import type { CrmFollowup, CrmFollowupSlot } from "../../../payload-types";
-import { relationID, isAdmin } from "../../cms/access";
+import { relationID, isAdmin, isManager } from "../../cms/access";
 import { primaryProjectionToken } from "../../cms/crm/primary-projection";
 import { CrmError } from "../../lib/crm";
 import type { FollowupCommand, FollowupDraft, FollowupReceipt } from "../../lib/crm-followups";
@@ -15,7 +15,12 @@ import {
   type Anchor,
 } from "./followup-access";
 import { followupReadTransaction } from "./followup-read";
-import { sourceRows, cutoverMailGate, suppressUnattemptedMail } from "./followup-sources";
+import {
+  sourceRows,
+  cutoverMailGate,
+  suppressUnattemptedMail,
+  primarySourceIssue,
+} from "./followup-sources";
 export async function primarySlot(
   p: Payload,
   inquiryID: number,
@@ -90,6 +95,7 @@ export async function readPrimaryFollowup(p: Payload, user: CrmActor, inquiryID:
       ownerID: owner,
       userID: Number(actor.id),
       canImport: isAdmin(actor),
+      canArrangeUnassigned: isManager(actor),
       legacyFollowUps: history,
       currentTask: task
         ? {
@@ -181,6 +187,8 @@ export async function schedulePrimary(
     (!old && legacy.due !== null)
   )
     throw followupConflict();
+  if (await primarySourceIssue(p, anchor.id, req))
+    throw new CrmError("咨询来源缺少团队或存在跨团队关联，请管理员核对", 409);
   const gate = await cutoverMailGate(p, req, anchor.id);
   if (gate.blocked) throw new CrmError("旧发送仍待核实，不能接管", 409);
   await suppressUnattemptedMail(p, req, gate.suppress, Number(actor.id));

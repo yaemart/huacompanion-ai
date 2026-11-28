@@ -1,3 +1,4 @@
+import { appendIntakeFollowup } from "../../src/server/intake-followups";
 import { crmAction } from "../../src/server/crm/service";
 import { crmAssignmentsRead } from "../../src/server/crm/assignment-read";
 import type { TransferPreview } from "../../src/lib/crm-assignments";
@@ -49,6 +50,85 @@ try {
     },
   });
   const actor = { ...op, collection: "staff" as const };
+  const unscoped = await p.create({
+    collection: "inquiries",
+    req,
+    data: {
+      reference: `C2-MISSING-${key()}`,
+      requestKey: key(),
+      contentHash: key(),
+      name: "Unscoped fiction",
+      email: "missing@example.invalid",
+      categories: ["business"],
+      city: "Shanghai",
+      status: "new",
+    },
+  });
+  const missingTeamBefore = await databaseFingerprints(pool);
+  await assert.rejects(
+    () =>
+      executeFollowup(p, user, {
+        action: "schedulePrimaryFollowup",
+        operationKey: key(),
+        context: { kind: "inquiry", id: unscoped.id, updatedAt: unscoped.updatedAt },
+        expectedSlotRevision: 0,
+        title: "Cannot bypass source preflight",
+        dueAt: "2026-12-01T01:00:00Z",
+        assigneeID: null,
+      }),
+    { status: 409 },
+  );
+  assert.deepEqual(await databaseFingerprints(pool), missingTeamBefore);
+  const scopedSource = await p.update({
+    collection: "inquiries",
+    id: unscoped.id,
+    req,
+    data: { team: team.id },
+  });
+  const foreignTeam = await p.create({
+    collection: "teams",
+    data: { name: "Corrupt cross team fixture" },
+  });
+  const foreignClient = await p.create({
+    collection: "crm-clients",
+    data: {
+      reference: `CL-${key()}`,
+      kind: "company",
+      displayName: "Foreign linked fixture",
+      language: "zh",
+      team: foreignTeam.id,
+      status: "active",
+      revision: 1,
+    },
+  });
+  await p.create({
+    collection: "crm-inquiry-links",
+    data: {
+      client: foreignClient.id,
+      inquiry: unscoped.id,
+      active: true,
+      revision: 1,
+      linkedBy: admin.id,
+      linkedAt: new Date().toISOString(),
+      reason: "Existing inconsistent link fixture",
+    },
+  });
+  const crossTeamBefore = await databaseFingerprints(pool);
+  await assert.rejects(
+    () =>
+      executeFollowup(p, user, {
+        action: "schedulePrimaryFollowup",
+        operationKey: key(),
+        context: { kind: "inquiry", id: unscoped.id, updatedAt: scopedSource.updatedAt },
+        expectedSlotRevision: 0,
+        title: "Cannot bypass cross team check",
+        dueAt: "2026-12-01T01:00:00Z",
+        assigneeID: null,
+      }),
+    { status: 409 },
+  );
+  assert.deepEqual(await databaseFingerprints(pool), crossTeamBefore);
+
   const q = await p.create({
     collection: "inquiries",
     req,
@@ -108,6 +188,18 @@ try {
   assert.equal(primary.state, "managed");
   assert.ok(primary.currentTask);
   assert.equal(primary.currentTask.needsReview, true);
+  const importedTaskID = primary.currentTask.id;
+  const importedEvent = (
+    await p.find({
+      collection: "crm-followup-events",
+      where: {
+        and: [{ task: { equals: importedTaskID } }, { action: { equals: "legacy-imported" } }],
+      },
+      limit: 1,
+    })
+  ).docs[0];
+  assert.equal((importedEvent.details as Record<string, unknown>).legacyOwnerID, op.id);
+
   const oldInput = (
     await pool.query(
       "SELECT next_follow_up,follow_ups,owner_id,updated_at FROM inquiries WHERE id=$1",
@@ -457,6 +549,40 @@ try {
   assert.deepEqual(await databaseFingerprints(pool, legacyGrants), legacyGrants);
   pass(
     "actual B2 transfer preserves primary assignment and external grants; old scope revoked, recipient must be explicitly assigned",
+  );
+
+  assert.ok(primary.currentTask);
+  const collisionKey = key(),
+    collisionBody = "Ordinary note cannot count twice";
+  await appendIntakeFollowup(p, receiving, {
+    kind: "inquiries",
+    id: q.id,
+    key: collisionKey,
+    body: collisionBody,
+  });
+  const collisionBefore = await databaseFingerprints(pool);
+  await assert.rejects(
+    () =>
+      executeFollowup(p, receiving, {
+        action: "completeFollowup",
+        operationKey: collisionKey,
+        context: primary.context,
+        taskID: primary.currentTask!.id,
+        expectedRevision: primary.currentTask!.revision,
+        expectedSlotRevision: primary.slotRevision,
+        body: collisionBody,
+        continuation: { kind: "end", reason: "Do not reuse previous note" },
+      }),
+    { status: 409 },
+  );
+  assert.deepEqual(await databaseFingerprints(pool), collisionBefore);
+  pass("ordinary append UUID cannot silently satisfy a later real primary completion");
+  assert.equal(
+    (
+      (await p.findByID({ collection: "crm-followup-events", id: importedEvent.id }))
+        .details as Record<string, unknown>
+    ).legacyOwnerID,
+    op.id,
   );
 } finally {
   await p.destroy();

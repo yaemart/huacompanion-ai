@@ -1,7 +1,7 @@
 # CRM C2旧来源切换与兼容一页小结
 
-基线为PR140合并efa79b6，C1最终CI655/654均success；本批独立分支codex/crm-phase-c2-compat，
-[草稿PR141](https://github.com/yaemart/huacompanion-ai/pull/141)，不自动合并。仅CRM PostgreSQL15/55443和HTTP3201虚构测试。
+基线为PR140合并efa79b6，C1最终CI655/654均success；本批完成分支codex/crm-phase-c2-completion，
+[草稿PR142](https://github.com/yaemart/huacompanion-ai/pull/142)，不自动合并。仅CRM PostgreSQL15/55443和HTTP3201虚构测试。
 
 ## 已实现
 
@@ -20,7 +20,7 @@
 
 ## 实际验证与交接
 
-check942/942、lint0错误/445既有警告、typecheck/源码行长检查通过；生产构建、完整test:crm和12模块test:modules通过。
+check943/943、lint0错误/445既有警告、typecheck/源码行长检查通过；生产构建、完整test:crm和12模块test:modules通过。
 新增真实PG覆盖导入/回退保护、异常日期、全表回滚、并发、实际B2转交、旧授权指纹、worker领取竞态、今日50项/隐藏范围；
 导入前后跨月月报/CSV/scorecard深等，旧追加/月报/今日套件通过。
 真实HTTP包含未登录/角色/重复参数、旧关闭重开、REST/restoreVersion旁路、原生写锁、成功响应丢失恢复；
@@ -28,3 +28,7 @@ check942/942、lint0错误/445既有警告、typecheck/源码行长检查通过�
 截图仅本机.local/crm-c2归档，未上传Git或PR；最终复核、推送SHA、云端CI和进程停止状态见handoff最新回执。
 
 无依赖、产品环境变量或.env变更；无原演示/备份操作，无真实发送、驻留或部署。真实库切换仍需另行授权。
+
+独立复核七项Critical/Important已在一次修正批完成并重跑全套：邮件锁等待后重验会话、来源完整性、今日一致快照、结果同键冲突、主管待分派安排、阻断提示和私有旧负责人证据。
+仍有一个Minor：纯导入撤销回执将来源报empty，保留的旧日期重新预检为eligible；不影响数据/权限，暂未修正。
+PR141在实施期间被外部合并且仅含导入批；PR142从最新main de951d8继续后三批，历史分支保留。

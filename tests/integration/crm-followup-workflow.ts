@@ -1,3 +1,5 @@
+import { transactionSession } from "../../src/server/db-types";
+import { changeInquiryStatus } from "../../src/server/inquiry-status";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { assertCrmTarget } from "../../scripts/lib/crm-test-target.mjs";
@@ -203,6 +205,68 @@ try {
     "PASS C2 worker race: selected obsolete mail is rechecked after cutover before attempt increment",
   );
 
+  const todayQ = await p.create({
+    collection: "inquiries",
+    req,
+    data: {
+      reference: `TODAY-RACE-${key()}`,
+      requestKey: key(),
+      contentHash: key(),
+      name: "Cutover read race",
+      email: "today@example.invalid",
+      categories: ["business"],
+      city: "Shanghai",
+      status: "processing",
+      team: team.id,
+      owner: op.id,
+      nextFollowUp: "2026-11-01T01:00:00Z",
+    },
+  });
+  const readBarrier = await p.db.beginTransaction();
+  assert.ok(readBarrier);
+  await transactionSession(p, readBarrier).db.execute("SELECT pg_advisory_xact_lock(726281)");
+  const pool = p.db.pool;
+  const waiters = async (n: number) => {
+    const until = Date.now() + 10000;
+    while (
+      Number(
+        (
+          await pool.query(
+            "SELECT count(*) AS n FROM pg_locks WHERE locktype='advisory' AND objid=726281 AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())",
+          )
+        ).rows[0].n,
+      ) < n
+    ) {
+      assert.ok(Date.now() < until);
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  };
+  const importing = importLegacyFollowups(p, user, {
+    action: "importLegacyFollowups",
+    operationKey: key(),
+    items: [{ inquiryID: todayQ.id, expectedUpdatedAt: todayQ.updatedAt, expectedSlotRevision: 0 }],
+  });
+  await waiters(1);
+  const reading = readStaffToday(p, actor);
+  await waiters(2);
+  await p.db.commitTransaction(readBarrier);
+  await importing;
+  const racedToday = await reading;
+  assert.equal(
+    racedToday.items.filter((i) => i.href === `/admin/collections/inquiries/${todayQ.id}`).length,
+    1,
+    "cutover snapshot must never combine old date and new primary",
+  );
+  await changeInquiryStatus(p, actor, {
+    action: "close",
+    id: todayQ.id,
+    key: key(),
+    updatedAt: todayQ.updatedAt,
+    reason: "Close race fixture",
+  });
+  console.log(
+    "PASS C2 today actual cutover race: one protected source snapshot, never old plus new item",
+  );
   for (const inquiryID of [q.id, raceQ.id]) {
     for (let n = 0; n < 49; n++)
       await p.create({

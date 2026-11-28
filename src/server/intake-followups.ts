@@ -45,6 +45,8 @@ export async function appendIntakeFollowupInTransaction(
   const rows = followUps(record.followUps);
   const prior = rows.find((r) => r.key === command.key);
   if (prior) {
+    if (isPrimaryProjection(req))
+      throw new ContentError("该编号已用于普通追加，请为本次事项完成使用新的操作编号", 409);
     if (prior.body !== command.body || prior.actor !== String(actor.id))
       throw new ContentError("该提交编号已用于其他跟进，请重新输入", 409);
     return { followUps: rows };

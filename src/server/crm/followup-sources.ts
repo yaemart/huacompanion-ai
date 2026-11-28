@@ -13,6 +13,23 @@ export async function sourceRows(
   return (await db.execute(statement as unknown as Parameters<typeof db.execute>[0]))
     .rows as Record<string, unknown>[];
 }
+/** Shared cutover integrity check; assignment absence is allowed, missing team/cross-team links are not. */
+export async function primarySourceIssue(
+  p: Payload,
+  inquiryID: number,
+  req: Partial<PayloadRequest>,
+) {
+  const rows = await sourceRows(
+    p,
+    sql`SELECT q.team_id,EXISTS(
+    SELECT 1 FROM crm_inquiry_links l JOIN crm_clients c ON c.id=l.client_id
+    WHERE l.inquiry_id=q.id AND l.active AND c.team_id IS DISTINCT FROM q.team_id) AS cross_team
+    FROM inquiries q WHERE q.id=${inquiryID}`,
+    req,
+  );
+  if (!rows.length) throw new CrmError("咨询不可用", 404);
+  return rows[0].cross_team ? "cross-team-link" : !rows[0].team_id ? "missing-team" : undefined;
+}
 /** Exact old source family only; never suppress quote/policy/owner-change sources. */
 export async function legacySourceSet(
   p: Payload,

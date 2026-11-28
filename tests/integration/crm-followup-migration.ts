@@ -229,6 +229,71 @@ try {
     0,
   );
   pass("uncertain delivery blocks preflight and cutover without canceling history");
+
+  const legacyOwner = await p.create({
+    collection: "staff",
+    req,
+    data: {
+      name: "Inactive legacy owner",
+      email: `${key()}@example.invalid`,
+      password: key(),
+      role: "operations",
+      team: team.id,
+      active: true,
+    },
+  });
+  let legacySource = await makeInquiry("2026-11-22T01:00:00Z");
+  legacySource = await p.update({
+    collection: "inquiries",
+    id: legacySource.id,
+    req,
+    data: { owner: legacyOwner.id },
+  });
+  await p.update({ collection: "staff", id: legacyOwner.id, req, data: { active: false } });
+  await importLegacyFollowups(p, user, {
+    action: "importLegacyFollowups",
+    operationKey: key(),
+    items: [
+      {
+        inquiryID: legacySource.id,
+        expectedUpdatedAt: legacySource.updatedAt,
+        expectedSlotRevision: 0,
+      },
+    ],
+  });
+  const importedLegacy = (
+    await p.find({
+      collection: "crm-followups",
+      where: { inquiry: { equals: legacySource.id } },
+      limit: 1,
+      depth: 0,
+    })
+  ).docs[0];
+  assert.equal(importedLegacy.assignee, null);
+  const legacyEvidence = (
+    await p.find({
+      collection: "crm-followup-events",
+      where: { task: { equals: importedLegacy.id } },
+      limit: 1,
+    })
+  ).docs[0];
+  assert.equal((legacyEvidence.details as Record<string, unknown>).legacyOwnerID, legacyOwner.id);
+  await p.update({
+    collection: "inquiries",
+    id: legacySource.id,
+    req,
+    data: { owner: operator.id },
+  });
+  assert.equal(
+    (
+      (await p.findByID({ collection: "crm-followup-events", id: legacyEvidence.id }))
+        .details as Record<string, unknown>
+    ).legacyOwnerID,
+    legacyOwner.id,
+  );
+  pass(
+    "invalid old assignee stays unassigned with immutable private owner evidence after parent changes",
+  );
   const fault = await makeInquiry("2026-11-23T01:00:00Z");
   await pool.query(
     "CREATE FUNCTION c2_fail_import() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='importLegacyFollowups' THEN RAISE EXCEPTION 'C2 receipt fault'; END IF; RETURN NEW; END $$",
