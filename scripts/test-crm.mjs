@@ -78,8 +78,10 @@ try {
       stdio: "inherit",
       timeout: mode === "preview" ? 3600000 : 600000,
     });
-  if (mode === "types") run(["node_modules/payload/bin.js", "generate:types"]);
-  else {
+  if (mode === "types") {
+    run(["node_modules/payload/bin.js", "generate:types"]);
+    run(["node_modules/payload/bin.js", "generate:importmap"]);
+  } else {
     run(["node_modules/payload/bin.js", "migrate"], { APP_ENV: "migration-test" });
     if (mode === "build") run(["node_modules/next/dist/bin/next", "build", "--webpack"]);
     else if (mode === "http" || mode === "preview")

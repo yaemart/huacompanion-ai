@@ -1,3 +1,9 @@
+import { readPrimaryFollowup } from "@/server/crm/followup-compat";
+import {
+  preflightFollowupImport,
+  importLegacyFollowups,
+  undoLegacyFollowupImport,
+} from "@/server/crm/followup-import";
 import { followupActions, parseFollowupCommand, parseFollowupQuery } from "@/lib/crm-followups";
 import { executeFollowup } from "@/server/crm/followups";
 import { followupList, followupEvents } from "@/server/crm/followup-read";
@@ -17,11 +23,16 @@ export async function GET(req: Request) {
     const q = ["followupList", "followupEvents"].includes(String(input.action))
       ? parseFollowupQuery(req.url)
       : undefined;
-    const result = q
-      ? q.action === "followupEvents"
-        ? await followupEvents(p, actor, q.context, q.taskID!, q.page, q.limit)
-        : await followupList(p, actor, q.context, q.page, q.limit)
-      : await crmRead(p, actor, input);
+    const result =
+      input.action === "preflightFollowupImport"
+        ? await preflightFollowupImport(p, actor, input)
+        : input.action === "primaryFollowup" && "id" in input
+          ? await readPrimaryFollowup(p, actor, Number(input.id))
+          : q
+            ? q.action === "followupEvents"
+              ? await followupEvents(p, actor, q.context, q.taskID!, q.page, q.limit)
+              : await followupList(p, actor, q.context, q.page, q.limit)
+            : await crmRead(p, actor, input);
     return Response.json(result, {
       headers: crmHeaders,
     });
@@ -38,11 +49,22 @@ export async function POST(req: Request) {
       typeof raw === "object" &&
       "action" in raw &&
       followupActions.some((a) => a === raw.action);
-    const input = followup ? parseFollowupCommand(raw) : parseCrmAction(raw),
+    const importing =
+      raw &&
+      typeof raw === "object" &&
+      "action" in raw &&
+      ["importLegacyFollowups", "undoLegacyFollowupImport"].includes(String(raw.action));
+    const input = importing ? raw : followup ? parseFollowupCommand(raw) : parseCrmAction(raw),
       p = await supportPayload();
     const actor = await authenticateCrm(p, req.headers);
     return Response.json(
-      followup ? await executeFollowup(p, actor, input) : await crmAction(p, actor, input),
+      importing
+        ? raw.action === "importLegacyFollowups"
+          ? await importLegacyFollowups(p, actor, raw)
+          : await undoLegacyFollowupImport(p, actor, raw)
+        : followup
+          ? await executeFollowup(p, actor, input)
+          : await crmAction(p, actor, input),
       {
         headers: crmHeaders,
       },

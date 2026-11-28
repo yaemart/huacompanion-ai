@@ -1,3 +1,4 @@
+import { primaryFollowupHTTP } from "./crm-followup-http";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawn, execFileSync } from "node:child_process";
@@ -577,6 +578,11 @@ try {
       teamID: team.id,
       ownerID: operator.id,
     });
+    await primaryFollowupHTTP(
+      p,
+      { admin: adminHeaders, op: opHeaders, editor: editorHeaders },
+      { admin: admin.id, op: operator.id, team: team.id },
+    );
     const c1Body = {
       action: "createFollowup",
       operationKey: randomUUID(),

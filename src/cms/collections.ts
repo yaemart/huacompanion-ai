@@ -419,7 +419,7 @@ export const Inquiries: CollectionConfig = {
       name: "nextFollowUp",
       label: "下次跟进时间",
       type: "date",
-      admin: { date: { pickerAppearance: "dayAndTime" } },
+      admin: { components: { Field: "/cms/crm/PrimaryFollowupControl#PrimaryFollowupControl" } },
     },
     {
       name: "notes",
