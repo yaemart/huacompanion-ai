@@ -1,3 +1,4 @@
+import { customerAccessCollections } from "./access-collections";
 import type { CollectionConfig, GlobalConfig, Field } from "payload";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { isAdmin } from "../access";
@@ -14,6 +15,7 @@ const rel = (name: string, relationTo: string): Field =>
   ({ name, type: "relationship", relationTo, required: true, index: true }) as Field;
 const base = { access: privateAccess, admin: { group: "客户身份", hidden: true } };
 export const customerCollections: CollectionConfig[] = [
+  ...customerAccessCollections,
   {
     ...base,
     slug: "customer-accounts",

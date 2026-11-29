@@ -119,6 +119,10 @@ export interface Config {
     'performance-findings': PerformanceFinding;
     'content-quality': ContentQuality;
     'content-quality-events': ContentQualityEvent;
+    'customer-business-grants': CustomerBusinessGrant;
+    'customer-grant-sources': CustomerGrantSource;
+    'customer-access-cutovers': CustomerAccessCutover;
+    'customer-access-receipts': CustomerAccessReceipt;
     'customer-accounts': CustomerAccount;
     'customer-challenges': CustomerChallenge;
     'customer-sessions': CustomerSession;
@@ -200,6 +204,10 @@ export interface Config {
     'performance-findings': PerformanceFindingsSelect<false> | PerformanceFindingsSelect<true>;
     'content-quality': ContentQualitySelect<false> | ContentQualitySelect<true>;
     'content-quality-events': ContentQualityEventsSelect<false> | ContentQualityEventsSelect<true>;
+    'customer-business-grants': CustomerBusinessGrantsSelect<false> | CustomerBusinessGrantsSelect<true>;
+    'customer-grant-sources': CustomerGrantSourcesSelect<false> | CustomerGrantSourcesSelect<true>;
+    'customer-access-cutovers': CustomerAccessCutoversSelect<false> | CustomerAccessCutoversSelect<true>;
+    'customer-access-receipts': CustomerAccessReceiptsSelect<false> | CustomerAccessReceiptsSelect<true>;
     'customer-accounts': CustomerAccountsSelect<false> | CustomerAccountsSelect<true>;
     'customer-challenges': CustomerChallengesSelect<false> | CustomerChallengesSelect<true>;
     'customer-sessions': CustomerSessionsSelect<false> | CustomerSessionsSelect<true>;
@@ -1750,6 +1758,122 @@ export interface ContentQualityEvent {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-business-grants".
+ */
+export interface CustomerBusinessGrant {
+  id: number;
+  customer: number | CustomerAccount;
+  targetKind: 'inquiry' | 'service-case';
+  inquiry?: (number | null) | Inquiry;
+  serviceCase?: (number | null) | ServiceCase;
+  capability: 'view' | 'confirm-quote';
+  revision: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-grant-sources".
+ */
+export interface CustomerGrantSource {
+  id: number;
+  grant: number | CustomerBusinessGrant;
+  kind: 'independent' | 'crm-link' | 'legacy-import';
+  evidence: string;
+  reason: string;
+  createdBy: number | Staff;
+  grantedAt: string;
+  crmLink?: (number | null) | CrmInquiryLink;
+  crmLinkRevision?: number | null;
+  legacyLink?: (number | null) | CustomerInquiryLink;
+  cutover?: (number | null) | CustomerAccessCutover;
+  revokedBy?: (number | null) | Staff;
+  revokedAt?: string | null;
+  revocationReason?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-inquiry-links".
+ */
+export interface CustomerInquiryLink {
+  id: number;
+  customer: number | CustomerAccount;
+  inquiry: number | Inquiry;
+  conversation?: (number | null) | SupportConversation;
+  verifiedBy: number | Staff;
+  verificationReason: string;
+  verifiedAt?: string | null;
+  revokedBy?: (number | null) | Staff;
+  revokedAt?: string | null;
+  revocationReason?: string | null;
+  active?: boolean | null;
+  dedupe: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-access-cutovers".
+ */
+export interface CustomerAccessCutover {
+  id: number;
+  customer: number | CustomerAccount;
+  revision: number;
+  kind: 'import' | 'native';
+  appliedBy?: (number | null) | Staff;
+  appliedAt: string;
+  baselineDigest: string;
+  coverage:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  reviewCases:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-access-receipts".
+ */
+export interface CustomerAccessReceipt {
+  id: number;
+  principalKind: 'staff' | 'customer';
+  staff?: (number | null) | Staff;
+  customer?: (number | null) | CustomerAccount;
+  operationKey: string;
+  key: string;
+  action: string;
+  inputDigest: string;
+  epoch: string;
+  result:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "customer-challenges".
  */
 export interface CustomerChallenge {
@@ -1773,26 +1897,6 @@ export interface CustomerSession {
   tokenHash: string;
   expiresAt?: string | null;
   revokedAt?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "customer-inquiry-links".
- */
-export interface CustomerInquiryLink {
-  id: number;
-  customer: number | CustomerAccount;
-  inquiry: number | Inquiry;
-  conversation?: (number | null) | SupportConversation;
-  verifiedBy: number | Staff;
-  verificationReason: string;
-  verifiedAt?: string | null;
-  revokedBy?: (number | null) | Staff;
-  revokedAt?: string | null;
-  revocationReason?: string | null;
-  active?: boolean | null;
-  dedupe: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -3364,6 +3468,74 @@ export interface ContentQualityEventsSelect<T extends boolean = true> {
   sourceIds?: T;
   nextReviewAt?: T;
   sourceVersion?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-business-grants_select".
+ */
+export interface CustomerBusinessGrantsSelect<T extends boolean = true> {
+  customer?: T;
+  targetKind?: T;
+  inquiry?: T;
+  serviceCase?: T;
+  capability?: T;
+  revision?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-grant-sources_select".
+ */
+export interface CustomerGrantSourcesSelect<T extends boolean = true> {
+  grant?: T;
+  kind?: T;
+  evidence?: T;
+  reason?: T;
+  createdBy?: T;
+  grantedAt?: T;
+  crmLink?: T;
+  crmLinkRevision?: T;
+  legacyLink?: T;
+  cutover?: T;
+  revokedBy?: T;
+  revokedAt?: T;
+  revocationReason?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-access-cutovers_select".
+ */
+export interface CustomerAccessCutoversSelect<T extends boolean = true> {
+  customer?: T;
+  revision?: T;
+  kind?: T;
+  appliedBy?: T;
+  appliedAt?: T;
+  baselineDigest?: T;
+  coverage?: T;
+  reviewCases?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customer-access-receipts_select".
+ */
+export interface CustomerAccessReceiptsSelect<T extends boolean = true> {
+  principalKind?: T;
+  staff?: T;
+  customer?: T;
+  operationKey?: T;
+  key?: T;
+  action?: T;
+  inputDigest?: T;
+  epoch?: T;
+  result?: T;
   updatedAt?: T;
   createdAt?: T;
 }
