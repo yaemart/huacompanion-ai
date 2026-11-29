@@ -48,7 +48,9 @@ export function confirmedFollowup(
   if (positive(original.taskID) && !v.tasks.some((t) => t.taskID === original.taskID)) return false;
   if (
     Array.isArray(original.tasks) &&
-    !original.tasks.every((t) => v.tasks.some((r) => r.taskID === t.taskID))
+    !v.tasks.every((t) =>
+      (original.tasks as { taskID: number }[]).some((r) => r.taskID === t.taskID),
+    )
   )
     return false;
   return true;

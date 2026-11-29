@@ -36,6 +36,8 @@ import { Pager } from "./Pager";
 import "./crm.css";
 import type { FollowupClientPage, FollowupClientDetail } from "../../lib/crm-followup-overview";
 import { confirmedFollowup } from "../../lib/crm-followup-ui";
+import type { FollowupSelection } from "../../lib/crm-followup-selection";
+import { FollowupAssignmentQueue } from "./FollowupAssignmentQueue";
 import { FollowupPanel } from "./FollowupPanel";
 import { FollowupForm, type FollowupEdit } from "./FollowupForm";
 const emptyValues = { name: "", email: "", phone: "", jobTitle: "", reason: "" };
@@ -57,6 +59,7 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
   const [filters, setFilters] = useState(initialFilters),
     applied = useRef(initialFilters);
   const [draft, setDraft] = useState<Draft>();
+  const [taskSelection, setTaskSelection] = useState<FollowupSelection>();
   const [followupEdit, setFollowupEdit] = useState<FollowupEdit>();
   const [transfer, setTransfer] = useState<TransferDraft>();
   const [queue, setQueue] = useState<OverviewPage<QueueItem>>();
@@ -78,7 +81,11 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
     editorSequence = useRef(0),
     queueSequence = useRef(0);
   const { confirmDiscard } = useUnsavedDraft(
-    Boolean(draft) || Boolean(transfer) || Boolean(followupEdit) || Boolean(pending),
+    Boolean(draft) ||
+      Boolean(transfer) ||
+      Boolean(followupEdit) ||
+      Boolean(taskSelection?.items.length) ||
+      Boolean(pending),
   );
   const [recoveryPath, setRecoveryPath] = useState("");
   const journalKey = `hua-crm-write:${viewerID}`;
@@ -125,6 +132,7 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
       setDraft(undefined);
       setTransfer(undefined);
       setFollowupEdit(undefined);
+      setTaskSelection(undefined);
     } else if (resource && error instanceof ReadError && error.status === 404) {
       sequence.current++;
       editorSequence.current++;
@@ -134,6 +142,7 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
       setDraft(undefined);
       setTransfer(undefined);
       setFollowupEdit(undefined);
+      setTaskSelection(undefined);
     }
   }
   useEffect(() => {
@@ -223,6 +232,7 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
     setDraft(undefined);
     setTransfer(undefined);
     setFollowupEdit(undefined);
+    setTaskSelection(undefined);
     return true;
   }
   const open: OpenClientAction = (action, title, base, values = {}) => {
@@ -356,6 +366,7 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
         setDraft(undefined);
         setTransfer(undefined);
         setFollowupEdit(undefined);
+        setTaskSelection(undefined);
         setMessage(
           original.action === "transferAssignments"
             ? transferResultLabel(data) + " 回执已确认。跟进事项未自动改派，请另行显式分派。"
@@ -488,6 +499,12 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
               />
               {queueLoading && <p role="status">正在读取待分派…</p>}
             </>
+          )}
+          {manager && showQueue && (
+            <FollowupAssignmentQueue
+              disabled={locked || editing || Boolean(taskSelection?.items.length)}
+              onError={failed}
+            />
           )}
           <div className="crm-layout">
             <section aria-label="客户列表" className="crm-panel">
@@ -643,6 +660,9 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
                   />
 
                   <FollowupPanel
+                    selection={taskSelection}
+                    onSelection={setTaskSelection}
+                    onSubmit={(p) => void submit(undefined, p)}
                     key={`${view.client.id}:${view.overview.asOf}`}
                     data={view.overview.followups}
                     disabled={locked || editing}

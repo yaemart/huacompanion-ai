@@ -98,3 +98,24 @@ assert.match(frozen, /minLength="10"/i);
 console.log(
   "PASS C3 rendering: safe text, explicit continuation, pending/review/terminal actions and unknown freeze",
 );
+
+const { FollowupAssignments } = await import("../../src/components/crm/FollowupAssignments");
+const selection = renderToStaticMarkup(
+  <FollowupAssignments
+    disabled={false}
+    onClear={() => {}}
+    onSubmit={() => {}}
+    onError={() => {}}
+  />,
+);
+assert.match(selection, /已选择 0/);
+assert.doesNotMatch(selection, /确认分派所选事项/);
+assert.match(selection, /两次独立操作/);
+const managerHTML = render({
+  ...data,
+  canManage: true,
+  items: [{ ...task, canExecute: false, canManage: true, canAssign: true }],
+});
+assert.doesNotMatch(managerHTML, />完成</);
+assert.doesNotMatch(managerHTML, />改期</);
+assert.match(managerHTML, /管理备注/);

@@ -5,6 +5,7 @@ import { beginCrmWrite, settleCrmWrite, type CrmWriteState } from "../../lib/crm
 import { confirmedFollowup } from "../../lib/crm-followup-ui";
 import { useUnsavedDraft } from "../admin/useDraftProtection";
 import { read, ReadError } from "./api";
+import type { FollowupSelection } from "../../lib/crm-followup-selection";
 import { FollowupPanel } from "./FollowupPanel";
 import { FollowupForm, type FollowupEdit } from "./FollowupForm";
 import "./crm.css";
@@ -15,6 +16,7 @@ export function FollowupWorkspace({
   context: FollowupReadContext;
   viewerID: number;
 }) {
+  const [selection, setSelection] = useState<FollowupSelection>();
   const [data, setData] = useState<FollowupPage>(),
     [edit, setEdit] = useState<FollowupEdit>(),
     [pending, setPending] = useState<CrmWriteState>(),
@@ -24,7 +26,7 @@ export function FollowupWorkspace({
   const write = useRef<CrmWriteState>(undefined),
     sending = useRef(false),
     sequence = useRef(0);
-  const { confirmDiscard } = useUnsavedDraft(Boolean(edit || pending));
+  const { confirmDiscard } = useUnsavedDraft(Boolean(edit || pending || selection?.items.length));
   const [recoveryPath, setRecoveryPath] = useState("");
   const key = `hua-crm-write:${viewerID}`;
   function failed(e: unknown) {
@@ -33,6 +35,7 @@ export function FollowupWorkspace({
     if (e instanceof ReadError && [401, 403, 404].includes(e.status)) {
       sequence.current++;
       setEdit(undefined);
+      setSelection(undefined);
       setDenied(true);
     }
   }
@@ -113,6 +116,7 @@ export function FollowupWorkspace({
       else sessionStorage.removeItem(key);
       if (confirmed) {
         setEdit(undefined);
+        setSelection(undefined);
         setMessage(`操作已确认，实际变更 ${v.changedCount} 项。以下为重读的当前资料。`);
         await load();
       } else if ([401, 403, 404].includes(status))
@@ -154,10 +158,18 @@ export function FollowupWorkspace({
           </button>
           {data ? (
             <FollowupPanel
+              selection={selection}
+              onSelection={setSelection}
+              onSubmit={(p) => void submit(p)}
               key={data.asOf}
               data={data}
               disabled={locked || Boolean(edit)}
-              onEdit={setEdit}
+              onEdit={(edit) => {
+                if (!selection?.items.length || confirmDiscard()) {
+                  setSelection(undefined);
+                  setEdit(edit);
+                }
+              }}
               onPage={(page) => void load(page)}
               onError={failed}
             />
@@ -172,6 +184,7 @@ export function FollowupWorkspace({
               onSubmit={(p) => void submit(p)}
               onCancel={() => {
                 if (!locked && confirmDiscard()) setEdit(undefined);
+                setSelection(undefined);
               }}
             />
           )}

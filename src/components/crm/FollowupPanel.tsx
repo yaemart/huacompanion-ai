@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { FollowupItem, FollowupPage } from "../../lib/crm-followups";
 import { followUpLabel } from "../../lib/crm-overview-view";
 import { followupHref } from "../../lib/crm-followup-ui";
+import { FollowupAssignments } from "./FollowupAssignments";
+import { toggleFollowupSelection, type FollowupSelection } from "../../lib/crm-followup-selection";
 import { Pager } from "./Pager";
 import { read } from "./api";
 import type { FollowupEdit } from "./FollowupForm";
@@ -12,7 +14,13 @@ export function FollowupPanel({
   onEdit,
   onPage,
   onError,
+  selection,
+  onSelection,
+  onSubmit,
 }: {
+  selection?: FollowupSelection;
+  onSelection?: (selection: FollowupSelection | undefined) => void;
+  onSubmit?: (input: Record<string, unknown>) => void;
   data: FollowupPage;
   disabled: boolean;
   onEdit: (edit: FollowupEdit) => void;
@@ -66,10 +74,36 @@ export function FollowupPanel({
         </p>
       )}
       {!data.items.length && <p>当前权限范围内暂无跟进事项。</p>}
+      {data.canManage && onSelection && onSubmit && (
+        <FollowupAssignments
+          selection={selection}
+          disabled={disabled}
+          onClear={() => onSelection(undefined)}
+          onSubmit={onSubmit}
+          onError={onError}
+        />
+      )}
       <ul className="crm-cards">
         {data.items.map((task) => (
           <li key={task.id}>
             <h4>{task.title}</h4>
+            {task.canAssign && onSelection && (
+              <label className="crm-check">
+                <input
+                  type="checkbox"
+                  disabled={disabled}
+                  checked={Boolean(selection?.items.some((t) => t.id === task.id))}
+                  onChange={() => {
+                    try {
+                      onSelection(toggleFollowupSelection(selection, data, task));
+                    } catch (e) {
+                      onError(e);
+                    }
+                  }}
+                />
+                选择 {task.reference} 进行分派
+              </label>
+            )}
             <p>
               {task.reference} · {task.type === "primary" ? "主事项" : "附加事项"} ·{" "}
               {task.state === "pending" ? "待办" : task.state === "completed" ? "已完成" : "已取消"}

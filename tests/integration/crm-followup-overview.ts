@@ -1,3 +1,9 @@
+import { followupList } from "../../src/server/crm/followup-read";
+import {
+  toggleFollowupSelection,
+  captureFollowupAssignment,
+} from "../../src/lib/crm-followup-selection";
+import { followupAssignmentQueue } from "../../src/server/crm/followup-assignment-queue";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { assertCrmTarget } from "../../scripts/lib/crm-test-target.mjs";
@@ -275,6 +281,55 @@ try {
       )
     ).total,
     4,
+  );
+  const unbound = await inquiry(op.id);
+  await add(
+    { kind: "inquiry", id: unbound.id, updatedAt: unbound.updatedAt },
+    "2026-12-04T01:00:00Z",
+  );
+  await p.update({ collection: "inquiries", id: unbound.id, req, data: { owner: other.id } });
+  await p.db.pool.query("UPDATE inquiries SET coordination_stage=NULL WHERE id=$1", [unbound.id]);
+  await assert.rejects(() => followupAssignmentQueue(p, actor, 1, 20), { status: 403 });
+  const queue = await followupAssignmentQueue(p, { ...manager, collection: "staff" }, 1, 20);
+  assert.ok(queue.items.some((x) => x.kind === "client" && x.id === d));
+  assert.ok(
+    queue.items.some((x) => x.kind === "inquiry" && x.id === unbound.id),
+    "unbound inquiry with null coordination stage remains visible in manager queue",
+  );
+  assert.ok(queue.items.every((x) => !Object.hasOwn(x, "clientID") && !Object.hasOwn(x, "email")));
+  assert.deepEqual(
+    await followupAssignmentQueue(p, { ...manager, collection: "staff" }, 2, 1).then(
+      (x) => x.items,
+    ),
+    queue.items.slice(1, 2),
+  );
+  const managerActor = { ...manager, collection: "staff" as const };
+  let taskPage = await followupList(p, managerActor, { kind: "inquiry", id: unbound.id });
+  const frozen = toggleFollowupSelection(undefined, taskPage, taskPage.items[0]);
+  const assigned = await executeFollowup(p, managerActor, {
+    ...captureFollowupAssignment(frozen),
+    operationKey: key(),
+  });
+  assert.equal(assigned.changedCount, 1);
+  taskPage = await followupList(p, managerActor, { kind: "inquiry", id: unbound.id });
+  const noop = toggleFollowupSelection(undefined, taskPage, taskPage.items[0]);
+  const noWrite = await databaseFingerprints(p.db.pool);
+  await assert.rejects(
+    () =>
+      executeFollowup(p, managerActor, { ...captureFollowupAssignment(noop), operationKey: key() }),
+    { status: 409 },
+  );
+  await assert.rejects(
+    () =>
+      executeFollowup(p, managerActor, {
+        ...captureFollowupAssignment(frozen),
+        operationKey: key(),
+      }),
+    { status: 409 },
+  );
+  assert.deepEqual(await databaseFingerprints(p.db.pool), noWrite);
+  console.log(
+    "PASS C3 manager queue/selection: unbound nullable-stage scope, operations403, current-owner assignment, stale snapshot/no-op409 zero writes",
   );
   console.log(
     "PASS C3 lifecycle/role: review, assignment, suspension, no auto revival and current scope checks",

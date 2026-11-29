@@ -62,3 +62,22 @@ test("C3 completion requires explicit continuation and captures Beijing input", 
   assert.equal(p.dueAt, "2026-11-29T00:00:00.000Z");
   assert.equal(followupHref("inquiry", 4), "/crm-center/followups?kind=inquiry&id=4");
 });
+test("C3 assignment mixed no-op receipt counts only actual changes", () => {
+  const original = {
+    action: "assignFollowups",
+    operationKey: "key",
+    tasks: [{ taskID: 9 }, { taskID: 10 }],
+  };
+  const receipt = {
+    kind: "followup",
+    operationKey: "key",
+    tasks: [{ taskID: 10, revision: 3 }],
+    eventIDs: [8],
+    changedCount: 1,
+  };
+  assert.equal(confirmedFollowup(receipt, original), true);
+  assert.equal(
+    confirmedFollowup({ ...receipt, tasks: [{ taskID: 11, revision: 3 }] }, original),
+    false,
+  );
+});

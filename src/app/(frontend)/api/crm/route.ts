@@ -1,3 +1,4 @@
+import { followupAssignmentQueue } from "@/server/crm/followup-assignment-queue";
 import { followupClientList, followupClientDetail } from "@/server/crm/followup-overview";
 import { readPrimaryFollowup } from "@/server/crm/followup-compat";
 import {
@@ -25,19 +26,21 @@ export async function GET(req: Request) {
       ? parseFollowupQuery(req.url)
       : undefined;
     const result =
-      input.action === "followupClientList"
-        ? await followupClientList(p, actor, input)
-        : input.action === "followupClientDetail"
-          ? await followupClientDetail(p, actor, input)
-          : input.action === "preflightFollowupImport"
-            ? await preflightFollowupImport(p, actor, input)
-            : input.action === "primaryFollowup" && "id" in input
-              ? await readPrimaryFollowup(p, actor, Number(input.id))
-              : q
-                ? q.action === "followupEvents"
-                  ? await followupEvents(p, actor, q.context, q.taskID!, q.page, q.limit)
-                  : await followupList(p, actor, q.context, q.page, q.limit)
-                : await crmRead(p, actor, input);
+      input.action === "followupAssignmentQueue"
+        ? await followupAssignmentQueue(p, actor, Number(input.page), Number(input.limit))
+        : input.action === "followupClientList"
+          ? await followupClientList(p, actor, input)
+          : input.action === "followupClientDetail"
+            ? await followupClientDetail(p, actor, input)
+            : input.action === "preflightFollowupImport"
+              ? await preflightFollowupImport(p, actor, input)
+              : input.action === "primaryFollowup" && "id" in input
+                ? await readPrimaryFollowup(p, actor, Number(input.id))
+                : q
+                  ? q.action === "followupEvents"
+                    ? await followupEvents(p, actor, q.context, q.taskID!, q.page, q.limit)
+                    : await followupList(p, actor, q.context, q.page, q.limit)
+                  : await crmRead(p, actor, input);
     return Response.json(result, {
       headers: crmHeaders,
     });
