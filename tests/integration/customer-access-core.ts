@@ -267,6 +267,10 @@ export async function testCustomerAccessCore(payload: Payload): Promise<void> {
   const { createLocalReq, logoutOperation } = await import("payload");
   const loggedIn = (await payload.auth({ headers: authenticated.headers })).user;
   assert.ok(loggedIn);
+  await (await import("../helpers/staff-session-race")).testStaffSessionRace(payload);
+  await (
+    await import("../helpers/customer-grants")
+  ).testCustomerGrants(payload, { admin, staffPassword, c, other, q, sc });
   const fence = await pool.connect();
   try {
     await fence.query("SELECT pg_advisory_lock(726281)");
