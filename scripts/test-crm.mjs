@@ -14,6 +14,7 @@ if (
     "customer-access-schema",
     "staff-session-race",
     "customer-access-core",
+    "customer-access-preview",
     "build",
     "links",
     "session",
@@ -37,6 +38,7 @@ if (mode === "test") {
   for (const childMode of [
     "staff-session-race",
     "customer-access-core",
+    "customer-access-preview",
     "customer-access-schema",
     "followup-migration",
     "followup-compat",
@@ -123,6 +125,8 @@ try {
       run(["--import", "tsx", "tests/integration/staff-session-race.ts"]);
     else if (mode === "customer-access-core")
       run(["--import", "tsx", "tests/integration/customer-access-core.ts"]);
+    else if (mode === "customer-access-preview")
+      run(["--import", "tsx", "tests/integration/customer-access-preview.ts"]);
     else if (mode === "customer-access-schema")
       run(["--import", "tsx", "tests/integration/customer-access-schema.ts"]);
     else if (mode === "followups") run(["--import", "tsx", "tests/integration/crm-followups.ts"]);
