@@ -1,7 +1,7 @@
 # CRM 跟进分派提示修复小结
 
 日期：2026-11-29。基于 PR143 合并后的 origin/main ff3baca。
-分支：codex/crm-followup-assignment-messages。交付为草稿 PR，不自动合并。
+分支：codex/crm-followup-assignment-messages。交付为[草稿PR144](https://github.com/yaemart/huacompanion-ai/pull/144)，不自动合并。功能提交a9c492fcf09fe3cff22efab97d5885355fa44def已推送，云端CI仍待完成。
 
 ## 行为
 

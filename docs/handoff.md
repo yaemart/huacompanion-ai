@@ -9,7 +9,7 @@
 回归先 RED 再 GREEN：终态错误警告与无变更通用文案均已复现。check 958/958、lint 0错误/445既有警告、类型/格式/行长通过；首次沙盒端口 EPERM 后按权限重跑通过。
 本次完整 npm run test:crm 退出0：虚构库迁移、生产构建、154页面/404、实际HTTP及权限/锁/兼容回归均通过；HTTP精确校验“无需分派”及全表零写入。
 临时验收虚构库在停止预览前已私有 pg_dump 保存到 .local/crm-followup-message-fix（未恢复演练、未上传）；原演示环境、原备份和真实发送未操作。
-已确认随机测试库0并正常停止独立PG15集群，保留数据目录和虚构验收快照。草稿 PR、最终提交/推送及云端 CI 回执待交付时核实，不自动合并。详见 docs/crm-followup-messages-summary.md。
+已确认随机测试库0并正常停止独立PG15集群，保留数据目录和虚构验收快照。[草稿PR144](https://github.com/yaemart/huacompanion-ai/pull/144)已建立，功能提交a9c492fcf09fe3cff22efab97d5885355fa44def已推送；云端CI仍待完成，不自动合并。详见 docs/crm-followup-messages-summary.md。
 
 ## CRM C3最终交付：员工跟进事项界面（2026-11-29）
 
