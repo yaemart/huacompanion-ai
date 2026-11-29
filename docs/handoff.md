@@ -1,5 +1,11 @@
 # 当前开发交接
 
+## CRM 级联撤销回执重试修复（2026-11-30）
+
+详见[一页小结](crm-cascade-replay-fix-summary.md)。从最新 origin/main `39b17e89226274af830396f8d9820087fdcee249` 建立 `codex/crm-cascade-replay-fix`，修正 PR149 将历史确认版本号误作撤销来源数的问题。两条真实 PostgreSQL 用例覆盖确认权授予→撤销→再授予→查看权级联撤销→同键重试，核对版本与变更数、两权失效、全表指纹零写、正文冲突409和损坏回执503。旧代码回放503 RED，修正后GREEN；独立只读复核无重要发现。首次夹具约束及 TS7022 已修正并重跑。
+
+最终 Node24.22.1 `npm run check` 967/967、lint0错误/445既有警告；完整 `npm run test:crm`（含build/154页面/HTTP）与 `npm run test:modules` 通过。本地订阅套件未运行：缺 `.local/demo/state.json`，不改邮件/订阅路径。精确最终提交、草稿PR与对应CI结果见PR回执，不预填云端通过。原始日志仅 `.local/crm-cascade-replay-fix/` 未上传。保留主工作区五份其他任务文档和原worktree，不合并、不部署，授权开关仍false；无依赖、迁移、产品环境变量或.env变更，未操作原演示数据。
+
 ## CRM D1 A2b授权变更与会话竞争（2026-11-29，提交交接）
 
 A2b 已在 `codex/crm-d1a2b-grants` 完成本地实现和最终回归；基于最新 `origin/main` 的 `b366295f31b52672dbd86e193a8f9d60eea8501c`；本轮按用户授权提交、推送同名任务分支并建立面向 main 的草稿 PR，精确最终 SHA、PR 和 CI 结果见 PR 回执。没有合并、部署或开放产品授权开关。实现包括原子授权/来源撤销/级联撤销与审计回执、严格幂等重试及结果校验、原生登录/刷新/失败清理和登出互斥；失败清理按原始快照删会话，保留快照之后的新成功登录。密码变更/重设与认证互斥，旧凭据登录在重设后被拒绝；保留 `active = NULL` 的历史启用语义。末尾只读复核发现的两项重要问题均已补真实PostgreSQL测试并修复。详见[A2b一页小结](crm-phase-d1a2b-grants-summary.md)。

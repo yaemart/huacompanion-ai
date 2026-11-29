@@ -220,10 +220,6 @@ export async function executeGrantWithinTransaction(
       command.expected.confirm > 0;
     const otherRevision = r.revisions?.[other];
     const otherChanged = otherRevision !== command.expected[other];
-    const minimumChanges =
-      command.action === "grant"
-        ? 1
-        : 1 + (otherChanged && command.capability === "view" ? command.expected.confirm : 0);
     if (
       !keys(r, ["customerID", "target", "revisions", "changedCount"]) ||
       !keys(r.target, ["kind", "id"]) ||
@@ -244,7 +240,8 @@ export async function executeGrantWithinTransaction(
       ) ||
       (command.action === "grant" && r.changedCount !== 1) ||
       (otherChanged && !cascade) ||
-      (r.revisions[other] !== command.expected[other] && r.changedCount < minimumChanges) ||
+      // A cascade revokes at least one source per capability; revisions count history, not sources.
+      (otherChanged && r.changedCount < 2) ||
       (command.action === "revoke-source" && !otherChanged && r.changedCount !== 1)
     )
       throw new CrmError("回执不可用", 503);
