@@ -472,10 +472,46 @@ export async function testExhibitionReminders(p: Payload) {
       await waitFor("SELECT pid FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))", [
         (await sessionHolder.query("SELECT pg_backend_pid() AS pid")).rows[0].pid,
       ]);
-      assert.equal(await logout(admin.headers), true);
+      // Generation owns the session lock: logout must wait until generation finishes.
+      // Make the receipt stale while blocked, so this ordering leaves no reminder jobs.
+      process.env.SUBSCRIPTIONS_ENABLED = "false";
+      const loggingOut = logout(admin.headers).then(
+        (result) => result,
+        (error) => error,
+      );
+      await waitFor(
+        "SELECT pid FROM pg_locks WHERE locktype='advisory' AND NOT granted AND classid=0 AND objid=726272",
+        [],
+      );
       await sessionHolder.query("COMMIT");
-      await unchanged(async () => assert.equal((await waiting)?.status, 403));
+      assert.equal((await waiting)?.status, 409);
+      assert.equal(await loggingOut, true);
+      process.env.SUBSCRIPTIONS_ENABLED = "true";
+      await relogin();
+
+      // Logout wins before generation takes the session lock: no writes are allowed.
+      const revokedPreview = await previewFor();
+      await sessionHolder.query("BEGIN");
+      await sessionHolder.query("SELECT pg_advisory_xact_lock(726271)");
+      const revokedWaiting = applyExhibitionReminders(
+        p,
+        admin.headers,
+        revokedPreview.receipt,
+      ).then(
+        () => null,
+        (error) => error,
+      );
+      await waitFor(
+        "SELECT pid FROM pg_locks WHERE locktype='advisory' AND NOT granted AND classid=0 AND objid=726271",
+        [],
+      );
+      assert.equal(await logout(admin.headers), true);
+      const afterLogout = await databaseFingerprints(db);
+      await sessionHolder.query("COMMIT");
+      assert.equal((await revokedWaiting)?.status, 403);
+      assert.deepEqual(await databaseFingerprints(db), afterLogout);
     } finally {
+      process.env.SUBSCRIPTIONS_ENABLED = "true";
       await sessionHolder.query("ROLLBACK");
       await sessionHolder.end();
     }
