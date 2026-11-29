@@ -1,3 +1,4 @@
+import { customerAccessStaffLogout } from "./customer/access-hooks";
 import { guardPrimaryProjection, isPrimaryProjection } from "./crm/primary-projection";
 import { followupLifecycle } from "../server/crm/followup-lifecycle";
 import { serviceCategoryOptions } from "../lib/routes";
@@ -345,6 +346,7 @@ export const Staff: CollectionConfig = {
     },
   ],
   hooks: {
+    afterLogout: [customerAccessStaffLogout],
     beforeLogin: [
       ({ user }) => {
         if (!isActiveStaff(user)) throw new Forbidden();

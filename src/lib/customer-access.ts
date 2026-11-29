@@ -10,7 +10,7 @@ export type AccessPage<T> = PageQuery & {
 export type GrantOrigin =
   { kind: "independent" } | { kind: "crm-link"; linkID: number; linkRevision: number };
 export type GrantExpected = { view: number; confirm: number };
-type GrantBase = {
+export type GrantBase = {
   operationKey: string;
   expectedActorID: number;
   customerID: number;
@@ -178,3 +178,5 @@ export function canonicalAccessBody(input: unknown): string {
   };
   return JSON.stringify(normalize(input, 0));
 }
+
+export type StaffAccessActor = { id: number; headers: Headers };
