@@ -1,3 +1,4 @@
+import { customerAccessAccountLock, customerAccessAccountDeleteLock } from "./access-hooks";
 import { customerAccessCollections } from "./access-collections";
 import type { CollectionConfig, GlobalConfig, Field } from "payload";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
@@ -19,6 +20,10 @@ export const customerCollections: CollectionConfig[] = [
   {
     ...base,
     slug: "customer-accounts",
+    hooks: {
+      beforeChange: [customerAccessAccountLock],
+      beforeDelete: [customerAccessAccountDeleteLock],
+    },
     fields: [
       text("email", { unique: true, required: true }),
       date("verifiedAt"),
@@ -40,6 +45,10 @@ export const customerCollections: CollectionConfig[] = [
   {
     ...base,
     slug: "customer-sessions",
+    hooks: {
+      beforeChange: [customerAccessAccountLock],
+      beforeDelete: [customerAccessAccountDeleteLock],
+    },
     fields: [
       rel("customer", "customer-accounts"),
       text("tokenHash", { required: true, unique: true }),

@@ -1,3 +1,4 @@
+import { transactionSession } from "../../server/db-types";
 import { parseAccessEvidence } from "../../lib/customer-access";
 import { APIError } from "payload";
 import type { CollectionBeforeChangeHook, CollectionBeforeDeleteHook } from "payload";
@@ -50,3 +51,32 @@ export const protectCustomerAccess: CollectionBeforeChangeHook = ({
 export const preserveCustomerAccess: CollectionBeforeDeleteHook = () => {
   throw new APIError("授权历史不可删除", 403);
 };
+
+/** Serialize native account/session writes with authorization decisions. */
+export const customerAccessAccountLock: CollectionBeforeChangeHook = async ({ req, data }) => {
+  const id = await req.transactionID;
+  if (!id) throw new APIError("客户账户更改需要事务", 500);
+  const db = transactionSession(req.payload, id).db;
+  await db.execute("SELECT pg_advisory_xact_lock(726281)");
+  await db.execute("SELECT pg_advisory_xact_lock(726283)");
+  return data;
+};
+export const customerAccessAccountDeleteLock: CollectionBeforeDeleteHook = async ({ req }) => {
+  const id = await req.transactionID;
+  if (!id) throw new APIError("客户账户更改需要事务", 500);
+  const db = transactionSession(req.payload, id).db;
+  await db.execute("SELECT pg_advisory_xact_lock(726281)");
+  await db.execute("SELECT pg_advisory_xact_lock(726283)");
+};
+export async function customerAccessStaffLogout({
+  req,
+}: {
+  req: import("payload").PayloadRequest;
+}) {
+  const id = await req.transactionID;
+  if (!id) throw new APIError("员工退出需要事务", 500);
+  const db = transactionSession(req.payload, id).db;
+  // Logout takes only the authority lock: an existing CRM request can hold business
+  // while waiting for the mail lock, and must be able to observe a completed logout.
+  await db.execute("SELECT pg_advisory_xact_lock(726272)");
+}
