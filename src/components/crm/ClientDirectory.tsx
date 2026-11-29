@@ -38,6 +38,7 @@ import type { FollowupClientPage, FollowupClientDetail } from "../../lib/crm-fol
 import { confirmedFollowup } from "../../lib/crm-followup-ui";
 import type { FollowupSelection } from "../../lib/crm-followup-selection";
 import { FollowupAssignmentQueue } from "./FollowupAssignmentQueue";
+import { restoreCrmJournal } from "../../lib/crm-write-journal";
 import { FollowupPanel } from "./FollowupPanel";
 import { FollowupForm, type FollowupEdit } from "./FollowupForm";
 const emptyValues = { name: "", email: "", phone: "", jobTitle: "", reason: "" };
@@ -80,7 +81,7 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
     listSequence = useRef(0),
     editorSequence = useRef(0),
     queueSequence = useRef(0);
-  const { confirmDiscard } = useUnsavedDraft(
+  const { confirmDiscard, navigateAfterSave } = useUnsavedDraft(
     Boolean(draft) ||
       Boolean(transfer) ||
       Boolean(followupEdit) ||
@@ -93,22 +94,15 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
     try {
       const saved = sessionStorage.getItem(journalKey);
       if (saved) {
-        const value = JSON.parse(saved);
-        const input = JSON.parse(value.payload);
-        if (
-          typeof value.origin === "string" &&
-          value.origin.startsWith("/crm-center") &&
-          value.origin !== window.location.pathname + window.location.search
-        )
-          setRecoveryPath(value.origin);
-        if (typeof value.payload === "string" && typeof input.operationKey === "string") {
-          const restored = { payload: value.payload, unknown: true };
-          writeRef.current = restored;
-          setPending(restored);
-          setMessage("已恢复未确认的原操作，请重试原操作核对回执。");
-        }
+        const restored = restoreCrmJournal(saved);
+        if (restored.origin !== window.location.pathname + window.location.search)
+          setRecoveryPath(restored.origin);
+        writeRef.current = restored.operation;
+        setPending(restored.operation);
+        setMessage("已恢复未确认的原操作，请重试原操作核对回执。");
       }
     } catch {
+      setDenied(true);
       setMessage("本机原操作记录不可读取，请先核对操作历史。");
     }
   }, [journalKey]);
@@ -746,6 +740,11 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
                 重试原操作
               </button>
               {recoveryPath && <a href={recoveryPath}>返回原操作页面核对</a>}
+              {!recoveryPath && pending.unknown && (
+                <button disabled={busy} onClick={() => navigateAfterSave(window.location.href)}>
+                  保留原操作并刷新核对
+                </button>
+              )}
             </section>
           )}
         </>

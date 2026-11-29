@@ -29,7 +29,13 @@ export function FollowupPanel({
 }) {
   const [events, setEvents] = useState<{
     taskID: number;
-    items: { id: number; action: string; at: string; details: Record<string, unknown> }[];
+    items: {
+      id: number;
+      actorID?: number;
+      action: string;
+      at: string;
+      details: Record<string, unknown>;
+    }[];
     total: number;
     page: number;
     limit: number;
@@ -61,6 +67,7 @@ export function FollowupPanel({
       <p>
         读取时间：{followUpLabel(data.asOf)}。截止时间均为北京时间；状态标记可能重叠，请勿相加。
       </p>
+      <p>附加事项不会自动成为下一主跟进；请在原咨询核对是否已安排下一主事项。</p>
       {data.canCreate && (
         <button disabled={disabled} onClick={() => edit("createFollowup", "新建附加事项")}>
           新建附加事项
@@ -198,7 +205,30 @@ export function FollowupPanel({
           <ul>
             {events.items.map((e) => (
               <li key={e.id}>
-                {followUpLabel(e.at)} · {e.action}
+                {followUpLabel(e.at)} ·{" "}
+                {(
+                  {
+                    created: "新建",
+                    completeFollowup: "完成",
+                    postponeFollowup: "改期",
+                    cancelFollowup: "取消",
+                    appendFollowupNote: "追加记录",
+                    correctFollowup: "追加更正",
+                    confirmFollowupReview: "确认核对",
+                    confirmLegacyFollowup: "确认旧记录核对",
+                    "management-note": "管理备注",
+                    "management-canceled": "管理取消",
+                    "management-correction": "管理更正",
+                    postponed: "改期",
+                    canceled: "取消",
+                    assigned: "分派",
+                    noted: "追加记录",
+                    corrected: "追加更正",
+                    reviewed: "核对",
+                    "legacy-imported": "旧记录导入",
+                  } as Record<string, string>
+                )[e.action] ?? "事项记录"}{" "}
+                · 操作者编号 {e.actorID ?? "未知"}
                 {["body", "reason", "endReason"].map((key) =>
                   typeof e.details[key] === "string" ? (
                     <p key={key}>

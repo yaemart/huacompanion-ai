@@ -6,6 +6,7 @@ import { confirmedFollowup } from "../../lib/crm-followup-ui";
 import { useUnsavedDraft } from "../admin/useDraftProtection";
 import { read, ReadError } from "./api";
 import type { FollowupSelection } from "../../lib/crm-followup-selection";
+import { restoreCrmJournal } from "../../lib/crm-write-journal";
 import { FollowupPanel } from "./FollowupPanel";
 import { FollowupForm, type FollowupEdit } from "./FollowupForm";
 import "./crm.css";
@@ -26,12 +27,14 @@ export function FollowupWorkspace({
   const write = useRef<CrmWriteState>(undefined),
     sending = useRef(false),
     sequence = useRef(0);
-  const { confirmDiscard } = useUnsavedDraft(Boolean(edit || pending || selection?.items.length));
+  const { confirmDiscard, navigateAfterSave } = useUnsavedDraft(
+    Boolean(edit || pending || selection?.items.length),
+  );
   const [recoveryPath, setRecoveryPath] = useState("");
   const key = `hua-crm-write:${viewerID}`;
   function failed(e: unknown) {
     setMessage(e instanceof Error ? e.message : "读取失败，请重试");
-    setData(undefined);
+    if (e instanceof ReadError) setData(undefined);
     if (e instanceof ReadError && [401, 403, 404].includes(e.status)) {
       sequence.current++;
       setEdit(undefined);
@@ -54,21 +57,12 @@ export function FollowupWorkspace({
     try {
       const saved = sessionStorage.getItem(key);
       if (saved) {
-        const v = JSON.parse(saved);
-        if (
-          typeof v.origin === "string" &&
-          v.origin.startsWith("/crm-center") &&
-          v.origin !== window.location.pathname + window.location.search
-        )
-          setRecoveryPath(v.origin);
-        if (
-          typeof v.payload === "string" &&
-          typeof JSON.parse(v.payload).operationKey === "string"
-        ) {
-          write.current = { payload: v.payload, unknown: true };
-          setPending(write.current);
-          setMessage("已恢复原操作，只能重试原请求以核对回执。");
-        }
+        const restored = restoreCrmJournal(saved);
+        if (restored.origin !== window.location.pathname + window.location.search)
+          setRecoveryPath(restored.origin);
+        write.current = restored.operation;
+        setPending(restored.operation);
+        setMessage("已恢复原操作，只能重试原请求以核对回执。");
       }
     } catch {
       setDenied(true);
@@ -197,6 +191,11 @@ export function FollowupWorkspace({
             重试原操作
           </button>
           {recoveryPath && <a href={recoveryPath}>返回原操作页面核对</a>}
+          {!recoveryPath && pending.unknown && (
+            <button disabled={busy} onClick={() => navigateAfterSave(window.location.href)}>
+              保留原操作并刷新核对
+            </button>
+          )}
         </section>
       )}
     </main>

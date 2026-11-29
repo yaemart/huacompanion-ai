@@ -1,4 +1,4 @@
-import { primaryFollowupHTTP, cutoverMailSessionHTTP } from "./crm-followup-http";
+import { primaryFollowupHTTP, cutoverMailSessionHTTP, followupUIHTTP } from "./crm-followup-http";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawn, execFileSync } from "node:child_process";
@@ -579,6 +579,11 @@ try {
       ownerID: operator.id,
     });
     await primaryFollowupHTTP(
+      p,
+      { admin: adminHeaders, op: opHeaders, editor: editorHeaders, manager: managerHeaders },
+      { admin: admin.id, op: operator.id, team: team.id },
+    );
+    await followupUIHTTP(
       p,
       { admin: adminHeaders, op: opHeaders, editor: editorHeaders, manager: managerHeaders },
       { admin: admin.id, op: operator.id, team: team.id },

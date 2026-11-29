@@ -81,3 +81,18 @@ test("C3 assignment mixed no-op receipt counts only actual changes", () => {
     false,
   );
 });
+test("C3 restored journal fails closed for malformed records and preserves exact payload", async () => {
+  const { restoreCrmJournal } = await import("../src/lib/crm-write-journal.ts");
+  const payload =
+    '{"action":"createFollowup", "operationKey":"990c7120-ed25-4fa5-9272-ae61d1418c12"}';
+  assert.equal(
+    restoreCrmJournal(JSON.stringify({ payload, origin: "/crm-center" })).operation.payload,
+    payload,
+  );
+  for (const value of [
+    "{",
+    JSON.stringify({ payload: "{}", origin: "/crm-center" }),
+    JSON.stringify({ payload, origin: "https://example.invalid" }),
+  ])
+    assert.throws(() => restoreCrmJournal(value));
+});

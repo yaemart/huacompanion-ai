@@ -273,3 +273,247 @@ export async function cutoverMailSessionHTTP(
     "PASS C2 native HTTP logout while waiting mail lock: schedule/import/preflight401 and zero writes",
   );
 }
+
+export async function followupUIHTTP(
+  p: Payload,
+  headers: {
+    admin: Record<string, string>;
+    op: Record<string, string>;
+    manager: Record<string, string>;
+    editor: Record<string, string>;
+  },
+  ids: { admin: number; op: number; team: number },
+) {
+  const { crmAction } = await import("../../src/server/crm/service");
+  const { followupPayload, followupTarget, confirmedFollowup } =
+    await import("../../src/lib/crm-followup-ui");
+  const { captureFollowupAssignment, toggleFollowupSelection } =
+    await import("../../src/lib/crm-followup-selection");
+  const base = "http://127.0.0.1:3201";
+  const user = {
+    ...(await p.findByID({ collection: "staff", id: ids.admin })),
+    collection: "staff" as const,
+  };
+  const client = await crmAction(p, user, {
+    action: "createClient",
+    operationKey: randomUUID(),
+    kind: "individual",
+    displayName: "C3 HTTP fictional",
+    language: "zh",
+    teamID: ids.team,
+    ownerID: ids.op,
+  });
+  const get = (query: string, h = headers.op) => fetch(`${base}/api/crm?${query}`, { headers: h });
+  const post = (command: Record<string, unknown>, h = headers.op) =>
+    fetch(`${base}/api/crm`, {
+      method: "POST",
+      headers: { ...h, origin: base, "Content-Type": "application/json" },
+      body: JSON.stringify(command),
+    });
+  const list = async (h = headers.op) => {
+    const r = await get(`action=followupList&kind=client&id=${client.clientID}`, h);
+    assert.equal(r.status, 200);
+    return r.json() as Promise<import("../../src/lib/crm-followups").FollowupPage>;
+  };
+  const send = async (command: Record<string, unknown>, h = headers.op) => {
+    const original = { ...command, operationKey: randomUUID() };
+    const r = await post(original, h);
+    assert.equal(r.status, 200, await r.clone().text());
+    const receipt = await r.json();
+    assert.equal(confirmedFollowup(receipt, original), true);
+    return receipt as import("../../src/lib/crm-followups").FollowupReceipt;
+  };
+  const pool = (p.db as unknown as PostgresAdapter).pool;
+  const before = await databaseFingerprints(pool);
+  for (const query of [
+    `action=followupClientList`,
+    `action=followupClientDetail&clientID=${client.clientID}&taskPage=1&taskLimit=1`,
+  ]) {
+    const r = await get(query);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("cache-control"), "no-store");
+    const v = await r.json();
+    if (v.followups) {
+      assert.equal(v.asOf, v.followups.asOf);
+      assert.equal(v.asOf, v.inquiries.asOf);
+    }
+  }
+  assert.equal((await get("action=followupAssignmentQueue")).status, 403);
+  assert.equal((await get("action=followupAssignmentQueue", headers.manager)).status, 200);
+  assert.equal((await get("action=followupClientList", headers.editor)).status, 403);
+  for (const suffix of ["&asOf=2026-11-29", "&taskPage=1&taskPage=2", "&taskLimit=51"])
+    assert.equal(
+      (await get(`action=followupClientDetail&clientID=${client.clientID}${suffix}`)).status,
+      400,
+    );
+  assert.deepEqual(await databaseFingerprints(pool), before);
+  const entry = `/crm-center/followups?kind=client&id=${client.clientID}`;
+  assert.equal((await fetch(base + entry, { redirect: "manual" })).status, 307);
+  const html = await fetch(base + entry, { headers: headers.op });
+  assert.equal(html.status, 200);
+  assert.match(await html.text(), /跟进事项/);
+  assert.equal((await fetch(base + entry + "&id=2", { headers: headers.op })).status, 404);
+  let page = await list();
+  const add = () =>
+    followupPayload(page.context, undefined, "createFollowup", {
+      title: "C3 employee action",
+      description: "Fictional only",
+      due: "2026-12-03T09:00",
+      assigneeID: String(ids.op),
+    });
+  const created = await send(add());
+  page = await list();
+  let task = page.items.find((t) => t.id === created.tasks[0].taskID)!;
+  assert.equal(task.canExecute, true);
+  await send(
+    followupPayload(page.context, task, "postponeFollowup", {
+      due: "2026-12-04T10:00",
+      reason: "虚构员工测试改期的完整原因",
+    }),
+  );
+  page = await list();
+  task = page.items.find((t) => t.id === task.id)!;
+  await send(
+    followupPayload(page.context, task, "appendFollowupNote", {
+      body: "Fictional result",
+      management: "false",
+    }),
+  );
+  page = await list();
+  task = page.items.find((t) => t.id === task.id)!;
+  const cannot = followupPayload(page.context, task, "completeFollowup", {
+    body: "Forbidden",
+    continuation: "end",
+    reason: "Manager cannot execute",
+  });
+  assert.equal(
+    (await post({ ...cannot, operationKey: randomUUID() }, headers.manager)).status,
+    403,
+  );
+  const stale = followupPayload(page.context, task, "postponeFollowup", {
+    due: "2026-12-04T10:00",
+    reason: "保留原版本进行冲突校验测试",
+  });
+  const completed = await send(
+    followupPayload(page.context, task, "completeFollowup", {
+      body: "Fictional complete",
+      continuation: "create",
+      title: "Fictional successor",
+      description: "",
+      due: "2026-12-05T09:00",
+      assigneeID: String(ids.op),
+    }),
+  );
+  assert.equal(completed.changedCount, 2);
+  const unchanged = await databaseFingerprints(pool);
+  assert.equal((await post({ ...stale, operationKey: randomUUID() })).status, 409);
+  assert.deepEqual(await databaseFingerprints(pool), unchanged);
+  page = await list();
+  task = page.items.find((t) => t.id === task.id)!;
+  assert.equal(task.canExecute, false);
+  assert.equal(task.canCorrect, true);
+  await send(
+    followupPayload(page.context, task, "correctFollowup", {
+      body: "Append correction",
+      reason: "Fictional terminal correction",
+      management: "false",
+    }),
+  );
+  page = await list();
+  const successor = page.items.find((t) => t.state === "pending")!;
+  await send(
+    followupPayload(page.context, successor, "cancelFollowup", {
+      reason: "Fictional management cancel",
+      management: "true",
+    }),
+    headers.manager,
+  );
+  // Committed response loss is recovered with the identical key/body and exactly one task.
+  page = await list();
+  const original = { ...add(), operationKey: randomUUID() };
+  writeFileSync(".local/crm-a2/drop-next-response", "C3 fiction", { mode: 0o600 });
+  await assert.rejects(async () => {
+    const r = await post(original);
+    await r.json();
+  });
+  const recovery = await post(original);
+  assert.equal(recovery.status, 200);
+  const receipt = await recovery.json();
+  assert.equal(confirmedFollowup(receipt, original), true);
+  assert.deepEqual(await (await post(original)).json(), receipt);
+  await send(add());
+  const recipient = await p.create({
+    collection: "staff",
+    req: { user },
+    data: {
+      name: "C3 fictional recipient",
+      email: `${randomUUID()}@example.invalid`,
+      password: randomUUID(),
+      role: "operations",
+      team: ids.team,
+      active: true,
+    },
+  });
+  const current = await p.findByID({ collection: "crm-clients", id: client.clientID });
+  await crmAction(p, user, {
+    action: "transferAssignments",
+    operationKey: randomUUID(),
+    clientID: client.clientID,
+    expectedClientRevision: current.revision,
+    recipientID: recipient.id,
+    transferClient: true,
+    inquiries: [],
+    reason: "C3 fictional responsibility transfer",
+  });
+  assert.equal((await get(`action=followupList&kind=client&id=${client.clientID}`)).status, 404);
+  page = await list(headers.manager);
+  const pending = page.items.filter((t) => t.state === "pending");
+  assert.ok(pending.length >= 2);
+  assert.ok(pending.every((t) => t.assigneeID === ids.op && t.needsAssignment));
+  const selected = toggleFollowupSelection(undefined, page, pending[0]);
+  await send(captureFollowupAssignment(selected), headers.manager);
+  page = await list(headers.manager);
+  let mixed = toggleFollowupSelection(
+    undefined,
+    page,
+    page.items.find((t) => t.id === pending[0].id)!,
+  );
+  mixed = toggleFollowupSelection(
+    mixed,
+    page,
+    page.items.find((t) => t.id === pending[1].id)!,
+  );
+  const mixedReceipt = await send(captureFollowupAssignment(mixed), headers.manager);
+  assert.equal(mixedReceipt.changedCount, 1);
+  page = await list(headers.manager);
+  const noop = toggleFollowupSelection(
+    undefined,
+    page,
+    page.items.find((t) => t.id === pending[0].id)!,
+  );
+  const noChange = await databaseFingerprints(pool);
+  assert.equal(
+    (
+      await post(
+        { ...captureFollowupAssignment(noop), operationKey: randomUUID() },
+        headers.manager,
+      )
+    ).status,
+    409,
+  );
+  assert.deepEqual(await databaseFingerprints(pool), noChange);
+  assert.equal(
+    (
+      await get(
+        `action=followupEvents&kind=client&id=${client.clientID}&taskID=${pending[0].id}`,
+        headers.manager,
+      )
+    ).status,
+    200,
+  );
+  assert.ok(followupTarget(page.context, pending[0]).taskID);
+  console.log(
+    "PASS C3 actual HTTP: composite same-asOf/no writes, role/strict/SSR, employee commands, terminal correction, " +
+      "stale409, lost response replay, separate B2 assignment and actual mixed count/no-op409",
+  );
+}
