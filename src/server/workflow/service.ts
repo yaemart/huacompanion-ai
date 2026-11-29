@@ -1,3 +1,9 @@
+import {
+  legacySourceSet,
+  legacyInquiryForKey,
+  isManagedFollowupSource,
+  isManagedMailSource,
+} from "../crm/followup-sources";
 import { admitDispatch, withLocalTransport } from "../local-mail-dispatch";
 import { configuredMailEnabled } from "./mail";
 import { executeSQL } from "../db-types";
@@ -117,6 +123,35 @@ export async function visible(
   }
 }
 export async function enqueueWorkflowEvent(
+  p: Payload,
+  event: WorkflowEvent,
+  req?: Partial<PayloadRequest>,
+  now = Date.now(),
+) {
+  const source = await legacyInquiryForKey(p, event.key, req);
+  if (!source) return enqueueWorkflowEventWithin(p, event, req, now);
+  if (req) {
+    if (await isManagedFollowupSource(p, event.key, req)) return null;
+    return enqueueWorkflowEventWithin(p, event, req, now);
+  }
+  const id = await p.db.beginTransaction();
+  if (!id) throw Error("Transaction required");
+  try {
+    const db = transactionSession(p, id).db;
+    await db.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+    await db.execute("SELECT pg_advisory_xact_lock(726281)");
+    const owned = { transactionID: id };
+    const result = (await isManagedFollowupSource(p, event.key, owned))
+      ? null
+      : await enqueueWorkflowEventWithin(p, event, owned, now);
+    await p.db.commitTransaction(id);
+    return result;
+  } catch (error) {
+    await p.db.rollbackTransaction(id);
+    throw error;
+  }
+}
+async function enqueueWorkflowEventWithin(
   payload: Payload,
   event: WorkflowEvent,
   req?: Partial<PayloadRequest>,
@@ -376,6 +411,7 @@ export async function workflowRead(payload: Payload, user: WorkflowStaff, now = 
   const notifications: WorkflowView[] = [],
     tasks: WorkflowView[] = [];
   const digests = new Map<string, WorkflowView[]>();
+  const oldSources = await legacySourceSet(p);
   const inbox: Where = {
     and: [
       { recipient: { equals: user.id } },
@@ -395,7 +431,19 @@ export async function workflowRead(payload: Payload, user: WorkflowStaff, now = 
     for (;;) {
       const result = await p.find({
         collection,
-        where: collection === "workflow-notifications" ? inbox : undefined,
+        where: {
+          and: [
+            collection === "workflow-notifications" ? inbox : {},
+            {
+              id: {
+                not_in:
+                  collection === "workflow-notifications"
+                    ? oldSources.notifications
+                    : oldSources.tasks,
+              },
+            },
+          ],
+        },
         limit: 100,
         page,
         depth: 0,
@@ -419,7 +467,12 @@ export async function workflowRead(payload: Payload, user: WorkflowStaff, now = 
     ? (
         await p.find({
           collection: "workflow-mail-jobs",
-          where: { status: { not_equals: "sent" } },
+          where: {
+            and: [
+              { status: { not_equals: "sent" } },
+              { id: { not_in: oldSources.mail.map((j) => j.id) } },
+            ],
+          },
           limit: 100,
           sort: "-createdAt",
           depth: 0,
@@ -456,7 +509,9 @@ export async function workflowAction(
     if (!input.id) throw Error("请先选择通知");
     const fresh = await payload.findByID({ collection: "staff", id: user.id, depth: 0 });
     if (!isAdmin(fresh)) throw Error("Forbidden");
-    await updateMailJob(payload, input.id, (current) => {
+    await updateMailJob(payload, input.id, async (current, req) => {
+      if (await isManagedMailSource(payload, current, req))
+        throw Error("旧提醒已由主跟进事项接管，请打开咨询主事项控制区");
       if (!canRetryMail(current)) throw Error("该邮件不能安全重试，请在供应商后台核实");
       return {
         status: "queued",
@@ -511,6 +566,8 @@ async function actionWithinTransaction(
   const collection = input.action === "read" ? "workflow-notifications" : "workflow-tasks";
   const d = await p.findByID({ collection, id: input.id, depth: 0, req: { ...req } });
   if (!(await visible(p, user, d, { ...req }))) throw Error("Forbidden");
+  if (await isManagedFollowupSource(p, d.key, req))
+    throw Error("旧提醒已由主跟进事项接管，请打开咨询主事项控制区");
   if (input.action === "read") {
     const notice = d as WorkflowNotification;
     if (String(relationID(notice.recipient)) !== String(user.id)) throw Error("Forbidden");
@@ -605,12 +662,17 @@ export async function runWorkflowJobs(payload: Payload) {
   const settings = await p.findGlobal({ slug: "workflow-settings" });
   let reminders = 0,
     processed = 0;
+  const oldSources = await legacySourceSet(p);
   let taskPage = 1;
   for (;;) {
     const due = await p.find({
       collection: "workflow-tasks",
       where: {
-        and: [{ status: { equals: "open" } }, { dueAt: { less_than_equal: now.toISOString() } }],
+        and: [
+          { status: { equals: "open" } },
+          { dueAt: { less_than_equal: now.toISOString() } },
+          { id: { not_in: oldSources.tasks } },
+        ],
       },
       limit: 100,
       page: taskPage,
@@ -628,8 +690,7 @@ export async function runWorkflowJobs(payload: Payload) {
         recipient: relationID(t.assignee),
         title: `待办到期：${t.title}`,
       };
-      await enqueueWorkflowEvent(payload, event);
-      reminders++;
+      if (await enqueueWorkflowEvent(payload, event)) reminders++;
       if (
         settings.escalationEnabled &&
         Date.parse(t.dueAt!) + (settings.escalationHours || 24) * 3600000 <= now.getTime()
@@ -662,17 +723,22 @@ export async function runWorkflowJobs(payload: Payload) {
   const jobs = await p.find({
     collection: "workflow-mail-jobs",
     where: {
-      or: [
+      and: [
+        { id: { not_in: oldSources.mail.map((j) => j.id) } },
         {
-          and: [
-            { status: { in: ["queued", "retry", "uncertain"] } },
-            { nextAt: { less_than_equal: now.toISOString() } },
-          ],
-        },
-        {
-          and: [
-            { status: { equals: "running" } },
-            { leaseUntil: { less_than: now.toISOString() } },
+          or: [
+            {
+              and: [
+                { status: { in: ["queued", "retry", "uncertain"] } },
+                { nextAt: { less_than_equal: now.toISOString() } },
+              ],
+            },
+            {
+              and: [
+                { status: { equals: "running" } },
+                { leaseUntil: { less_than: now.toISOString() } },
+              ],
+            },
           ],
         },
       ],
@@ -683,9 +749,29 @@ export async function runWorkflowJobs(payload: Payload) {
   for (const j of jobs.docs) {
     const lease = randomUUID();
     let dispatchReserved = false,
-      transportStarted = false;
+      transportStarted = false,
+      sourceReadFailed = false;
     const claimed = await updateMailJob(payload, j.id, async (current, req) => {
       if (current.updatedAt !== j.updatedAt) return null;
+      try {
+        if (await isManagedMailSource(payload, current, req)) return null;
+      } catch {
+        // An unknown source must not reserve transport or consume a send attempt.
+        sourceReadFailed = true;
+        const uncertain = ["uncertain", "running"].includes(current.status);
+        const terminal =
+          (current.attempts ?? 0) >= 5 || Date.now() - Date.parse(current.createdAt) > 23 * 3600000;
+        return {
+          status: uncertain ? "uncertain" : terminal ? "failed" : "retry",
+          lease: null,
+          leaseUntil: null,
+          nextAt: terminal
+            ? null
+            : new Date(
+                Date.now() + Math.min(3600000, 30000 * 2 ** (current.attempts ?? 0)),
+              ).toISOString(),
+        };
+      }
       if (settings.emailEnabled && configuredMailEnabled()) {
         const wait = await admitDispatch(
           async (statement) =>
@@ -704,6 +790,10 @@ export async function runWorkflowJobs(payload: Payload) {
       };
     });
     if (!claimed) continue;
+    if (sourceReadFailed) {
+      processed++;
+      continue;
+    }
     const deliver = (message: MailMessage) =>
       withLocalTransport(payload, `workflow:${lease}`, () => {
         transportStarted = true;

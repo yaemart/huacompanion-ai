@@ -22,9 +22,26 @@ if (
     "followups",
     "status",
     "followup-migration",
+    "followup-compat",
+    "followup-workflow",
+    "followup-history",
+    "mail-dispatch",
   ].includes(mode)
 )
   throw Error("Unknown CRM test mode");
+if (mode === "test") {
+  for (const childMode of [
+    "followup-migration",
+    "followup-compat",
+    "followup-workflow",
+    "followup-history",
+    "mail-dispatch",
+  ])
+    execFileSync(process.execPath, ["scripts/test-crm.mjs", childMode], {
+      stdio: "inherit",
+      timeout: 600000,
+    });
+}
 const ci = process.env.GITHUB_ACTIONS === "true";
 const name = "hua_crm_test_" + randomUUID().replaceAll("-", "");
 const target = new URL("postgresql://crm_owner@127.0.0.1:55443/" + name);
@@ -77,8 +94,10 @@ try {
       stdio: "inherit",
       timeout: mode === "preview" ? 3600000 : 600000,
     });
-  if (mode === "types") run(["node_modules/payload/bin.js", "generate:types"]);
-  else {
+  if (mode === "types") {
+    run(["node_modules/payload/bin.js", "generate:types"]);
+    run(["node_modules/payload/bin.js", "generate:importmap"]);
+  } else {
     run(["node_modules/payload/bin.js", "migrate"], { APP_ENV: "migration-test" });
     if (mode === "build") run(["node_modules/next/dist/bin/next", "build", "--webpack"]);
     else if (mode === "http" || mode === "preview")
@@ -91,7 +110,18 @@ try {
     else if (mode === "followups") run(["--import", "tsx", "tests/integration/crm-followups.ts"]);
     else if (mode === "followup-migration")
       run(["--import", "tsx", "tests/integration/crm-followup-migration.ts"]);
-    else if (mode === "status") {
+    else if (mode === "followup-compat")
+      run(["--import", "tsx", "tests/integration/crm-followup-compat.ts"]);
+    else if (mode === "followup-workflow")
+      run(["--import", "tsx", "tests/integration/crm-followup-workflow.ts"]);
+    else if (mode === "followup-history") {
+      run(["--import", "tsx", "tests/helpers/isolated-module-bootstrap.ts"]);
+      for (const suite of ["intake-followups", "staff-monthly-performance", "staff-today"])
+        run(["--import", "tsx", `tests/integration/${suite}.ts`]);
+    } else if (mode === "mail-dispatch") {
+      run(["--import", "tsx", "tests/helpers/isolated-module-bootstrap.ts"]);
+      run(["--import", "tsx", "tests/integration/crm-mail-dispatch.ts"]);
+    } else if (mode === "status") {
       run(["--import", "tsx", "tests/helpers/isolated-module-bootstrap.ts"]);
       run(["--import", "tsx", "tests/integration/inquiry-status.ts"]);
     } else if (mode === "session") run(["--import", "tsx", "tests/integration/crm-session.ts"]);

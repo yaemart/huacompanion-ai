@@ -22,6 +22,12 @@ async function Today({ user, payload }: { user?: Staff; payload: Payload }) {
       <p>
         {today.date}（北京时间） · {today.items.length} 项
       </p>
+      {today.followupHasMore && (
+        <p>
+          跟进事项仅显示前50项，请在<a href="/admin/collections/inquiries">客户咨询</a>或
+          <a href="/crm">客户档案</a>继续核对。
+        </p>
+      )}
       {!today.items.length && <p>今天暂无需要你处理的事项。</p>}
       {today.items.map(({ id, href, action, title, dueAt }) => (
         <a

@@ -1,9 +1,9 @@
+import { followupToday } from "../crm/followup-today";
 import type { Payload } from "payload";
 import {
   canAccessContentKind,
   canReviewContent,
   contentScope,
-  inquiryScope,
   isActiveStaff,
   isManager,
   relationID,
@@ -27,26 +27,15 @@ export async function readStaffToday(p: Payload, user: Staff, now = Date.now()) 
   const { date, end } = chinaDay(now);
   const access = { ...query, user: actor, overrideAccess: false } as const;
   const items: TodayItem[] = [];
+  const primaryToday = await followupToday(p, actor, now);
+  const managedIDs = new Set(primaryToday.managedInquiryIDs);
+  const oldSources = { tasks: primaryToday.legacyTaskIDs };
+  items.push(...primaryToday.items);
   const canReview = canReviewContent(actor) && contentScope(actor) !== false;
   const policy = visaCheckerEnabled() && canAccessContentKind(actor, "immigration-policy");
   const legacyPolicy = policy && !(await p.count({ collection: "policy-groups" })).totalDocs;
   const [inquiries, drafts, facts, notes, tasks] = await Promise.all([
-    inquiryScope(actor) !== false
-      ? p
-          .find({
-            ...access,
-            collection: "inquiries",
-            where: {
-              and: [
-                { owner: { equals: actor.id } },
-                { status: { not_equals: "closed" } },
-                { or: [{ status: { equals: "new" } }, { nextFollowUp: { less_than: end } }] },
-              ],
-            },
-            select: { reference: true, status: true, nextFollowUp: true, createdAt: true },
-          })
-          .then((r) => r.docs)
-      : [],
+    primaryToday.legacyInquiries,
     canReview
       ? p
           .find({
@@ -87,6 +76,7 @@ export async function readStaffToday(p: Payload, user: Staff, now = Date.now()) 
         where: {
           and: [
             { assignee: { equals: actor.id } },
+            { id: { not_in: oldSources.tasks } },
             { status: { equals: "open" } },
             {
               or: [
@@ -101,8 +91,11 @@ export async function readStaffToday(p: Payload, user: Staff, now = Date.now()) 
       .then((r) => r.docs),
   ]);
   for (const inquiry of inquiries) {
+    if (managedIDs.has(inquiry.id) && inquiry.status !== "new") continue;
     const dueAt =
-      inquiry.nextFollowUp && Date.parse(inquiry.nextFollowUp) < Date.parse(end)
+      !managedIDs.has(inquiry.id) &&
+      inquiry.nextFollowUp &&
+      Date.parse(inquiry.nextFollowUp) < Date.parse(end)
         ? inquiry.nextFollowUp
         : undefined;
     items.push({
@@ -174,7 +167,7 @@ export async function readStaffToday(p: Payload, user: Staff, now = Date.now()) 
   );
   items.push(...visibleTasks.filter((item) => item !== null));
   if (isManager(actor)) items.push(...(await quoteTasks(p, access)));
-  return { date, items: sortToday(items) };
+  return { date, items: sortToday(items), followupHasMore: primaryToday.hasMore };
 }
 
 async function quoteTasks(

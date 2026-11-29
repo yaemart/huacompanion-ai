@@ -1,3 +1,4 @@
+import { transactionSession } from "../db-types";
 import { createHmac, randomUUID } from "node:crypto";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload, PayloadRequest } from "payload";
@@ -8,7 +9,12 @@ import { customerTransaction } from "../customer/service";
 import { currentActor, type CrmActor } from "./access";
 import { appendFollowupEvent } from "./followup-events";
 import { followupReadTransaction } from "./followup-read";
-import { sourceRows, cutoverMailGate, suppressUnattemptedMail } from "./followup-sources";
+import {
+  sourceRows,
+  cutoverMailGate,
+  suppressUnattemptedMail,
+  primarySourceIssue,
+} from "./followup-sources";
 export interface ImportItem {
   inquiryID: number;
   updatedAt: string;
@@ -143,14 +149,10 @@ async function inspect(p: Payload, id: number, req: Partial<PayloadRequest>) {
             ? "eligible"
             : "empty";
   let reason = q.invalid ? "invalid-date" : undefined;
-  const badLinks = await sourceRows(
-    p,
-    sql`SELECT l.id FROM crm_inquiry_links l JOIN crm_clients c ON c.id=l.client_id WHERE l.inquiry_id=${id} AND l.active AND c.team_id IS DISTINCT FROM ${q.teamID}::integer`,
-    req,
-  );
-  if (badLinks.length || !q.teamID) {
+  const integrityIssue = await primarySourceIssue(p, id, req);
+  if (integrityIssue) {
     state = "blocked";
-    reason = badLinks.length ? "cross-team-link" : "missing-team";
+    reason = integrityIssue;
   }
   if (
     state === "eligible" &&
@@ -197,7 +199,11 @@ export async function preflightFollowupImport(
     limit > 50
   )
     throw bad();
-  return followupReadTransaction(p, user, async (actor, req) => {
+  return followupReadTransaction(p, user, async (_actor, req) => {
+    await transactionSession(p, (await req.transactionID)!).db.execute(
+      "SELECT pg_advisory_xact_lock(726282)",
+    );
+    const actor = await currentActor(p, user, req);
     admin(actor);
     const docs = await sourceRows(
       p,
@@ -236,6 +242,9 @@ async function runImport(p: Payload, user: CrmActor, raw: unknown, undo: boolean
   return customerTransaction(
     p,
     async (req) => {
+      await transactionSession(p, (await req.transactionID)!).db.execute(
+        "SELECT pg_advisory_xact_lock(726282)",
+      );
       const actor = await currentActor(p, user, req);
       admin(actor);
       req.user = { ...actor, collection: "staff" };
@@ -381,13 +390,15 @@ async function runImport(p: Payload, user: CrmActor, raw: unknown, undo: boolean
             taskID = task.id;
             await appendFollowupEvent(p, req, task, "legacy-imported", {
               source: "legacy-import",
+              legacyOwnerID: q.ownerID || null,
+              legacyTeamID: q.teamID,
               originalActorKnown: false,
               originalTimeKnown: false,
             });
             report.imported++;
           }
           const blocked = item.state === "blocked";
-          if (!blocked) await suppressUnattemptedMail(p, req, gate.suppress);
+          if (!blocked) await suppressUnattemptedMail(p, req, gate.suppress, Number(actor.id));
           const data = {
             inquiry: q.id,
             sourceKey: `legacy-inquiry:${q.id}`,
@@ -404,6 +415,8 @@ async function runImport(p: Payload, user: CrmActor, raw: unknown, undo: boolean
               originalTimeKnown: false,
               closedSnapshot: q.closed,
               oldDate: q.invalid ? "invalid" : q.date,
+              legacyOwnerID: q.ownerID || null,
+              legacyTeamID: q.teamID,
               suppressedMailIDs: blocked ? [] : gate.suppress,
               issue: item.reason ?? null,
             },

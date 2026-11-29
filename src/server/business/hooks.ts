@@ -1,3 +1,4 @@
+import { isPrimaryProjection } from "../../cms/crm/primary-projection";
 import type { CollectionBeforeChangeHook, CollectionAfterChangeHook } from "payload";
 import { relationID } from "../../cms/access";
 import { enqueueWorkflowEvent } from "../workflow/service";
@@ -38,7 +39,11 @@ export const inquiryWorkflowHook: CollectionAfterChangeHook = async ({
       },
       req,
     );
-  if (doc.nextFollowUp && doc.nextFollowUp !== previousDoc?.nextFollowUp)
+  if (
+    !isPrimaryProjection(req) &&
+    doc.nextFollowUp &&
+    doc.nextFollowUp !== previousDoc?.nextFollowUp
+  )
     await enqueueWorkflowEvent(
       req.payload,
       {

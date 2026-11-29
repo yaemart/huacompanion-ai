@@ -13,12 +13,42 @@ export async function sourceRows(
   return (await db.execute(statement as unknown as Parameters<typeof db.execute>[0]))
     .rows as Record<string, unknown>[];
 }
+/** Shared cutover integrity check; assignment absence is allowed, missing team/cross-team links are not. */
+export async function primarySourceIssue(
+  p: Payload,
+  inquiryID: number,
+  req: Partial<PayloadRequest>,
+) {
+  const rows = await sourceRows(
+    p,
+    sql`SELECT q.team_id,EXISTS(
+    SELECT 1 FROM crm_inquiry_links l JOIN crm_clients c ON c.id=l.client_id
+    WHERE l.inquiry_id=q.id AND l.active AND c.team_id IS DISTINCT FROM q.team_id) AS cross_team
+    FROM inquiries q WHERE q.id=${inquiryID}`,
+    req,
+  );
+  if (!rows.length) throw new CrmError("咨询不可用", 404);
+  return rows[0].cross_team ? "cross-team-link" : !rows[0].team_id ? "missing-team" : undefined;
+}
 /** Exact old source family only; never suppress quote/policy/owner-change sources. */
 export async function legacySourceSet(
   p: Payload,
   req?: Partial<PayloadRequest>,
   inquiryID?: number,
 ) {
+  if (
+    inquiryID === undefined &&
+    !(
+      await p.find({
+        collection: "crm-followup-slots",
+        where: { cutoverState: { equals: "managed" } },
+        limit: 1,
+        depth: 0,
+        req,
+      })
+    ).docs.length
+  )
+    return { tasks: [], notifications: [], customers: [], mail: [] };
   const root =
     inquiryID === undefined
       ? sql`SELECT inquiry_id AS id FROM crm_followup_slots WHERE cutover_state='managed'`
@@ -31,7 +61,7 @@ export async function legacySourceSet(
   ), old_events AS (
     SELECT e.id FROM workflow_events e WHERE EXISTS(
       SELECT 1 FROM roots r WHERE e.key LIKE 'inquiry:'||r.id::text||':followup:%')
-      OR substring(e.key FROM '^task:([0-9]+):')::integer IN (SELECT id FROM old_tasks)
+      OR (e.key ~ '^task:[0-9]+:(due|escalation):' AND substring(e.key FROM '^task:([0-9]+):')::integer IN (SELECT id FROM old_tasks))
   ), notices AS (SELECT n.id FROM workflow_notifications n WHERE n.event_id IN (SELECT id FROM old_events)
     OR EXISTS(SELECT 1 FROM roots r WHERE n.key LIKE 'inquiry:'||r.id::text||':followup:%')),
   customers AS (SELECT n.id FROM workflow_customer_notifications n WHERE EXISTS(
@@ -63,7 +93,7 @@ export async function legacyInquiryForKey(
 ): Promise<number | null> {
   const direct = /^inquiry:([1-9][0-9]*):followup:/.exec(key);
   if (direct) return Number(direct[1]);
-  const task = /^task:([1-9][0-9]*):/.exec(key);
+  const task = /^task:([1-9][0-9]*):(?:due|escalation):/.exec(key);
   if (!task) return null;
   const doc = (
     await p.find({
@@ -131,7 +161,9 @@ export async function cutoverMailGate(p: Payload, req: Partial<PayloadRequest>, 
   return {
     blocked,
     suppress: sources.mail
-      .filter((j) => j.attempts === 0 && !["sent", "running", "uncertain"].includes(j.status))
+      .filter(
+        (j) => j.attempts === 0 && !["sent", "disabled", "running", "uncertain"].includes(j.status),
+      )
       .map((j) => j.id),
   };
 }
@@ -139,6 +171,7 @@ export async function suppressUnattemptedMail(
   p: Payload,
   req: Partial<PayloadRequest>,
   ids: number[],
+  actorID: number,
 ) {
   for (const id of ids) {
     const current = await p.findByID({ collection: "workflow-mail-jobs", id, depth: 0, req });
@@ -149,6 +182,19 @@ export async function suppressUnattemptedMail(
       id,
       req,
       data: { status: "disabled", nextAt: null, lease: null, leaseUntil: null },
+    });
+    await p.create({
+      collection: "audit-events",
+      req,
+      data: {
+        entity: "workflow-mail-jobs",
+        recordId: String(id),
+        actor: actorID,
+        action: "crm-followup-source-disabled",
+        fields: "status,nextAt,lease",
+        before: { status: current.status, attempts: current.attempts ?? 0 },
+        after: { status: "disabled", reason: "primary-source-cutover" },
+      },
     });
   }
 }

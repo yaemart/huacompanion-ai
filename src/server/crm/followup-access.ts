@@ -28,6 +28,7 @@ export async function followupAnchor(
   const doc = (
     await p.find({
       collection: "inquiries",
+      select: { owner: true, team: true, status: true, coordinationStage: true, updatedAt: true },
       where: { and: [inquiryFilter(actor), { id: { equals: c.id } }] },
       limit: 1,
       depth: 0,

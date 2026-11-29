@@ -1,3 +1,6 @@
+import { readPrimaryFollowup } from "../../src/server/crm/followup-compat";
+import { executeFollowup } from "../../src/server/crm/followups";
+import { assertCrmTarget } from "../../scripts/lib/crm-test-target.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -13,10 +16,12 @@ import { appendIntakeFollowup } from "../../src/server/intake-followups";
 const url = new URL(process.env.DATABASE_URL || "");
 assert.equal(url.hostname, "127.0.0.1");
 assert.equal(process.env.APP_ENV, "local");
-assert.ok(
-  (url.port === "55442" && /^\/hua_quote_lines_[a-f0-9]{32}$/.test(url.pathname)) ||
-    (url.port === "55438" && url.pathname === "/hua_companion" && process.env.CI === "true"),
-);
+if (process.env.HUA_CRM_ISOLATED === "true") assertCrmTarget(url.toString());
+else
+  assert.ok(
+    (url.port === "55442" && /^\/hua_quote_lines_[a-f0-9]{32}$/.test(url.pathname)) ||
+      (url.port === "55438" && url.pathname === "/hua_companion" && process.env.CI === "true"),
+  );
 const p = await getPayload({ config });
 const sql = p.db.pool.query.bind(p.db.pool);
 const key = randomUUID();
@@ -301,11 +306,26 @@ try {
     data: { owner: owner.id },
   });
   const schedule = async (due: string, at: string) => {
-    await p.update({
-      collection: "inquiries",
-      id: inquiry.id,
-      user: owner,
-      data: { nextFollowUp: due },
+    const actor = { ...owner, collection: "staff" as const };
+    const primary = await readPrimaryFollowup(p, actor, inquiry.id);
+    await executeFollowup(p, actor, {
+      context: primary.context,
+      operationKey: randomUUID(),
+      expectedSlotRevision: primary.slotRevision,
+      ...(primary.currentTask
+        ? {
+            action: "postponeFollowup",
+            taskID: primary.currentTask.id,
+            expectedRevision: primary.currentTask.revision,
+            dueAt: due,
+            reason: "Monthly historical scheduling fixture",
+          }
+        : {
+            action: "schedulePrimaryFollowup",
+            title: "Monthly primary",
+            dueAt: due,
+            assigneeID: owner.id,
+          }),
     });
     await stampInquiryAudit(at);
   };
