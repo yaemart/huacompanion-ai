@@ -74,6 +74,18 @@ assert.match(
 );
 assert.match(render({ ...data, items: [{ ...task, needsReview: true }] }), /确认核对/);
 assert.doesNotMatch(render({ ...data, items: [{ ...task, needsReview: true }] }), />完成</);
+for (const state of ["completed", "canceled"] as const) {
+  const terminalHTML = render({
+    ...data,
+    items: [{ ...task, state, needsAssignment: true, canExecute: false }],
+  });
+  assert.doesNotMatch(terminalHTML, /待分派，与当前原业务负责人不一致/);
+  assert.match(terminalHTML, /执行人编号：1/);
+}
+assert.match(
+  render({ ...data, items: [{ ...task, needsAssignment: true }] }),
+  /待分派，与当前原业务负责人不一致/,
+);
 const form = renderToStaticMarkup(
   <FollowupForm
     edit={{ action: "completeFollowup", title: "完成", context: data.context, task, page: data }}
