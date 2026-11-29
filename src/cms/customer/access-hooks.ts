@@ -76,7 +76,7 @@ export async function customerAccessStaffLogout({
   const id = await req.transactionID;
   if (!id) throw new APIError("员工退出需要事务", 500);
   const db = transactionSession(req.payload, id).db;
-  await db.execute("SELECT pg_advisory_xact_lock(726281)");
-  await db.execute("SELECT pg_advisory_xact_lock(726283)");
+  // Logout takes only the authority lock: an existing CRM request can hold business
+  // while waiting for the mail lock, and must be able to observe a completed logout.
   await db.execute("SELECT pg_advisory_xact_lock(726272)");
 }

@@ -35,19 +35,26 @@ export async function currentAccessCustomer(
     !(await p.findGlobal({ slug: "customer-settings", req })).enabled
   )
     throw new CrmError("客户会话无效", 401);
-  const session = await p
-    .findByID({ collection: "customer-sessions", id: customer.customerSessionID, depth: 0, req })
-    .catch(() => null);
-  const account = await p
-    .findByID({ collection: "customer-accounts", id: customer.id, depth: 0, req })
-    .catch(() => null);
+  const session = await p.findByID({
+    collection: "customer-sessions",
+    id: customer.customerSessionID,
+    depth: 0,
+    req,
+    disableErrors: true,
+  });
   if (
     !usableCustomerSession(session) ||
-    Number(relationID(session.customer)) !== Number(customer.id) ||
-    !account?.active ||
-    !account.verifiedAt
+    Number(relationID(session.customer)) !== Number(customer.id)
   )
     throw new CrmError("客户会话无效", 401);
+  const account = await p.findByID({
+    collection: "customer-accounts",
+    id: customer.id,
+    depth: 0,
+    req,
+    disableErrors: true,
+  });
+  if (!account?.active || !account.verifiedAt) throw new CrmError("客户会话无效", 401);
   return { id: account.id, email: account.email, customerSessionID: session.id };
 }
 export async function requireAccessTarget(
@@ -59,22 +66,25 @@ export async function requireAccessTarget(
   if (!isOperator(staff)) throw new CrmError("无业务权限", 403);
   const item =
     target.kind === "service-case"
-      ? await p
-          .findByID({ collection: "service-cases", id: target.id, depth: 0, req })
-          .catch(() => null)
+      ? await p.findByID({
+          collection: "service-cases",
+          id: target.id,
+          depth: 0,
+          req,
+          disableErrors: true,
+        })
       : null;
   const inquiryID = target.kind === "inquiry" ? target.id : relationID(item?.inquiry);
   if (!inquiryID) throw new CrmError("业务不可用", 404);
-  const q = await p
-    .findByID({
-      collection: "inquiries",
-      id: inquiryID,
-      overrideAccess: false,
-      user: staff,
-      depth: 0,
-      req,
-    })
-    .catch(() => null);
+  const q = await p.findByID({
+    collection: "inquiries",
+    id: inquiryID,
+    overrideAccess: false,
+    user: staff,
+    depth: 0,
+    req,
+    disableErrors: true,
+  });
   if (!q) throw new CrmError("业务不可用", 404);
   return { inquiryID: Number(q.id), teamID: Number(relationID(q.team) ?? 0) };
 }

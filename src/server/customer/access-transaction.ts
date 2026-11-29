@@ -17,7 +17,7 @@ export async function accessTransaction<T>(
     );
     await db.execute("SELECT pg_advisory_xact_lock(726281)");
     await db.execute("SELECT pg_advisory_xact_lock(726283)");
-    if (mode === "write") await db.execute("SELECT pg_advisory_xact_lock(726272)");
+    await db.execute("SELECT pg_advisory_xact_lock(726272)");
     const result = await fn({ transactionID: id });
     await p.db.commitTransaction(id);
     return result;
