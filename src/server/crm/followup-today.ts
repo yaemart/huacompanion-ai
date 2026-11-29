@@ -1,3 +1,4 @@
+import { followupHref } from "../../lib/crm-followup-ui";
 import type { Inquiry } from "../../../payload-types";
 import { legacySourceSet } from "./followup-sources";
 import { validOwner } from "../../cms/staff-guards";
@@ -132,10 +133,10 @@ export async function followupToday(p: Payload, user: Staff, now: number) {
               )
             ? "核对并分派跟进事项"
             : "查看并执行跟进事项",
-        href:
-          task.anchorKind === "inquiry"
-            ? `/admin/collections/inquiries/${relationID(task.inquiry)}`
-            : `/crm`,
+        href: followupHref(
+          task.anchorKind,
+          Number(relationID(task.anchorKind === "inquiry" ? task.inquiry : task.client)),
+        ),
       })),
     };
   });

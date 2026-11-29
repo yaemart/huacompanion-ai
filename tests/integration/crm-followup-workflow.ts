@@ -253,7 +253,8 @@ try {
   await importing;
   const racedToday = await reading;
   assert.equal(
-    racedToday.items.filter((i) => i.href === `/admin/collections/inquiries/${todayQ.id}`).length,
+    racedToday.items.filter((i) => i.href === `/crm-center/followups?kind=inquiry&id=${todayQ.id}`)
+      .length,
     1,
     "cutover snapshot must never combine old date and new primary",
   );

@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FollowupPanel } from "../../src/components/crm/FollowupPanel";
+import { FollowupForm } from "../../src/components/crm/FollowupForm";
+import type { FollowupPage, FollowupItem } from "../../src/lib/crm-followups";
+const task: FollowupItem = {
+  id: 1,
+  reference: "F-1",
+  type: "adhoc",
+  anchorKind: "inquiry",
+  anchorID: 2,
+  parentVersion: { kind: "inquiry", id: 2, updatedAt: "2026-11-29T00:00:00.000Z" },
+  title: "<script>fictional</script>",
+  description: "只读说明",
+  assigneeID: 1,
+  dueAt: "2026-11-29T00:00:00.000Z",
+  state: "pending",
+  revision: 1,
+  needsReview: false,
+  needsAssignment: false,
+  suspended: false,
+  overdue: false,
+  dueToday: true,
+  effectiveAssigneeID: 1,
+  canExecute: true,
+  canManage: false,
+  canAssign: false,
+  canCorrect: false,
+};
+const data: FollowupPage = {
+  viewerID: 1,
+  canManage: false,
+  canCreate: true,
+  createAssigneeID: 1,
+  asOf: task.dueAt,
+  context: task.parentVersion,
+  items: [task],
+  total: 1,
+  page: 1,
+  limit: 20,
+};
+const render = (d: FollowupPage) =>
+  renderToStaticMarkup(
+    <FollowupPanel
+      data={d}
+      disabled={false}
+      onEdit={() => {}}
+      onPage={() => {}}
+      onError={() => {}}
+    />,
+  );
+const html = render(data);
+assert.match(html, /完成/);
+assert.match(html, /改期/);
+assert.match(html, /&lt;script&gt;/);
+assert.doesNotMatch(html, /<script>/);
+assert.match(render({ ...data, items: [], total: 0 }), /暂无跟进事项/);
+assert.doesNotMatch(
+  render({
+    ...data,
+    items: [{ ...task, state: "completed", canExecute: false, canCorrect: true }],
+  }),
+  />改期</,
+);
+assert.match(
+  render({
+    ...data,
+    items: [{ ...task, state: "completed", canExecute: false, canCorrect: true }],
+  }),
+  /追加更正/,
+);
+assert.match(render({ ...data, items: [{ ...task, needsReview: true }] }), /确认核对/);
+assert.doesNotMatch(render({ ...data, items: [{ ...task, needsReview: true }] }), />完成</);
+const form = renderToStaticMarkup(
+  <FollowupForm
+    edit={{ action: "completeFollowup", title: "完成", context: data.context, task, page: data }}
+    locked={false}
+    onSubmit={() => {}}
+    onCancel={() => {}}
+  />,
+);
+assert.match(form, /新建下一步/);
+assert.match(form, /引用同一业务已有待办/);
+assert.match(form, /结束并说明原因/);
+assert.match(form, /请选择，不默认结束/);
+assert.match(form, /本次结果/);
+const frozen = renderToStaticMarkup(
+  <FollowupForm
+    edit={{ action: "postponeFollowup", title: "改期", context: data.context, task, page: data }}
+    locked
+    onSubmit={() => {}}
+    onCancel={() => {}}
+  />,
+);
+assert.match(frozen, /<fieldset disabled/);
+assert.match(frozen, /北京时间 UTC\+8/);
+assert.match(frozen, /minLength="10"/i);
+console.log(
+  "PASS C3 rendering: safe text, explicit continuation, pending/review/terminal actions and unknown freeze",
+);

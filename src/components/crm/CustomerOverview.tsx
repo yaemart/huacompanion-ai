@@ -3,6 +3,7 @@ import type { AssignmentEvent } from "../../lib/crm-assignments";
 import { ownerLabel, followUpLabel } from "../../lib/crm-overview-view";
 import { stageLabels } from "../../lib/business";
 import { inquiryStatusLabels, type InquiryStatus } from "../../lib/inquiry-status";
+import { followupHref } from "../../lib/crm-followup-ui";
 import { Pager } from "./Pager";
 export function CustomerOverview({
   data,
@@ -52,6 +53,7 @@ export function CustomerOverview({
               {ownerLabel(q.ownerDisplay)}
             </p>
             <p>现有跟进：{followUpLabel(q.nextFollowUp)}</p>
+            <a href={followupHref("inquiry", q.id)}>打开原咨询跟进事项</a>
             {q.needsReview && <p className="crm-warning">状态或归属需管理员核对。</p>}
             {q.serviceCase && (
               <>

@@ -47,7 +47,7 @@ export interface Options {
   owners: { id: number; name: string; teamID: number }[];
 }
 export interface View {
-  overview: import("../../lib/crm-overview").OverviewDetail;
+  overview: import("../../lib/crm-followup-overview").FollowupClientDetail;
   history?: import("../../lib/crm-overview").OverviewPage<
     import("../../lib/crm-assignments").AssignmentEvent
   >;

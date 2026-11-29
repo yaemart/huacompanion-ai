@@ -1,0 +1,194 @@
+"use client";
+import { useState } from "react";
+import type { FollowupItem, FollowupPage } from "../../lib/crm-followups";
+import { followUpLabel } from "../../lib/crm-overview-view";
+import { followupHref } from "../../lib/crm-followup-ui";
+import { Pager } from "./Pager";
+import { read } from "./api";
+import type { FollowupEdit } from "./FollowupForm";
+export function FollowupPanel({
+  data,
+  disabled,
+  onEdit,
+  onPage,
+  onError,
+}: {
+  data: FollowupPage;
+  disabled: boolean;
+  onEdit: (edit: FollowupEdit) => void;
+  onPage: (page: number) => void;
+  onError: (error: unknown) => void;
+}) {
+  const [events, setEvents] = useState<{
+    taskID: number;
+    items: { id: number; action: string; at: string; details: Record<string, unknown> }[];
+    total: number;
+    page: number;
+    limit: number;
+  }>();
+  const [loading, setLoading] = useState(false);
+  function edit(action: string, title: string, task?: FollowupItem, management = false) {
+    onEdit({ action, title, task, context: data.context, management, page: data });
+  }
+  async function history(taskID: number, page = 1) {
+    setEvents(undefined);
+    setLoading(true);
+    try {
+      const r = await read<Omit<NonNullable<typeof events>, "taskID">>("followupEvents", {
+        kind: data.context.kind,
+        id: data.context.id,
+        taskID,
+        page,
+      });
+      setEvents({ ...r, taskID });
+    } catch (e) {
+      onError(e);
+    } finally {
+      setLoading(false);
+    }
+  }
+  return (
+    <section aria-label="跟进事项">
+      <h3>跟进事项</h3>
+      <p>
+        读取时间：{followUpLabel(data.asOf)}。截止时间均为北京时间；状态标记可能重叠，请勿相加。
+      </p>
+      {data.canCreate && (
+        <button disabled={disabled} onClick={() => edit("createFollowup", "新建附加事项")}>
+          新建附加事项
+        </button>
+      )}
+      {data.context.kind === "inquiry" && (
+        <p>
+          <a href={`/admin/collections/inquiries/${data.context.id}`}>
+            到原咨询核对或首次安排主跟进
+          </a>
+        </p>
+      )}
+      {!data.items.length && <p>当前权限范围内暂无跟进事项。</p>}
+      <ul className="crm-cards">
+        {data.items.map((task) => (
+          <li key={task.id}>
+            <h4>{task.title}</h4>
+            <p>
+              {task.reference} · {task.type === "primary" ? "主事项" : "附加事项"} ·{" "}
+              {task.state === "pending" ? "待办" : task.state === "completed" ? "已完成" : "已取消"}
+            </p>
+            <p>{task.description || "未填写说明"}</p>
+            <p>
+              截止：{followUpLabel(task.dueAt)} · 执行人编号：{task.assigneeID ?? "待分派"}
+            </p>
+            {task.suspended && <p className="crm-warning">业务关闭或归档，事项挂起</p>}
+            {task.needsReview && <p className="crm-warning">待核对，确认前不可执行</p>}
+            {task.needsAssignment && (
+              <p className="crm-warning">待分派，与当前原业务负责人不一致</p>
+            )}
+            {task.overdue && <p>已逾期</p>}
+            {task.dueToday && <p>今日到期</p>}
+            {data.context.kind === "client" && task.anchorKind === "inquiry" && (
+              <a href={followupHref("inquiry", task.anchorID)}>打开原咨询事项</a>
+            )}
+            <div className="crm-toolbar">
+              {task.canExecute && task.needsReview && (
+                <button
+                  disabled={disabled}
+                  onClick={() => edit("confirmFollowupReview", "确认核对", task)}
+                >
+                  确认核对
+                </button>
+              )}
+              {task.canExecute && !task.needsReview && (
+                <>
+                  <button
+                    disabled={disabled}
+                    onClick={() => edit("completeFollowup", "完成并选择下一步", task)}
+                  >
+                    完成
+                  </button>
+                  <button
+                    disabled={disabled}
+                    onClick={() => edit("postponeFollowup", "改期", task)}
+                  >
+                    改期
+                  </button>
+                  <button
+                    disabled={disabled}
+                    onClick={() => edit("appendFollowupNote", "追加记录", task)}
+                  >
+                    追加记录
+                  </button>
+                  <button
+                    disabled={disabled}
+                    onClick={() => edit("cancelFollowup", "取消事项", task)}
+                  >
+                    取消事项
+                  </button>
+                </>
+              )}
+              {task.canManage && task.state === "pending" && (
+                <>
+                  <button
+                    disabled={disabled}
+                    onClick={() => edit("appendFollowupNote", "管理备注", task, true)}
+                  >
+                    管理备注
+                  </button>
+                  <button
+                    disabled={disabled}
+                    onClick={() => edit("cancelFollowup", "管理取消", task, true)}
+                  >
+                    管理取消
+                  </button>
+                </>
+              )}
+              {task.canCorrect && (
+                <button
+                  disabled={disabled}
+                  onClick={() => edit("correctFollowup", "追加更正", task, task.canManage)}
+                >
+                  追加更正
+                </button>
+              )}
+              <button disabled={disabled || loading} onClick={() => void history(task.id)}>
+                查看记录
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Pager label="跟进事项" data={data} disabled={disabled} onPage={onPage} />
+      {loading && <p role="status">正在读取事项记录…</p>}
+      {events && (
+        <section aria-label="事项记录">
+          <h4>事项 #{events.taskID} 的只读记录</h4>
+          <ul>
+            {events.items.map((e) => (
+              <li key={e.id}>
+                {followUpLabel(e.at)} · {e.action}
+                {["body", "reason", "endReason"].map((key) =>
+                  typeof e.details[key] === "string" ? (
+                    <p key={key}>
+                      {key === "body" ? "内容" : "原因"}：{String(e.details[key])}
+                    </p>
+                  ) : null,
+                )}
+                {e.details.source === "legacy-import" && (
+                  <p>旧记录导入；原操作者与安排时间未知。</p>
+                )}
+                {typeof e.details.continuationTaskID === "number" && (
+                  <p>后续事项编号：{e.details.continuationTaskID}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+          <Pager
+            label="事项记录"
+            data={events}
+            disabled={disabled || loading}
+            onPage={(page) => void history(events.taskID, page)}
+          />
+        </section>
+      )}
+    </section>
+  );
+}
