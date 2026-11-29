@@ -1,0 +1,122 @@
+# CRM D1d 实施计划
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。所有任务未执行。
+
+**Goal:** 完成分页投影、CRM收权与双方界面，再在隔离本地环境统一放行和验收。
+**Architecture:** 分离员工派权与客户确认；保持单一操作冻结和原键恢复，最终批前不能产品转换。
+**Tech Stack:** Node24.22.1 / Next16.4.5 / Payload3.92.0 / PostgreSQL15 / TypeScript。
+**Spec:** `docs/superpowers/specs/2026-11-29-crm-phase-d1-design.md`。
+
+## Global Constraints
+
+完整继承[总计划](2026-11-29-crm-phase-d1.md)的约束、私表模型、接口、锁序、预算和交付门槛。
+只操作隔离CRM随机库，原演示／真实库不操作，无新依赖、真实邮件、费用、部署或自动合并。
+每个 Task 为独立顺序PR；前批合并后从最新main建立下一分支，产品切换到D4前一直关闭。
+
+## Review Focus
+
+1. 共享会话只过滤public不足以隔离：D1检查全部inquiryLinks，不解锁多咨询会话。
+2. CRM解除后legacy-import保留：D2显示实际剩余外部访问，旧源覆盖漂移仍阻断。
+3. 浏览器换员工／客户后恢复旧请求：D3a/b绑定SSR发起身份，失效清除资料并拒绝回放。
+4. 新旧分页响应相互污染：D3b legacy渲染保留，新轨请求序号／身份变化丢弃在途结果。
+5. 空旧账户和新账户初始化：D4只有最终放行后native入新轨，不按同邮箱认领旧业务。
+
+### Task D1：咨询、消息和客户聚合投影（独立PR，预算350）
+
+**Files:** Create `src/server/customer/access-projection.ts`、`tests/integration/customer-access-projections.ts`；
+Modify `src/server/customer/service.ts`、`src/app/(frontend)/api/customer/route.ts`、`src/server/customer/access-types.ts`、`scripts/test-crm.mjs`。
+
+**Interfaces:**
+
+- `AccessInquiryView={id:number;reference:string;status:string;stage:string;messageState:"available"|"unavailable"|"none"}`。
+- `AccessMessageView={id:number;text:string;author:string;createdAt:string}`。
+- `readAccessInquiries(p:Payload,customer:CustomerIdentity,query:PageQuery):Promise<AccessPage<AccessInquiryView>>`。
+- `readAccessMessages(p:Payload,customer:CustomerIdentity,inquiryID:number,query:PageQuery):Promise<AccessPage<AccessMessageView>>`，共享会话抛409“历史会话暂不可展示，请联系工作人员”，不返回消息数。
+- GET `/api/customer`继续返回登录状态及track；v1显式resource=inquiries/messages/notifications；messages要求inquiryID，其他resource禁止该字段。缺resource只返回认证摘要，不自动一次嵌入全部列表；legacy沿旧响应。
+- v1认证摘要明确 `{available:boolean,authenticated:true,track:"v1",customerID:number,email:string}`；未登录仍原authenticated:false且不带客户ID／邮箱，不读业务列表。
+
+- [ ] **Step 1 写RED**：单有效咨询会话public可见internal不可见；多咨询／重复模糊关联／已删除引用／不存在编号均unavailable且无消息或数量。只有case view不能读咨询或会话；关系修改后原页不能继续看消息。
+- [ ] **Step 2 运行RED**：新增mode并运行`node scripts/test-crm.mjs customer-access-projections`，旧实现泄露／截断反例失败。
+- [ ] **Step 3 实现投影**：基于完整关系原值校验恰好一条inquiryLink且解析为当前同一咨询，不能先过滤失效链接后把混合会话当单一。旧源中conversation指针仅定位消息候选，不作为新授权证明。无会话显示none。所有序列先授权过滤再计数／分页；消息稳定createdAt,id，其他id，默认25最大100。
+- [ ] **Step 4 客户GET/已读接入**：新轨委托本批与C1接口，no-store、严格query和原session同源契约；旧轨保留。v1未知resource/action拒绝；通知已读只用C1。查询失败503，无权限404，未登录401；不能catch一切再显示无业务。
+- [ ] **Step 5 GREEN提交**：101咨询／201消息／101通知跨页无遗漏，隐藏字段缺失断言，读取全表零写；本mode、`npm run check`、完整CRM及modules，提交`feat(customer): paginate safe scoped portal projections`。
+
+### Task D2：CRM依赖收权及旧API收口（独立PR，预算350）
+
+**Files:** Create `src/server/customer/access-crm.ts`、`src/app/(frontend)/api/customer/access/route.ts`、`tests/integration/customer-access-crm.ts`；
+Modify `src/server/crm/links.ts`、`src/server/crm/service.ts`、`src/app/(frontend)/api/customer/links/route.ts`、`src/server/customer/service.ts`、`scripts/test-crm.mjs`。
+
+**Interfaces:**
+
+- `revokeCrmAccessSources(p:Payload,staff:NonNullable<Staff>,linkID:number,linkRevision:number,reason:string,req:TxReq):Promise<{changedCount:number;remainingIndependentAccess:boolean}>`，调用方已持281/283并验证CRM与咨询交集。
+- `revokeImportedLinkSources(p:Payload,staff:NonNullable<Staff>,legacyLinkID:number,expectedDigest:string,reason:string,req:TxReq):Promise<GrantReceipt[]>`，只收回该旧源转换来源；replay由外层封套管理。
+- POST `/api/customer/access`仅接受GrantCommand或CutoverCommand；管理员预检用GET `?resource=cutover-preview&customerID=N`；员工列表GET `?resource=grants&customerID=N&targetKind=...&targetID=N&page=1&limit=25`。
+- `readStaffAccess(p:Payload,actor:StaffAccessActor,customerID:number,target:AccessTarget,query:PageQuery):Promise<AccessPage<StaffGrantView>>`；StaffGrantView为本目标grantID/capability/revision/sourceID/kind/evidence/reason/grantedAt/revokedAt，严禁返回客户其他业务；所有列表先范围后计数。
+
+- [ ] **Step 1 写RED**：同能力有crm-link+independent，解链只撤crm-link，view保留；只crm来源则最后view及confirm全收；legacy-import不推定CRM依赖；旧未转换用户仍阻断。已转换旧源合法撤销后覆盖仍成立，坏coverage503／源漂移409零写。
+- [ ] **Step 2 运行RED**：新增`customer-access-crm`mode并证明原旧active守卫会错误阻断已转换来源或缺新来源撤销。
+- [ ] **Step 3 同事务接入**：applyInquiryLink原版本检查后调收权；CRM变更／grant来源／audit／原CRM回执原子提交。保留原业务/客户权限和来源修订匹配，禁止反复解链误撤新修订来源；扩展安全CRM回执含remainingIndependentAccess，不返回他人邮箱／证据。
+- [ ] **Step 4 API与旧入口收口**：新POST严格身份、origin、16KiB、主体绑定、release guard。旧link/revoke仅允许两个动作；legacy保持原逻辑，v1旧link拒绝409并指引新控件，v1旧revoke不执行并提示使用预览确认的撤销来源动作，不能悄悄全撤。新增`ImportedRevokeCommand={action:"revoke-imported-link";customerID:number;legacyLinkID:number;expectedDigest:string;operationKey:string;expectedActorID:number;reason:string}`，扩充POST动作联合及严格解析器，先预览影响再同事务撤销，仅管理员或全部目标均在其范围的员工可执行。
+- [ ] **Step 5 GREEN提交**：真实logout等待锁HTTP401/403／跨团队拒绝且全零写；CRM审计故障回滚授权及解链；native集合REST/GraphQL/版本/导出/附件均关闭或沿原业务过滤；本mode、check、完整CRM/modules，提交`feat(crm): revoke dependent external access without overreach`。
+
+### Task D3a：员工授权与转换界面（独立PR，预算380）
+
+**Files:** Create `src/components/customer/AccessManager.tsx`、`AccessCutover.tsx`、`access-draft.ts`（同目录）、`tests/customer-access-draft.test.ts`、`tests/integration/customer-access-ui-render.tsx`；
+Modify `src/components/customer/CustomerLink.tsx`、`src/app/(frontend)/business-center/page.tsx`、`src/components/business/BusinessDesk.tsx`、`src/app/(frontend)/api/customer/access/route.ts`。
+
+**Interfaces:**
+
+- `AccessManager({customerID,target,staffID}:{customerID:number;target:AccessTarget;staffID:number})`；
+  `AccessCutover({customerID,staffID}:{customerID:number;staffID:number})`；无新顶级页面；business-center服务端取当前staff.id传给BusinessDesk新增必需staffID prop，再传子控件。
+- `AccessDraft={staffID:number;customerID:number;target:AccessTarget;operationKey:string;body:string;state:"editing"|"pending"|"unknown"}`。
+- D3a 增加POST只读lookup联合：`ResolveAccountInput={action:"resolve-account";target:AccessTarget;email:string}`；lookup不受release写门禁，但先验当前staff和目标范围，仅返回已验证启用账户，否则统一404；限16KiB／同源，不记录完整邮箱查询日志。
+- grant列表先有权员工明确核验已验证账户，再返回必要ID/脱敏邮箱；新增`resolveAccessCustomer(p:Payload,actor:StaffAccessActor,target:AccessTarget,email:string):Promise<{customerID:number;maskedEmail:string;track:AccessTrack}>`，不提供全站邮箱搜索；仅同源POST action=resolve-account，属于只读且不创建账户。
+
+- [ ] **Step 1 写RED**：默认不勾确认能力／CRM来源，缺代表证据禁提交；目标服务单明确；咨询不能选confirm。管理员可预检，运营无跨账户转换入口；409输入保留、unknown冻结、换员工旧请求拒绝。这些状态由纯UI模拟回执验证；真实产品POST在release=false必须503。
+- [ ] **Step 2 运行RED**：纯draft测试先缺模块失败，render测试由`customer-access-http`mode运行前挂载，不另开不受guard的用户库。
+- [ ] **Step 3 实现界面与lookup**：现有CustomerLink按track显示旧或新控件；视图分清查看／确认／来源，默认零选；CRM来源只能显式选择当前业务精确关联。管理员预检显示旧/新差异、待核对、容量与共享消息限制；产品apply仍503且按钮解释尚未开放。角色未授权不出现资料。
+- [ ] **Step 4 未知提交恢复**：沿CRM已验证原键协议，sessionStorage只保存当前staff绑定原正文／key／目标，完成即清；若正文含证据提示仅本机会话暂存。未知冻结同父表单其他写入，安全刷新不能改正文；401/403清资料/缓存/草稿，409保留可复制；新员工身份不能回放旧操作。
+- [ ] **Step 5 GREEN提交**：单测、实际SSR render、桌面/390/键盘；使用mock transport验证丢响应状态并标注非真实成功HTTP；实际HTTP验证503、认证／同源拒绝。check+完整CRM。提交`feat(customer): add explicit staff access controls`；截图仅.local，产品切换仍关。
+
+### Task D3b：客户能力、分页及确认恢复（独立PR，预算350）
+
+**Files:** Create `src/components/customer/ScopedPortal.tsx`、`quote-confirm-draft.ts`、`tests/customer-confirm-draft.test.ts`、`tests/integration/customer-access-http.ts`；
+Modify `src/components/customer/CustomerPortal.tsx`、`src/lib/customer-copy.ts`、`scripts/test-crm.mjs`。
+
+**Interfaces:**
+
+- `ScopedPortal({locale,customerID}:{locale:Locale;customerID:number})`，由旧portal认证响应track=v1才挂载。
+- `QuoteConfirmDraft={customerID:number;quoteID:number;key:string;expectedQuoteUpdatedAt:string;body:string}`；unknown后原键/正文冻结；key由crypto.randomUUID产生。
+- HTTP runner导出 `testCustomerAccessHttp(baseURL:string,fixture:CustomerAccessHttpFixture):Promise<void>`，fixture含staff/customer两身份cookie和可见/不可见记录ID，创建方式沿crm-http随机账号；不得把凭据写日志。
+
+- [ ] **Step 1 写RED**：view-only无确认按钮；无业务不同于读取失败；service-case权限不渲染咨询详情；共享消息不可用说明；分页切换／客户退出后在途响应丢弃；原键重复确认不新增事件。
+- [ ] **Step 2 运行RED**：`node --experimental-strip-types --test tests/customer-confirm-draft.test.ts`；HTTP mode先挂门禁测试；纯状态测试复现旧portal原键丢失，不以提前开放写入口获得成功用例。
+- [ ] **Step 3 实现新轨组件**：保留legacy显示；inquiries/cases/quotes/notifications独立分页、消息明确入口；能力由服务端返回，按钮旁解释权限／状态；不把原业务内部枚举直接对客户暴露。
+- [ ] **Step 4 实现确认恢复**：body严格包含action/quote/key/expectedCustomerID/expectedQuoteUpdatedAt；sessionStorage客户隔离，未知冻结重试同body；401清全部资料／draft，404撤下目标，409保留提示需重新核对新版，不能自动用旧勾选确认新版本。授权请求／页面不缓存、跨身份无残留。
+- [ ] **Step 5 GREEN提交**：真实Next HTTP含读取、未知action400、未登录401、越权404及字段白名单、同源/CSRF、私表原生访问拒绝、授权/转换写入口503。桌面/390/键盘及切换客户实测；写成功/冲突/丢响应用模拟transport测试状态机，真实成功HTTP集中D4。check+完整CRM/modules，提交`feat(customer): show scoped portal actions and retry safely`。
+
+### Task D4：恢复演练、最终本地放行及验收（独立PR，预算220）
+
+**Files:** Create `tests/integration/customer-access-acceptance.ts`、`scripts/lib/customer-access-restore.mjs`、`docs/crm-phase-d1-acceptance-summary.md`；
+Modify `src/server/customer/access-release.ts`、`src/server/customer/service.ts`、`src/server/customer/access-cutover.ts`、`scripts/test-crm.mjs`。
+
+**Interfaces:**
+
+- `initializeNativeAccess(p:Payload,customerID:number,req:TxReq):Promise<void>`：release+local才建kind=native空coverage/reviewCases，baselineDigest=SHA256固定规范空来源对象；账户初创事务内调用。
+- 已有账户即使零关系也不自动初始化，仍管理员B1/B2空预检转换；只在真正新建账户分支调用，不能在每次verify登录补写。
+- restore helper只接收runner已验证的随机源／随机新目标与私有归档路径；调用`assertCrmTarget`、验证两库同原集群身份，拒绝相同目标/非随机库/55442/原backup路径；不接任意远端URL。
+
+- [ ] **Step 1 放行前证据检查**：A1–D3b全部已合并、P测试矩阵无必须项缺口，当前main完整check/CRM/modules/subscriptions退出0；没有用户库迁移或真实服务调用。任一缺项不改release。
+- [ ] **Step 2 恢复验收RED→GREEN**：使用runner独立虚构库造旧账户／报价／私有图片夹具，配套pg_dump+媒体manifest归档，恢复到全新随机目标及隔离媒体目录。故意缺媒体／错hash先失败，完整恢复后逐表和媒体hash一致。归档与日志仅.local；恢复helper不得覆盖源或默认演示路径。
+- [ ] **Step 3 旧结构升级与转换**：在随机新目标恢复A1前旧结构快照，先证明无新表，执行全迁移且旧业务／旧报价ID与历史指纹不变；完成管理员预检→应用→重启→回执核实。出现真实数据或非目标身份立即停止；不把恢复成功当作真实库恢复验收。
+- [ ] **Step 4 放行与新账户**：满足证据后release改true，产品grant/apply仍仅local；注册成功建新账户时同事务initializeNativeAccess；旧已验证账户不自动升级。trial/production wrapper仍503、不自动native；客户中心全局及真实邮件开关保持原关闭，release不负责开启它们。
+- [ ] **Step 5 两笔本地端到端**：企业两联系人不同能力：旧授权转换／缺证据只view／补证确认／换新版再确认／撤权／CRM解链保留独立来源／旧轨另一账户不受影响；新账户验证→无业务空态→逐单授权→报价确认；最后view撤销与在途确认原子竞争。额外真实Next HTTP复核：grant/apply/confirm成功正文丢失、刷新原键恢复、换身份拒绝、409输入保留、全部一致无写，以及恢复后重启读回。真实provider调用0。
+- [ ] **Step 6 最终验证交付**：`node scripts/test-crm.mjs customer-access-acceptance`、`npm run check`、完整`npm run test:crm`、`npm run test:modules`、`npm run test:subscriptions`，构建与HTTP由完整runner串行；变更后只重跑受影响及要求全套，不复用旧结果。一次整分支复核、中文小结、推送一致性及对应CI实核，提交`feat(customer): release verified local scoped access flows`，用户决定合并。
+
+## D1整体验收清单
+
+- [ ] P01/P03–P05/P07–P08/P10–P14/P17/P23逐项有测试路径、实际命令和结果。
+- [ ] 客户／服务单／确认各自授权；共享会话不泄露；分页无截断；失权不回放缓存／回执。
+- [ ] 旧轨只在显式核对后切换，confirm不凭旧reason补发；独立来源保留有清楚提示。
+- [ ] 虚构备份恢复和旧结构迁移证明齐全；不声称真实数据切换／真人上手／实体手机／真实收件已验。
+- [ ] 遗留事项明确，D2账户维护仍后续；本阶段不接服务商门户、支付或部署。
