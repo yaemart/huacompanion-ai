@@ -1,5 +1,11 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## CRM D1 A2b授权变更与会话竞争（2026-11-29，提交交接）
+
+在 `codex/crm-d1a2b-grants` 完成本地实现：授权/撤销/级联操作、审计和严格回执原子提交；回放前重查当前身份与范围，回执版本和变更数不符即拒绝；修复Payload原生登录/刷新/失败登录清理与登出竞争，清理按其原始快照精确剔除会话并保留快照之后的新登录；覆盖密码更新和重设互斥、历史 `active=NULL` 兼容。末尾复核的两项重要问题已修正并测试，包含真实重设锁等待及旧凭据登录401。
+本轮 `npm run check` 967/967、lint 0错误/445既有警告；`npm run test:crm`（含A2b PostgreSQL专项、生产构建、154路由/404和实际HTTP）及 `npm run test:modules` 均退出0。订阅专用套件未运行：`.local/demo/state.json` 缺失，且本批不改邮件/订阅路径。
+没有新增迁移、依赖、产品环境变量或 `.env` 修改；原演示数据未操作。产品授权开关仍关闭。本轮按用户授权在原任务分支提交、推送并建立面向 main 的草稿 PR；不合并、不部署。受控提权已解决 Git 元数据访问，fetch 核实基线 HEAD=origin/main=b366295，远端原无同名分支。Node24.22.1 新跑 check（967/967、0错误/445既有警告）、完整 CRM、modules 全部退出0；原始报告仅 `.local/crm-d1a2b/handoff/` 未上传。精确最终 SHA、PR 及对应 CI 以 PR 回执为准，不预填通过；其他任务文件保留。详见[一页小结](crm-phase-d1a2b-grants-summary.md)。
+
 ## PR148 订阅集成超时排查（2026-11-29）
 
 PR148 的 push / pull_request 两个 migrations、build and integration 作业在订阅集成步骤 30 分钟取消；

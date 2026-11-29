@@ -1,5 +1,11 @@
 # 当前开发交接
 
+## CRM D1 A2b授权变更与会话竞争（2026-11-29，提交交接）
+
+A2b 已在 `codex/crm-d1a2b-grants` 完成本地实现和最终回归；基于最新 `origin/main` 的 `b366295f31b52672dbd86e193a8f9d60eea8501c`；本轮按用户授权提交、推送同名任务分支并建立面向 main 的草稿 PR，精确最终 SHA、PR 和 CI 结果见 PR 回执。没有合并、部署或开放产品授权开关。实现包括原子授权/来源撤销/级联撤销与审计回执、严格幂等重试及结果校验、原生登录/刷新/失败清理和登出互斥；失败清理按原始快照删会话，保留快照之后的新成功登录。密码变更/重设与认证互斥，旧凭据登录在重设后被拒绝；保留 `active = NULL` 的历史启用语义。末尾只读复核发现的两项重要问题均已补真实PostgreSQL测试并修复。详见[A2b一页小结](crm-phase-d1a2b-grants-summary.md)。
+
+最终验证：`npm run check` 967/967，lint 0错误/445既有警告；`npm run test:crm` 全套通过（含A2b随机PostgreSQL测试、生产构建、154页面/404与实际HTTP）；`npm run test:modules` 通过。`npm run test:subscriptions` 本轮未运行，因 `.local/demo/state.json` 缺失且A2b未触及订阅/邮件路径。无新增迁移、依赖、产品环境变量或 `.env` 修改，未操作原演示数据。本轮使用受控提权成功 fetch，无需修改目录权限；远端原无同名分支。本轮 Node24.22.1 重新运行 check、完整 CRM 和 modules 均退出0。原始报告仅本机忽略目录 `.local/crm-d1a2b/handoff/`，未上传。其他任务文件保留；不声称另一电脑已同步。用户要求继续保留不合并、不部署。
+
 ## PR148 订阅集成超时排查（2026-11-29）
 
 PR148 的 push / pull_request 两个 migrations、build and integration 作业在订阅集成步骤 30 分钟取消；

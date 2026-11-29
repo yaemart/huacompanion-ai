@@ -12,6 +12,7 @@ if (
     "test",
     "types",
     "customer-access-schema",
+    "staff-session-race",
     "customer-access-core",
     "build",
     "links",
@@ -34,6 +35,7 @@ if (
   throw Error("Unknown CRM test mode");
 if (mode === "test") {
   for (const childMode of [
+    "staff-session-race",
     "customer-access-core",
     "customer-access-schema",
     "followup-migration",
@@ -117,6 +119,8 @@ try {
       ]);
     else if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-overview.ts"]);
+    else if (mode === "staff-session-race")
+      run(["--import", "tsx", "tests/integration/staff-session-race.ts"]);
     else if (mode === "customer-access-core")
       run(["--import", "tsx", "tests/integration/customer-access-core.ts"]);
     else if (mode === "customer-access-schema")

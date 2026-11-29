@@ -1,3 +1,4 @@
+import { guardNativeStaffSessions } from "./customer/staff-session-guard";
 import { customerAccessStaffLogout } from "./customer/access-hooks";
 import { guardPrimaryProjection, isPrimaryProjection } from "./crm/primary-projection";
 import { followupLifecycle } from "../server/crm/followup-lifecycle";
@@ -346,6 +347,7 @@ export const Staff: CollectionConfig = {
     },
   ],
   hooks: {
+    beforeOperation: [guardNativeStaffSessions],
     afterLogout: [customerAccessStaffLogout],
     beforeLogin: [
       ({ user }) => {
