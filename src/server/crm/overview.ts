@@ -29,10 +29,17 @@ async function clientList(
   i: OverviewQuery,
   req: Partial<PayloadRequest>,
   asOf: string,
+  clientIDs?: number[],
 ) {
+  const selected =
+    clientIDs === undefined
+      ? sql`true`
+      : clientIDs.length
+        ? sql`c.id = ANY(${`{${clientIDs.join(",")}}`}::integer[])`
+        : sql`false`;
   const base = sql`${overviewCTE(actor, asOf)}, filtered AS (
     SELECT ${clientColumns()} FROM crm_clients c LEFT JOIN staff o ON o.id=c.owner_id
-    LEFT JOIN stats st ON st.client_id=c.id WHERE ${clientFilters(actor, i)})`;
+    LEFT JOIN stats st ON st.client_id=c.id WHERE ${clientFilters(actor, i)} AND ${selected})`;
   const condition = i.owner === "unassigned" ? sql`owner_state <> 'valid'` : sql`true`;
   const count = await rows(
     p,
@@ -107,21 +114,32 @@ export async function crmOverview(
     await db.execute("SELECT pg_advisory_xact_lock(726283)");
     const req: Partial<PayloadRequest> = { transactionID: id };
     const actor = await currentActor(p, user, req);
-    clientScope(actor);
-    if (i.teamID !== undefined && !isAdmin(actor)) throw new CrmError("不能指定团队筛选", 403);
-    if ((i.action === "assignmentQueue" || i.owner === "unassigned") && !isManager(actor))
-      throw new CrmError("需要管理权限", 403);
     const asOf = new Date().toISOString();
-    const result =
-      i.action === "overview"
-        ? await readOverviewDetail(p, actor, i, req, asOf)
-        : i.action === "assignmentQueue"
-          ? await assignmentQueue(p, actor, i, req, asOf)
-          : await clientList(p, actor, i, req, asOf);
+    const result = await crmOverviewWithinTransaction(p, actor, i, req, asOf);
     await p.db.commitTransaction(id);
     return result;
   } catch (e) {
     await p.db.rollbackTransaction(id);
     throw e;
   }
+}
+
+/** Caller owns the already authenticated, protected read transaction. */
+export async function crmOverviewWithinTransaction(
+  p: Payload,
+  actor: CrmActor,
+  i: OverviewQuery,
+  req: Partial<PayloadRequest>,
+  asOf: string,
+  clientIDs?: number[],
+) {
+  clientScope(actor);
+  if (i.teamID !== undefined && !isAdmin(actor)) throw new CrmError("不能指定团队筛选", 403);
+  if ((i.action === "assignmentQueue" || i.owner === "unassigned") && !isManager(actor))
+    throw new CrmError("需要管理权限", 403);
+  return i.action === "overview"
+    ? readOverviewDetail(p, actor, i, req, asOf)
+    : i.action === "assignmentQueue"
+      ? assignmentQueue(p, actor, i, req, asOf)
+      : clientList(p, actor, i, req, asOf, clientIDs);
 }
