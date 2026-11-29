@@ -1,3 +1,4 @@
+import * as migration_20261129_100000_customer_business_access from "./20261129_100000_customer_business_access";
 import * as migration_20261128_190000_crm_followup_cutover from "./20261128_190000_crm_followup_cutover";
 import * as migration_20261128_170000_crm_followups from "./20261128_170000_crm_followups";
 import * as migration_20261128_130000_crm_inquiry_links from "./20261128_130000_crm_inquiry_links";
@@ -375,6 +376,11 @@ export const migrations = [
     up: migration_20261128_190000_crm_followup_cutover.up,
     down: migration_20261128_190000_crm_followup_cutover.down,
     name: "20261128_190000_crm_followup_cutover",
+  },
+  {
+    up: migration_20261129_100000_customer_business_access.up,
+    down: migration_20261129_100000_customer_business_access.down,
+    name: "20261129_100000_customer_business_access",
   },
 ];
 import * as migration_20261120_110000_subscription_campaign_drafts from "./20261120_110000_subscription_campaign_drafts";

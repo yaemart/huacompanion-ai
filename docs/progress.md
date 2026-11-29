@@ -1,5 +1,22 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## CRM D1 A1私表与契约（2026-11-29，本地交付）
+
+用户确认PR146合并并选择原生逐批；fetch核对origin/main baa0ff8包含cd90b7a。
+从最新main建立codex/crm-d1a-schema，只实施A1；[一页小结](crm-phase-d1a-schema-summary.md)。
+四私表／内部Symbol写守卫／来源只撤销历史不可改／严格GrantCommand、分页和稳定正文已实现，产品release固定false。
+新增20261129_100000_customer_business_access仅建空结构，非空down拒绝；根目录payload-types已生成。
+基线958；本轮check967/967、lint0/445、类型／格式／1018源码行长通过；受守卫随机PG schema验收通过。
+原服务单／报价／账户等原表指纹保持；修正后完整test:crm（含build/154路由/实际HTTP）及12套test:modules退出0；
+独立复核0严重/3重要/3轻微，三重要已RED→GREEN；精确最终HEAD CI以PR147最后回执为准。
+实施裁定：Task脚本不识别中文A1标题，手工台账替代；GrantBase补expectedActorID遵循正文；
+Payload省略关闭versions和read=false返回403按实际验证；不改产品访问边界。
+唯一复核后新增反例证明对象伪装可改历史、未知字段静默丢弃、Unicode/空白不一致；三项已单轮修复，无二次复核。
+三轻微延期见小结；源码实际360≤400，旧迁移测试仅适配新增依赖与精确新表集合，原RESTRICT不变。
+无新依赖／产品环境变量／.env，原演示和私有备份未操作；A2未开始，不自动合并。
+已核对自有随机库0/其他连接0，独立PG15集群正常停止；台账完成schema门禁再次退出0，
+原始日志仅.local/crm-d1a-schema本机归档未上传。[草稿PR147](https://github.com/yaemart/huacompanion-ai/pull/147)。
+
 ## CRM D1具体实施计划（2026-11-29，待审）
 
 用户已确认D1设计及兼容规则，授权本轮编写实施计划；未授权业务实施。
