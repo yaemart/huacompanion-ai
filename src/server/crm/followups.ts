@@ -263,7 +263,7 @@ export async function executeFollowup(
           );
           await record(saved, "assigned", { before: followupState(task) }, meta.slotRevision);
         }
-        if (!receipt.changedCount) throw followupConflict();
+        if (!receipt.changedCount) throw new CrmError("所选事项执行人已一致，无需分派", 409);
       } else {
         const resolved = await followupTask(p, actor, input.context, input.taskID, req);
         childVersion(input.context, input, resolved);

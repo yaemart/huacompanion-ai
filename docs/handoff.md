@@ -1,5 +1,16 @@
 # 当前开发交接
 
+## CRM 跟进分派提示修复（2026-11-29）
+
+从已合并 PR143 的最新 origin/main（ff3baca511401b3e39ef63da0d04e05593da2bff）建立 codex/crm-followup-assignment-messages；继续复用独立 CRM worktree。
+已完成和已取消事项不再显示“待分派，与当前原业务负责人不一致”，历史执行人保留；待办仍正常提示。
+分派全部事项执行人已一致时明确返回“所选事项执行人已一致，无需分派”，沿用409和事务零写入；混合批次仍按实际 changedCount 显示。
+角色、团队范围、版本、写锁、挂起及接收人校验顺序未变；CRM 关联和旧客户对外授权无变化，无 schema、依赖或产品环境变量调整。
+回归先 RED 再 GREEN：终态错误警告与无变更通用文案均已复现。check 958/958、lint 0错误/445既有警告、类型/格式/行长通过；首次沙盒端口 EPERM 后按权限重跑通过。
+本次完整 npm run test:crm 退出0：虚构库迁移、生产构建、154页面/404、实际HTTP及权限/锁/兼容回归均通过；HTTP精确校验“无需分派”及全表零写入。
+临时验收虚构库在停止预览前已私有 pg_dump 保存到 .local/crm-followup-message-fix（未恢复演练、未上传）；原演示环境、原备份和真实发送未操作。
+已确认随机测试库0并正常停止独立PG15集群，保留数据目录和虚构验收快照。草稿 PR、最终提交/推送及云端 CI 回执待交付时核实，不自动合并。详见 docs/crm-followup-messages-summary.md。
+
 ## CRM C3最终交付：员工跟进事项界面（2026-11-29）
 
 分支codex/crm-phase-c3-ui，[草稿PR143](https://github.com/yaemart/huacompanion-ai/pull/143)，不自动合并。以PR最终HEAD及最新回执核对推送和云端CI；以下历史停点不替代本节。

@@ -412,9 +412,9 @@ try {
   await assert.rejects(() => executeFollowup(p, asUser(manager), childAction), { status: 409 });
   pass("CRM child actions require current inquiry and association preview versions");
 
-  const noWrite = async (fn: () => Promise<unknown>, status: number) => {
+  const noWrite = async (fn: () => Promise<unknown>, status: number, message?: string) => {
     const before = await databaseFingerprints(pool);
-    await assert.rejects(fn, { status });
+    await assert.rejects(fn, message ? { status, message } : { status });
     assert.deepEqual(await databaseFingerprints(pool), before);
   };
   // Same-team parent change never silently transfers tasks.
@@ -453,6 +453,7 @@ try {
         tasks: [{ taskID: nextID, expectedRevision: 2 }],
       }),
     409,
+    "所选事项执行人已一致，无需分派",
   );
   await noWrite(() => executeFollowup(p, asUser(op), create), 404);
   await noWrite(

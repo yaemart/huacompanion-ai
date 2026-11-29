@@ -551,15 +551,12 @@ export async function followupUIHTTP(
     page.items.find((t) => t.id === pending[0].id)!,
   );
   const noChange = await databaseFingerprints(pool);
-  assert.equal(
-    (
-      await post(
-        { ...captureFollowupAssignment(noop), operationKey: randomUUID() },
-        headers.manager,
-      )
-    ).status,
-    409,
+  const noopResponse = await post(
+    { ...captureFollowupAssignment(noop), operationKey: randomUUID() },
+    headers.manager,
   );
+  assert.equal(noopResponse.status, 409);
+  assert.equal((await noopResponse.json()).error, "所选事项执行人已一致，无需分派");
   assert.deepEqual(await databaseFingerprints(pool), noChange);
   assert.equal(
     (

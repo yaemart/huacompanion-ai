@@ -136,7 +136,7 @@ export function FollowupPanel({
             </p>
             {task.suspended && <p className="crm-warning">业务关闭或归档，事项挂起</p>}
             {task.needsReview && <p className="crm-warning">待核对，确认前不可执行</p>}
-            {task.needsAssignment && (
+            {task.state === "pending" && task.needsAssignment && (
               <p className="crm-warning">待分派，与当前原业务负责人不一致</p>
             )}
             {task.overdue && <p>已逾期</p>}

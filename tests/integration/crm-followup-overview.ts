@@ -322,7 +322,7 @@ try {
   await assert.rejects(
     () =>
       executeFollowup(p, managerActor, { ...captureFollowupAssignment(noop), operationKey: key() }),
-    { status: 409 },
+    { status: 409, message: "所选事项执行人已一致，无需分派" },
   );
   await assert.rejects(
     () =>
