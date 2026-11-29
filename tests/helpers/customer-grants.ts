@@ -167,6 +167,9 @@ export async function testCustomerGrants(
     404,
   );
   await (
+    await import("./customer-grant-cascade-replay")
+  ).testGrantCascadeReplay(p, actor, c.id, q.id);
+  await (
     await import("./customer-grant-atomicity")
   ).testGrantAtomicity(p, {
     admin,
