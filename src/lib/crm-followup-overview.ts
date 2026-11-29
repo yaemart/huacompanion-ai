@@ -12,6 +12,7 @@ export const followupStates = [
 export type FollowupStateFilter = (typeof followupStates)[number];
 export interface FollowupSummary {
   pending: number;
+  primaryPending: number;
   executable: number;
   nextDueAt: string | null;
   remaining: number;
@@ -31,13 +32,14 @@ export interface FollowupClientDetail extends OverviewDetail {
 type SummaryItem = Pick<
   FollowupItem,
   "state" | "suspended" | "needsReview" | "needsAssignment" | "dueAt"
->;
+> & { type?: FollowupItem["type"] };
 export function summarizeFollowups(items: SummaryItem[], asOf: string): FollowupSummary {
   const now = Date.parse(asOf);
   if (!Number.isFinite(now)) throw Error("跟进统计时间异常");
   const start = Math.floor((now + 8 * 3600000) / 86400000) * 86400000 - 8 * 3600000;
   const result: FollowupSummary = {
     pending: 0,
+    primaryPending: 0,
     executable: 0,
     nextDueAt: null,
     remaining: 0,
@@ -51,11 +53,12 @@ export function summarizeFollowups(items: SummaryItem[], asOf: string): Followup
     const due = Date.parse(task.dueAt);
     if (!Number.isFinite(due)) throw Error("跟进截止资料异常");
     if (task.state !== "pending") continue;
-    result.pending++;
     if (task.suspended) {
       result.suspended++;
       continue;
     }
+    result.pending++;
+    if (task.type === "primary") result.primaryPending++;
     if (task.needsReview) result.needsReview++;
     if (task.needsAssignment) result.needsAssignment++;
     if (task.needsReview || task.needsAssignment) continue;

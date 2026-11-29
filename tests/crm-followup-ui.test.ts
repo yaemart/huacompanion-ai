@@ -96,3 +96,21 @@ test("C3 restored journal fails closed for malformed records and preserves exact
   ])
     assert.throws(() => restoreCrmJournal(value));
 });
+test("review: equivalent entry URLs restore exact journal payload", async () => {
+  const { restoreCrmJournal } = await import("../src/lib/crm-write-journal.ts");
+  const payload = JSON.stringify({
+    action: "createFollowup",
+    operationKey: "990c7120-ed25-4fa5-9272-ae61d1418c12",
+  });
+  for (const origin of ["/crm-center?from=admin", "/crm-center/followups?id=4&kind=inquiry"]) {
+    const restored = restoreCrmJournal(JSON.stringify({ payload, origin }));
+    assert.equal(restored.operation.payload, payload);
+  }
+});
+test("review: current summary and primary outcome distinguish extra work", async () => {
+  const { followupOutcome } = await import("../src/lib/crm-followup-ui.ts");
+  assert.match(
+    followupOutcome({ pending: 22, nextDueAt: "2026-12-01T00:00:00Z", primaryPending: 0 }),
+    /22.*未安排下一主跟进/,
+  );
+});

@@ -206,6 +206,17 @@ export const PrimaryFollowupControl: DateFieldClientComponent = ({ readOnly }) =
               : "未安排主跟进"}
         </p>
       )}
+      {snapshot && !locked && (
+        <p>
+          <a
+            href={`/crm-center/followups?kind=inquiry&id=${info.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            在新标签打开全部跟进事项
+          </a>
+        </p>
+      )}
       <fieldset disabled={locked}>
         <label>
           北京时间

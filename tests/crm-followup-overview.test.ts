@@ -21,6 +21,7 @@ test("next executable deadline includes all items and respects Beijing day at +/
   );
   assert.deepEqual(s, {
     pending: 3,
+    primaryPending: 0,
     executable: 3,
     nextDueAt: "2026-12-01T15:59:59.999Z",
     remaining: 2,
@@ -41,7 +42,8 @@ test("review and assignment prompts overlap; suspended and terminal items never 
     "2026-12-02T16:00:00.000Z",
   );
   assert.deepEqual(s, {
-    pending: 2,
+    pending: 1,
+    primaryPending: 0,
     executable: 0,
     nextDueAt: null,
     remaining: 0,
@@ -81,4 +83,20 @@ test("composite queries keep work and followup filters independent and reject sp
     assert.throws(() =>
       followupOverviewURL("http://local/api/crm?action=followupClientDetail&clientID=2" + suffix),
     );
+});
+test("review: suspended tasks are separate from active pending counts", () => {
+  const result = summarizeFollowups(
+    [
+      {
+        state: "pending",
+        dueAt: "2026-12-01T00:00:00Z",
+        suspended: true,
+        needsReview: true,
+        needsAssignment: true,
+      },
+    ],
+    "2026-11-29T00:00:00Z",
+  );
+  assert.equal(result.pending, 0);
+  assert.equal(result.suspended, 1);
 });

@@ -1,7 +1,10 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { FollowupContext, FollowupItem, FollowupPage } from "../../lib/crm-followups";
-import { followupPayload } from "../../lib/crm-followup-ui";
+import { followupPayload, mergeContinuationPage } from "../../lib/crm-followup-ui";
+import { read, ReadError } from "./api";
+import { readIfCurrent } from "../../lib/crm-current-read";
+import { Pager } from "./Pager";
 import { beijingInput } from "../../lib/crm-primary-control";
 export interface FollowupEdit {
   action: string;
@@ -16,11 +19,13 @@ export function FollowupForm({
   locked,
   onSubmit,
   onCancel,
+  onError,
 }: {
   edit: FollowupEdit;
   locked: boolean;
   onSubmit: (payload: Record<string, unknown>) => void;
   onCancel: () => void;
+  onError?: (error: unknown) => void;
 }) {
   const [values, setValues] = useState<Record<string, string>>({
     title: "",
@@ -34,6 +39,43 @@ export function FollowupForm({
     management: String(Boolean(edit.management)),
   });
   const [error, setError] = useState("");
+  const [candidates, setCandidates] = useState(edit.page.items),
+    [candidatePage, setCandidatePage] = useState(edit.page),
+    [candidateLoading, setCandidateLoading] = useState(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  async function loadCandidates(page: number) {
+    setCandidateLoading(true);
+    await readIfCurrent(
+      () =>
+        read<FollowupPage>("followupList", {
+          kind: edit.context.kind,
+          id: edit.context.id,
+          page,
+          limit: 20,
+        }),
+      () => active.current,
+      (result) => {
+        if (result.viewerID !== edit.page.viewerID) {
+          onError?.(new ReadError(403, "员工身份已变化，请重新登录核对"));
+          return;
+        }
+        setCandidates((old) => mergeContinuationPage(old, result.items, Number(values.existingID)));
+        setCandidatePage(result);
+      },
+      (error) => {
+        setError(error instanceof Error ? error.message : "读取候选失败");
+        onError?.(error);
+      },
+    );
+    if (active.current) setCandidateLoading(false);
+  }
+
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     ref.current?.scrollIntoView({ block: "start" });
@@ -55,7 +97,7 @@ export function FollowupForm({
           edit.task,
           edit.action,
           values,
-          edit.page.items.find((t) => t.id === Number(values.existingID)),
+          candidates.find((t) => t.id === Number(values.existingID)),
         ),
       );
       setError("");
@@ -79,7 +121,7 @@ export function FollowupForm({
       )}
       <p role="alert">{error}</p>
       <form onSubmit={submit}>
-        <fieldset disabled={locked}>
+        <fieldset disabled={locked || candidateLoading}>
           {body && (
             <label>
               {complete ? "本次结果" : "追加内容"}
@@ -107,35 +149,44 @@ export function FollowupForm({
             </label>
           )}
           {complete && values.continuation === "existing" && (
-            <label>
-              已有待办（当前页）
-              <select
-                required
-                value={values.existingID}
-                onChange={(e) => set("existingID", e.target.value)}
-              >
-                <option value="">请选择</option>
-                {edit.page.items
-                  .filter(
-                    (t) =>
-                      t.id !== edit.task?.id &&
-                      t.state === "pending" &&
-                      !t.needsReview &&
-                      !t.needsAssignment &&
-                      !t.suspended &&
-                      t.anchorKind === edit.task?.anchorKind &&
-                      t.anchorID === edit.task.anchorID,
-                  )
-                  .map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.reference} · {t.title}
-                    </option>
-                  ))}
-              </select>
-              <small>
-                仅列出当前页同一原业务；可取消表单翻页核对后再操作。引用附加事项不会把它改成主事项。
-              </small>
-            </label>
+            <div>
+              <label>
+                已有待办（已读取候选）
+                <select
+                  required
+                  value={values.existingID}
+                  onChange={(e) => set("existingID", e.target.value)}
+                >
+                  <option value="">请选择</option>
+                  {candidates
+                    .filter(
+                      (t) =>
+                        t.id !== edit.task?.id &&
+                        t.state === "pending" &&
+                        !t.needsReview &&
+                        !t.needsAssignment &&
+                        !t.suspended &&
+                        t.anchorKind === edit.task?.anchorKind &&
+                        t.anchorID === edit.task.anchorID,
+                    )
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.reference} · {t.title}
+                      </option>
+                    ))}
+                </select>
+                <small>
+                  原事项保持打开，可独立翻页读取同一原业务候选；已选候选保留原版本。引用附加事项不会把它改成主事项。
+                </small>
+              </label>
+              <Pager
+                label="续办候选"
+                data={candidatePage}
+                disabled={locked || candidateLoading}
+                onPage={(page) => void loadCandidates(page)}
+              />
+              {candidateLoading && <p role="status">正在读取续办候选…</p>}
+            </div>
           )}
           {create && (
             <>

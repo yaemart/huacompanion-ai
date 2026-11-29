@@ -71,6 +71,8 @@ export interface FollowupItem {
   canCorrect: boolean;
 }
 export interface FollowupPage {
+  summary: import("./crm-followup-overview").FollowupSummary;
+  primaryState: "pending" | "none" | "legacy" | "multiple";
   viewerID: number;
   canManage: boolean;
   canCreate: boolean;

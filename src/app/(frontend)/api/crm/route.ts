@@ -11,7 +11,7 @@ import { executeFollowup } from "@/server/crm/followups";
 import { followupList, followupEvents } from "@/server/crm/followup-read";
 import { supportPayload } from "@/server/support/auth";
 import { checkOrigin, limitedJSON } from "@/server/content/auth";
-import { parseCrmAction } from "@/lib/crm";
+import { CrmError, parseCrmAction } from "@/lib/crm";
 import { authenticateCrm } from "@/server/crm/access";
 import { crmRead } from "@/server/crm/read";
 import { crmAction } from "@/server/crm/service";
@@ -65,6 +65,12 @@ export async function POST(req: Request) {
     const input = importing ? raw : followup ? parseFollowupCommand(raw) : parseCrmAction(raw),
       p = await supportPayload();
     const actor = await authenticateCrm(p, req.headers);
+    const expectedActor = req.headers.get("x-crm-actor-id");
+    if (
+      expectedActor !== null &&
+      (!/^[1-9]\d*$/.test(expectedActor) || expectedActor !== String(actor.id))
+    )
+      throw new CrmError("员工身份已变化，请返回原员工账号核实原操作", 403);
     return Response.json(
       importing
         ? raw.action === "importLegacyFollowups"

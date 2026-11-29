@@ -1,3 +1,4 @@
+import { followupList } from "../../src/server/crm/followup-read";
 import { transactionSession } from "../../src/server/db-types";
 import { changeInquiryStatus } from "../../src/server/inquiry-status";
 import assert from "node:assert/strict";
@@ -290,6 +291,11 @@ try {
   const capped = await readStaffToday(p, actor);
   assert.equal(capped.items.filter((i) => i.id.startsWith("crm-followup:")).length, 50);
   assert.equal(capped.followupHasMore, true);
+  const beyondFirst = await followupList(p, actor, { kind: "inquiry", id: raceQ.id }, 3, 20);
+  assert.ok(
+    beyondFirst.total > 40 && beyondFirst.items.length > 0,
+    "overflow original-inquiry entry must expose later task pages",
+  );
   const hiddenOwner = await p.create({
     collection: "staff",
     req,

@@ -38,7 +38,7 @@ import type { FollowupClientPage, FollowupClientDetail } from "../../lib/crm-fol
 import { confirmedFollowup } from "../../lib/crm-followup-ui";
 import type { FollowupSelection } from "../../lib/crm-followup-selection";
 import { FollowupAssignmentQueue } from "./FollowupAssignmentQueue";
-import { restoreCrmJournal } from "../../lib/crm-write-journal";
+import { crmJournalOrigin, restoreCrmJournal } from "../../lib/crm-write-journal";
 import { FollowupPanel } from "./FollowupPanel";
 import { FollowupForm, type FollowupEdit } from "./FollowupForm";
 const emptyValues = { name: "", email: "", phone: "", jobTitle: "", reason: "" };
@@ -95,7 +95,7 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
       const saved = sessionStorage.getItem(journalKey);
       if (saved) {
         const restored = restoreCrmJournal(saved);
-        if (restored.origin !== window.location.pathname + window.location.search)
+        if (restored.origin !== crmJournalOrigin(window.location.pathname + window.location.search))
           setRecoveryPath(restored.origin);
         writeRef.current = restored.operation;
         setPending(restored.operation);
@@ -128,6 +128,9 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
       setFollowupEdit(undefined);
       setTaskSelection(undefined);
     } else if (resource && error instanceof ReadError && error.status === 404) {
+      listSequence.current++;
+      setList(undefined);
+      void loadList();
       sequence.current++;
       editorSequence.current++;
       setLoading(false);
@@ -316,7 +319,10 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
     try {
       sessionStorage.setItem(
         journalKey,
-        JSON.stringify({ ...operation, origin: window.location.pathname + window.location.search }),
+        JSON.stringify({
+          ...operation,
+          origin: crmJournalOrigin(window.location.pathname + window.location.search),
+        }),
       );
     } catch {
       setMessage("无法保存原操作记录，请启用会话存储后重试。");
@@ -330,7 +336,7 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
     try {
       const response = await fetch("/api/crm", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-CRM-Actor-ID": String(viewerID) },
         body: operation.payload,
       });
       code = response.status;
@@ -351,7 +357,10 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
       if (next)
         sessionStorage.setItem(
           journalKey,
-          JSON.stringify({ ...next, origin: window.location.pathname + window.location.search }),
+          JSON.stringify({
+            ...next,
+            origin: crmJournalOrigin(window.location.pathname + window.location.search),
+          }),
         );
       else sessionStorage.removeItem(journalKey);
       writeRef.current = next;
@@ -392,7 +401,10 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
       if (next)
         sessionStorage.setItem(
           journalKey,
-          JSON.stringify({ ...next, origin: window.location.pathname + window.location.search }),
+          JSON.stringify({
+            ...next,
+            origin: crmJournalOrigin(window.location.pathname + window.location.search),
+          }),
         );
       else sessionStorage.removeItem(journalKey);
       writeRef.current = next;
@@ -684,6 +696,7 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
           {followupEdit && (
             <FollowupForm
               key={`${followupEdit.action}:${followupEdit.task?.id}:${followupEdit.task?.revision}`}
+              onError={(error) => failed(error, true)}
               edit={followupEdit}
               locked={locked}
               onSubmit={(payload) => void submit(undefined, payload)}

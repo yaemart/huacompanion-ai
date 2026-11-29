@@ -6,7 +6,7 @@ import { confirmedFollowup } from "../../lib/crm-followup-ui";
 import { useUnsavedDraft } from "../admin/useDraftProtection";
 import { read, ReadError } from "./api";
 import type { FollowupSelection } from "../../lib/crm-followup-selection";
-import { restoreCrmJournal } from "../../lib/crm-write-journal";
+import { crmJournalOrigin, restoreCrmJournal } from "../../lib/crm-write-journal";
 import { FollowupPanel } from "./FollowupPanel";
 import { FollowupForm, type FollowupEdit } from "./FollowupForm";
 import "./crm.css";
@@ -58,7 +58,7 @@ export function FollowupWorkspace({
       const saved = sessionStorage.getItem(key);
       if (saved) {
         const restored = restoreCrmJournal(saved);
-        if (restored.origin !== window.location.pathname + window.location.search)
+        if (restored.origin !== crmJournalOrigin(window.location.pathname + window.location.search))
           setRecoveryPath(restored.origin);
         write.current = restored.operation;
         setPending(restored.operation);
@@ -78,7 +78,10 @@ export function FollowupWorkspace({
     try {
       sessionStorage.setItem(
         key,
-        JSON.stringify({ ...op, origin: window.location.pathname + window.location.search }),
+        JSON.stringify({
+          ...op,
+          origin: crmJournalOrigin(window.location.pathname + window.location.search),
+        }),
       );
     } catch {
       setMessage("无法保存原操作，请启用会话存储后重试。");
@@ -92,7 +95,7 @@ export function FollowupWorkspace({
     try {
       const r = await fetch("/api/crm", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-CRM-Actor-ID": String(viewerID) },
         body: op.payload,
       });
       status = r.status;
@@ -105,7 +108,10 @@ export function FollowupWorkspace({
       if (next)
         sessionStorage.setItem(
           key,
-          JSON.stringify({ ...next, origin: window.location.pathname + window.location.search }),
+          JSON.stringify({
+            ...next,
+            origin: crmJournalOrigin(window.location.pathname + window.location.search),
+          }),
         );
       else sessionStorage.removeItem(key);
       if (confirmed) {
@@ -126,7 +132,10 @@ export function FollowupWorkspace({
       if (next)
         sessionStorage.setItem(
           key,
-          JSON.stringify({ ...next, origin: window.location.pathname + window.location.search }),
+          JSON.stringify({
+            ...next,
+            origin: crmJournalOrigin(window.location.pathname + window.location.search),
+          }),
         );
       setMessage("结果未知，原键和正文已保留，只能重试原操作。");
     } finally {
@@ -173,6 +182,7 @@ export function FollowupWorkspace({
           {edit && (
             <FollowupForm
               key={`${edit.action}:${edit.task?.id}`}
+              onError={failed}
               edit={edit}
               locked={locked}
               onSubmit={(p) => void submit(p)}
@@ -184,7 +194,7 @@ export function FollowupWorkspace({
           )}
         </>
       )}
-      {pending && (
+      {pending && !denied && (
         <section className="crm-panel" aria-label="原操作核实">
           <p>原操作尚未确认，其他写入暂停。</p>
           <button disabled={busy || Boolean(recoveryPath)} onClick={() => void submit()}>

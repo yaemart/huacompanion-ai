@@ -1,3 +1,4 @@
+import { summarizeFollowups } from "../../src/lib/crm-followup-overview";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FollowupPanel } from "../../src/components/crm/FollowupPanel";
@@ -28,6 +29,8 @@ const task: FollowupItem = {
   canCorrect: false,
 };
 const data: FollowupPage = {
+  summary: summarizeFollowups([task], task.dueAt),
+  primaryState: "legacy",
   viewerID: 1,
   canManage: false,
   canCreate: true,
@@ -119,3 +122,33 @@ const managerHTML = render({
 assert.doesNotMatch(managerHTML, />完成</);
 assert.doesNotMatch(managerHTML, />改期</);
 assert.match(managerHTML, /管理备注/);
+const { CustomerOverview } = await import("../../src/components/crm/CustomerOverview");
+const { overview } = await import("../helpers/crm-view-fixtures");
+const detail = renderToStaticMarkup(
+  <CustomerOverview
+    data={{
+      ...overview,
+      followupSummary: {
+        pending: 22,
+        primaryPending: 0,
+        executable: 22,
+        nextDueAt: "2026-12-03T01:00:00Z",
+        remaining: 21,
+        overdue: 0,
+        dueToday: 0,
+        needsReview: 0,
+        needsAssignment: 0,
+        suspended: 0,
+      },
+    }}
+    disabled={false}
+    onPage={() => {}}
+  />,
+);
+assert.match(detail, /最早可执行跟进/);
+assert.match(detail, /可见待办.*22/);
+assert.match(detail, /旧咨询主日期/);
+const { FollowupOverflow } = await import("../../src/components/admin/FollowupOverflow");
+const overflow = renderToStaticMarkup(<FollowupOverflow hasMore />);
+assert.match(overflow, /href="\/crm-center"/);
+assert.doesNotMatch(overflow, /href="\/crm"/);

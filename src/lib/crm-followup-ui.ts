@@ -93,3 +93,30 @@ export function followupPayload(
   if (action === "confirmFollowupReview" || action === "confirmLegacyFollowup") return base;
   throw new Error("不支持此操作");
 }
+export function mergeContinuationPage(
+  previous: FollowupItem[],
+  next: FollowupItem[],
+  selectedID: number,
+) {
+  const items = new Map(previous.map((t) => [t.id, t]));
+  for (const task of next)
+    if (task.id !== selectedID || !items.has(task.id)) items.set(task.id, structuredClone(task));
+  return Array.from(items.values());
+}
+export function followupOutcome(
+  summary: Pick<
+    import("./crm-followup-overview").FollowupSummary,
+    "pending" | "nextDueAt" | "primaryPending"
+  >,
+  primaryState?: import("./crm-followups").FollowupPage["primaryState"],
+) {
+  const primary =
+    primaryState === "legacy"
+      ? "旧主来源尚未接管，请到原咨询核对旧日期"
+      : summary.primaryPending
+        ? `可见主事项 ${summary.primaryPending} 项`
+        : summary.pending
+          ? "仍有附加事项，但当前事项记录未安排下一主跟进"
+          : "当前事项记录未安排下一主跟进";
+  return `可见待办 ${summary.pending} 项；${primary}。`;
+}

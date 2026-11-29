@@ -282,7 +282,7 @@ export async function followupUIHTTP(
     manager: Record<string, string>;
     editor: Record<string, string>;
   },
-  ids: { admin: number; op: number; team: number },
+  ids: { admin: number; op: number; team: number; manager: number },
 ) {
   const { crmAction } = await import("../../src/server/crm/service");
   const { followupPayload, followupTarget, confirmedFollowup } =
@@ -304,10 +304,23 @@ export async function followupUIHTTP(
     ownerID: ids.op,
   });
   const get = (query: string, h = headers.op) => fetch(`${base}/api/crm?${query}`, { headers: h });
-  const post = (command: Record<string, unknown>, h = headers.op) =>
+  const post = (
+    command: Record<string, unknown>,
+    h = headers.op,
+    expectedActorID = h === headers.admin
+      ? ids.admin
+      : h === headers.manager
+        ? ids.manager
+        : ids.op,
+  ) =>
     fetch(`${base}/api/crm`, {
       method: "POST",
-      headers: { ...h, origin: base, "Content-Type": "application/json" },
+      headers: {
+        ...h,
+        origin: base,
+        "Content-Type": "application/json",
+        "X-CRM-Actor-ID": String(expectedActorID),
+      },
       body: JSON.stringify(command),
     });
   const list = async (h = headers.op) => {
@@ -436,11 +449,57 @@ export async function followupUIHTTP(
     const r = await post(original);
     await r.json();
   });
+  const beforeSwitch = await databaseFingerprints(pool);
+  assert.equal(
+    (await post(original, headers.admin, ids.op)).status,
+    403,
+    "actor switch must not duplicate A command into B namespace",
+  );
+  assert.deepEqual(await databaseFingerprints(pool), beforeSwitch);
   const recovery = await post(original);
   assert.equal(recovery.status, 200);
   const receipt = await recovery.json();
   assert.equal(confirmedFollowup(receipt, original), true);
   assert.deepEqual(await (await post(original)).json(), receipt);
+  const q = await p.create({
+    collection: "inquiries",
+    req: { user },
+    data: {
+      reference: `C3-SWITCH-${randomUUID()}`,
+      requestKey: randomUUID(),
+      contentHash: randomUUID(),
+      name: "C3 fictional switch inquiry",
+      email: "switch@example.invalid",
+      categories: ["business"],
+      city: "Shanghai",
+      status: "new",
+      team: ids.team,
+      owner: ids.op,
+    },
+  });
+  const inquiryCommand = {
+    ...followupPayload(
+      { kind: "inquiry", id: q.id, updatedAt: q.updatedAt },
+      undefined,
+      "createFollowup",
+      {
+        title: "Original inquiry actor-bound operation",
+        description: "",
+        due: "2026-12-07T09:00",
+        assigneeID: String(ids.op),
+      },
+    ),
+    operationKey: randomUUID(),
+  };
+  writeFileSync(".local/crm-a2/drop-next-response", "C3 inquiry actor switch", { mode: 0o600 });
+  await assert.rejects(async () => {
+    const r = await post(inquiryCommand);
+    await r.json();
+  });
+  const inquiryFingerprint = await databaseFingerprints(pool);
+  assert.equal((await post(inquiryCommand, headers.admin, ids.op)).status, 403);
+  assert.deepEqual(await databaseFingerprints(pool), inquiryFingerprint);
+  assert.equal(confirmedFollowup(await (await post(inquiryCommand)).json(), inquiryCommand), true);
   await send(add());
   const recipient = await p.create({
     collection: "staff",

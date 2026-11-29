@@ -1,3 +1,8 @@
+import {
+  followupPayload,
+  mergeContinuationPage,
+  followupOutcome,
+} from "../../src/lib/crm-followup-ui";
 import { followupList } from "../../src/server/crm/followup-read";
 import {
   toggleFollowupSelection,
@@ -331,6 +336,237 @@ try {
   console.log(
     "PASS C3 manager queue/selection: unbound nullable-stage scope, operations403, current-owner assignment, stale snapshot/no-op409 zero writes",
   );
+  const failures: string[] = [];
+  async function regression(name: string, fn: () => Promise<void>) {
+    try {
+      await fn();
+      console.log("PASS review " + name);
+    } catch (e) {
+      failures.push(name);
+      console.error("RED review " + name, e instanceof Error ? e.message : e);
+    }
+  }
+  await regression("suspended leaves pending filters", async () => {
+    const suspendedClient = await client("C3 suspended only");
+    await add({ kind: "client", id: suspendedClient, revision: 1 }, "2026-12-04T01:00:00Z");
+    await p.update({
+      collection: "crm-clients",
+      id: suspendedClient,
+      req,
+      data: { status: "archived" },
+    });
+    const none = await followupClientList(
+      p,
+      actor,
+      {
+        action: "followupClientList",
+        status: "archived",
+        q: "C3 suspended only",
+        followupState: "none",
+      },
+      clock,
+    );
+    const pending = await followupClientList(
+      p,
+      actor,
+      {
+        action: "followupClientList",
+        status: "archived",
+        q: "C3 suspended only",
+        followupState: "pending",
+      },
+      clock,
+    );
+    const suspended = await followupClientList(
+      p,
+      actor,
+      {
+        action: "followupClientList",
+        status: "archived",
+        q: "C3 suspended only",
+        followupState: "suspended",
+      },
+      clock,
+    );
+    assert.equal(none.total, 1);
+    assert.equal(pending.total, 0);
+    assert.equal(suspended.total, 1);
+  });
+  const source = await inquiry(op.id);
+  const scheduled = await executeFollowup(p, actor, {
+    action: "schedulePrimaryFollowup",
+    operationKey: key(),
+    context: { kind: "inquiry", id: source.id, updatedAt: source.updatedAt },
+    expectedSlotRevision: 0,
+    title: "C3 primary consistency",
+    dueAt: "2026-12-06T01:00:00Z",
+    assigneeID: op.id,
+  });
+  const bVersion = await p.findByID({ collection: "crm-clients", id: b });
+  await crmAction(p, root, {
+    action: "linkInquiry",
+    operationKey: key(),
+    clientID: b,
+    inquiryID: source.id,
+    expectedClientRevision: bVersion.revision,
+    expectedLinkRevision: 0,
+    reason: "Fictional review invalid source association",
+  });
+  await p.db.pool.query("UPDATE inquiries SET next_follow_up='2026-12-07T01:00:00Z' WHERE id=$1", [
+    source.id,
+  ]);
+  await p.db.pool.query("UPDATE crm_clients SET status='archived' WHERE id=$1", [b]);
+  await regression("base filter excludes unrelated invalid historical archive", async () => {
+    const healthy = await followupClientList(
+      p,
+      actor,
+      { action: "followupClientList", q: "C3 visible" },
+      clock,
+    );
+    assert.equal(healthy.total, 1);
+    await assert.rejects(
+      () =>
+        followupClientList(
+          p,
+          actor,
+          { action: "followupClientList", q: "C3 future", status: "archived" },
+          clock,
+        ),
+      { status: 503 },
+    );
+  });
+  await p.db.pool.query("UPDATE inquiries SET next_follow_up='2026-12-06T01:00:00Z' WHERE id=$1", [
+    source.id,
+  ]);
+  await p.db.pool.query("UPDATE crm_clients SET status='active' WHERE id=$1", [b]);
+  for (const mode of ["pointer", "date", "state"]) {
+    if (mode === "pointer")
+      await p.db.pool.query(
+        "UPDATE crm_followup_slots SET current_task_id=NULL WHERE inquiry_id=$1",
+        [source.id],
+      );
+    if (mode === "date")
+      await p.db.pool.query(
+        "UPDATE inquiries SET next_follow_up='2026-12-07T01:00:00Z' WHERE id=$1",
+        [source.id],
+      );
+    if (mode === "state")
+      await p.db.pool.query(
+        "UPDATE crm_followup_slots SET cutover_state='blocked' WHERE inquiry_id=$1",
+        [source.id],
+      );
+    await regression("direct primary fails closed " + mode, async () => {
+      const fingerprint = await databaseFingerprints(p.db.pool);
+      await assert.rejects(() => followupList(p, actor, { kind: "inquiry", id: source.id }), {
+        status: 503,
+      });
+      assert.deepEqual(await databaseFingerprints(p.db.pool), fingerprint);
+    });
+    await p.db.pool.query(
+      "UPDATE crm_followup_slots SET current_task_id=$1,cutover_state='managed' WHERE inquiry_id=$2",
+      [scheduled.tasks[0].taskID, source.id],
+    );
+    await p.db.pool.query(
+      "UPDATE inquiries SET next_follow_up='2026-12-06T01:00:00Z' WHERE id=$1",
+      [source.id],
+    );
+  }
+  await regression(
+    "cross-page primary continuation and end summarize all visible tasks",
+    async () => {
+      const q = await inquiry(op.id);
+      const primary = await executeFollowup(p, actor, {
+        action: "schedulePrimaryFollowup",
+        operationKey: key(),
+        context: { kind: "inquiry", id: q.id, updatedAt: q.updatedAt },
+        expectedSlotRevision: 0,
+        title: "Cross-page primary",
+        dueAt: "2026-12-01T01:00:00Z",
+        assigneeID: op.id,
+      });
+      const context = { kind: "inquiry", id: q.id, updatedAt: primary.inquiryUpdatedAt } as const;
+      for (let n = 0; n < 21; n++)
+        await add(context, new Date(Date.parse("2026-12-03T01:00:00Z") + n * 60000).toISOString());
+      const first = await followupList(p, actor, { kind: "inquiry", id: q.id }, 1, 20);
+      const second = await followupList(p, actor, { kind: "inquiry", id: q.id }, 2, 20);
+      const target = first.items.find((t) => t.type === "primary")!,
+        candidate = second.items[0];
+      const merged = mergeContinuationPage(first.items, second.items, 0);
+      assert.ok(!first.items.some((t) => t.id === candidate.id));
+      const command = followupPayload(
+        first.context,
+        target,
+        "completeFollowup",
+        { body: "Cross-page result", continuation: "existing" },
+        merged.find((t) => t.id === candidate.id),
+      );
+      await executeFollowup(p, actor, {
+        action: "appendFollowupNote",
+        operationKey: key(),
+        context: second.context,
+        taskID: candidate.id,
+        expectedRevision: candidate.revision,
+        body: "Invalidate candidate version",
+        management: false,
+      });
+      const unchanged = await databaseFingerprints(p.db.pool);
+      await assert.rejects(() => executeFollowup(p, actor, { ...command, operationKey: key() }), {
+        status: 409,
+      });
+      assert.deepEqual(await databaseFingerprints(p.db.pool), unchanged);
+      const reread = await followupList(p, actor, { kind: "inquiry", id: q.id }, 2, 20);
+      await executeFollowup(p, actor, {
+        ...followupPayload(
+          first.context,
+          target,
+          "completeFollowup",
+          { body: "Cross-page result", continuation: "existing" },
+          reread.items.find((t) => t.id === candidate.id),
+        ),
+        operationKey: key(),
+      });
+      const after = await followupList(p, actor, { kind: "inquiry", id: q.id }, 1, 1);
+      assert.equal(after.summary.pending, 21);
+      assert.equal(after.summary.primaryPending, 0);
+      assert.equal(after.primaryState, "none");
+      assert.equal(after.items.length, 1);
+      assert.match(
+        followupOutcome(after.summary, after.primaryState),
+        /仍有附加事项.*未安排下一主跟进/,
+      );
+      const slot = (
+        await p.find({
+          collection: "crm-followup-slots",
+          where: { inquiry: { equals: q.id } },
+          depth: 0,
+        })
+      ).docs[0];
+      await executeFollowup(p, actor, {
+        action: "schedulePrimaryFollowup",
+        operationKey: key(),
+        context: after.context,
+        expectedSlotRevision: slot.revision,
+        title: "End primary with extras",
+        dueAt: "2026-12-01T01:00:00Z",
+        assigneeID: op.id,
+      });
+      const endPage = await followupList(p, actor, { kind: "inquiry", id: q.id });
+      await executeFollowup(p, actor, {
+        ...followupPayload(
+          endPage.context,
+          endPage.items.find((t) => t.type === "primary" && t.state === "pending"),
+          "completeFollowup",
+          { body: "Explicit finish", continuation: "end", reason: "No further primary action" },
+        ),
+        operationKey: key(),
+      });
+      const ended = await followupList(p, actor, { kind: "inquiry", id: q.id }, 1, 1);
+      assert.equal(ended.summary.pending, 21);
+      assert.equal(ended.summary.primaryPending, 0);
+      assert.equal(ended.primaryState, "none");
+    },
+  );
+  assert.deepEqual(failures, [], "all review regressions must pass");
   console.log(
     "PASS C3 lifecycle/role: review, assignment, suspension, no auto revival and current scope checks",
   );

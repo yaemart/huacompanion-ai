@@ -586,7 +586,7 @@ try {
     await followupUIHTTP(
       p,
       { admin: adminHeaders, op: opHeaders, editor: editorHeaders, manager: managerHeaders },
-      { admin: admin.id, op: operator.id, team: team.id },
+      { admin: admin.id, op: operator.id, team: team.id, manager: manager.id },
     );
     await cutoverMailSessionHTTP(p, admin.id, team.id, operator.id);
     const c1Body = {

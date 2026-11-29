@@ -1,3 +1,4 @@
+import { clientFollowupSummaries, inquiryFollowupSummary } from "./followup-summary";
 import { primarySlot } from "./followup-compat";
 import { followupEventDetails } from "../../lib/crm-followup-events";
 import type { Payload, PayloadRequest } from "payload";
@@ -63,6 +64,11 @@ export async function followupListWithinTransaction(
   paging(page, limit);
   const anchor = await followupAnchor(p, actor, context, req);
   const scope = await followupScope(p, actor, context, req);
+  const summary =
+    context.kind === "client"
+      ? (await clientFollowupSummaries(p, actor, req, asOf, undefined, context.id)).get(context.id)!
+      : await inquiryFollowupSummary(p, actor, req, asOf, context.id);
+  const rootSlot = context.kind === "inquiry" ? await primarySlot(p, context.id, req) : undefined;
   const now = Date.parse(asOf);
   const start = Math.floor((now + 8 * 3600000) / 86400000) * 86400000 - 8 * 3600000;
   const result = await p.find({
@@ -122,6 +128,15 @@ export async function followupListWithinTransaction(
   const owner = await effectiveAssignee(p, anchor, req);
   return {
     asOf,
+    summary,
+    primaryState:
+      context.kind === "client"
+        ? "multiple"
+        : rootSlot?.cutoverState === "managed"
+          ? rootSlot.currentTask
+            ? "pending"
+            : "none"
+          : "legacy",
     context: anchor.version,
     items,
     total: result.totalDocs,

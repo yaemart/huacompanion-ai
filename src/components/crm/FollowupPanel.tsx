@@ -1,10 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import type { FollowupItem, FollowupPage } from "../../lib/crm-followups";
 import { followUpLabel } from "../../lib/crm-overview-view";
-import { followupHref } from "../../lib/crm-followup-ui";
+import { followupHref, followupOutcome } from "../../lib/crm-followup-ui";
 import { FollowupAssignments } from "./FollowupAssignments";
 import { toggleFollowupSelection, type FollowupSelection } from "../../lib/crm-followup-selection";
+import { readIfCurrent } from "../../lib/crm-current-read";
 import { Pager } from "./Pager";
 import { read } from "./api";
 import type { FollowupEdit } from "./FollowupForm";
@@ -41,29 +42,43 @@ export function FollowupPanel({
     limit: number;
   }>();
   const [loading, setLoading] = useState(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   function edit(action: string, title: string, task?: FollowupItem, management = false) {
     onEdit({ action, title, task, context: data.context, management, page: data });
   }
   async function history(taskID: number, page = 1) {
     setEvents(undefined);
     setLoading(true);
-    try {
-      const r = await read<Omit<NonNullable<typeof events>, "taskID">>("followupEvents", {
-        kind: data.context.kind,
-        id: data.context.id,
-        taskID,
-        page,
-      });
-      setEvents({ ...r, taskID });
-    } catch (e) {
-      onError(e);
-    } finally {
-      setLoading(false);
-    }
+    await readIfCurrent(
+      () =>
+        read<Omit<NonNullable<typeof events>, "taskID">>("followupEvents", {
+          kind: data.context.kind,
+          id: data.context.id,
+          taskID,
+          page,
+        }),
+      () => active.current,
+      (r) => setEvents({ ...r, taskID }),
+      onError,
+    );
+    if (active.current) setLoading(false);
   }
+
   return (
     <section aria-label="跟进事项">
       <h3>跟进事项</h3>
+      <p>{followupOutcome(data.summary, data.primaryState)}</p>
+      <p>
+        最早可执行跟进：{followUpLabel(data.summary.nextDueAt)} · 其余可执行{" "}
+        {data.summary.remaining} · 待核对 {data.summary.needsReview} · 待分派{" "}
+        {data.summary.needsAssignment} · 挂起 {data.summary.suspended}
+      </p>
       <p>
         读取时间：{followUpLabel(data.asOf)}。截止时间均为北京时间；状态标记可能重叠，请勿相加。
       </p>

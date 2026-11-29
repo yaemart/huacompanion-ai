@@ -3,7 +3,7 @@ import type { AssignmentEvent } from "../../lib/crm-assignments";
 import { ownerLabel, followUpLabel } from "../../lib/crm-overview-view";
 import { stageLabels } from "../../lib/business";
 import { inquiryStatusLabels, type InquiryStatus } from "../../lib/inquiry-status";
-import { followupHref } from "../../lib/crm-followup-ui";
+import { followupHref, followupOutcome } from "../../lib/crm-followup-ui";
 import { Pager } from "./Pager";
 export function CustomerOverview({
   data,
@@ -12,7 +12,9 @@ export function CustomerOverview({
   onPage,
   onHistoryPage,
 }: {
-  data: OverviewDetail;
+  data: OverviewDetail & {
+    followupSummary?: import("../../lib/crm-followup-overview").FollowupSummary;
+  };
   history?: OverviewPage<AssignmentEvent>;
   disabled: boolean;
   onPage: (page: number) => void;
@@ -38,7 +40,17 @@ export function CustomerOverview({
           可见进行中服务单 <strong>{c.visibleCaseCount}</strong>
         </p>
       </div>
-      <p>最早现有跟进：{followUpLabel(c.nextFollowUp)}</p>
+      <p>旧咨询主日期（最早）：{followUpLabel(c.nextFollowUp)}</p>
+      {data.followupSummary && (
+        <>
+          <p>最早可执行跟进：{followUpLabel(data.followupSummary.nextDueAt)}</p>
+          <p>{followupOutcome(data.followupSummary)}</p>
+          <p>
+            其余可执行 {data.followupSummary.remaining} · 待核对 {data.followupSummary.needsReview}{" "}
+            · 待分派 {data.followupSummary.needsAssignment} · 挂起 {data.followupSummary.suspended}
+          </p>
+        </>
+      )}
       <p>主联系人：{data.primaryContact?.name || "未设置"}</p>
       <h3>当前可见业务</h3>
       {!data.inquiries.items.length && <p>当前权限范围内暂无业务。</p>}

@@ -1,3 +1,4 @@
+import { summarizeFollowups } from "../src/lib/crm-followup-overview.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -30,6 +31,8 @@ const task = (id: number, revision = 1): FollowupItem => ({
   canCorrect: false,
 });
 const page: FollowupPage = {
+  summary: summarizeFollowups([task(1)], "2026-11-29T00:00:00Z"),
+  primaryState: "multiple",
   viewerID: 8,
   asOf: "2026-11-29T00:00:00Z",
   context: { kind: "client", id: 1, revision: 1 },
