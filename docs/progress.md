@@ -1,5 +1,16 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## CRM D1逐业务授权设计（2026-11-29，待审）
+
+PR145已合并，fetch核对origin/main 60271e0；复用干净CRM工作区建立codex/crm-phase-d1-design。
+仅增加[正式设计](superpowers/specs/2026-11-29-crm-phase-d1-design.md)及[一页小结](crm-phase-d1-design-summary.md)。
+咨询／服务单查看与报价确认分权、逐账户显式旧授权转换、来源依赖撤销；D1a–d顺序且最终统一放行。
+一次独立设计审阅四项重要边界已补齐：共享会话隔离、旧来源覆盖凭据、新账户初始化、最终开放门槛。
+这些兼容选择待用户确认；无业务代码、schema、依赖、.env或产品环境变量变化，不操作原演示／真实库。
+首次check仅因新设计Markdown格式失败；格式修正后完整npm run check退出0：958/958、
+lint0错误/445既有警告，Prettier、typecheck及1010源码文件行长通过。
+不运行数据库／HTTP／浏览器／真实发送或部署；函数级计划待设计确认。原主目录五份草稿保持。
+
 ## 阶段 C 闭环验收（2026-11-29）
 
 [PR144](https://github.com/yaemart/huacompanion-ai/pull/144)已由用户合并，最终功能/文档HEAD为972c8f7aa041b50b8656f8da5ed412850d578320；本轮核实push及pull_request两轮CI各3项全部success。
