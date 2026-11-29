@@ -1,6 +1,13 @@
 import type { MigrateDownArgs, MigrateUpArgs } from "@payloadcms/db-postgres";
 export async function up({ db }: MigrateUpArgs): Promise<void> {
-  await db.execute(`
+  await db.execute(String.raw`
+    CREATE FUNCTION customer_access_valid_evidence(value text) RETURNS boolean
+      LANGUAGE sql IMMUTABLE STRICT AS $$
+      SELECT char_length(btrim(value,
+        U&'\0009\000A\000B\000C\000D\0020\00A0\1680' ||
+        U&'\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A' ||
+        U&'\2028\2029\202F\205F\3000\FEFF')) BETWEEN 10 AND 2000;
+    $$;
     CREATE TYPE enum_customer_business_grants_target_kind AS ENUM ('inquiry','service-case');
     CREATE TYPE enum_customer_business_grants_capability AS ENUM ('view','confirm-quote');
     CREATE TYPE enum_customer_grant_sources_kind AS ENUM ('independent','crm-link','legacy-import');
@@ -36,8 +43,8 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     CREATE TABLE customer_grant_sources (
       id serial PRIMARY KEY, grant_id integer NOT NULL REFERENCES customer_business_grants(id) ON DELETE RESTRICT,
       kind enum_customer_grant_sources_kind NOT NULL,
-      evidence varchar(2000) NOT NULL CHECK(length(trim(evidence)) BETWEEN 10 AND 2000),
-      reason varchar(2000) NOT NULL CHECK(length(trim(reason)) BETWEEN 10 AND 2000),
+      evidence varchar(2000) NOT NULL CHECK(customer_access_valid_evidence(evidence)),
+      reason varchar(2000) NOT NULL CHECK(customer_access_valid_evidence(reason)),
       created_by_id integer NOT NULL REFERENCES staff(id) ON DELETE RESTRICT,
       granted_at timestamptz(3) NOT NULL CHECK(isfinite(granted_at)),
       crm_link_id integer REFERENCES crm_inquiry_links(id) ON DELETE RESTRICT,
@@ -52,7 +59,7 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
         OR (kind='legacy-import' AND legacy_link_id IS NOT NULL AND cutover_id IS NOT NULL AND crm_link_id IS NULL AND crm_link_revision IS NULL)),
       CHECK((revoked_by_id IS NULL AND revoked_at IS NULL AND revocation_reason IS NULL)
         OR (revoked_by_id IS NOT NULL AND revoked_at IS NOT NULL AND isfinite(revoked_at)
-          AND revocation_reason IS NOT NULL AND length(trim(revocation_reason)) BETWEEN 10 AND 2000))
+          AND revocation_reason IS NOT NULL AND customer_access_valid_evidence(revocation_reason)))
     );
     CREATE INDEX customer_grant_sources_effective_idx ON customer_grant_sources(grant_id) WHERE revoked_at IS NULL;
     CREATE INDEX customer_grant_sources_crm_idx ON customer_grant_sources(crm_link_id,crm_link_revision);
@@ -78,6 +85,7 @@ export async function down({ db }: MigrateDownArgs): Promise<void> {
       OR EXISTS(SELECT 1 FROM customer_access_cutovers) OR EXISTS(SELECT 1 FROM customer_access_receipts)
       THEN RAISE EXCEPTION 'Preserve customer business access history before rollback'; END IF; END $$;
     DROP TABLE customer_grant_sources,customer_business_grants,customer_access_cutovers,customer_access_receipts;
+    DROP FUNCTION customer_access_valid_evidence(text);
     DROP TYPE enum_customer_grant_sources_kind,enum_customer_business_grants_target_kind,enum_customer_business_grants_capability,
       enum_customer_access_cutovers_kind,enum_customer_access_receipts_principal_kind;
   `);

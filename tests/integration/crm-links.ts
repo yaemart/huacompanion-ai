@@ -1,3 +1,7 @@
+import {
+  up as upAccess,
+  down as downAccess,
+} from "../../src/migrations/20261129_100000_customer_business_access";
 import { linkCustomerInquiry } from "../../src/server/customer/service";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -28,7 +32,15 @@ async function migrate(fn: typeof up) {
   const c = await pool.connect();
   try {
     await c.query("BEGIN");
+    if (fn === down)
+      await downAccess({ db: { execute: (q: string) => c.query(q) } } as unknown as Parameters<
+        typeof downAccess
+      >[0]);
     await fn({ db: { execute: (q: string) => c.query(q) } } as unknown as Parameters<typeof up>[0]);
+    if (fn === up)
+      await upAccess({ db: { execute: (q: string) => c.query(q) } } as unknown as Parameters<
+        typeof upAccess
+      >[0]);
     await c.query("COMMIT");
   } catch (e) {
     await c.query("ROLLBACK");

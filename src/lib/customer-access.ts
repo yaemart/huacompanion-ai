@@ -59,8 +59,8 @@ function integer(value: unknown, min = 1): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min) return invalid();
   return value;
 }
-function text(value: unknown): string {
-  if (typeof value !== "string" || value.trim().length < 10 || value.trim().length > 2000)
+export function parseAccessEvidence(value: unknown): string {
+  if (typeof value !== "string" || [...value.trim()].length < 10 || [...value.trim()].length > 2000)
     return invalid();
   return value.trim();
 }
@@ -111,21 +111,26 @@ export function parseGrantCommand(raw: unknown): GrantCommand {
     customerID: integer(d.customerID),
     target: { kind: target.kind, id: integer(target.id) },
     expected: { view: integer(expected.view, 0), confirm: integer(expected.confirm, 0) },
-    reason: text(d.reason),
+    reason: parseAccessEvidence(d.reason),
     capability: d.capability,
   };
   if (action === "grant") {
     const origin = object(d.origin);
     if (origin.kind === "independent") {
       fields(origin, ["kind"]);
-      return { ...base, action, evidence: text(d.evidence), origin: { kind: "independent" } };
+      return {
+        ...base,
+        action,
+        evidence: parseAccessEvidence(d.evidence),
+        origin: { kind: "independent" },
+      };
     }
     fields(origin, ["kind", "linkID", "linkRevision"]);
     if (origin.kind !== "crm-link") return invalid();
     return {
       ...base,
       action,
-      evidence: text(d.evidence),
+      evidence: parseAccessEvidence(d.evidence),
       origin: {
         kind: "crm-link",
         linkID: integer(origin.linkID),

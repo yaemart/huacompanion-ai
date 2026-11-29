@@ -125,6 +125,16 @@ export async function testCustomerAccessSchema(payload: Payload): Promise<void> 
       }),
     /专用授权服务/,
   );
+  const unknownGrant = { ...grantData, active: true };
+  await assert.rejects(
+    () =>
+      payload.create({
+        collection: "customer-business-grants",
+        data: unknownGrant,
+        context: trusted,
+      }),
+    /未定义字段/,
+  );
   const grant = await payload.create({
     collection: "customer-business-grants",
     data: grantData,
@@ -163,11 +173,31 @@ export async function testCustomerAccessSchema(payload: Payload): Promise<void> 
     () => payload.create({ collection: "customer-grant-sources", data: sourceData }),
     /专用授权服务/,
   );
+  const unknownSource = { ...sourceData, active: true };
+  await assert.rejects(
+    () =>
+      payload.create({
+        collection: "customer-grant-sources",
+        data: unknownSource,
+        context: trusted,
+      }),
+    /未定义字段/,
+  );
   const source = await payload.create({
     collection: "customer-grant-sources",
     data: sourceData,
     context: trusted,
   });
+  const immutableBefore = await databaseFingerprints(pool);
+  await assert.rejects(() =>
+    payload.update({
+      collection: "customer-grant-sources",
+      id: source.id,
+      context: trusted,
+      data: { evidence: { id: source.evidence, injected: "overwrite" } as unknown as string },
+    }),
+  );
+  assert.deepEqual(await databaseFingerprints(pool), immutableBefore);
   await assert.rejects(
     () =>
       payload.update({
@@ -223,6 +253,9 @@ export async function testCustomerAccessSchema(payload: Payload): Promise<void> 
     `UPDATE customer_grant_sources SET revoked_by_id=NULL WHERE id=${source.id}`,
     `UPDATE customer_grant_sources SET kind='crm-link' WHERE id=${source.id}`,
     `UPDATE customer_grant_sources SET evidence='short' WHERE id=${source.id}`,
+    `UPDATE customer_grant_sources SET evidence=repeat(chr(9),10) WHERE id=${source.id}`,
+    `UPDATE customer_grant_sources SET reason=repeat(chr(160),10) WHERE id=${source.id}`,
+    `UPDATE customer_grant_sources SET revocation_reason=repeat(chr(65279),10) WHERE id=${source.id}`,
     `UPDATE customer_grant_sources SET granted_at='infinity' WHERE id=${source.id}`,
   ])
     await assert.rejects(() => pool.query(statement));
@@ -238,6 +271,16 @@ export async function testCustomerAccessSchema(payload: Payload): Promise<void> 
   await assert.rejects(
     () => payload.create({ collection: "customer-access-cutovers", data: cutoverData }),
     /专用授权服务/,
+  );
+  const unknownCutover = { ...cutoverData, active: true };
+  await assert.rejects(
+    () =>
+      payload.create({
+        collection: "customer-access-cutovers",
+        data: unknownCutover,
+        context: trusted,
+      }),
+    /未定义字段/,
   );
   const cutover = await payload.create({
     collection: "customer-access-cutovers",
@@ -258,6 +301,16 @@ export async function testCustomerAccessSchema(payload: Payload): Promise<void> 
   await assert.rejects(
     () => payload.create({ collection: "customer-access-receipts", data: receiptData }),
     /专用授权服务/,
+  );
+  const unknownReceipt = { ...receiptData, active: true };
+  await assert.rejects(
+    () =>
+      payload.create({
+        collection: "customer-access-receipts",
+        data: unknownReceipt,
+        context: trusted,
+      }),
+    /未定义字段/,
   );
   const receipt = await payload.create({
     collection: "customer-access-receipts",
@@ -287,6 +340,20 @@ export async function testCustomerAccessSchema(payload: Payload): Promise<void> 
     `DELETE FROM customer_business_grants WHERE id=${grant.id}`,
   ])
     await assert.rejects(() => pool.query(statement));
+  const unicodeSource = await payload.create({
+    collection: "customer-grant-sources",
+    context: trusted,
+    data: { ...sourceData, evidence: "𠀀".repeat(2000), reason: "\t𠀀𠀀𠀀𠀀𠀀𠀀𠀀𠀀𠀀𠀀\u00a0" },
+  });
+  assert.equal(unicodeSource.evidence, "𠀀".repeat(2000));
+  assert.equal(unicodeSource.reason, "𠀀".repeat(10));
+  await assert.rejects(() =>
+    payload.create({
+      collection: "customer-grant-sources",
+      context: trusted,
+      data: { ...sourceData, evidence: "𠀀".repeat(5) },
+    }),
+  );
   const privateTables = [
     "customer-business-grants",
     "customer-grant-sources",

@@ -1,4 +1,8 @@
 import {
+  up as upAccess,
+  down as downAccess,
+} from "../../src/migrations/20261129_100000_customer_business_access";
+import {
   up as upCutover,
   down as downCutover,
 } from "../../src/migrations/20261128_190000_crm_followup_cutover";
@@ -40,6 +44,10 @@ async function migrate(fn: typeof up, rollback = false) {
   try {
     await db.query("BEGIN");
     if (fn === down)
+      await downAccess({ db: { execute: (sql: string) => db.query(sql) } } as unknown as Parameters<
+        typeof downAccess
+      >[0]);
+    if (fn === down)
       await downCutover({
         db: { execute: (sql: string) => db.query(sql) },
       } as unknown as Parameters<typeof downCutover>[0]);
@@ -65,6 +73,10 @@ async function migrate(fn: typeof up, rollback = false) {
     if (fn === up)
       await upCutover({ db: { execute: (sql: string) => db.query(sql) } } as unknown as Parameters<
         typeof upCutover
+      >[0]);
+    if (fn === up)
+      await upAccess({ db: { execute: (sql: string) => db.query(sql) } } as unknown as Parameters<
+        typeof upAccess
       >[0]);
     await db.query(rollback ? "ROLLBACK" : "COMMIT");
   } catch (e) {
@@ -156,7 +168,15 @@ try {
       dedupe: `${account.id}:${inquiry.id}`,
     },
   });
-  const old = (await fingerprints()).filter((t) => !t.table.startsWith("crm_"));
+  const added = new Set([
+    "customer_business_grants",
+    "customer_grant_sources",
+    "customer_access_cutovers",
+    "customer_access_receipts",
+  ]);
+  const old = (await fingerprints()).filter(
+    (t) => !t.table.startsWith("crm_") && !added.has(t.table),
+  );
   await migrate(down);
   assert.deepEqual(await databaseFingerprints(pool, old), old);
   await migrate(up);

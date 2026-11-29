@@ -151,3 +151,21 @@ test("canonical body sorts nested objects while preserving arrays and primitive 
   cycle.self = cycle;
   assert.throws(() => canonicalAccessBody(cycle));
 });
+
+test("evidence uses Unicode characters and rejects all ECMAScript trim-only whitespace", () => {
+  assert.throws(() => parseGrantCommand({ ...base(), evidence: "𠀀".repeat(5) }));
+  assert.equal(parseGrantCommand({ ...base(), evidence: "𠀀".repeat(2000) }).action, "grant");
+  for (const space of [
+    "\t",
+    "\n",
+    "\u00a0",
+    "\u1680",
+    "\u2003",
+    "\u2028",
+    "\u202f",
+    "\u205f",
+    "\u3000",
+    "\ufeff",
+  ])
+    assert.throws(() => parseGrantCommand({ ...base(), reason: space.repeat(10) }));
+});

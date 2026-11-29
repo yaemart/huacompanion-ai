@@ -64,8 +64,9 @@ export const customerAccessCollections: CollectionConfig[] = [
     fields: [
       rel("grant", "customer-business-grants"),
       select("kind", ["independent", "crm-link", "legacy-import"]),
-      text("evidence", 2000),
-      text("reason", 2000),
+      // 2000 Unicode characters can occupy 4000 UTF-16 units; the hook and SQL enforce characters.
+      text("evidence", 4000),
+      text("reason", 4000),
       rel("createdBy", "staff"),
       date("grantedAt"),
       rel("crmLink", "crm-inquiry-links", false),
@@ -74,7 +75,7 @@ export const customerAccessCollections: CollectionConfig[] = [
       rel("cutover", "customer-access-cutovers", false),
       rel("revokedBy", "staff", false),
       date("revokedAt", false),
-      text("revocationReason", 2000, false),
+      text("revocationReason", 4000, false),
     ],
   },
   {
