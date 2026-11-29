@@ -1,3 +1,4 @@
+import { FollowupOverflow } from "../components/admin/FollowupOverflow";
 import { staffDateTime } from "../lib/staff-display";
 import type { Payload } from "payload";
 import { readStaffToday } from "../server/workflow/staff-today";
@@ -22,12 +23,7 @@ async function Today({ user, payload }: { user?: Staff; payload: Payload }) {
       <p>
         {today.date}（北京时间） · {today.items.length} 项
       </p>
-      {today.followupHasMore && (
-        <p>
-          跟进事项仅显示前50项，请在<a href="/admin/collections/inquiries">客户咨询</a>或
-          <a href="/crm">客户档案</a>继续核对。
-        </p>
-      )}
+      <FollowupOverflow hasMore={Boolean(today.followupHasMore)} />
       {!today.items.length && <p>今天暂无需要你处理的事项。</p>}
       {today.items.map(({ id, href, action, title, dueAt }) => (
         <a

@@ -1,7 +1,8 @@
+import { clientFollowupSummaries, inquiryFollowupSummary } from "./followup-summary";
 import { primarySlot } from "./followup-compat";
 import { followupEventDetails } from "../../lib/crm-followup-events";
 import type { Payload, PayloadRequest } from "payload";
-import { relationID } from "../../cms/access";
+import { relationID, isManager } from "../../cms/access";
 import { CrmError } from "../../lib/crm";
 import type { FollowupPage, FollowupReadContext, FollowupItem } from "../../lib/crm-followups";
 import { transactionSession } from "../db-types";
@@ -47,56 +48,105 @@ export async function followupList(
   limit = 20,
 ): Promise<FollowupPage> {
   paging(page, limit);
-  return followupReadTransaction(p, user, async (actor, req) => {
-    const anchor = await followupAnchor(p, actor, context, req);
-    const scope = await followupScope(p, actor, context, req);
-    const asOf = new Date().toISOString(),
-      now = Date.parse(asOf);
-    const start = Math.floor((now + 8 * 3600000) / 86400000) * 86400000 - 8 * 3600000;
-    const result = await p.find({
-      collection: "crm-followups",
-      where: scope,
-      sort: ["dueAt", "id"],
-      page,
-      limit,
-      depth: 0,
-      req,
-    });
-    const items: FollowupItem[] = [];
-    for (const task of result.docs) {
-      const { anchor: own, linkRevision } = await followupTask(p, actor, context, task.id, req);
-      const effective = await effectiveAssignee(p, own, req);
-      const needsAssignment = effective === null || effective !== relationID(task.assignee);
-      const suspended = anchor.suspended || own.suspended;
-      const executable =
-        task.state === "pending" && !suspended && !needsAssignment && !task.needsReview;
-      const due = Date.parse(task.dueAt);
-      const slot = task.type === "primary" ? await primarySlot(p, own.id, req) : undefined;
-      if (task.type === "primary" && !slot) throw new CrmError("主来源槽缺失", 503);
-      items.push({
-        id: task.id,
-        reference: task.reference,
-        type: task.type,
-        ...(slot ? { slotRevision: slot.revision } : {}),
-        anchorKind: task.anchorKind,
-        anchorID: own.id,
-        parentVersion: own.version,
-        ...(linkRevision === undefined ? {} : { linkRevision }),
-        title: task.title,
-        description: task.description ?? "",
-        assigneeID: Number(relationID(task.assignee)) || null,
-        dueAt: task.dueAt,
-        state: task.state,
-        revision: task.revision,
-        needsReview: task.needsReview,
-        needsAssignment,
-        suspended,
-        overdue: executable && due < now,
-        dueToday: executable && due >= start && due < start + 86400000,
-      });
-    }
-    return { asOf, context: anchor.version, items, total: result.totalDocs, page, limit };
+  return followupReadTransaction(p, user, (actor, req) =>
+    followupListWithinTransaction(p, actor, context, req, new Date().toISOString(), page, limit),
+  );
+}
+export async function followupListWithinTransaction(
+  p: Payload,
+  actor: CrmActor,
+  context: FollowupReadContext,
+  req: Partial<PayloadRequest>,
+  asOf: string,
+  page = 1,
+  limit = 20,
+): Promise<FollowupPage> {
+  paging(page, limit);
+  const anchor = await followupAnchor(p, actor, context, req);
+  const scope = await followupScope(p, actor, context, req);
+  const summary =
+    context.kind === "client"
+      ? (await clientFollowupSummaries(p, actor, req, asOf, undefined, context.id)).get(context.id)!
+      : await inquiryFollowupSummary(p, actor, req, asOf, context.id);
+  const rootSlot = context.kind === "inquiry" ? await primarySlot(p, context.id, req) : undefined;
+  const now = Date.parse(asOf);
+  const start = Math.floor((now + 8 * 3600000) / 86400000) * 86400000 - 8 * 3600000;
+  const result = await p.find({
+    collection: "crm-followups",
+    where: scope,
+    sort: ["dueAt", "id"],
+    page,
+    limit,
+    depth: 0,
+    req,
   });
+  const items: FollowupItem[] = [];
+  for (const task of result.docs) {
+    const { anchor: own, linkRevision } = await followupTask(p, actor, context, task.id, req);
+    const effective = await effectiveAssignee(p, own, req);
+    const needsAssignment = effective === null || effective !== relationID(task.assignee);
+    const suspended = anchor.suspended || own.suspended;
+    const executable =
+      task.state === "pending" && !suspended && !needsAssignment && !task.needsReview;
+    const due = Date.parse(task.dueAt);
+    const slot = task.type === "primary" ? await primarySlot(p, own.id, req) : undefined;
+    if (task.type === "primary" && !slot) throw new CrmError("主来源槽缺失", 503);
+    items.push({
+      id: task.id,
+      reference: task.reference,
+      type: task.type,
+      ...(slot ? { slotRevision: slot.revision } : {}),
+      anchorKind: task.anchorKind,
+      anchorID: own.id,
+      parentVersion: own.version,
+      ...(linkRevision === undefined ? {} : { linkRevision }),
+      title: task.title,
+      description: task.description ?? "",
+      assigneeID: Number(relationID(task.assignee)) || null,
+      dueAt: task.dueAt,
+      state: task.state,
+      revision: task.revision,
+      needsReview: task.needsReview,
+      needsAssignment,
+      suspended,
+      overdue: executable && due < now,
+      dueToday: executable && due >= start && due < start + 86400000,
+      effectiveAssigneeID: effective,
+      canExecute:
+        task.state === "pending" &&
+        !suspended &&
+        !needsAssignment &&
+        effective === Number(actor.id),
+      canManage: isManager(actor) && !suspended,
+      canAssign: isManager(actor) && !suspended && task.state === "pending" && effective !== null,
+      canCorrect:
+        task.state !== "pending" &&
+        !suspended &&
+        (isManager(actor) || (!needsAssignment && effective === Number(actor.id))),
+    });
+  }
+  const owner = await effectiveAssignee(p, anchor, req);
+  return {
+    asOf,
+    summary,
+    primaryState:
+      context.kind === "client"
+        ? "multiple"
+        : rootSlot?.cutoverState === "managed"
+          ? rootSlot.currentTask
+            ? "pending"
+            : "none"
+          : "legacy",
+    context: anchor.version,
+    items,
+    total: result.totalDocs,
+    page,
+    limit,
+    viewerID: Number(actor.id),
+    canManage: isManager(actor) && !anchor.suspended,
+    canCreate: !anchor.suspended && (isManager(actor) || owner === Number(actor.id)),
+    createAssigneeID: owner,
+  };
 }
 export async function followupEvents(
   p: Payload,

@@ -7,10 +7,11 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "客户档案 · 华伴", robots: { index: false, follow: false } };
 export default async function Page() {
   const p = await supportPayload();
+  let viewerID: number;
   try {
-    await authenticateCrm(p, await headers());
+    viewerID = Number((await authenticateCrm(p, await headers())).id);
   } catch {
     redirect("/admin/login");
   }
-  return <ClientDirectory />;
+  return <ClientDirectory viewerID={viewerID} />;
 }

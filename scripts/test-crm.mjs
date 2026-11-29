@@ -26,6 +26,7 @@ if (
     "followup-workflow",
     "followup-history",
     "mail-dispatch",
+    "followup-overview",
   ].includes(mode)
 )
   throw Error("Unknown CRM test mode");
@@ -36,6 +37,7 @@ if (mode === "test") {
     "followup-workflow",
     "followup-history",
     "mail-dispatch",
+    "followup-overview",
   ])
     execFileSync(process.execPath, ["scripts/test-crm.mjs", childMode], {
       stdio: "inherit",
@@ -99,6 +101,8 @@ try {
     run(["node_modules/payload/bin.js", "generate:importmap"]);
   } else {
     run(["node_modules/payload/bin.js", "migrate"], { APP_ENV: "migration-test" });
+    if (mode === "followup-overview")
+      run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
     if (mode === "build") run(["node_modules/next/dist/bin/next", "build", "--webpack"]);
     else if (mode === "http" || mode === "preview")
       run([
@@ -107,6 +111,8 @@ try {
         "tests/integration/crm-http.ts",
         ...(mode === "preview" ? ["--preview"] : []),
       ]);
+    else if (mode === "followup-overview")
+      run(["--import", "tsx", "tests/integration/crm-followup-overview.ts"]);
     else if (mode === "followups") run(["--import", "tsx", "tests/integration/crm-followups.ts"]);
     else if (mode === "followup-migration")
       run(["--import", "tsx", "tests/integration/crm-followup-migration.ts"]);

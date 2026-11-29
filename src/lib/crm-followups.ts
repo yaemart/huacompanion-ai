@@ -64,8 +64,19 @@ export interface FollowupItem {
   suspended: boolean;
   overdue: boolean;
   dueToday: boolean;
+  effectiveAssigneeID: number | null;
+  canExecute: boolean;
+  canManage: boolean;
+  canAssign: boolean;
+  canCorrect: boolean;
 }
 export interface FollowupPage {
+  summary: import("./crm-followup-overview").FollowupSummary;
+  primaryState: "pending" | "none" | "legacy" | "multiple";
+  viewerID: number;
+  canManage: boolean;
+  canCreate: boolean;
+  createAssigneeID: number | null;
   asOf: string;
   context: FollowupContext;
   items: FollowupItem[];

@@ -13,7 +13,7 @@ import {
   type TransferDraftInput,
 } from "../../lib/crm-transfer-draft";
 import { ownerLabel, followUpLabel } from "../../lib/crm-overview-view";
-import type { ClientRow, OverviewDetail, OverviewPage, QueueItem } from "../../lib/crm-overview";
+import type { OverviewPage, QueueItem } from "../../lib/crm-overview";
 import type { TransferPreview, AssignmentEvent } from "../../lib/crm-assignments";
 import type {
   Contact,
@@ -34,17 +34,34 @@ import { TransferAssignments } from "./TransferAssignments";
 import { clientActionPayload } from "./actions";
 import { Pager } from "./Pager";
 import "./crm.css";
+import type { FollowupClientPage, FollowupClientDetail } from "../../lib/crm-followup-overview";
+import { confirmedFollowup } from "../../lib/crm-followup-ui";
+import type { FollowupSelection } from "../../lib/crm-followup-selection";
+import { FollowupAssignmentQueue } from "./FollowupAssignmentQueue";
+import { crmJournalOrigin, restoreCrmJournal } from "../../lib/crm-write-journal";
+import { FollowupPanel } from "./FollowupPanel";
+import { FollowupForm, type FollowupEdit } from "./FollowupForm";
 const emptyValues = { name: "", email: "", phone: "", jobTitle: "", reason: "" };
-const initialFilters = { q: "", status: "active", kind: "", owner: "", teamID: "", work: "" };
-const firstPages = { contacts: 1, links: 1, candidates: 1, overview: 1, history: 1 };
-export default function ClientDirectory() {
+const initialFilters = {
+  q: "",
+  status: "active",
+  kind: "",
+  owner: "",
+  teamID: "",
+  work: "",
+  followupState: "",
+};
+const firstPages = { contacts: 1, links: 1, candidates: 1, overview: 1, history: 1, tasks: 1 };
+export default function ClientDirectory({ viewerID }: { viewerID: number }) {
   const [options, setOptions] = useState<Options>();
-  const [list, setList] = useState<OverviewPage<ClientRow>>();
+  const [list, setList] = useState<FollowupClientPage>();
   const [view, setView] = useState<View>();
   const [pages, setPages] = useState(firstPages);
   const [filters, setFilters] = useState(initialFilters),
     applied = useRef(initialFilters);
   const [draft, setDraft] = useState<Draft>();
+  const [taskSelection, setTaskSelection] = useState<FollowupSelection>();
+  const [followupEdit, setFollowupEdit] = useState<FollowupEdit>();
   const [transfer, setTransfer] = useState<TransferDraft>();
   const [queue, setQueue] = useState<OverviewPage<QueueItem>>();
   const [queueTarget, setQueueTarget] = useState<"client" | "inquiry">("client"),
@@ -64,9 +81,31 @@ export default function ClientDirectory() {
     listSequence = useRef(0),
     editorSequence = useRef(0),
     queueSequence = useRef(0);
-  const { confirmDiscard } = useUnsavedDraft(
-    Boolean(draft) || Boolean(transfer) || Boolean(pending),
+  const { confirmDiscard, navigateAfterSave } = useUnsavedDraft(
+    Boolean(draft) ||
+      Boolean(transfer) ||
+      Boolean(followupEdit) ||
+      Boolean(taskSelection?.items.length) ||
+      Boolean(pending),
   );
+  const [recoveryPath, setRecoveryPath] = useState("");
+  const journalKey = `hua-crm-write:${viewerID}`;
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(journalKey);
+      if (saved) {
+        const restored = restoreCrmJournal(saved);
+        if (restored.origin !== crmJournalOrigin(window.location.pathname + window.location.search))
+          setRecoveryPath(restored.origin);
+        writeRef.current = restored.operation;
+        setPending(restored.operation);
+        setMessage("已恢复未确认的原操作，请重试原操作核对回执。");
+      }
+    } catch {
+      setDenied(true);
+      setMessage("本机原操作记录不可读取，请先核对操作历史。");
+    }
+  }, [journalKey]);
   const locked = busy || Boolean(pending) || editorLoading;
   const manager = options?.role === "admin" || options?.role === "manager";
   function failed(error: unknown, resource = false) {
@@ -86,7 +125,12 @@ export default function ClientDirectory() {
       setQueue(undefined);
       setDraft(undefined);
       setTransfer(undefined);
+      setFollowupEdit(undefined);
+      setTaskSelection(undefined);
     } else if (resource && error instanceof ReadError && error.status === 404) {
+      listSequence.current++;
+      setList(undefined);
+      void loadList();
       sequence.current++;
       editorSequence.current++;
       setLoading(false);
@@ -94,12 +138,14 @@ export default function ClientDirectory() {
       setView(undefined);
       setDraft(undefined);
       setTransfer(undefined);
+      setFollowupEdit(undefined);
+      setTaskSelection(undefined);
     }
   }
   useEffect(() => {
     let active = true;
     const seq = ++listSequence.current;
-    Promise.all([read<Options>("options"), read<OverviewPage<ClientRow>>("overviewList")])
+    Promise.all([read<Options>("options"), read<FollowupClientPage>("followupClientList")])
       .then(([o, l]) => {
         if (active && seq === listSequence.current) {
           setOptions(o);
@@ -132,7 +178,7 @@ export default function ClientDirectory() {
     try {
       const [o, l] = await Promise.all([
         read<Options>("options"),
-        read<OverviewPage<ClientRow>>("overviewList", { ...query, page }),
+        read<FollowupClientPage>("followupClientList", { ...query, page }),
       ]);
       if (seq === listSequence.current) {
         applied.current = { ...next };
@@ -150,7 +196,13 @@ export default function ClientDirectory() {
     setView(undefined);
     try {
       const [overview, contacts, links, candidates, history] = await Promise.all([
-        read<OverviewDetail>("overview", { clientID: id, page: requested.overview, limit: 5 }),
+        read<FollowupClientDetail>("followupClientDetail", {
+          clientID: id,
+          page: requested.overview,
+          limit: 5,
+          taskPage: requested.tasks,
+          taskLimit: 20,
+        }),
         read<Page<Contact>>("contacts", { clientID: id, page: requested.contacts }),
         read<Page<Link>>("linkedInquiries", { clientID: id, page: requested.links }),
         read<Page<Candidate>>("inquiryCandidates", { clientID: id, page: requested.candidates }),
@@ -176,6 +228,8 @@ export default function ClientDirectory() {
     editorSequence.current++;
     setDraft(undefined);
     setTransfer(undefined);
+    setFollowupEdit(undefined);
+    setTaskSelection(undefined);
     return true;
   }
   const open: OpenClientAction = (action, title, base, values = {}) => {
@@ -243,7 +297,10 @@ export default function ClientDirectory() {
       failed(e);
     }
   }
-  async function submit(event?: FormEvent, supplied?: TransferDraftInput) {
+  async function submit(
+    event?: FormEvent,
+    supplied?: TransferDraftInput | Record<string, unknown>,
+  ) {
     event?.preventDefault();
     if (sending.current || (!draft && !supplied && !writeRef.current) || !options) return;
     if (
@@ -259,6 +316,18 @@ export default function ClientDirectory() {
     const operation =
       writeRef.current ??
       beginCrmWrite(supplied ?? clientActionPayload(draft!, options), crypto.randomUUID());
+    try {
+      sessionStorage.setItem(
+        journalKey,
+        JSON.stringify({
+          ...operation,
+          origin: crmJournalOrigin(window.location.pathname + window.location.search),
+        }),
+      );
+    } catch {
+      setMessage("无法保存原操作记录，请启用会话存储后重试。");
+      return;
+    }
     writeRef.current = operation;
     setPending(operation);
     sending.current = true;
@@ -267,7 +336,7 @@ export default function ClientDirectory() {
     try {
       const response = await fetch("/api/crm", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-CRM-Actor-ID": String(viewerID) },
         body: operation.payload,
       });
       code = response.status;
@@ -277,23 +346,41 @@ export default function ClientDirectory() {
         response.ok &&
         (original.action === "transferAssignments"
           ? confirmedTransfer(data, original)
-          : Number.isSafeInteger(data?.clientID) &&
-            data.clientID > 0 &&
-            Number.isSafeInteger(data?.revision) &&
-            data.revision > 0 &&
-            (original.action === "createClient" || data.clientID === original.clientID));
+          : original.context
+            ? confirmedFollowup(data, original)
+            : Number.isSafeInteger(data?.clientID) &&
+              data.clientID > 0 &&
+              Number.isSafeInteger(data?.revision) &&
+              data.revision > 0 &&
+              (original.action === "createClient" || data.clientID === original.clientID));
       const next = settleCrmWrite(operation, code, confirmed);
+      if (next)
+        sessionStorage.setItem(
+          journalKey,
+          JSON.stringify({
+            ...next,
+            origin: crmJournalOrigin(window.location.pathname + window.location.search),
+          }),
+        );
+      else sessionStorage.removeItem(journalKey);
       writeRef.current = next;
       setPending(next);
       if (confirmed) {
         setDraft(undefined);
         setTransfer(undefined);
+        setFollowupEdit(undefined);
+        setTaskSelection(undefined);
         setMessage(
           original.action === "transferAssignments"
-            ? transferResultLabel(data) + " 回执已确认，以下为重读的当前资料。"
-            : "操作已确认。以下为重新读取的资料。",
+            ? transferResultLabel(data) + " 回执已确认。跟进事项未自动改派，请另行显式分派。"
+            : original.context
+              ? `事项操作已确认，实际变更 ${data.changedCount} 项。以下为重新读取的资料。`
+              : "操作已确认。以下为重新读取的资料。",
         );
-        await Promise.all([loadList(list?.page ?? 1), loadView(data.clientID, firstPages)]);
+        await Promise.all([
+          loadList(list?.page ?? 1),
+          loadView(original.context ? original.context.id : data.clientID, firstPages),
+        ]);
         if (showQueue) await loadQueue();
       } else if ([401, 403].includes(code))
         failed(new ReadError(code, "员工登录或权限已变化，请重新登录核对。"));
@@ -311,6 +398,15 @@ export default function ClientDirectory() {
       }
     } catch {
       const next = settleCrmWrite(operation, code, false);
+      if (next)
+        sessionStorage.setItem(
+          journalKey,
+          JSON.stringify({
+            ...next,
+            origin: crmJournalOrigin(window.location.pathname + window.location.search),
+          }),
+        );
+      else sessionStorage.removeItem(journalKey);
       writeRef.current = next;
       setPending(next);
       setMessage("操作结果未知，原请求和填写已保留。请重试原操作，不要刷新或重复新建。");
@@ -330,7 +426,7 @@ export default function ClientDirectory() {
       failed(e);
     }
   }
-  const editing = Boolean(draft) || Boolean(transfer),
+  const editing = Boolean(draft) || Boolean(transfer) || Boolean(followupEdit),
     filter = (key: keyof typeof initialFilters, value: string) =>
       setFilters((f) => ({ ...f, [key]: value }));
   return (
@@ -410,6 +506,12 @@ export default function ClientDirectory() {
               {queueLoading && <p role="status">正在读取待分派…</p>}
             </>
           )}
+          {manager && showQueue && (
+            <FollowupAssignmentQueue
+              disabled={locked || editing || Boolean(taskSelection?.items.length)}
+              onError={failed}
+            />
+          )}
           <div className="crm-layout">
             <section aria-label="客户列表" className="crm-panel">
               <form
@@ -478,6 +580,22 @@ export default function ClientDirectory() {
                       <option value="overdue">已逾期</option>
                     </select>
                   </label>
+                  <label>
+                    事项状态筛选
+                    <select
+                      value={filters.followupState}
+                      onChange={(e) => filter("followupState", e.target.value)}
+                    >
+                      <option value="">全部</option>
+                      <option value="pending">有待办</option>
+                      <option value="dueToday">今日到期</option>
+                      <option value="overdue">已逾期</option>
+                      <option value="needsReview">待核对</option>
+                      <option value="needsAssignment">待分派</option>
+                      <option value="suspended">挂起</option>
+                      <option value="none">无待办</option>
+                    </select>
+                  </label>
                   <button>查询</button>
                 </fieldset>
               </form>
@@ -505,7 +623,12 @@ export default function ClientDirectory() {
                         <small>
                           可见进行中咨询 {c.visibleInquiryCount} · 服务单 {c.visibleCaseCount}
                         </small>
-                        <small>最早现有跟进：{followUpLabel(c.nextFollowUp)}</small>
+                        <small>最早可执行跟进：{followUpLabel(c.followupSummary.nextDueAt)}</small>
+                        <small>
+                          其余可执行 {c.followupSummary.remaining} · 待核对{" "}
+                          {c.followupSummary.needsReview} · 待分派{" "}
+                          {c.followupSummary.needsAssignment} · 挂起 {c.followupSummary.suspended}
+                        </small>
                       </li>
                     ))}
                   </ul>
@@ -542,6 +665,19 @@ export default function ClientDirectory() {
                     onHistoryPage={(page) => void loadView(view.client.id, { history: page })}
                   />
 
+                  <FollowupPanel
+                    selection={taskSelection}
+                    onSelection={setTaskSelection}
+                    onSubmit={(p) => void submit(undefined, p)}
+                    key={`${view.client.id}:${view.overview.asOf}`}
+                    data={view.overview.followups}
+                    disabled={locked || editing}
+                    onEdit={(edit) => {
+                      if (discard()) setFollowupEdit(edit);
+                    }}
+                    onPage={(page) => void loadView(view.client.id, { tasks: page })}
+                    onError={(error) => failed(error, true)}
+                  />
                   <details>
                     <summary>管理联系人与咨询关联（原档案操作）</summary>
                     <ClientRecords
@@ -557,6 +693,18 @@ export default function ClientDirectory() {
               )}
             </section>
           </div>
+          {followupEdit && (
+            <FollowupForm
+              key={`${followupEdit.action}:${followupEdit.task?.id}:${followupEdit.task?.revision}`}
+              onError={(error) => failed(error, true)}
+              edit={followupEdit}
+              locked={locked}
+              onSubmit={(payload) => void submit(undefined, payload)}
+              onCancel={() => {
+                discard();
+              }}
+            />
+          )}
           {draft && options && (
             <ClientActionForm
               draft={draft}
@@ -601,9 +749,15 @@ export default function ClientDirectory() {
                   ? "正在等待原操作结果…"
                   : "原操作仍未确认。为避免重复操作，已保留原请求并暂停其他写入。"}
               </p>
-              <button disabled={busy} onClick={() => void submit()}>
+              <button disabled={busy || Boolean(recoveryPath)} onClick={() => void submit()}>
                 重试原操作
               </button>
+              {recoveryPath && <a href={recoveryPath}>返回原操作页面核对</a>}
+              {!recoveryPath && pending.unknown && (
+                <button disabled={busy} onClick={() => navigateAfterSave(window.location.href)}>
+                  保留原操作并刷新核对
+                </button>
+              )}
             </section>
           )}
         </>

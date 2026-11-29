@@ -1,3 +1,4 @@
+import { executeFollowup } from "../../src/server/crm/followups";
 import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync } from "node:fs";
 import type { Payload } from "payload";
 import type { Staff } from "../../payload-types";
@@ -110,6 +111,16 @@ export async function seedCrmBrowser(
     contactID: c.contactID,
     operationKey: key(),
   });
+  for (let n = 0; n < 24; n++)
+    await executeFollowup(p, user, {
+      action: "createFollowup",
+      operationKey: key(),
+      context: { kind: "client", id: clientID, revision: (await current(clientID)).revision },
+      title: `虚构跟进事项 ${String(n + 1).padStart(2, "0")}`,
+      description: "仅 CRM 隔离环境用于操作验收",
+      dueAt: new Date(Date.now() + n * 3600000).toISOString(),
+      assigneeID: operator.id,
+    });
   const metadata = {
     base: "http://127.0.0.1:3201",
     pid: process.pid,
