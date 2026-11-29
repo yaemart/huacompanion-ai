@@ -41,12 +41,12 @@
   `src/server/customer/access-release.ts` 导出 `customerAccessReleased():boolean`，返回false。
 - `customerAccessCollections: CollectionConfig[]` 注册四私表；schema严格按总计划，拒绝未定义字段。
 
-- [ ] **Step 1 写纯解析失败用例**：合法view、service-case确认；咨询确认拒绝；未知action、额外字段、ID0／小数／科学计数字符串、缺expected拒绝；reason9/2001拒绝、10/2000允许；UUID规范化、分页默认25最大100、重复参数拒绝。
-- [ ] **Step 2 运行RED**：`node --experimental-strip-types --test tests/customer-access.test.ts`，确认因模块／导出缺失失败。
-- [ ] **Step 3 实现纯契约及四私表**：按总计划模型；collection拒绝公开CRUD/GraphQL/版本，internal写token并验证来源不可变；release固定false。只新增结构迁移，枚举／CHECK／两种目标唯一索引／RESTRICT／有限时间及down非空保护；注册与生成类型，不改旧表数据。
-- [ ] **Step 4 先写schema集成反例**：`customer-access-schema.ts` 导出 `testCustomerAccessSchema(p:Payload):Promise<void>`，创建合法正例并逐项反例SQL插入；migration空库up/down/up；任一私表有历史down拒绝；旧账户／旧关系／报价指纹不变；无token Local API overrideAccess仍拒绝。
-- [ ] **Step 5 接入并运行GREEN**：runner新增`customer-access-schema`模式，对应文件先guard再初始化Payload；`node scripts/test-crm.mjs types`后运行`node scripts/test-crm.mjs customer-access-schema`，最后重跑纯解析及`npm run check`，退出0。对当前基线没有该表的schema断言先观察RED再迁移GREEN。
-- [ ] **Step 6 提交与交付**：只stage本Task文件及一页小结／handoff／progress；`git diff --cached --stat`核预算，提交`feat(customer): add private business access schema`，草稿PR及精确HEAD CI；用户合并后进入A2。
+- [x] **Step 1 写纯解析失败用例**：合法view、service-case确认；咨询确认拒绝；未知action、额外字段、ID0／小数／科学计数字符串、缺expected拒绝；reason9/2001拒绝、10/2000允许；UUID规范化、分页默认25最大100、重复参数拒绝。
+- [x] **Step 2 运行RED**：`node --experimental-strip-types --test tests/customer-access.test.ts`，确认因模块／导出缺失失败。
+- [x] **Step 3 实现纯契约及四私表**：按总计划模型；collection拒绝公开CRUD/GraphQL/版本，internal写token并验证来源不可变；release固定false。只新增结构迁移，枚举／CHECK／两种目标唯一索引／RESTRICT／有限时间及down非空保护；注册与生成类型，不改旧表数据。
+- [x] **Step 4 先写schema集成反例**：`customer-access-schema.ts` 导出 `testCustomerAccessSchema(p:Payload):Promise<void>`，创建合法正例并逐项反例SQL插入；migration空库up/down/up；任一私表有历史down拒绝；旧账户／旧关系／报价指纹不变；无token Local API overrideAccess仍拒绝。
+- [x] **Step 5 接入并运行GREEN**：runner新增`customer-access-schema`模式，对应文件先guard再初始化Payload；`node scripts/test-crm.mjs types`后运行`node scripts/test-crm.mjs customer-access-schema`，最后重跑纯解析及`npm run check`，退出0。对当前基线没有该表的schema断言先观察RED再迁移GREEN。
+- [x] **Step 6 提交与交付**：只stage本Task文件及一页小结／handoff／progress；`git diff --cached --stat`核预算，提交`feat(customer): add private business access schema`，草稿PR及精确HEAD CI；用户合并后进入A2。
 
 ### Task A2：身份、授权动作与回执（独立PR，预算380）
 
@@ -76,3 +76,10 @@
 - [ ] 四表私有／原生auth竞争／回执全通过；customerAccessReleased仍false，客户中心／真实邮件关闭。
 - [ ] P01/P03–P05/P07–P08/P11–P14/P23对应用例进入测试，未覆盖D1其余项明确后置。
 - [ ] 无用户库迁移；仅给下一电脑迁移说明，不能声称已同步。
+
+## 2026-11-29 A1交付实录
+
+A1已在codex/crm-d1a-schema实施，草稿PR147；check967/967、真实schema、完整CRM/build/HTTP及12模块通过。
+唯一复核三重要已同轮RED→GREEN，三轻微延期见docs/crm-phase-d1a-schema-summary.md。
+实际源码及注册增删360≤400，原330为估算；A2未实施，PR147用户合并后再从最新main开始。
+精确HEAD/远端/CI见PR最终回执，不把上述历史结果当未来版本通过。
