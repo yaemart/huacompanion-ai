@@ -95,6 +95,10 @@ import { accessTransaction } from "../customer/access-transaction";
 import { accessTrack } from "../customer/access-read";
 import { parseAccessPage } from "../../lib/customer-access";
 import { accessBusinessPage } from "../customer/business-projection";
+import {
+  confirmAccessWithinTransaction,
+  type AccessConfirmInput,
+} from "../customer/business-confirm";
 import { enqueueWorkflowEvent } from "../workflow/service";
 export async function businessTransaction<T>(
   p: Payload,
@@ -804,11 +808,11 @@ export async function customerBusinessRead(
 export async function confirmQuote(
   p: Payload,
   customer: CustomerIdentity,
-  input: QuoteConfirmationInput,
+  input: QuoteConfirmationInput | AccessConfirmInput,
 ) {
-  return businessTransaction(p, async (req) => {
+  return accessTransaction(p, "write", async (req) => {
     if ((await accessTrack(p, customer.id, req)) === "v1")
-      throw new ContentError("新轨确认尚未开放", 503);
+      return confirmAccessWithinTransaction(p, customer, input, req);
     if (!input || !Number.isSafeInteger(Number(input.quote)) || Number(input.quote) < 1)
       throw new ContentError("报价请求无效", 400);
     const db = p;
@@ -838,41 +842,59 @@ export async function confirmQuote(
       return { case: c.id, quote: quote.id, duplicate: true };
     if (c.stage !== "awaiting-confirmation" || !canConfirmQuote(quote, relationID(c.latestQuote)))
       throw new ContentError("此报价已过期、撤回或被新版替代，请联系华伴", 409);
-    await db.update({
-      collection: "service-quotes",
-      id: quote.id,
-      data: { status: "accepted", confirmedAt: new Date().toISOString(), confirmedBy: customer.id },
-      req,
-    });
-    await db.update({
-      collection: "service-cases",
-      id: c.id,
-      data: {
-        stage: "accepted",
-        acceptedQuote: quote.id,
-        revision: c.revision + 1,
-        resourceConfirmed: false,
-      },
-      req,
-    });
-    const event = await db.create({
-      collection: "service-events",
-      data: {
-        serviceCase: c.id,
-        dedupe: key,
-        action: "confirm",
-        customer: customer.id,
-        detail: { quote: quote.id, revision: quote.revision },
-      },
-      req,
-    });
-    const q = await p.findByID({
-      collection: "inquiries",
-      id: relationID(c.inquiry)!,
-      depth: 0,
-      req,
-    });
-    await emit(p, q, c!, event, req);
-    return { case: c.id, quote: quote.id };
+    const result = await recordCustomerQuoteConfirmation(p, customer, quote, c, key, req);
+    return { case: result.case, quote: result.quote };
   });
+}
+/** Internal callers validate current authority and quote eligibility under their transaction first. */
+export async function recordCustomerQuoteConfirmation(
+  p: Payload,
+  customer: CustomerIdentity,
+  quote: ServiceQuote,
+  c: ServiceCase,
+  key: string,
+  req: Partial<PayloadRequest>,
+  accessConfirmation = false,
+) {
+  const db = p;
+  await db.update({
+    collection: "service-quotes",
+    id: quote.id,
+    data: { status: "accepted", confirmedAt: new Date().toISOString(), confirmedBy: customer.id },
+    req,
+  });
+  await db.update({
+    collection: "service-cases",
+    id: c.id,
+    data: {
+      stage: "accepted",
+      acceptedQuote: quote.id,
+      revision: c.revision + 1,
+      resourceConfirmed: false,
+    },
+    req,
+  });
+  const event = await db.create({
+    collection: "service-events",
+    data: {
+      serviceCase: c.id,
+      dedupe: key,
+      action: "confirm",
+      customer: customer.id,
+      detail: {
+        quote: quote.id,
+        revision: quote.revision,
+        ...(accessConfirmation ? { accessConfirmation: true } : {}),
+      },
+    },
+    req,
+  });
+  const q = await p.findByID({
+    collection: "inquiries",
+    id: relationID(c.inquiry)!,
+    depth: 0,
+    req,
+  });
+  await emit(p, q, c!, event, req);
+  return { case: c.id, quote: quote.id, eventID: event.id, revision: quote.revision };
 }

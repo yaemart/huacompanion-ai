@@ -185,3 +185,5 @@ export async function readAccessQuotes(
 ) {
   return accessBusinessPage(p, customer, query, caseID) as Promise<AccessPage<AccessQuoteView>>;
 }
+export { confirmAccessQuote } from "./business-confirm";
+export type { AccessConfirmInput } from "./business-confirm";

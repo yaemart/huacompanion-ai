@@ -95,8 +95,7 @@ Modify `access-cutover-input.ts`、`access-preview.ts`、`src/lib/customer-acces
 
 ### Task B3b：服务单读取及报价确认接入（独立PR，预算360）
 
-**Files:** Create `src/server/customer/business-projection.ts`、`tests/integration/customer-access-business.ts`；
-Modify `src/server/business/service.ts`、`src/server/customer/access-types.ts`、`src/app/(frontend)/api/business/customer/route.ts`、`scripts/test-crm.mjs`。
+**Files:** Create `src/server/customer/business-confirm.ts`、`tests/integration/customer-access-confirm.ts`及专用helpers；Modify原business/service、business-projection重导出、现有CRM/HTTP测试和runner；B3a读取及HTTP安全边界复用。
 
 **Interfaces:**
 

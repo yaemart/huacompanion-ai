@@ -101,7 +101,7 @@ try {
   );
   await assert.rejects(
     () => confirmQuote(p, other.identity, { quote: f.quote.id, key: randomUUID() }),
-    { status: 503 },
+    { status: 400 },
   );
   await (await import("../helpers/customer-business-review")).businessReviewCases(p, admin);
   await (await import("../helpers/customer-business-reads")).businessReadCases(p, admin);

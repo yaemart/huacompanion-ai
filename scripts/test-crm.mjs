@@ -18,6 +18,7 @@ if (
     "customer-access-cutover-foundation",
     "customer-access-cutover",
     "customer-access-business",
+    "customer-access-confirm",
     "build",
     "links",
     "session",
@@ -45,6 +46,7 @@ if (mode === "test") {
     "customer-access-cutover-foundation",
     "customer-access-cutover",
     "customer-access-business",
+    "customer-access-confirm",
     "customer-access-schema",
     "followup-migration",
     "followup-compat",
@@ -135,6 +137,8 @@ try {
       run(["--import", "tsx", "tests/integration/customer-access-preview.ts"]);
     else if (mode === "customer-access-cutover-foundation")
       run(["--import", "tsx", "tests/integration/customer-access-cutover-foundation.ts"]);
+    else if (mode === "customer-access-confirm")
+      run(["--import", "tsx", "tests/integration/customer-access-confirm.ts"]);
     else if (mode === "customer-access-business")
       run(["--import", "tsx", "tests/integration/customer-access-business.ts"]);
     else if (mode === "customer-access-cutover")
