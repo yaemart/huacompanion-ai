@@ -118,6 +118,7 @@ try {
   assert.ok("inquiry" in old[0]);
   assert.equal(old[0].inquiry, f.inquiry.id);
   assert.equal("target" in old[0], false);
+  await (await import("../helpers/customer-notice-review")).noticeReview(p, admin);
   console.log(
     "PASS D1c C1 notices: authoritative case targets, legacy recipients, view-only delivery, safe projection, no inquiry inheritance, strict owner/session and idempotent read",
   );

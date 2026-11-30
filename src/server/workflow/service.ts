@@ -370,7 +370,7 @@ export async function customerWorkflowRead(
     const result = await p.find({
       collection: "workflow-customer-notifications",
       where: { customer: { equals: customer.id } },
-      sort: "-createdAt",
+      sort: ["-createdAt", "-id"],
       limit: 100,
       page,
       depth: 0,

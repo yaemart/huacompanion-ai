@@ -8,8 +8,16 @@
 
 验证：真实 PostgreSQL 初次 RED 为两列缺失（actual 0，expected 2）；目标、旧轨兼容、101 条可见分页和101个接收人、重放零写、后来授权不补历史、错配拒绝、事件/通知/队列写失败全表回滚、迁移空目标 up/down/up 与旧行/已发送历史指纹、带新目标回退拒绝。实际锁等待覆盖撤 view、logout、停用先提交→已读拒绝零写，以及已读先批准→撤权后不追溯撤回已读。原内存 workflow-customer fixture 改为隔离真实 PG，保留旧行为断言。
 
-当前 check 967/967、lint0错误/434警告（旧内存 any fixture 移除使警告少11）；完整 CRM（build/154页面/HTTP）及 modules 退出0；最终独立复核、对应提交 CI 结果待最终交接补记。仅迁移新增两可空列和索引；无依赖、环境变量或 .env 变化，未操作原演示数据。原始报告仅本机忽略归档，未上传。产品 customerAccessReleased=false；保留其他任务文件，不合并、不部署。
+当前 check 967/967、lint0错误/434警告（旧内存 any fixture 移除使警告少11）；完整 CRM（build/154页面/HTTP）及 modules 退出0；独立复核及修正见下，对应提交 CI 结果见草稿PR156最终回执。仅迁移新增两可空列和索引；无依赖、环境变量或 .env 变化，未操作原演示数据。原始报告仅本机忽略归档，未上传。产品 customerAccessReleased=false；保留其他任务文件，不合并、不部署。
 
 实施裁量：当前 SQL 一询盘一单，同咨询双单隔离仅显式读取响应夹具，真实 PG 验证不同单和错配拒绝；未来一对多必须补真实基数回归。保留旧数组接口会继续全量读取授权通知，分页 UI 待 D1d；新分页只读当页详情。字母任务手工复制原文 brief，逐条核对；不扩大任务到 C2。
 
 本地订阅套件未运行：缺少 `.local/demo/state.json`，本批只改通知生成/读取，不改投递worker、供应商调用或订阅路径；对应提交CI完整订阅结果须实际核实。首次完整CRM在旧followup-workflow仅ID夹具处401，补真实客户会话后定向及完整CRM通过；未放松生产校验。
+
+独立整批复核仅一次：0严重/3重要/2轻微。一轮集中修正三重要，全部实际PG RED→GREEN：外层customerRead/markCustomerNotification/businessAction在默认RR快照下等锁仍见撤权，修正为事务开始即指定READ COMMITTED（读/已读拒绝全表零写）；全新随机库实际Payload自动push两FK与迁移一致RESTRICT，并分开实测事件/通知单独引用均阻止删除；旧数组加-id次序，101条相同createdAt跨100边界精确且唯一。为控制源码增删，接收人账户改按候选ID批量读取、SQL IN去重及id稳定分页；实际399≤400，无压缩/预算例外。修正后check967/967、lint0错误/434警告，完整CRM（build/154页面/HTTP）及modules均退出0，无二次复核。
+
+延期轻微两项：旧workflow-customer测试按已验证账户/已知通知ID查通知与邮件，且固定邮箱断言未使用随机夹具邮箱，未来需加强完整接收人和隐私断言；原路由合法JSON null正文在通用错误转换后503而非400，未来补输入对象校验/400测试。当前生产接收人仍检验active/verifiedAt，正常对象动作不受null项影响。
+
+复核裁量：C2领取/最终授权/零尝试占位/23小时5次边界与D1d HTTP分页、多咨询消息及UI均未验收，须后续独立批次，不能据本批开放发送/产品；保留数组代价是D1d前仍全量读取。复核只读静态，完整套件和对应提交云端CI由实施者核实，无独立第二次执行证据。
+
+草稿[PR156](https://github.com/yaemart/huacompanion-ai/pull/156)，精确最终SHA及push/pull_request对应CI运行结果见PR最终回执，不以旧提交检查冒充。Git元数据通过受控提权提交/同步，无chmod、强推或重置。其他五份任务草稿及原worktree保留。

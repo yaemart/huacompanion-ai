@@ -66,17 +66,11 @@ export async function customerEventRecipients(
           },
           req,
         );
-  const recipients = [];
-  for (const id of [
-    ...new Set([...legacy, ...grants.map((g) => Number(relationID(g.customer)))]),
-  ].sort((a, b) => a - b)) {
-    const account = await p.findByID({
-      collection: "customer-accounts",
-      id,
-      depth: 0,
-      req,
-      disableErrors: true,
-    });
+  const recipients: number[] = [];
+  const ids = [...legacy, ...grants.map((g) => Number(relationID(g.customer)))];
+  if (!ids.length) return recipients;
+  for (const account of await accessRows(p, "customer-accounts", { id: { in: ids } }, req)) {
+    const id = account.id;
     if (!account?.active || !account.verifiedAt) continue;
     const track = await accessTrack(p, id, req);
     if (

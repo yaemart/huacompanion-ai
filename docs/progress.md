@@ -4,7 +4,9 @@
 
 [一页小结](crm-d1c-notices-summary.md)。PR155已进入最新origin/main `d8addd0ecd604f19415f478b24531023768bb076`，新分支`codex/crm-d1c-notices`。仅C1：事件/通知两可空serviceCase FK及索引、RESTRICT/禁止有新目标历史时回退；明确业务单号并拒绝错配，新轨按该单view选接收人，旧轨按原咨询关系。当前会话和授权锁后重查，安全分页/错误503、所有权404、重复已读及历史事件重放零写，不给后来授权账户补历史通知。C2领取和发送最终复核待本批用户合并后另开；开关false。
 
-真实PG RED列缺失→GREEN，101可见通知/101接收人、旧通知inquiry-only、队列故障全表回滚、旧行和sent历史迁移指纹、真实281等待下撤view/logout/停用先提交拒绝已读零写、反顺序已批准已读保持。SQL当前一询盘一单，同咨询双单是显式读取夹具，未来基数变化须补真实SQL用例。旧workflow-customer内存fixture改真实隔离PG。check967/967、lint0错误/434警告；完整CRM（build/154页面/HTTP）及modules退出0；独立复核、精确SHA/草稿PR/CI待最终记录。业务源码和注册共392行≤400。无依赖/环境变量/.env变化；只新增两可空列及索引，不操作原演示库，报告忽略归档未上传；其他任务文件保留，不合并、不部署。
+真实PG RED列缺失→GREEN，101可见通知/101接收人、旧通知inquiry-only、队列故障全表回滚、旧行和sent历史迁移指纹、真实281等待下撤view/logout/停用先提交拒绝已读零写、反顺序已批准已读保持。SQL当前一询盘一单，同咨询双单是显式读取夹具，未来基数变化须补真实SQL用例。旧workflow-customer内存fixture改真实隔离PG。check967/967、lint0错误/434警告；完整CRM（build/154页面/HTTP）及modules退出0；单次独立复核及修正见下；精确SHA/草稿PR/CI见PR回执。业务源码和注册共399行≤400。无依赖/环境变量/.env变化；只新增两可空列及索引，不操作原演示库，报告忽略归档未上传；其他任务文件保留，不合并、不部署。
+
+单次独立整批复核0严重/3重要/2轻微；三重要真实PG RED→GREEN：实际customerRead/markCustomerNotification/businessAction外层默认RR等待撤权，开始即显式RC；全新随机库自动schema push两FK RESTRICT及分别删除拒绝；旧数组同毫秒101条增加-id唯一排序。接收人账户批量读取，源码399≤400。修正后check967/967（lint0错误/434警告），完整CRM（build/154页面/HTTP）及modules均退出0，不做二次复核。延期轻微：旧workflow-customer夹具完整未验证接收人/真实邮箱断言较弱；JSON null正文503非400。C2发送决策和D1d分页UI/消息仍后续验收，静态复核者不声称运行测试或CI。
 
 ## CRM D1b B3b严格报价确认（2026-11-30）
 

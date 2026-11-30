@@ -47,7 +47,7 @@ export async function customerTransaction<T>(
   fn: (req: Partial<PayloadRequest>) => Promise<T>,
   options?: { readCommitted: true },
 ): Promise<T> {
-  const id = await p.db.beginTransaction();
+  const id = await p.db.beginTransaction({ isolationLevel: "read committed" });
   if (!id) throw Error("Transaction required");
   try {
     if (options?.readCommitted)
