@@ -58,11 +58,7 @@ export async function customerBusinessHTTP(
     headers: { ...headers, origin: base, "content-type": "application/json" },
     body: JSON.stringify({ quote: f.quote.id, key: randomUUID() }),
   });
-  assert.equal(
-    denied.status,
-    503,
-    "new track must not fall through old confirmation while B3b is pending",
-  );
+  assert.equal(denied.status, 400, "new track must require the strict confirmation body");
   assert.deepEqual(await databaseFingerprints(pool), before);
   const legacy = await businessCustomer(p, false);
   const badLegacy = await fetch(base + "/api/business/customer", {
@@ -92,6 +88,6 @@ export async function customerBusinessHTTP(
   assert.equal(revoked.status, 401);
   assert.equal(revoked.headers.get("cache-control"), "no-store");
   console.log(
-    "PASS B3a actual HTTP: scoped no-store reads, strict queries, private fields, other account/employee denied and new-track confirmation closed",
+    "PASS B3a actual HTTP: scoped no-store reads, strict queries, private fields, other account/employee denied and new-track legacy body rejected",
   );
 }

@@ -792,6 +792,14 @@ try {
       await import("../helpers/customer-business-http")
     ).customerBusinessHTTP(p, admin, base, adminHeaders);
 
+    await (
+      await import("../helpers/customer-confirm-http")
+    ).customerConfirmHTTP(p, admin, base, adminHeaders);
+
+    await (
+      await import("../helpers/customer-confirm-http")
+    ).customerConfirmReviewHTTP(p, admin, base);
+
     const logout = await fetch(base + "/api/staff/logout", {
       method: "POST",
       headers: { ...adminHeaders, origin: base },
