@@ -2,13 +2,19 @@
 
 ## CRM D1b B3a业务安全读取（2026-11-30）
 
-[一页小结](crm-d1b-business-read-summary.md)。已核实PR153合并，从最新origin/main `c79eb929231589236af2baec54073f1f0580bdab`建立`codex/crm-d1b-business`。完整B3草稿业务472>400，按总约束拆B3a读取/旧咨询权限边界和B3b严格确认；本批实际240≤400，B3b草稿仅.local/crm-d1b-business-draft，未交付，必须本批用户合并后继续。
+[一页小结](crm-d1b-business-read-summary.md)。已核实PR153合并，从最新origin/main `c79eb929231589236af2baec54073f1f0580bdab`建立`codex/crm-d1b-business`。完整B3草稿业务472>400，按总约束拆B3a读取/旧咨询权限边界和B3b严格确认；本批实际264≤400，B3b草稿仅.local/crm-d1b-business-draft，未交付，必须本批用户合并后继续。
 
 新轨只按具体服务单view读取，咨询view不继承服务单；服务单仅白名单及咨询编号，报价沿publicQuote加updatedAt，确认安排前不返回安排。授权过滤后稳定分页/总数，同事务锁后复查真实客户会话、账户及能力，存储错误503。旧轨无resource响应保持原契约；新轨旧咨询辅助函数仅消费新inquiry view，不再并用旧active。B3b未接入前新轨确认503，不能回退旧在线确认。
 
 接口缺失RED→GREEN；caseID=1e0的返回码反例RED→GREEN。真实PG101服务单/101报价、cap=1、过滤总数/零写、旧轨深等、新旧不并用、等锁撤权/退出/停用及批准读取先完成通过；初始夹具漏baselineDigest及native不能带appliedBy的约束已修正。check967/967、lint0错误/445既有警告，完整CRM（build、154页面/404与新增实际HTTP）及modules最终退出0，尚未声称云端成功。
 
 无依赖、迁移、产品环境变量/.env变更；仅隔离随机虚构库，原演示库未操作。授权开关false，无UI开放、无合并/部署；原始日志仅.local/crm-d1b-business-read未上传，其他任务五份草稿及工作树保留。本地订阅未运行：缺.local/demo/state.json且本批不改邮件投递；C1/C2仍须专用无会话通知适配，不能用本批客户HTTP会话核验替代。
+
+单轮修正后最终check967/967、lint0错误/445既有警告、1057源码行长无例外，完整CRM（生产build/154页面及实际HTTP）与modules均退出0。Where推断类型错误已显式注解修正。最终提交及两套CI以PR154精确提交回执为准。
+
+单次独立整批复核原判0严重/3重要/2轻微。一轮集中修正三重要及升为重要的旧轨参数兼容项，均真实PG RED→GREEN：draft/未sentAt/跨单latestQuote不返回ID；仅可信业务错误可公开，带内部标记的Payload APIError统一通用503；先按有效来源选授权ID/计数及页ID，再只投影当页详情，空页不读页外正文；旧轨缺quote或不安全整数caseID恢复400。共享错误边界另核响应正文不含内部标记及no-store；新增HTTP旧轨断言。无二次复核。
+
+复核裁量：严格确认/回执竞态留B3b、通知/共享会话/界面留D1c/d，产品开关保持false；B1/B2未修改，完整CRM继续回归。旧轨合法显式resource仍返回原聚合结果，不启用v1投影；代价是新客户端须识别旧响应。复核者未重跑DB/build/CI，实际验证由实施者执行。日志目录在最终交付归档建立，非远端报告链接，无延期轻微项。
 
 ## CRM D1b B2b转换原子应用（2026-11-30）
 

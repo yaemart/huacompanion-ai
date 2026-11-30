@@ -77,7 +77,7 @@ Modify `access-cutover-input.ts`、`access-preview.ts`、`src/lib/customer-acces
 - [x] **Step 5 竞争与恢复测试**：预检后增加／撤销关系、修改账户或派生单409；两个相同key只一次、异key同baseline一胜一409；吞COMMIT／丢结果新进程原键找实际结果；失权不回放；down有历史拒绝。产品apply仍503，fixture通过原guard调用事务内函数，不能新增公开绕过参数。
 - [x] **Step 6 GREEN并提交**：本mode、`npm run check`及完整`npm run test:crm`退出0，提交`feat(customer): import scoped legacy grants atomically`，不把fixture的成功当产品切换已开放。
 
-### Task B3a：安全读取与旧咨询权限边界（独立PR，实际240）
+### Task B3a：安全读取与旧咨询权限边界（独立PR，实际264）
 
 完整B3草稿业务/注册472>400，按总约束拆分；本批只交付读取，确认实现草稿仅忽略目录保留，未交付。
 
@@ -89,7 +89,7 @@ Modify `access-cutover-input.ts`、`access-preview.ts`、`src/lib/customer-acces
 - [x] 严格resource/caseID/page/limit与重复/未知参数；caseID指数拼写反例404→400 RED→GREEN。
 - [x] 新轨customerOwnsInquiry/customerLinkedInquiries仅消费新inquiry view且必须真实客户会话；邮件无会话适配仍留C1/C2。
 - [x] 真实PG等锁撤view、退出、停用拒绝，已批准读取先完成；新轨确认503，禁止落入旧确认逻辑。
-- [ ] 实际HTTP字段/无缓存/查询/身份/新轨确认拒绝、check/完整CRM/modules、单次整批复核及草稿PR/CI交付。
+- [x] 实际HTTP字段/无缓存/查询/身份/新轨确认拒绝、check/完整CRM/modules及单次整批复核通过；草稿PR154已建立，精确最终提交CI以PR回执实核。
 
 **后续B3b：** 本批用户合并后从最新main接入严格确认；不能把B3a当完整B3或产品开放。原完整B3任务书如下，读取相关条目由B3a覆盖，确认条目仍未完成。
 
@@ -108,9 +108,9 @@ Modify `src/server/business/service.ts`、`src/server/customer/access-types.ts`�
   `confirmAccessQuote(p:Payload,customer:CustomerIdentity,input:AccessConfirmInput):Promise<{case:number;quote:number;duplicate?:boolean}>`。
 - GET `?resource=cases&page=1&limit=25` 或 `resource=quotes&caseID=N&page=1&limit=25`；未知／重复参数400；无resource旧轨沿原契约，新轨默认cases；所有响应no-store。
 
-- [ ] **Step 1 写RED**：仅咨询view看不到服务单；仅指定服务单view能看该单／已发报价但不见咨询详情；双联系人能力不同。case/quote均101条跨页无重复遗漏，过滤后计数；错误读取503不能空列表。旧轨完整fixture深等。
+- [x] **Step 1（B3a已交付）写RED**：仅咨询view看不到服务单；仅指定服务单view能看该单／已发报价但不见咨询详情；双联系人能力不同。case/quote均101条跨页无重复遗漏，过滤后计数；错误读取503不能空列表。旧轨完整fixture深等。
 - [ ] **Step 2 运行RED**：`node scripts/test-crm.mjs customer-access-business`缺接口或旧权限反例失败。
-- [ ] **Step 3 接入读取**：保留旧customerBusinessRead的legacy分支，只在accessTrack=v1时调用新投影。仅显示resourceConfirmed后的安排；沿publicQuote并仅额外返回该报价updatedAt，供确认绑定预期版本；排除draft／未sentAt、成本／毛利／审核／证据。关联ID不代替外部咨询内容；列表稳定id排序并以同事务asOf返回。
+- [x] **Step 3（B3a已交付）接入读取**：保留旧customerBusinessRead的legacy分支，只在accessTrack=v1时调用新投影。仅显示resourceConfirmed后的安排；沿publicQuote并仅额外返回该报价updatedAt，供确认绑定预期版本；排除draft／未sentAt、成本／毛利／审核／证据。关联ID不代替外部咨询内容；列表稳定id排序并以同事务asOf返回。
 - [ ] **Step 4 接入确认**：按轨道分派；v1在281→283锁后重查真实session／账户／confirm+view及quote版本，expectedCustomerID不等当前客户则403，然后沿原canConfirmQuote等规则。共用原service-events幂等key和业务写入，正文digest/receipt绑定客户／quote，重复结果不得放宽失权检查；不得另造第二个确认事件。已有legacy key冲突需比对原event，旧成功可核对回放但不生成新确认。
 - [ ] **Step 5 竞争／HTTP准备测试**：等锁撤confirm或view、退出、停用拒绝零写；撤回／过期／换新版409；成功正文丢失原键仅一次；同键另报价409；员工JWT不能调用客户确认。严格action白名单，新轨缺action／额外字段400，旧客户端确认格式仅legacy保留；service错误不整批吞掉。
       同批收口旧customerOwnsInquiry/customerLinkedInquiries：检测v1后只消费新inquiry view，不以旧active补权；仍需邮件的无会话检查在C1/C2改用专用notificationAccess，不能给客户HTTP加入无会话绕过。
@@ -128,3 +128,7 @@ Modify `src/server/business/service.ts`、`src/server/customer/access-types.ts`�
 ## B2b 交付记录（2026-11-30）
 
 见[一页小结](../../crm-d1b-apply-summary.md)。业务/注册321≤400；复用B2a契约/守卫/覆盖，原子应用/审计/严格回放、新进程未知提交恢复及完整PG竞态已验收。单次复核三重要项均RED→GREEN，无二次复核；稀疏数组延期项已解决。最终check967/967、lint0/445、完整CRM与modules退出0；本地订阅因demo state缺失未跑。产品开关false，B3待本批用户合并；精确SHA/PR/CI见PR回执。
+
+B3a单次整批复核三重要及一升等参数兼容项已一轮真实PG RED→GREEN，暂无延期轻微项；最终完整回归与精确提交CI以交付回执为准。
+
+B3a最终单轮修正后check967/967、lint0错误/445既有警告、1057源码行长无例外；完整CRM（build/154页面/实际HTTP）及modules退出0。业务/注册264≤400，无二次复核；最终提交对应CI见PR154回执。B3b只补原任务中尚未完成的确认/重试/竞争部分，复用B3a读取，不重做已合并批次。

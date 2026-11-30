@@ -64,6 +64,25 @@ export async function customerBusinessHTTP(
     "new track must not fall through old confirmation while B3b is pending",
   );
   assert.deepEqual(await databaseFingerprints(pool), before);
+  const legacy = await businessCustomer(p, false);
+  const badLegacy = await fetch(base + "/api/business/customer", {
+    method: "POST",
+    headers: {
+      cookie: `hua-customer=${legacy.token}`,
+      origin: base,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ key: randomUUID() }),
+  });
+  assert.equal(badLegacy.status, 400);
+  assert.equal(
+    (
+      await get("?resource=quotes&caseID=999999999999999999999", {
+        cookie: `hua-customer=${legacy.token}`,
+      })
+    ).status,
+    400,
+  );
   await p.update({
     collection: "customer-sessions",
     id: customer.session.id,

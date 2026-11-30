@@ -1,4 +1,4 @@
-import { ContentError } from "@/server/content/service";
+import { customerBusinessError } from "@/server/customer/business-projection";
 import { supportPayload } from "@/server/support/auth";
 import { customerSession } from "@/server/customer/service";
 import { checkOrigin, limitedJSON, failure } from "@/server/content/auth";
@@ -12,11 +12,7 @@ export async function GET(req: Request) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (e) {
-    return failure(
-      e instanceof Error && "status" in e
-        ? new ContentError(e.message, Number(e.status))
-        : new ContentError("业务暂不可用", 503),
-    );
+    return failure(customerBusinessError(e));
   }
 }
 export async function POST(req: Request) {
@@ -28,10 +24,6 @@ export async function POST(req: Request) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (e) {
-    return failure(
-      e instanceof Error && "status" in e
-        ? new ContentError(e.message, Number(e.status))
-        : new ContentError("业务暂不可用", 503),
-    );
+    return failure(customerBusinessError(e));
   }
 }

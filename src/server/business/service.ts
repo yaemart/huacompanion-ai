@@ -743,7 +743,11 @@ export async function customerBusinessRead(
       (params.has("caseID") && resource !== "quotes")
     )
       throw new ContentError("请求无效", 400);
-    if (resource === "quotes" && !/^[1-9][0-9]*$/.test(params.get("caseID") ?? ""))
+    if (
+      resource === "quotes" &&
+      (!/^[1-9][0-9]*$/.test(params.get("caseID") ?? "") ||
+        !Number.isSafeInteger(Number(params.get("caseID"))))
+    )
       throw new ContentError("请求无效", 400);
     const paging = new URLSearchParams(params);
     paging.delete("resource");
@@ -805,6 +809,8 @@ export async function confirmQuote(
   return businessTransaction(p, async (req) => {
     if ((await accessTrack(p, customer.id, req)) === "v1")
       throw new ContentError("新轨确认尚未开放", 503);
+    if (!input || !Number.isSafeInteger(Number(input.quote)) || Number(input.quote) < 1)
+      throw new ContentError("报价请求无效", 400);
     const db = p;
     const quote = await db.findByID({
       collection: "service-quotes",

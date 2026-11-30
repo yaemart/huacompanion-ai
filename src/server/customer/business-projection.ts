@@ -1,4 +1,8 @@
 import type { CollectionSlug, Payload, Where } from "payload";
+import { sql } from "@payloadcms/db-postgres";
+import { executeSQL } from "../db-types";
+import { CrmError } from "../../lib/crm";
+import { CustomerAccessError } from "../../lib/customer-access";
 import type { ServiceCase } from "../../../payload-types";
 import { relationID } from "../../cms/access";
 import { publicQuote } from "../../lib/business";
@@ -32,27 +36,37 @@ export async function accessRows<S extends CollectionSlug>(
     if (!rows.docs.length) throw new ContentError("读取不可用", 503);
   }
 }
+export function customerBusinessError(error: unknown): ContentError {
+  if (
+    (error instanceof ContentError ||
+      error instanceof CrmError ||
+      error instanceof CustomerAccessError) &&
+    [400, 401, 403, 404, 409, 413, 503].includes(error.status)
+  )
+    return new ContentError(error.message, error.status);
+  return new ContentError("业务暂不可用", 503);
+}
+async function activeAccessIDs(
+  p: Payload,
+  customerID: number,
+  kind: "inquiry" | "service-case",
+  req: TxReq,
+) {
+  const column = kind === "inquiry" ? sql`g.inquiry_id` : sql`g.service_case_id`;
+  const result = await executeSQL(
+    p,
+    (await req.transactionID)!,
+    sql`
+    SELECT ${column} AS id FROM customer_business_grants g
+    WHERE g.customer_id=${customerID} AND g.target_kind=${kind} AND g.capability='view'
+      AND EXISTS (SELECT 1 FROM customer_grant_sources s WHERE s.grant_id=g.id AND s.revoked_at IS NULL)
+    ORDER BY ${column}`,
+  );
+  return result.rows.map((row) => Number(row.id));
+}
 export async function accessInquiryIDs(p: Payload, customer: CustomerIdentity, req: TxReq) {
   await currentAccessCustomer(p, customer, req);
-  const grants = await accessRows(
-    p,
-    "customer-business-grants",
-    {
-      and: [
-        { customer: { equals: customer.id } },
-        { targetKind: { equals: "inquiry" } },
-        { capability: { equals: "view" } },
-      ],
-    },
-    req,
-  );
-  const ids: number[] = [];
-  for (const grant of grants) {
-    const id = relationID(grant.inquiry);
-    if (id && (await hasBusinessCapability(p, customer.id, { kind: "inquiry", id }, "view", req)))
-      ids.push(id);
-  }
-  return ids;
+  return activeAccessIDs(p, customer.id, "inquiry", req);
 }
 export async function accessBusinessPage(
   p: Payload,
@@ -71,6 +85,8 @@ export async function accessBusinessPage(
     const can = (id: number, capability: "view" | "confirm-quote" = "view") =>
       hasBusinessCapability(p, customer.id, { kind: "service-case", id }, capability, req);
     const docs: (AccessCaseView | AccessQuoteView)[] = [];
+    const offset = (query.page - 1) * query.limit;
+    let totalDocs = 0;
     if (caseID !== undefined) {
       if (!Number.isSafeInteger(caseID) || caseID < 1) throw new ContentError("请求无效", 400);
       if (
@@ -84,33 +100,30 @@ export async function accessBusinessPage(
         }))
       )
         throw new ContentError("业务不可用", 404);
-      for (const q of await accessRows(
+      const where: Where = {
+        and: [
+          { serviceCase: { equals: caseID } },
+          { status: { not_equals: "draft" } },
+          { sentAt: { exists: true } },
+        ],
+      };
+      totalDocs = (await p.count({ collection: "service-quotes", where, req })).totalDocs;
+      const page = await executeSQL(
         p,
-        "service-quotes",
-        {
-          and: [
-            { serviceCase: { equals: caseID } },
-            { status: { not_equals: "draft" } },
-            { sentAt: { exists: true } },
-          ],
-        },
-        req,
-      ))
+        (await req.transactionID)!,
+        sql`
+        SELECT id FROM service_quotes WHERE service_case_id=${caseID} AND status!='draft' AND sent_at IS NOT NULL
+        ORDER BY id LIMIT ${query.limit} OFFSET ${offset}`,
+      );
+      const ids = page.rows.map((row) => Number(row.id));
+      for (const q of ids.length
+        ? await accessRows(p, "service-quotes", { id: { in: ids } }, req)
+        : [])
         docs.push({ ...publicQuote(q), updatedAt: q.updatedAt });
     } else {
-      const grants = await accessRows(
-        p,
-        "customer-business-grants",
-        {
-          and: [
-            { customer: { equals: customer.id } },
-            { targetKind: { equals: "service-case" } },
-            { capability: { equals: "view" } },
-          ],
-        },
-        req,
-      );
-      const ids = grants.map((g) => relationID(g.serviceCase)).filter((id): id is number => !!id);
+      const allIDs = await activeAccessIDs(p, customer.id, "service-case", req);
+      totalDocs = allIDs.length;
+      const ids = allIDs.slice(offset, offset + query.limit);
       for (const c of ids.length
         ? await accessRows(p, "service-cases", { id: { in: ids } }, req)
         : []) {
@@ -121,6 +134,15 @@ export async function accessBusinessPage(
           depth: 0,
           req,
         });
+        const latest = c.latestQuote
+          ? await p.findByID({
+              collection: "service-quotes",
+              id: relationID(c.latestQuote)!,
+              depth: 0,
+              req,
+              disableErrors: true,
+            })
+          : null;
         docs.push({
           id: c.id,
           inquiryReference: inquiry.reference,
@@ -130,22 +152,26 @@ export async function accessBusinessPage(
           customerSummary: c.customerSummary || "",
           scheduledAt: c.resourceConfirmed ? c.scheduledAt || null : null,
           publicArrangement: c.resourceConfirmed ? c.publicArrangement || "" : "",
-          latestQuote: relationID(c.latestQuote) || null,
+          latestQuote:
+            latest &&
+            relationID(latest.serviceCase) === c.id &&
+            latest.status !== "draft" &&
+            latest.sentAt
+              ? latest.id
+              : null,
           capabilities: { view: true, confirmQuote: await can(c.id, "confirm-quote") },
         });
       }
     }
-    const offset = (query.page - 1) * query.limit;
     return {
       ...query,
-      docs: docs.slice(offset, offset + query.limit),
-      totalDocs: docs.length,
-      hasMore: offset + query.limit < docs.length,
+      docs,
+      totalDocs,
+      hasMore: offset + query.limit < totalDocs,
       asOf: new Date().toISOString(),
     };
   } catch (error) {
-    if (error && typeof error === "object" && "status" in error) throw error;
-    throw new ContentError("业务读取不可用", 503);
+    throw customerBusinessError(error);
   }
 }
 export async function readAccessCases(p: Payload, customer: CustomerIdentity, query: PageQuery) {
