@@ -38,7 +38,7 @@ export async function requireLegacyCoverage(p: Payload, legacyLinkID: number, re
     throw new CrmError("旧授权覆盖不可用", 503);
   return { link, entry };
 }
-async function revokeSelected(
+export async function revokeSelected(
   p: Payload,
   staff: NonNullable<Staff>,
   sources: CustomerGrantSource[],

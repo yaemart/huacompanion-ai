@@ -1,5 +1,15 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## CRM D1d D2b1来源分页与导入撤销（2026-11-30）
+
+[一页小结](crm-d1d-imported-summary.md)，草稿[PR160](https://github.com/yaemart/huacompanion-ai/pull/160)。PR159由外部操作合并，D2a最终9a2879c两套CI6/6和订阅2/2实核成功；本次未执行合并。从最新origin/main `ae9d99d0527f6a6c1a2aaadcb04e1a1d27b4573f` 建立 `codex/crm-d1d-imported`。完整D2b草稿422>400，拆D2b1服务与D2b2 HTTP，最终源码/runner396≤400。
+
+单目标来源列表先原咨询/不可变cutover来源归属过滤，再计数分页，移单不泄旧证据；无来源不查询任意账户track，统一空页。导入预览先客户绑定原咨询鉴权，隐藏组合404；覆盖/全部目标当前范围及完整状态摘要复核，漂移409。逐目标明确来源数、view/confirm剩余与级联，仅列受影响目标。原生身份及expectedActorID在真实三锁RC后核实，缺事务/锁或RR503。定向来源/槽/审计/HMAC密封回执同事务；失权不回放，旧键不撤后授来源，异常503零写。
+
+一次整批复核原0严重/4重要/2轻微；RR旧快照退出后仍成功回放，实证升级重要，五重要均PG RED→GREEN集中修正，无二次复核。最终check975/975、lint0/434、1101源码行长无例外；完整CRM（build154页面/既有实际HTTP）与modules均退出0。专项验证102来源分页/cap1、隐私、逐目标能力后果、同异键/授撤真实281双顺序、原生退出等待401零写、全表原子回滚及两个新进程的COMMIT丢响应恢复。精确最终提交/两套CI/订阅以PR160实核回执为准，不使用旧ae5bfda检查替代。
+
+延期轻微：深层非数字legacyLinkID可能栈错而非400，D2b2对外暴露前须做标量早校验。HTTP入口、sourceID到legacyLinkID预览接线归D2b2/D3a；D3a/b、D4及既有轻微项后续，不能视为完整D2或开放验收。裁量与代价见小结。无依赖/schema/环境变量变化，其他任务文件/旧段落保留；报告仅.local/crm-d1d-imported、未验证路由仅.local/crm-d1d-access-api-draft，未上传；不合并、不部署，产品授权false。
+
 ## CRM D1d D2a精确撤权与旧入口（2026-11-30）
 
 [一页小结](crm-d1d-crm-summary.md)，草稿[PR159](https://github.com/yaemart/huacompanion-ai/pull/159)。PR158已合并，从最新origin/main `869fd378ff1f54ff641b1bf34934bc16cde2bdf8` 开始 `codex/crm-d1d-crm`。完整D2草稿路由前407>400，拆D2a CRM/旧入口与D2b新API/来源分页/导入撤销；后批等本批用户合并，不叠加PR。当前只交付D2a，业务/runner379≤400。

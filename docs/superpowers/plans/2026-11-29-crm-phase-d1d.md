@@ -1,6 +1,6 @@
 # CRM D1d 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。Task D1已合并；D2a已实施并通过本地完整验证；D2b/D3a/b/D4未执行。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。Task D1已合并；D2a已实施并通过本地完整验证；D2b1已修复五重要并通过本地完整验证，精确CI见PR160回执；D2b2/D3a/b/D4未执行。
 
 **Goal:** 完成分页投影、CRM收权与双方界面，再在隔离本地环境统一放行和验收。
 **Architecture:** 分离员工派权与客户确认；保持单一操作冻结和原键恢复，最终批前不能产品转换。
@@ -73,6 +73,21 @@ Modify `src/server/crm/links.ts`、`src/server/crm/service.ts`、`src/app/(front
 
 - 范围：上列新接口、原Step4新API及ImportedRevokeCommand、Step1的导入来源命令回放，以及来源列表分页和跨目标范围/同源/原生身份/封套验证。
 - 原D2五步复选框保留为整批验收，待D2b完成后才全部标记。
+
+#### Task D2b1：来源分页、导入预览/定向撤销服务（独立PR）
+
+- 完整D2b格式化草稿422>400，继续拆分；不压缩实现绕预算。
+- 严格Grant/Cutover/Imported联合解析、readStaffAccess、previewImportedRevoke、revokeImportedLinkSources及原子回执服务；无HTTP入口，wrapper开关false。
+- 预览expectedDigest绑定完整覆盖/版本/来源，首次执行漂移409；原键先当前身份/全目标范围复核，再密封结果回放，不能撤销后授来源。
+- [x] 本地check975/975、完整CRM（build154页面/实际HTTP）及modules退出0；单次整批复核、提交/推送/草稿PR及精确CI以本批PR回执为准。
+
+#### Task D2b2：严格员工授权HTTP入口（前批合并后独立PR）
+
+- 承接原Step4新GET/POST（含cutover-preview、grants及导入影响预览），严格参数/同源/16KiB/主体绑定/release guard。
+- 补真实HTTP读取、错动作/未登录/跨范围/私表、原生等锁退出及关闭写入口；先不开放产品写入。
+- 完整未验证route草稿仅.local/crm-d1d-access-api-draft，不能当作已交付或已测。
+
+- 对外暴露前先修正Imported parser的legacyLinkID标量早校验，补16KiB内深层无效正文400回归，不能递归栈错。
 
 ### Task D3a：员工授权与转换界面（独立PR，预算380）
 

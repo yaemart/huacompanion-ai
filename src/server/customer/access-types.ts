@@ -53,3 +53,13 @@ export type AccessInquiryView = {
   messageState: "available" | "unavailable" | "none";
 };
 export type AccessMessageView = { id: number; text: string; author: string; createdAt: string };
+
+export type ImportedRevokeCommand = {
+  action: "revoke-imported-link";
+  customerID: number;
+  legacyLinkID: number;
+  expectedDigest: string;
+  operationKey: string;
+  expectedActorID: number;
+  reason: string;
+};
