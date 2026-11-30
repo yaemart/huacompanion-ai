@@ -112,6 +112,7 @@ try {
     Object.assign(process.env, env);
   }
   await (await import("../helpers/customer-dispatch-regressions")).dispatchRegressions(p, admin);
+  await (await import("../helpers/customer-dispatch-review")).dispatchReview(p, admin);
   console.log(
     "PASS C2 selected customer job revocation: no provider, no attempts and no dispatch admission",
   );

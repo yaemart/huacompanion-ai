@@ -1,6 +1,6 @@
 # CRM D1c 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。C1 已实施，单次独立复核三重要RED→GREEN，修正后check/CRM/modules通过；CI见PR156回执。C1已合并PR156，C2本地完整验证通过，整批复核/CI见交接。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans；C1已合并PR156，C2单次整批复核修正后本地全套通过，草稿PR157最终提交及CI见回执。
 
 **Goal:** 将客户通知和投递资格绑定具体业务，并保持旧发送恢复门禁。
 **Architecture:** 新业务事件保存serviceCase，客户接收人按当前view选择；客户投递在原发送占位前进行事务授权判定。
@@ -66,7 +66,9 @@ Modify `src/server/workflow/service.ts`、`src/server/customer/access-types.ts`�
 
 ## 阶段C退出条件
 
-- [ ] P01/P05/P07–P10/P14/P23的通知／发送用例通过；读取层无关错误不会取消整批邮件或泄露其他业务。
-- [ ] customerAccessReleased仍false；没有真实提供者调用，不变更时限／费用／开关以促使测试通过。
+- [x] P01/P05/P07–P10/P14/P23的通知／发送用例通过；读取层无关错误不会取消整批邮件或泄露其他业务。
+- [x] customerAccessReleased仍false；没有真实提供者调用，不变更时限／费用／开关以促使测试通过。
 
 C1 实际业务源码及注册400行≤400；完整CRM与modules退出0。本地订阅缺demo state未运行，云端以最终提交实测为准。当前SQL一询盘一单，同咨询双单使用显式读取响应夹具，未来一对多必须补真实SQL回归。
+
+C2实际业务/runner390≤400，单次复核一轮修正后check968/968、完整隔离订阅、CRM与modules退出0；无二次复核。私有lease批准阶段须独立读回，详情和延期轻微见C2交接。
