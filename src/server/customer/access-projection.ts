@@ -13,13 +13,15 @@ import { customerBusinessError } from "./business-projection";
 // The locator is historical evidence only. Current inquiry view is always required.
 // Keep raw relationship validation and message reads in ONE statement snapshot: support uses 280.
 function snapshot(customerID: number, inquiryID?: number) {
+  const blanks =
+    "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
   return sql`WITH authorized AS (
     SELECT q.id,q.reference,q.status,coalesce(q.coordination_stage::text,'') AS stage
     FROM inquiries q WHERE EXISTS (
       SELECT 1 FROM customer_business_grants g WHERE g.customer_id=${customerID}
       AND g.target_kind='inquiry' AND g.inquiry_id=q.id AND g.capability='view'
       AND EXISTS (SELECT 1 FROM customer_grant_sources s WHERE s.grant_id=g.id AND s.revoked_at IS NULL)
-    ) ${inquiryID === undefined ? sql`` : sql`AND q.id=${inquiryID}`}
+    ) ${inquiryID === undefined ? sql`` : sql`AND q.id=${inquiryID}::bigint`}
   ), located AS (
     SELECT q.*,c.id AS conversation_id,CASE WHEN x.n=0 THEN 'none'
       WHEN x.n=1 AND c.id IS NOT NULL AND
@@ -27,6 +29,7 @@ function snapshot(customerID: number, inquiryID?: number) {
           jsonb_array_length(c.inquiry_links::jsonb)=1
           AND jsonb_typeof(c.inquiry_links::jsonb->0)='object'
           AND jsonb_typeof(c.inquiry_links::jsonb->0->'reference')='string'
+          AND btrim(q.reference,${blanks})<>''
           AND c.inquiry_links::jsonb->0->>'reference'=q.reference ELSE false END
       THEN 'available' ELSE 'unavailable' END AS state
     FROM authorized q LEFT JOIN LATERAL (

@@ -1,3 +1,4 @@
+import { ContentError } from "@/server/content/service";
 import { customerBusinessError } from "@/server/customer/business-projection";
 import { NextResponse } from "next/server";
 import { supportPayload } from "@/server/support/auth";
@@ -44,11 +45,18 @@ export async function POST(req: Request) {
     checkOrigin(req);
     const input = await limitedJSON(req, 4096);
     const p = await supportPayload();
-    if (input.action === "read-notification")
+    if (input.action === "read-notification") {
+      if (
+        !Number.isSafeInteger(input.id) ||
+        input.id < 1 ||
+        Object.keys(input).some((key) => !["action", "id"].includes(key))
+      )
+        throw new ContentError("请求无效", 400);
       return NextResponse.json(
         await markCustomerNotification(p, await customerSession(p, req.headers), input.id),
         { headers },
       );
+    }
     if (input.action === "request")
       return NextResponse.json(await requestVerification(p, input), { headers });
     if (input.action === "logout") {

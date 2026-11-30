@@ -417,6 +417,9 @@ try {
     ]);
   }
   assert.deepEqual(await databaseFingerprints(pool), numericBefore);
+  await (
+    await import("../helpers/customer-projection-boundaries")
+  ).projectionBoundaries(p, customer.identity, f.inquiry.id, conversation.id, f.inquiry.reference);
   console.log(
     "customer access projections: summary, 101/201/101 pagination, raw relationship isolation, zero-write and real PostgreSQL lock races passed",
   );

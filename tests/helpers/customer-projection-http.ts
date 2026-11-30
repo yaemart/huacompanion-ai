@@ -106,12 +106,36 @@ export async function customerProjectionHTTP(p: Payload, admin: Staff, base: str
     assert.equal(rejected.status, 400, query);
     assert.equal(rejected.headers.get("cache-control"), "no-store");
   }
-  const post = (action: string, origin = base, id = notice.id) =>
+  const post = (action: string, origin = base, id: unknown = notice.id) =>
     fetch(base + "/api/customer", {
       method: "POST",
       headers: { ...headers, origin, "content-type": "application/json" },
       body: JSON.stringify({ action, id }),
     });
+  for (const id of [[notice.id], String(notice.id), null, true, {}, 0, 1.5]) {
+    assert.equal(
+      (await post("read-notification", base, id)).status,
+      400,
+      "malformed read-notification ID must not be coerced into a write",
+    );
+    assert.deepEqual(await databaseFingerprints(pool), fp);
+  }
+  const extra = await fetch(base + "/api/customer", {
+    method: "POST",
+    headers: { ...headers, origin: base, "content-type": "application/json" },
+    body: JSON.stringify({ action: "read-notification", id: notice.id, extra: true }),
+  });
+  assert.equal(extra.status, 400);
+  assert.deepEqual(await databaseFingerprints(pool), fp);
+  const absent = await get("?resource=messages&inquiryID=2147483647");
+  const absentBody = await absent.json();
+  assert.equal(absent.status, 404);
+  for (const id of [2147483648, Number.MAX_SAFE_INTEGER]) {
+    const large = await get(`?resource=messages&inquiryID=${id}`);
+    assert.equal(large.status, 404);
+    assert.deepEqual(await large.json(), absentBody);
+    assert.equal(large.headers.get("cache-control"), "no-store");
+  }
   assert.equal((await post("unknown")).status, 400);
   assert.equal((await post("read-notification", "https://example.invalid")).status, 403);
   assert.equal(
