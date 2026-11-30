@@ -1,6 +1,6 @@
 # CRM D1b 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。所有任务未执行。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。B1本地实现和验收已完成，B2/B3仍待前批合并后执行。
 
 **Goal:** 逐账户预检与转换旧授权，并为新轨接入服务单读取和报价确认。
 **Architecture:** 只读预检不保存pending；apply在同一事务复算完整基线。产品转换wrapper到D4之前一直拒绝。
@@ -36,11 +36,11 @@ Modify `src/server/customer/access-types.ts`、`scripts/test-crm.mjs`。
 - `CutoverBlock={code:"inactive-account"|"invalid-source"|"capacity"|"track-conflict"; referenceID:number|null}`，仅管理员返回。
 - `readCutoverBaseline(p:Payload, customerID:number, req:TxReq):Promise<CutoverPreview>`为事务内复用，不包含新事务或写入。
 
-- [ ] **Step 1 写RED**：0关系／100关系／200服务单允许；101／201完整阻断且不截断。两旧关系同单去重；坏引用、不活跃客户、已转换标明阻断；多咨询会话标unavailable但不阻断。全表指纹与审计队列零写。
-- [ ] **Step 2 运行RED**：新增mode后`node scripts/test-crm.mjs customer-access-preview`，接口不存在失败。
-- [ ] **Step 3 实现预检和完整摘要**：只允许现职管理员；READ ONLY事务同锁验证身份。baselineDigest为SHA256规范JSON，按ID排序，含账户ID／active／verifiedAt／updatedAt、全部活动旧关联ID／updatedAt／完整来源字段、当前派生单ID／inquiry／updatedAt、会话全部inquiryLinks原值。asOf不进入digest；坏行整次blocked，不能catch当空。
-- [ ] **Step 4 规范化与页面不截断测试**：遍历底层分页收集101／201个探针后整次拒绝；会话无消息扫描、不返回消息内容；仅管理员可预检，客户ID猜测无越权信息。并发只读预检全表不变。
-- [ ] **Step 5 GREEN并提交**：`node scripts/test-crm.mjs customer-access-preview`和`npm run check`退出0，提交`feat(customer): preview complete legacy access cutovers`，按总门槛交付。
+- [x] **Step 1 写RED**：0关系／100关系／200服务单允许；101／201完整阻断且不截断。两旧关系同单去重；坏引用、不活跃客户、已转换标明阻断；多咨询会话标unavailable但不阻断。全表指纹与审计队列零写。
+- [x] **Step 2 运行RED**：新增mode后`node scripts/test-crm.mjs customer-access-preview`，接口不存在失败。
+- [x] **Step 3 实现预检和完整摘要**：只允许现职管理员；READ ONLY事务同锁验证身份。baselineDigest为SHA256规范JSON，按ID排序，含账户ID／active／verifiedAt／updatedAt、全部活动旧关联ID／updatedAt／完整来源字段、当前派生单ID／inquiry／updatedAt、会话全部inquiryLinks原值。asOf不进入digest；坏行整次blocked，不能catch当空。
+- [x] **Step 4 规范化与页面不截断测试**：遍历底层分页收集101／201个探针后整次拒绝；会话无消息扫描、不返回消息内容；仅管理员可预检，客户ID猜测无越权信息。并发只读预检全表不变。
+- [x] **Step 5 GREEN并提交**：`node scripts/test-crm.mjs customer-access-preview`和`npm run check`退出0，提交`feat(customer): preview complete legacy access cutovers`，按总门槛交付。
 
 ### Task B2：转换原子应用与覆盖凭据（独立PR，预算360）
 
@@ -90,3 +90,7 @@ Modify `src/server/business/service.ts`、`src/server/customer/access-types.ts`�
 
 - [ ] P01/P04–P05/P07–P08/P10–P14/P17/P23已在B相关断言覆盖，原报价审核／对客文案回归保留。
 - [ ] 预检只读、转换完整、无证据不补确认；遗留数据未自动转换；D1c/d未完成不得开放切换。
+
+## B1 交付记录（2026-11-30）
+
+见[一页小结](../../crm-d1b-preview-summary.md)。B1只读预检已实现，check/完整CRM/模块回归通过；单次复核三项重要问题已RED→GREEN。100/101旧关联和100单真实PG验证；200/201单因当前一询盘一单约束采用显式读取响应夹具，非SQL基数验收。业务/注册实际322≤400，产品开关仍false。B2/B3未实施，须用户合并本批后继续；精确提交与CI以草稿PR回执为准。
