@@ -71,4 +71,4 @@ Modify `src/server/workflow/service.ts`、`src/server/customer/access-types.ts`�
 
 C1 实际业务源码及注册400行≤400；完整CRM与modules退出0。本地订阅缺demo state未运行，云端以最终提交实测为准。当前SQL一询盘一单，同咨询双单使用显式读取响应夹具，未来一对多必须补真实SQL回归。
 
-C2实际业务/runner390≤400，单次复核一轮修正后check968/968、完整隔离订阅、CRM与modules退出0；无二次复核。私有lease批准阶段须独立读回，详情和延期轻微见C2交接。
+C2实际业务/runner391≤400，单次复核一轮修正后check968/968、完整隔离订阅、CRM与modules退出0；无二次复核。私有lease批准阶段须独立读回，详情和延期轻微见C2交接。
