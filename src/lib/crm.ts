@@ -133,7 +133,9 @@ export function parseCrmAction(raw: unknown): CrmInput {
             : ["phone", "jobTitle"].includes(key)
               ? 100
               : 200;
-      if (value.length > max || (!optional && value.length < (key === "reason" ? 10 : 1)))
+      const length =
+        key === "reason" && action === "revokeInquiryLink" ? [...value].length : value.length;
+      if (length > max || (!optional && length < (key === "reason" ? 10 : 1)))
         throw new CrmError("资料长度无效");
       if (key === "countryCode" && value && !/^[A-Z]{2}$/.test(value))
         throw new CrmError("国家代码无效");

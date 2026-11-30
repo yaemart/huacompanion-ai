@@ -23,3 +23,42 @@ test("CRM unknown results freeze original payload and key until a valid receipt"
   assert.equal(settleCrmWrite(unknown, 200, true), undefined);
   assert.equal(settleCrmWrite(started, 400, false), undefined);
 });
+test("CRM unlink result distinguishes remaining, absent and unknown external authority", async () => {
+  const { crmRevokeMessage } = await import("../src/lib/crm-client.ts");
+  assert.match(crmRevokeMessage(true), /仍|保留/);
+  assert.doesNotMatch(crmRevokeMessage(true), /全部.*撤/);
+  assert.match(crmRevokeMessage(false), /未发现|无剩余/);
+  assert.match(crmRevokeMessage(undefined), /核对|未知/);
+});
+test("CRM unlink rejects a short codepoint reason as a correctable400", async () => {
+  const { parseCrmAction } = await import("../src/lib/crm.ts");
+  assert.throws(
+    () =>
+      parseCrmAction({
+        action: "revokeInquiryLink",
+        operationKey: "00000000-0000-4000-8000-000000000001",
+        clientID: 1,
+        linkID: 1,
+        expectedRevision: 1,
+        expectedClientRevision: 1,
+        reason: "abcdef\u{1f600}\u{1f600}",
+      }),
+    { status: 400 },
+  );
+});
+test("CRM unlink accepts long supplementary-plane reasons within2000codepoints", async () => {
+  const { parseCrmAction } = await import("../src/lib/crm.ts");
+  const reason = "\u{1f600}".repeat(1001);
+  assert.equal(
+    parseCrmAction({
+      action: "revokeInquiryLink",
+      operationKey: "00000000-0000-4000-8000-000000000001",
+      clientID: 1,
+      linkID: 1,
+      expectedRevision: 1,
+      expectedClientRevision: 1,
+      reason,
+    }).reason,
+    reason,
+  );
+});

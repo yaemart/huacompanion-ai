@@ -22,6 +22,7 @@ if (
     "customer-access-notices",
     "customer-access-dispatch",
     "customer-access-projections",
+    "customer-access-crm",
     "build",
     "links",
     "session",
@@ -53,6 +54,7 @@ if (mode === "test") {
     "customer-access-notices",
     "customer-access-dispatch",
     "customer-access-projections",
+    "customer-access-crm",
     "customer-access-schema",
     "followup-migration",
     "followup-compat",
@@ -143,6 +145,8 @@ try {
       run(["--import", "tsx", "tests/integration/customer-access-preview.ts"]);
     else if (mode === "customer-access-cutover-foundation")
       run(["--import", "tsx", "tests/integration/customer-access-cutover-foundation.ts"]);
+    else if (mode === "customer-access-crm")
+      run(["--import", "tsx", "tests/integration/customer-access-crm.ts"]);
     else if (mode === "customer-access-projections")
       run(["--import", "tsx", "tests/integration/customer-access-projections.ts"]);
     else if (mode === "customer-access-dispatch")

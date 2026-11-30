@@ -1,3 +1,4 @@
+import { currentActor } from "../crm/access";
 import type { Payload, PayloadRequest } from "payload";
 import type { CustomerAccount, CustomerSession } from "../../../payload-types";
 import type { Staff } from "../../cms/access";
@@ -46,12 +47,12 @@ const now = () => new Date().toISOString();
 export async function customerTransaction<T>(
   p: Payload,
   fn: (req: Partial<PayloadRequest>) => Promise<T>,
-  options?: { readCommitted: true },
+  options: { readCommitted: true } = { readCommitted: true },
 ): Promise<T> {
   const id = await p.db.beginTransaction({ isolationLevel: "read committed" });
   if (!id) throw Error("Transaction required");
   try {
-    if (options?.readCommitted)
+    if (options.readCommitted)
       await transactionSession(p, id).db.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
     await transactionSession(p, id).db.execute("SELECT pg_advisory_xact_lock(726281)");
     await transactionSession(p, id).db.execute("SELECT pg_advisory_xact_lock(726283)");
@@ -316,7 +317,7 @@ export async function linkCustomerInquiry(
 ) {
   if (!isOperator(user)) throw new ContentError("Staff access required", 403);
   return customerTransaction(p, async (req) => {
-    const actor = await p.findByID({ collection: "staff", id: user.id, depth: 0, req });
+    const actor = await currentActor(p, user, req);
     if (!isOperator(actor)) throw new ContentError("Staff access required", 403);
     const inquiry = await p.findByID({
       collection: "inquiries",
@@ -325,7 +326,9 @@ export async function linkCustomerInquiry(
       user: actor,
       depth: 0,
       req,
+      disableErrors: true,
     });
+    if (!inquiry) throw new ContentError("Association unavailable", 404);
     const reason = typeof input.reason === "string" ? input.reason.trim() : "";
     if (reason.length < 10 || reason.length > 2000)
       throw new ContentError("Record the identity verification evidence (10–2000 characters)");
@@ -341,6 +344,8 @@ export async function linkCustomerInquiry(
     ).docs[0];
     if (!c?.active || !c.verifiedAt)
       throw new ContentError("Customer must verify their email first");
+    if ((await accessTrack(p, c.id, req)) === "v1")
+      throw new ContentError("请使用新授权管理；当前入口不再创建旧关联", 409);
     let conversation = null;
     if (input.conversationID) {
       conversation = await p.findByID({
@@ -503,16 +508,18 @@ export async function revokeCustomerInquiry(
 ) {
   if (!isOperator(user)) throw new ContentError("Staff access required", 403);
   return customerTransaction(p, async (req) => {
-    const actor = await p.findByID({ collection: "staff", id: user.id, depth: 0, req });
+    const actor = await currentActor(p, user, req);
     if (!isOperator(actor)) throw new ContentError("Staff access required", 403);
-    await p.findByID({
+    const inquiry = await p.findByID({
       collection: "inquiries",
       id: input.inquiryID,
       overrideAccess: false,
       user: actor,
       depth: 0,
       req,
+      disableErrors: true,
     });
+    if (!inquiry) throw new ContentError("Association unavailable", 404);
     const reason = typeof input.reason === "string" ? input.reason.trim() : "";
     if (reason.length < 10 || reason.length > 2000)
       throw new ContentError("Record the reason (10–2000 characters)");
@@ -525,6 +532,8 @@ export async function revokeCustomerInquiry(
       })
     ).docs[0];
     if (!c) throw new ContentError("Association unavailable", 404);
+    if ((await accessTrack(p, c.id, req)) === "v1")
+      throw new ContentError("请预览并定向撤销转换来源；当前入口不修改旧授权证据", 409);
     const link = (
       await p.find({
         collection: "customer-inquiry-links",

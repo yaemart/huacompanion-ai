@@ -1,3 +1,4 @@
+import { remainingCrmAccess } from "../customer/access-crm";
 import { prepareTransfer, applyTransfer, type TransferMutation } from "./assignments";
 import type { TransferInput } from "../../lib/crm-assignments";
 import { prepareInquiryLink, applyInquiryLink, assertNoActiveLinks } from "./links";
@@ -21,6 +22,7 @@ export interface CrmReceipt {
   transferID?: number;
   transferredClient?: boolean;
   inquiryIDs?: number[];
+  remainingIndependentAccess?: boolean;
 }
 const conflict = () => new CrmError("资料或操作版本已变化，请核对后重试", 409);
 const pick = (i: CrmInput, keys: (keyof CrmInput)[]) =>
@@ -210,7 +212,38 @@ export async function crmAction(p: Payload, user: CrmActor, raw: unknown): Promi
             ))
         )
           throw new CrmError("转交回执不可用", 503);
-        return r;
+        if (linkContext) {
+          const fields = [
+            "clientID",
+            "inquiryID",
+            "linkID",
+            "revision",
+            "clientRevision",
+            ...(i.action === "revokeInquiryLink" ? ["remainingIndependentAccess"] : []),
+          ];
+          if (
+            Object.keys(r).some((field) => !fields.includes(field)) ||
+            r.clientID !== i.clientID ||
+            r.inquiryID !== linkContext.inquiry.id ||
+            r.linkID !== linkContext.link?.id ||
+            r.revision !==
+              (i.action === "linkInquiry" ? i.expectedLinkRevision! : i.expectedRevision!) + 1 ||
+            !Number.isSafeInteger(r.clientRevision) ||
+            r.clientRevision !== i.expectedClientRevision! + 1
+          )
+            throw new CrmError("关联回执不可用", 503);
+        }
+        if (
+          r.remainingIndependentAccess !== undefined &&
+          typeof r.remainingIndependentAccess !== "boolean"
+        )
+          throw new CrmError("操作回执不可用", 503);
+        return i.action === "revokeInquiryLink" && linkContext
+          ? {
+              ...r,
+              remainingIndependentAccess: await remainingCrmAccess(p, linkContext.inquiry.id, req),
+            }
+          : r;
       }
       let result: CrmReceipt;
       let transferDetails: TransferMutation | undefined;
@@ -299,6 +332,6 @@ export async function crmAction(p: Payload, user: CrmActor, raw: unknown): Promi
       });
       return result;
     },
-    i.action === "transferAssignments" ? { readCommitted: true } : undefined,
+    { readCommitted: true },
   );
 }

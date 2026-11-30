@@ -210,7 +210,7 @@ try {
         inquiryID: q.id,
         reason: "Fictional identity verification evidence",
       }),
-    /Staff access required/,
+    { status: 403 },
   );
   await linkCustomerInquiry(db, actor, {
     email,
@@ -268,7 +268,7 @@ try {
         inquiryID: q.id,
         reason: "Fictional association revoked after rechecking",
       }),
-    /Staff access required/,
+    { status: 403 },
   );
   assert.equal(await customerOwnsInquiry(db, secondCustomer, q.id), true);
   await revokeCustomerInquiry(db, actor, {

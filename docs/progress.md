@@ -1,5 +1,15 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## CRM D1d D2a精确撤权与旧入口（2026-11-30）
+
+[一页小结](crm-d1d-crm-summary.md)，草稿[PR159](https://github.com/yaemart/huacompanion-ai/pull/159)。PR158已合并，从最新origin/main `869fd378ff1f54ff641b1bf34934bc16cde2bdf8` 开始 `codex/crm-d1d-crm`。完整D2草稿路由前407>400，拆D2a CRM/旧入口与D2b新API/来源分页/导入撤销；后批等本批用户合并，不叠加PR。当前只交付D2a，业务/runner379≤400。
+
+同一RC事务精确link/revision撤crm-link，逐项绑定原咨询；独立/legacy-import保留、最后view级联confirm，来源/槽/CRM/审计/回执原子提交。历史覆盖从当前旧行、不可变coverage和导入来源图共同核对，移走/失活旧行仍检测漂移。回放历史变更不变，剩余标志重读新旧轨来源；回执严格白名单/主体版本。旧入口严格动作/字段/编号、新轨409、锁后原生身份复核。既有CRM确认与回执提示已同步授权语义，D3新控件未做，reason码点验证400。
+
+一次整批复核0严重/6重要/2轻微；六重要分别真实RED→GREEN集中修正：旧轨剩余回放、失活/移动历史覆盖、跨咨询来源、授权槽与来源cap1、既有确认提示、Unicode400；不实成功日志亦已改。最终check971/971、lint0/434、1090源码行长无例外；完整test:crm（build154页面/实际HTTP）及test:modules完成，专项和故障原子回滚/两顺序真实竞争通过，无二次复核。延期轻微：旧入口坏邮箱/缺会话可能503代替400/404，无越权。精确最终提交及两套CI/订阅以PR最终实核回执为准，本地未单跑subscriptions，完整CRM含C2兼容。
+
+裁量与误判代价详见小结；D2b/D3a/b/D4及前批D1空req轻微项仍后续，不能把本批视为完整D2或开放验收。无依赖/迁移/环境变量变化，其他任务文件保留，报告仅.local/crm-d1d-crm、完整未验证草稿仅.local/crm-d1d-crm-draft，均未上传；不合并、不部署，产品授权false。
+
 ## CRM D1d D1咨询与消息安全分页（2026-11-30）
 
 [一页小结](crm-d1d-projections-summary.md)。PR157已实核合并，从最新origin/main `63e92d224a47d2c087624c9fbf43809cb54af117`新建`codex/crm-d1d-projections`，本批仅D1，D2–D4顺序独立PR后续。新轨无resource认证摘要，显式咨询/消息/通知25–100分页；完整原始单咨询字符串关联才展示public消息，历史指针仅定位候选，case view不继承。关系验证/消息数/页正文同SQL快照，READ ONLY及281→283→272复核会话/账户/当前view。共享409、无权404、存储503、no-store，旧轨原响应，通知接C1。

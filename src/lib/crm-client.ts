@@ -18,3 +18,10 @@ export function settleCrmWrite(
     return { ...state, unknown: true };
   return undefined;
 }
+export function crmRevokeMessage(remaining: unknown): string {
+  return remaining === true
+    ? "本次关联的依赖授权已撤销；该咨询仍保留其他来源的客户访问授权。"
+    : remaining === false
+      ? "本次关联的依赖授权已撤销；该咨询当前未发现剩余客户查看授权。"
+      : "本次关联操作已确认，请核对该咨询的客户授权状态。";
+}
