@@ -1,3 +1,4 @@
+import { assertCrmTarget } from "../../scripts/lib/crm-test-target.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
@@ -14,7 +15,8 @@ assert.equal(process.env.APP_ENV, "local");
 assert.equal(url.hostname, "127.0.0.1");
 assert.ok(
   (url.port === "55442" && /^\/hua_intake_case_e3_[a-f0-9]{32}$/.test(url.pathname)) ||
-    (url.port === "55438" && url.pathname === "/hua_companion" && process.env.CI === "true"),
+    (url.port === "55438" && url.pathname === "/hua_companion" && process.env.CI === "true") ||
+    (process.env.HUA_CRM_ISOLATED === "true" && Boolean(assertCrmTarget(url.toString()))),
 );
 const p = await getPayload({ config }),
   run = `e3-${randomUUID()}`,
@@ -207,7 +209,12 @@ try {
       pagination: false,
     });
     for (const c of cases.docs) {
-      for (const slug of ["service-events", "service-quotes"] as const)
+      for (const slug of [
+        "workflow-customer-notifications",
+        "workflow-events",
+        "service-events",
+        "service-quotes",
+      ] as const)
         await p.delete({ collection: slug, where: { serviceCase: { equals: c.id } } });
       await p.delete({ collection: "service-cases", id: c.id });
     }

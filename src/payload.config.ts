@@ -47,6 +47,13 @@ export default buildConfig({
   i18n: { supportedLanguages: { zh, en }, fallbackLanguage: "zh" },
   db: postgresAdapter({
     pool: { connectionString: process.env.DATABASE_URL, max: 10 },
+    beforeSchemaInit: [
+      ({ adapter, schema }) => {
+        for (const table of ["workflow_events", "workflow_customer_notifications"])
+          adapter.rawTables[table].columns.serviceCase.reference!.onDelete = "restrict";
+        return schema;
+      },
+    ],
     push: process.env.APP_ENV === "local" && process.env.HUA_DEMO_SCHEMA_PUSH !== "false",
     migrationDir: path.resolve("src/migrations"),
   }),

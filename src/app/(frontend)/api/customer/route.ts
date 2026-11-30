@@ -1,3 +1,4 @@
+import { customerBusinessError } from "@/server/customer/business-projection";
 import { NextResponse } from "next/server";
 import { supportPayload } from "@/server/support/auth";
 import { checkOrigin, limitedJSON, failure } from "@/server/content/auth";
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
       throw e;
     }
   } catch (e) {
-    return failure(e);
+    return failure(customerBusinessError(e));
   }
 }
 export async function POST(req: Request) {
@@ -70,6 +71,6 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ error: "Unknown action" }, { status: 400, headers });
   } catch (e) {
-    return failure(e);
+    return failure(customerBusinessError(e));
   }
 }

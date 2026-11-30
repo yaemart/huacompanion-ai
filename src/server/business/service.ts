@@ -105,7 +105,7 @@ export async function businessTransaction<T>(
   p: Payload,
   fn: (req: Partial<PayloadRequest>) => Promise<T>,
 ): Promise<T> {
-  const id = await p.db.beginTransaction();
+  const id = await p.db.beginTransaction({ isolationLevel: "read committed" });
   if (!id) throw Error("Transaction required");
   try {
     await transactionSession(p, id).db.execute("SELECT pg_advisory_xact_lock(726281)");
@@ -331,6 +331,7 @@ async function emit(
             ? "quote-confirmed"
             : "case-stage",
       inquiry: q.id,
+      serviceCase: c.id,
       recipient: relationID(q.owner),
       title: `服务单 #${c.id} · ${event.action}`,
       routine:

@@ -1532,6 +1532,7 @@ export interface WorkflowEvent {
     | 'task-due'
     | 'task-escalated';
   inquiry?: (number | null) | Inquiry;
+  serviceCase?: (number | null) | ServiceCase;
   contentDraft?: (number | null) | ContentDraft;
   recipient?: (number | null) | Staff;
   title: string;
@@ -1592,6 +1593,7 @@ export interface WorkflowCustomerNotification {
   key: string;
   customer?: (number | null) | CustomerAccount;
   inquiry?: (number | null) | Inquiry;
+  serviceCase?: (number | null) | ServiceCase;
   type: string;
   title: string;
   readAt?: string | null;
@@ -3298,6 +3300,7 @@ export interface WorkflowEventsSelect<T extends boolean = true> {
   key?: T;
   type?: T;
   inquiry?: T;
+  serviceCase?: T;
   contentDraft?: T;
   recipient?: T;
   title?: T;
@@ -3347,6 +3350,7 @@ export interface WorkflowCustomerNotificationsSelect<T extends boolean = true> {
   key?: T;
   customer?: T;
   inquiry?: T;
+  serviceCase?: T;
   type?: T;
   title?: T;
   readAt?: T;
