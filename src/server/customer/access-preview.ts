@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { CollectionSlug, DataFromCollectionSlug, Payload, Where } from "payload";
-import type { Inquiry } from "../../../payload-types";
+import type { CustomerInquiryLink, Inquiry } from "../../../payload-types";
 import { sql } from "@payloadcms/db-postgres";
 import { executeSQL } from "../db-types";
 import { isAdmin, relationID } from "../../cms/access";
@@ -39,6 +39,23 @@ function hash(value: unknown): string {
   }
   return digest.digest("hex");
 }
+const sourceSnapshot = (s: CustomerInquiryLink) => ({
+  id: s.id,
+  customer: relationID(s.customer) ?? null,
+  inquiry: relationID(s.inquiry) ?? null,
+  conversation: relationID(s.conversation) ?? null,
+  verifiedBy: relationID(s.verifiedBy) ?? null,
+  verificationReason: s.verificationReason ?? null,
+  verifiedAt: s.verifiedAt ?? null,
+  revokedBy: relationID(s.revokedBy) ?? null,
+  revokedAt: s.revokedAt ?? null,
+  revocationReason: s.revocationReason ?? null,
+  active: s.active ?? null,
+  dedupe: s.dedupe ?? null,
+  createdAt: s.createdAt,
+  updatedAt: s.updatedAt,
+});
+export const legacySourceDigest = (s: CustomerInquiryLink): string => hash(sourceSnapshot(s));
 const positive = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 const date = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value));
@@ -128,22 +145,7 @@ export async function readCutoverBaseline(
     100,
     req,
   );
-  snapshot.sources = sources.map((s) => ({
-    id: s.id,
-    customer: relationID(s.customer) ?? null,
-    inquiry: relationID(s.inquiry) ?? null,
-    conversation: relationID(s.conversation) ?? null,
-    verifiedBy: relationID(s.verifiedBy) ?? null,
-    verificationReason: s.verificationReason ?? null,
-    verifiedAt: s.verifiedAt ?? null,
-    revokedBy: relationID(s.revokedBy) ?? null,
-    revokedAt: s.revokedAt ?? null,
-    revocationReason: s.revocationReason ?? null,
-    active: s.active ?? null,
-    dedupe: s.dedupe ?? null,
-    createdAt: s.createdAt,
-    updatedAt: s.updatedAt,
-  }));
+  snapshot.sources = sources.map(sourceSnapshot);
   if (sources.length > 100) {
     blocked.push({ code: "capacity", referenceID: customerID });
     return result();

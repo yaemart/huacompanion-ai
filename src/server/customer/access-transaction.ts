@@ -3,7 +3,7 @@ import { transactionSession } from "../db-types";
 import type { TxReq } from "./access-types";
 export async function accessTransaction<T>(
   p: Payload,
-  mode: "read" | "write",
+  mode: "read" | "write" | "cutover",
   fn: (req: TxReq) => Promise<T>,
 ): Promise<T> {
   const id = await p.db.beginTransaction();
@@ -15,6 +15,7 @@ export async function accessTransaction<T>(
         ? "SET TRANSACTION ISOLATION LEVEL READ COMMITTED, READ ONLY"
         : "SET TRANSACTION ISOLATION LEVEL READ COMMITTED",
     );
+    if (mode === "cutover") await db.execute("SELECT pg_advisory_xact_lock(726280)");
     await db.execute("SELECT pg_advisory_xact_lock(726281)");
     await db.execute("SELECT pg_advisory_xact_lock(726283)");
     await db.execute("SELECT pg_advisory_xact_lock(726272)");

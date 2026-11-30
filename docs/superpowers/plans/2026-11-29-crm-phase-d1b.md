@@ -1,6 +1,6 @@
 # CRM D1b 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。B1本地实现和验收已完成，B2/B3仍待前批合并后执行。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。B1已合并；B2因实际501行拆为B2a/B2b，B2a本地验收完成，B2b/B3须前批合并后执行。
 
 **Goal:** 逐账户预检与转换旧授权，并为新轨接入服务单读取和报价确认。
 **Architecture:** 只读预检不保存pending；apply在同一事务复算完整基线。产品转换wrapper到D4之前一直拒绝。
@@ -42,14 +42,28 @@ Modify `src/server/customer/access-types.ts`、`scripts/test-crm.mjs`。
 - [x] **Step 4 规范化与页面不截断测试**：遍历底层分页收集101／201个探针后整次拒绝；会话无消息扫描、不返回消息内容；仅管理员可预检，客户ID猜测无越权信息。并发只读预检全表不变。
 - [x] **Step 5 GREEN并提交**：`node scripts/test-crm.mjs customer-access-preview`和`npm run check`退出0，提交`feat(customer): preview complete legacy access cutovers`，按总门槛交付。
 
-### Task B2：转换原子应用与覆盖凭据（独立PR，预算360）
+### Task B2a：转换基础契约、锁协议与历史覆盖核验（独立PR，实际290）
+
+完整B2实际草稿501>400，按总约束拆分；本批不提供转换应用/回执写入，产品开关仍false。
+
+**Files:** `access-cutover-input.ts`、`access-coverage.ts`、`access-types.ts`、`access-transaction.ts`、`access-preview.ts`、`access-read.ts`（均server/customer目录）及隔离测试入口。
+
+- [x] 严格JSON命令解析、默认/去重/排序及200确认项上限；DTO供B2b复用。
+- [x] 内部cutover模式280→281→283→272，真实后端四锁守卫；旧read/write保持。
+- [x] legacyCoverageComplete按旧关系枚举全部来源，核对切换归属与原目标，不要求合法撤销的新来源继续active；共用原来源快照及marker有效性。
+- [x] 真实PG反例、锁竞争、零写与历史覆盖；最终check/完整CRM/modules通过。单次复核两重要修正RED→GREEN。
+- [ ] 轻微项留B2b：内部JS稀疏confirmations数组严格遍历；HTTP JSON路径无空位。
+
+**交接：** [B2a小结](../../crm-d1b-cutover-foundation-summary.md)，精确提交/草稿PR/CI见PR回执；本批用户合并后才从最新main实施B2b。原完整B2开发草稿仅忽略目录保留，不能冒充已交付。
+
+### Task B2b：转换原子应用与覆盖凭据（独立PR，原完整B2估算360需扣除已交B2a）
 
 **Files:** Create `src/server/customer/access-cutover.ts`、`tests/integration/customer-access-cutover.ts`；
 Modify `access-types.ts`、`scripts/test-crm.mjs`。
 
 **Interfaces:**
 
-- Consumes: B1 `readCutoverBaseline`、A2内核／回执；当前产品release=false。
+- Consumes: B1 `readCutoverBaseline`、A2内核／回执、B2a `parseCutoverCommand`／`assertCutoverTransaction`／`legacyCoverageComplete`；当前产品release=false。先修稀疏数组轻微项，不复制旧解析器；沿cutover模式280→281→283→272。
 - `CutoverCommand={action:"apply-cutover";operationKey:string;expectedActorID:number;customerID:number;baselineDigest:string;reason:string;confirmations:{caseID:number;evidence:string}[]}`，确认列表默认空，最多200且去重。
 - `CutoverReceipt={customerID:number;cutoverID:number;revision:number;importedViews:number;confirmedCases:number;reviewCases:number[];replayed:boolean}`。
 - Produces `applyCustomerCutover(p:Payload,actor:StaffAccessActor,raw:unknown):Promise<CutoverReceipt>`（产品wrapper关闭）；
