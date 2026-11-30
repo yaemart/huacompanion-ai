@@ -93,7 +93,23 @@ Modify `src/server/crm/links.ts`、`src/server/crm/service.ts`、`src/app/(front
 
 - 单次复核两重要HTTP RED→GREEN：统一公开404正文、拒绝非空POST query；深层HTTP有效命令夹具和分页说明同步纠正。修正后完整验证退出0，精确CI见PR161回执。
 
-### Task D3a：员工授权与转换界面（独立PR，预算380）
+### Task D3a：员工授权与转换界面（按实际草稿拆为D3a1/D3a2顺序PR）
+
+格式化的界面及协议初稿已达472行，尚未包含完整写入恢复，超过业务源码增删400行硬门槛；不压缩或删去校验绕预算。D3a1先交付SSR员工身份、按目标核验客户、轨道分流和来源只读分页；D3a2承接下列原D3a契约的其余部分（转换预检、显式授予/撤销、精确CRM来源、未知提交恢复及同父写入冻结）。D3a2必须等D3a1合并后从最新main开始，实际草稿再超限则继续细分。未验证完整方向草稿仅.local/crm-d1d-staff-ui-draft，D3a整体未完成。
+
+### Task D3a1：员工身份与只读授权入口
+
+- 服务端取当前staff.id传入BusinessDesk和CustomerLink；新UI请求强制带expectedActorID防止SSR后切换员工。GET及旧链接POST可选此字段以保留原调用兼容；lookup新契约要求此字段。
+- scoped resolveAccessCustomer使用既有只读三锁事务、锁内原生身份及目标权限，仅返回已验证启用账户的ID/脱敏邮箱/轨道；错误统一404，同源16KiB，门禁false可读且零写。
+- 核验后按legacy/v1分流；新轨道只读展示来源和分页，未选择客户不返回资料，401/403清资料。
+- 检查及最终交接见crm-d1d-staff-ui-summary.md；D3a2原契约如下，尚未完成的复选框不改成完成。
+- Files：CustomerLink、AccessManager、BusinessDesk、business-center/page、access-staff、customer/access和customer/links路由；tests/helpers/customer-access-{lookup,lookup-http,ui-browser}.ts、tests/integration/customer-access-ui-render.tsx；test-crm注册受guard的customer-access-http模式。
+- 验收：lookup缺函数RED→GREEN；正式SSR缺组件RED→GREEN；实际HTTP角色/范围/员工绑定/Origin/16KiB/no-store/全表零写、281锁等待原生退出；真实Chromium1440/390/键盘和26来源翻页。check及完整CRM/modules均需通过。
+- 整批最终验证命令：`node scripts/test-crm.mjs customer-access-http`；该模式先SSR，再生产build与真实HTTP/浏览器。提交`feat(customer): add scoped staff access lookup and read-only controls`。产品开关false，无新顶级页面。
+
+### Task D3a2：转换预检、显式授权及未知提交恢复（D3a1合并后另开）
+
+以下为原D3a完整契约；D3a1已交付只读部分，其余待D3a2，不将整体勾选完成。
 
 **Files:** Create `src/components/customer/AccessManager.tsx`、`AccessCutover.tsx`、`access-draft.ts`（同目录）、`tests/customer-access-draft.test.ts`、`tests/integration/customer-access-ui-render.tsx`；
 Modify `src/components/customer/CustomerLink.tsx`、`src/app/(frontend)/business-center/page.tsx`、`src/components/business/BusinessDesk.tsx`、`src/app/(frontend)/api/customer/access/route.ts`。

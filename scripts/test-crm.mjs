@@ -24,6 +24,7 @@ if (
     "customer-access-projections",
     "customer-access-crm",
     "customer-access-api",
+    "customer-access-http",
     "build",
     "links",
     "session",
@@ -127,10 +128,15 @@ try {
     run(["node_modules/payload/bin.js", "generate:importmap"]);
   } else {
     run(["node_modules/payload/bin.js", "migrate"], { APP_ENV: "migration-test" });
+    if (mode === "test" || mode === "customer-access-http")
+      run(["--import", "tsx", "tests/integration/customer-access-ui-render.tsx"]);
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
     if (mode === "build") run(["node_modules/next/dist/bin/next", "build", "--webpack"]);
-    else if (mode === "http" || mode === "preview")
+    else if (mode === "customer-access-http") {
+      run(["node_modules/next/dist/bin/next", "build", "--webpack"]);
+      run(["--import", "tsx", "tests/integration/crm-http.ts"]);
+    } else if (mode === "http" || mode === "preview")
       run([
         "--import",
         "tsx",

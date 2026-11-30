@@ -5,12 +5,14 @@ import {
   parseAccessPage,
   type AccessPage,
   type AccessTarget,
+  type AccessTrack,
   type PageQuery,
   type StaffAccessActor,
 } from "../../lib/customer-access";
 import { executeSQL } from "../db-types";
 import { accessTransaction } from "./access-transaction";
 import { currentAccessStaff, requireAccessTarget } from "./access-auth";
+import { accessTrack } from "./access-read";
 export type StaffGrantView = {
   grantID: number;
   capability: string;
@@ -75,6 +77,45 @@ export async function readStaffAccess(
       ...query,
       hasMore: query.page * query.limit < totalDocs,
       asOf: new Date().toISOString(),
+    };
+  });
+}
+
+export async function resolveAccessCustomer(
+  p: Payload,
+  actor: StaffAccessActor,
+  target: AccessTarget,
+  email: string,
+): Promise<{ customerID: number; maskedEmail: string; track: AccessTrack }> {
+  if (
+    !target ||
+    Object.keys(target).sort().join() !== "id,kind" ||
+    !["inquiry", "service-case"].includes(target.kind) ||
+    !Number.isSafeInteger(target.id) ||
+    target.id < 1 ||
+    target.id > 2147483647 ||
+    typeof email !== "string" ||
+    email.trim().length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  )
+    throw new CrmError("核验请求无效", 400);
+  const normalized = email.trim().toLowerCase();
+  return accessTransaction(p, "read", async (req) => {
+    await requireAccessTarget(p, await currentAccessStaff(p, actor, req), target, req);
+    const accounts = await p.find({
+      collection: "customer-accounts",
+      where: { email: { equals: normalized } },
+      limit: 2,
+      depth: 0,
+      req,
+    });
+    const account = accounts.docs[0];
+    if (accounts.docs.length !== 1 || !account.active || !account.verifiedAt)
+      throw new CrmError("业务不可用", 404);
+    return {
+      customerID: account.id,
+      maskedEmail: normalized[0] + "***@" + normalized.split("@")[1],
+      track: await accessTrack(p, account.id, req),
     };
   });
 }

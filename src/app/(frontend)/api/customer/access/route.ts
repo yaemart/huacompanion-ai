@@ -13,7 +13,7 @@ import {
   previewImportedSource,
   revokeImportedAccess,
 } from "@/server/customer/access-imported";
-import { readStaffAccess } from "@/server/customer/access-staff";
+import { readStaffAccess, resolveAccessCustomer } from "@/server/customer/access-staff";
 export const runtime = "nodejs";
 const response = (data: unknown) =>
   Response.json(data, { headers: { "Cache-Control": "no-store" } });
@@ -46,10 +46,14 @@ export async function GET(req: Request) {
     if (
       !names ||
       [...query.keys()].some(
-        (k) => !["resource", "customerID", ...names].includes(k) || query.getAll(k).length !== 1,
+        (k) =>
+          !["resource", "customerID", "expectedActorID", ...names].includes(k) ||
+          query.getAll(k).length !== 1,
       )
     )
       throw new CrmError("查询格式无效", 400);
+    if (query.has("expectedActorID") && id(query.get("expectedActorID")) !== actor.id)
+      throw new CrmError("发起身份已变化", 403);
     const customerID = id(query.get("customerID"));
     if (resource === "cutover-preview")
       return response(await previewCustomerCutover(p, actor, customerID));
@@ -88,8 +92,28 @@ export async function POST(req: Request) {
     if (new URL(req.url).search) throw new CrmError("查询格式无效", 400);
     const raw = await limitedJSON(req, 16384);
     const p = await supportPayload(),
-      actor = await authenticateAccessStaff(p, req.headers),
-      command = parseAccessCommand(raw);
+      actor = await authenticateAccessStaff(p, req.headers);
+    if (
+      raw &&
+      typeof raw === "object" &&
+      !Array.isArray(raw) &&
+      "action" in raw &&
+      raw.action === "resolve-account"
+    ) {
+      const d = raw as Record<string, unknown>;
+      if (Object.keys(d).sort().join() !== "action,email,expectedActorID,target")
+        throw new CrmError("核验请求无效", 400);
+      if (d.expectedActorID !== actor.id) throw new CrmError("发起身份已变化", 403);
+      return response(
+        await resolveAccessCustomer(
+          p,
+          actor,
+          d.target as Parameters<typeof resolveAccessCustomer>[2],
+          d.email as string,
+        ),
+      );
+    }
+    const command = parseAccessCommand(raw);
     if (command.expectedActorID !== actor.id) throw new CrmError("发起身份已变化", 403);
     return response(
       await (command.action === "apply-cutover"

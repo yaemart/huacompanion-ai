@@ -1,5 +1,11 @@
 # 当前开发交接
 
+## CRM D1d D3a1 员工授权只读入口（2026-12-01）
+
+[一页小结](crm-d1d-staff-ui-summary.md)。PR161合并已实核，从最新origin/main `e766511e0fcb29b5983a531f993968060b3c6058` 建立 `codex/crm-d1d-staff-ui`。business-center SSR传入staffID，新增同源16KiB只读客户核验，先验业务目标范围及锁内当前原生身份；只返回ID/脱敏邮箱/轨道。新UI绑定员工和服务单、按legacy/v1展示旧入口或新授权来源分页，401/403清资料；旧链接入口新增可选预期员工校验，兼容旧调用。
+
+格式化草稿472>400，按硬预算先D3a1只读入口；D3a整体未完成。转换预检、显式授权/撤销、精确CRM来源及未知提交恢复/父表单冻结留D3a2，须本批PR合并后从最新main开始。check976/976、lint0/434；PG lookup与SSR已RED→GREEN。完整CRM（生产build、154页面/404、真实HTTP）及modules退出0；真实Chromium1440/390/键盘、26来源分页、GET/POST换员工403清资料通过，截图已目视复核。业务源码及runner337≤400；独立复核和精确提交CI以本批PR最终实核回执为准。无依赖/环境变量/schema变更，其他任务文件保留；不合并、不部署，产品开关false。
+
 ## CRM D1d D2b2授权HTTP入口（2026-12-01）
 
 [一页小结](crm-d1d-access-api-summary.md)。PR160合并已实核，包含c4297e6；从最新origin/main `00b46f2b1ad5fbc30c2d211d0df1761f1cab3b04` 建立 `codex/crm-d1d-access-api`。新增严格GET来源分页/转换预检/导入影响预览，支持受本客户及目标约束的sourceID取得legacyLinkID和预览；同一RC只读三锁、当前原生身份与全部目标范围由既有服务核对。POST严格联合/同源/流式16KiB/预期员工，产品false仍503零写；深层legacyLinkID栈错已先RED再修为400。

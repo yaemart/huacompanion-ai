@@ -210,7 +210,12 @@ export async function customerAccessHTTP(
       });
     assert.deepEqual(await databaseFingerprints(pool), before);
   }
-  for (const query of [q, source, "resource=cutover-preview&customerID=" + old.customer.id]) {
+  for (const query of [
+    q,
+    source,
+    "resource=cutover-preview&customerID=" + old.customer.id,
+    "lookup",
+  ]) {
     const password = randomUUID(),
       user = await p.create({
         collection: "staff",
@@ -228,7 +233,18 @@ export async function customerAccessHTTP(
     const hold = await pool.connect();
     try {
       await hold.query("SELECT pg_advisory_lock(726281)");
-      const pending = get(query, headers);
+      const pending =
+        query === "lookup"
+          ? post(
+              {
+                action: "resolve-account",
+                target: { kind: "inquiry", id: f.inquiry.id },
+                email: f.customer.email,
+                expectedActorID: user.id,
+              },
+              headers,
+            )
+          : get(query, headers);
       const deadline = Date.now() + 10000;
       while (
         !(
@@ -260,6 +276,7 @@ export async function customerAccessHTTP(
       hold.release();
     }
   }
+  await (await import("./customer-access-lookup-http")).lookupHTTP(p, admin, base, h);
   if (reviewErrors.length) throw new AggregateError(reviewErrors, "D2b2 review regressions");
   console.log(
     "PASS D2b2 actual HTTP strict reads/commands, source preview bridge, closed writes, 16KiB, native logout waits and zero writes",
