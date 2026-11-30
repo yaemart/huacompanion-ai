@@ -24,3 +24,23 @@ export type CutoverPreview = {
   reviewCases: number[];
   blocked: CutoverBlock[];
 };
+
+export type CutoverCommand = {
+  action: "apply-cutover";
+  operationKey: string;
+  expectedActorID: number;
+  customerID: number;
+  baselineDigest: string;
+  reason: string;
+  confirmations: { caseID: number; evidence: string }[];
+};
+export type CutoverReceipt = {
+  customerID: number;
+  cutoverID: number;
+  revision: number;
+  importedViews: number;
+  confirmedCases: number;
+  reviewCases: number[];
+  replayed: boolean;
+};
+export type ImportedCoverage = LegacyCoverage & { sourceIDs: number[] };

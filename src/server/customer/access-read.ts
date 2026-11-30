@@ -1,7 +1,21 @@
 import type { Payload } from "payload";
+import type { CustomerAccessCutover } from "../../../payload-types";
 import type { AccessCapability, AccessTarget, AccessTrack } from "../../lib/customer-access";
 import { CrmError } from "../../lib/crm";
 import type { TxReq } from "./access-types";
+export function validAccessMarker(d: CustomerAccessCutover): boolean {
+  return (
+    ["native", "import"].includes(d.kind) &&
+    Number.isSafeInteger(d.revision) &&
+    d.revision >= 1 &&
+    Array.isArray(d.coverage) &&
+    d.coverage.every((v) => v !== null && typeof v === "object" && !Array.isArray(v)) &&
+    Array.isArray(d.reviewCases) &&
+    d.reviewCases.every((v) => typeof v === "number" && Number.isSafeInteger(v) && v > 0) &&
+    new Set(d.reviewCases).size === d.reviewCases.length &&
+    (d.kind !== "native" || (d.coverage.length === 0 && d.reviewCases.length === 0))
+  );
+}
 export async function accessTrack(
   p: Payload,
   customerID: number,
@@ -17,19 +31,7 @@ export async function accessTrack(
     })
   ).docs;
   if (!d.length) return "legacy";
-  if (
-    d.length !== 1 ||
-    !["native", "import"].includes(d[0].kind) ||
-    !Number.isSafeInteger(d[0].revision) ||
-    d[0].revision < 1 ||
-    !Array.isArray(d[0].coverage) ||
-    !d[0].coverage.every((v) => v !== null && typeof v === "object" && !Array.isArray(v)) ||
-    !Array.isArray(d[0].reviewCases) ||
-    !d[0].reviewCases.every((v) => typeof v === "number" && Number.isSafeInteger(v) && v > 0) ||
-    new Set(d[0].reviewCases).size !== d[0].reviewCases.length ||
-    (d[0].kind === "native" && (d[0].coverage.length !== 0 || d[0].reviewCases.length !== 0))
-  )
-    throw new CrmError("授权状态不可用", 503);
+  if (d.length !== 1 || !validAccessMarker(d[0])) throw new CrmError("授权状态不可用", 503);
   return "v1";
 }
 export async function hasBusinessCapability(
