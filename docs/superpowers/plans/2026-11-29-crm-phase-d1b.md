@@ -1,6 +1,6 @@
 # CRM D1b 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。B1已合并；B2因实际501行拆为B2a/B2b，B1/B2a/B2b已合并；B3实际超400行拆B3a读取与B3b确认，顺序PR。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。B1已合并；B2因实际501行拆为B2a/B2b，B1/B2a/B2b/B3a已合并；B3b本批验收完成，D1c/d后置，产品授权仍关闭。
 
 **Goal:** 逐账户预检与转换旧授权，并为新轨接入服务单读取和报价确认。
 **Architecture:** 只读预检不保存pending；apply在同一事务复算完整基线。产品转换wrapper到D4之前一直拒绝。
@@ -91,7 +91,7 @@ Modify `access-cutover-input.ts`、`access-preview.ts`、`src/lib/customer-acces
 - [x] 真实PG等锁撤view、退出、停用拒绝，已批准读取先完成；新轨确认503，禁止落入旧确认逻辑。
 - [x] 实际HTTP字段/无缓存/查询/身份/新轨确认拒绝、check/完整CRM/modules及单次整批复核通过；草稿PR154已建立，精确最终提交CI以PR回执实核。
 
-**后续B3b：** 本批用户合并后从最新main接入严格确认；不能把B3a当完整B3或产品开放。原完整B3任务书如下，读取相关条目由B3a覆盖，确认条目仍未完成。
+**B3b衔接（现已完成）：** PR154合并后已从最新main接入严格确认；B3a读取复用，本批B3b步骤完成。产品仍未开放，D1c/d后置。
 
 ### Task B3b：服务单读取及报价确认接入（独立PR，预算360）
 
@@ -108,17 +108,17 @@ Modify `access-cutover-input.ts`、`access-preview.ts`、`src/lib/customer-acces
 - GET `?resource=cases&page=1&limit=25` 或 `resource=quotes&caseID=N&page=1&limit=25`；未知／重复参数400；无resource旧轨沿原契约，新轨默认cases；所有响应no-store。
 
 - [x] **Step 1（B3a已交付）写RED**：仅咨询view看不到服务单；仅指定服务单view能看该单／已发报价但不见咨询详情；双联系人能力不同。case/quote均101条跨页无重复遗漏，过滤后计数；错误读取503不能空列表。旧轨完整fixture深等。
-- [ ] **Step 2 运行RED**：`node scripts/test-crm.mjs customer-access-business`缺接口或旧权限反例失败。
+- [x] **Step 2 运行RED**：`node scripts/test-crm.mjs customer-access-business`缺接口或旧权限反例失败。
 - [x] **Step 3（B3a已交付）接入读取**：保留旧customerBusinessRead的legacy分支，只在accessTrack=v1时调用新投影。仅显示resourceConfirmed后的安排；沿publicQuote并仅额外返回该报价updatedAt，供确认绑定预期版本；排除draft／未sentAt、成本／毛利／审核／证据。关联ID不代替外部咨询内容；列表稳定id排序并以同事务asOf返回。
-- [ ] **Step 4 接入确认**：按轨道分派；v1在281→283锁后重查真实session／账户／confirm+view及quote版本，expectedCustomerID不等当前客户则403，然后沿原canConfirmQuote等规则。共用原service-events幂等key和业务写入，正文digest/receipt绑定客户／quote，重复结果不得放宽失权检查；不得另造第二个确认事件。已有legacy key冲突需比对原event，旧成功可核对回放但不生成新确认。
-- [ ] **Step 5 竞争／HTTP准备测试**：等锁撤confirm或view、退出、停用拒绝零写；撤回／过期／换新版409；成功正文丢失原键仅一次；同键另报价409；员工JWT不能调用客户确认。严格action白名单，新轨缺action／额外字段400，旧客户端确认格式仅legacy保留；service错误不整批吞掉。
+- [x] **Step 4 接入确认**：按轨道分派；v1在281→283锁后重查真实session／账户／confirm+view及quote版本，expectedCustomerID不等当前客户则403，然后沿原canConfirmQuote等规则。共用原service-events幂等key和业务写入，正文digest/receipt绑定客户／quote，重复结果不得放宽失权检查；不得另造第二个确认事件。已有legacy key冲突需比对原event，旧成功可核对回放但不生成新确认。
+- [x] **Step 5 竞争／HTTP准备测试**：等锁撤confirm或view、退出、停用拒绝零写；撤回／过期／换新版409；成功正文丢失原键仅一次；同键另报价409；员工JWT不能调用客户确认。严格action白名单，新轨缺action／额外字段400，旧客户端确认格式仅legacy保留；service错误不整批吞掉。
       同批收口旧customerOwnsInquiry/customerLinkedInquiries：检测v1后只消费新inquiry view，不以旧active补权；仍需邮件的无会话检查在C1/C2改用专用notificationAccess，不能给客户HTTP加入无会话绕过。
-- [ ] **Step 6 GREEN并提交**：本mode、`npm run check`、完整CRM（含business/customer/权限与生产HTTP）退出0。提交`feat(customer): scope case reads and quote confirmations`，新轨产品转换仍关闭。
+- [x] **Step 6 GREEN并提交**：本mode、`npm run check`、完整CRM（含business/customer/权限与生产HTTP）退出0。提交`feat(customer): scope case reads and quote confirmations`，新轨产品转换仍关闭。
 
 ## 阶段B退出条件
 
-- [ ] P01/P04–P05/P07–P08/P10–P14/P17/P23已在B相关断言覆盖，原报价审核／对客文案回归保留。
-- [ ] 预检只读、转换完整、无证据不补确认；遗留数据未自动转换；D1c/d未完成不得开放切换。
+- [x] P01/P04–P05/P07–P08/P10–P14/P17/P23的B服务/API相关断言覆盖，原报价审核／对客文案回归保留；跨通知/UI全入口仍由D1c/d最终收口。
+- [x] 预检只读、转换完整、无证据不补确认；遗留数据未自动转换；D1c/d未完成不得开放切换。
 
 ## B1 交付记录（2026-11-30）
 
@@ -130,4 +130,10 @@ Modify `access-cutover-input.ts`、`access-preview.ts`、`src/lib/customer-acces
 
 B3a单次整批复核三重要及一升等参数兼容项已一轮真实PG RED→GREEN，暂无延期轻微项；最终完整回归与精确提交CI以交付回执为准。
 
-B3a最终单轮修正后check967/967、lint0错误/445既有警告、1057源码行长无例外；完整CRM（build/154页面/实际HTTP）及modules退出0。业务/注册264≤400，无二次复核；最终提交对应CI见PR154回执。B3b只补原任务中尚未完成的确认/重试/竞争部分，复用B3a读取，不重做已合并批次。
+B3a最终单轮修正后check967/967、lint0错误/445既有警告、1057源码行长无例外；完整CRM（build/154页面/实际HTTP）及modules退出0。业务/注册264≤400，无二次复核；最终提交对应CI见PR154回执。B3b已只补原任务中的确认/重试/竞争部分，复用B3a读取，不重做已合并批次。
+
+B3b当前业务/注册328≤400。单次复核1严重/2重要均已有PG及HTTP RED，集中修正PG GREEN；最终全套回归和精确提交CI待实核，不重复复核。Step6已完成，最终精确提交CI另见PR155回执，D1c/d通知/消息/UI及统一开放门禁继续后置。
+
+## B3b最终本地交付（2026-11-30）
+
+单次复核1严重/2重要均PG及HTTP RED→GREEN，无二次复核；计划状态轻微项已更新。最终check967/967、完整CRM及modules退出0，业务/注册328≤400。B范围矩阵：P01/P04–P05为会话/双客户/查看者/未知对象；P07–P08为投影/私表/严格正文；P10–P14为失权回放/查看确认分离/新版本/旧源覆盖/真实竞争；P17沿business/quote-lines/permissions；P23为五处写失败及全表/队列指纹。D1c/d通知/消息/UI及统一放行继续后置，release=false。精确最终提交CI见PR155回执，不预填云端通过。

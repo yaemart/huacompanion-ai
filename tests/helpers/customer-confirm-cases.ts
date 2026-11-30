@@ -102,7 +102,7 @@ export async function confirmCases(
           ...x.input,
           expectedQuoteUpdatedAt: current.updatedAt,
         }),
-      { status: 409 },
+      { status: mode === "unsent" ? 404 : 409 },
     );
     assert.deepEqual(await databaseFingerprints(pool), snapshot, `current-version ${mode}`);
   }

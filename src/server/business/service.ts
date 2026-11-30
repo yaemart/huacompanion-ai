@@ -80,6 +80,7 @@ interface BusinessActionInput {
   customerSummary?: unknown;
 }
 interface QuoteConfirmationInput {
+  action?: unknown;
   quote?: unknown;
   key?: unknown;
 }
@@ -811,8 +812,15 @@ export async function confirmQuote(
   input: QuoteConfirmationInput | AccessConfirmInput,
 ) {
   return accessTransaction(p, "write", async (req) => {
-    if ((await accessTrack(p, customer.id, req)) === "v1")
+    if (
+      (await accessTrack(p, customer.id, req)) === "v1" ||
+      (input &&
+        typeof input === "object" &&
+        ("expectedCustomerID" in input || "expectedQuoteUpdatedAt" in input))
+    )
       return confirmAccessWithinTransaction(p, customer, input, req);
+    if (input && typeof input === "object" && "action" in input && input.action !== "confirm")
+      throw new ContentError("确认请求无效", 400);
     if (!input || !Number.isSafeInteger(Number(input.quote)) || Number(input.quote) < 1)
       throw new ContentError("报价请求无效", 400);
     const db = p;

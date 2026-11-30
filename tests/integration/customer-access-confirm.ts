@@ -73,6 +73,7 @@ try {
   assert.deepEqual(await databaseFingerprints(pool), before);
   const login = await p.login({ collection: "staff", data: { email: admin.email, password } });
   const actor = { id: admin.id, headers: new Headers({ authorization: `JWT ${login.token}` }) };
+  await (await import("../helpers/customer-confirm-review")).confirmReview(p, admin, actor);
   await (await import("../helpers/customer-confirm-cases")).confirmCases(p, admin, actor);
   await (await import("../helpers/customer-confirm-races")).confirmRaces(p, admin);
   await (await import("../helpers/customer-confirm-recovery")).confirmRecovery(p, admin);

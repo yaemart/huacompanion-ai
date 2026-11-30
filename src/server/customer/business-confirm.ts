@@ -57,6 +57,38 @@ function receiptKey(key: string): string {
   const h = createHash("sha256").update(`legacy-quote-receipt-v1:${key}`).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
+async function confirmationEvents(p: Payload, customerID: number, key: string, req: TxReq) {
+  const dedupe = `customer:${customerID}:${key}`;
+  if (!uuid.test(key))
+    return (
+      await p.find({
+        collection: "service-events",
+        where: { dedupe: { equals: dedupe } },
+        limit: 1,
+        depth: 0,
+        req,
+      })
+    ).docs;
+  const matches = await executeSQL(
+    p,
+    (await req.transactionID)!,
+    sql`
+    SELECT id FROM service_events WHERE customer_id=${customerID} AND lower(dedupe)=${dedupe}
+    ORDER BY id LIMIT 2`,
+  );
+  const events = [];
+  for (const row of matches.rows)
+    events.push(
+      await p.findByID({
+        collection: "service-events",
+        id: Number(row.id),
+        depth: 0,
+        req,
+        disableErrors: true,
+      }),
+    );
+  return events;
+}
 export async function confirmAccessQuote(p: Payload, customer: CustomerIdentity, input: unknown) {
   return accessTransaction(p, "write", (req) =>
     confirmAccessWithinTransaction(p, customer, input, req),
@@ -94,6 +126,8 @@ export async function confirmAccessWithinTransaction(
   if (
     !quote ||
     !caseID ||
+    quote.status === "draft" ||
+    !quote.sentAt ||
     !(await hasBusinessCapability(
       p,
       customer.id,
@@ -129,19 +163,7 @@ export async function confirmAccessWithinTransaction(
             disableErrors: true,
           }),
         ]
-      : (
-          await p.find({
-            collection: "service-events",
-            where: {
-              dedupe: {
-                in: [dedupe, `customer:${customer.id}:${keyOf((raw as AccessConfirmInput).key)}`],
-              },
-            },
-            limit: 2,
-            depth: 0,
-            req,
-          })
-        ).docs;
+      : await confirmationEvents(p, customer.id, input.key, req);
   const event = events[0];
   if (prior !== null || event) {
     const detail = event?.detail as {
@@ -155,6 +177,7 @@ export async function confirmAccessWithinTransaction(
       event.action !== "confirm" ||
       relationID(event.customer) !== customer.id ||
       relationID(event.serviceCase) !== c.id ||
+      !event.dedupe.startsWith(`customer:${customer.id}:`) ||
       (uuid.test(input.key) ? event.dedupe.toLowerCase() : event.dedupe) !== dedupe ||
       detail?.quote !== quote.id ||
       detail.revision !== quote.revision ||
@@ -181,7 +204,6 @@ export async function confirmAccessWithinTransaction(
   if (!uuid.test(input.key)) throw new ContentError("新确认需要UUID请求键", 400);
   if (
     quote.updatedAt !== input.expectedQuoteUpdatedAt ||
-    !quote.sentAt ||
     c.stage !== "awaiting-confirmation" ||
     !canConfirmQuote(quote, relationID(c.latestQuote))
   )
