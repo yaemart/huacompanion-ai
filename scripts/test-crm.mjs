@@ -20,6 +20,7 @@ if (
     "customer-access-business",
     "customer-access-confirm",
     "customer-access-notices",
+    "customer-access-dispatch",
     "build",
     "links",
     "session",
@@ -49,6 +50,7 @@ if (mode === "test") {
     "customer-access-business",
     "customer-access-confirm",
     "customer-access-notices",
+    "customer-access-dispatch",
     "customer-access-schema",
     "followup-migration",
     "followup-compat",
@@ -139,6 +141,8 @@ try {
       run(["--import", "tsx", "tests/integration/customer-access-preview.ts"]);
     else if (mode === "customer-access-cutover-foundation")
       run(["--import", "tsx", "tests/integration/customer-access-cutover-foundation.ts"]);
+    else if (mode === "customer-access-dispatch")
+      run(["--import", "tsx", "tests/integration/customer-access-dispatch.ts"]);
     else if (mode === "customer-access-notices")
       run(["--import", "tsx", "tests/integration/customer-access-notices.ts"]);
     else if (mode === "customer-access-confirm")
@@ -186,6 +190,7 @@ try {
         "support-operations",
         "support-operations-db",
         "intake-case",
+        "trial-defaults",
         "workflow-customer",
       ])
         run(["--import", "tsx", `tests/integration/${suite}.ts`]);

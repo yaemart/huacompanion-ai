@@ -1,6 +1,6 @@
 # CRM D1c 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。C1 已实施，单次独立复核三重要RED→GREEN，修正后check/CRM/modules通过；CI见PR156回执。C2 未开始，须待 C1 用户合并。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans；C1已合并PR156，C2单次整批复核修正后本地全套通过，草稿PR157最终提交及CI见回执。
 
 **Goal:** 将客户通知和投递资格绑定具体业务，并保持旧发送恢复门禁。
 **Architecture:** 新业务事件保存serviceCase，客户接收人按当前view选择；客户投递在原发送占位前进行事务授权判定。
@@ -57,16 +57,18 @@ Modify `src/server/workflow/service.ts`、`src/server/customer/access-types.ts`�
 - 员工通知邮件仍走原updateMailJob；客户分支在持282之前分流到新函数。领取内不请求网络，不新开嵌套事务。
 - `recheckCustomerMail(p:Payload,jobID:number,lease:string):Promise<boolean>`在提供者调用前检查当前授权，采用281→283→282短事务；失效则原lease保护更新disabled，不再次计attempts。
 
-- [ ] **Step 1 写RED**：实际worker选出客户任务后屏障暂停→撤view→恢复：零provider调用、attempts不增加、无local通道占位；原PR142来源读取故障保持同批后续任务继续。
-- [ ] **Step 2 运行RED**：新增`customer-access-dispatch`模式；在现实现上验证撤权／领取反例失败，禁止以超时或断库当RED。
-- [ ] **Step 3 实现授权优先领取**：281→283→282、READ COMMITTED，重读job/lease/version、settings/账户/notification目标能力，全部允许才admitDispatch和attempts+1。不能在原282回调再取281。源读错在占位和attempts前处理：queued/retry→retry；uncertain/过期running→uncertain，保持原时限和清lease规则。
-- [ ] **Step 4 投递最终决策与状态**：提供者调用前recheck，拒绝则disabled并释放已保留通道；复核通过提交是授权决策点，后续撤权不追溯取消已批准外发。不把“领取时允许”当最终检查。网络调用在事务外，沿10秒provider超时／原idempotencyKey／60秒租约／70秒占位，不持全局锁跨网络。复核读错不得发；未开始transport时保持原attempt已领取事实，不伪造零尝试，按原retry/uncertain语义处理。
-- [ ] **Step 5 实测双顺序和故障**：撤权先提交无发送；最终决策先提交后撤权按原已批准规则完成，不声称撤回邮件。读取／admit／provider／提交丢响应；不盲重发uncertain，保留原23小时及5次界限与供应商幂等。已sent不改、无历史补发、旧轨邮件深等、员工邮件不回归。验证原native客户logout/停用和反向锁等待无死锁。
-- [ ] **Step 6 GREEN提交**：本mode、`npm run check`、完整`npm run test:crm`、`npm run test:modules`、`npm run test:subscriptions`退出0；H全站预算／优先单封／确认邮件／回执／拒发保持。提交`fix(workflow): fence scoped customer mail before dispatch`。
+- [x] **Step 1 写RED**：实际worker选出客户任务后屏障暂停→撤view→恢复：零provider调用、attempts不增加、无local通道占位；原PR142来源读取故障保持同批后续任务继续。
+- [x] **Step 2 运行RED**：新增`customer-access-dispatch`模式；在现实现上验证撤权／领取反例失败，禁止以超时或断库当RED。
+- [x] **Step 3 实现授权优先领取**：281→283→282、READ COMMITTED，重读job/lease/version、settings/账户/notification目标能力，全部允许才admitDispatch和attempts+1。不能在原282回调再取281。源读错在占位和attempts前处理：queued/retry→retry；uncertain/过期running→uncertain，保持原时限和清lease规则。
+- [x] **Step 4 投递最终决策与状态**：提供者调用前recheck，拒绝则disabled并释放已保留通道；复核通过提交是授权决策点，后续撤权不追溯取消已批准外发。不把“领取时允许”当最终检查。网络调用在事务外，沿10秒provider超时／原idempotencyKey／60秒租约／70秒占位，不持全局锁跨网络。复核读错不得发；未开始transport时保持原attempt已领取事实，不伪造零尝试，按原retry/uncertain语义处理。
+- [x] **Step 5 实测双顺序和故障**：撤权先提交无发送；最终决策先提交后撤权按原已批准规则完成，不声称撤回邮件。读取／admit／provider／提交丢响应；不盲重发uncertain，保留原23小时及5次界限与供应商幂等。已sent不改、无历史补发、旧轨邮件深等、员工邮件不回归。验证原native客户logout/停用和反向锁等待无死锁。
+- [x] **Step 6 GREEN提交**：本mode、`npm run check`、完整`npm run test:crm`、`npm run test:modules`、`npm run test:subscriptions`退出0；H全站预算／优先单封／确认邮件／回执／拒发保持。提交`fix(workflow): fence scoped customer mail before dispatch`。
 
 ## 阶段C退出条件
 
-- [ ] P01/P05/P07–P10/P14/P23的通知／发送用例通过；读取层无关错误不会取消整批邮件或泄露其他业务。
-- [ ] customerAccessReleased仍false；没有真实提供者调用，不变更时限／费用／开关以促使测试通过。
+- [x] P01/P05/P07–P10/P14/P23的通知／发送用例通过；读取层无关错误不会取消整批邮件或泄露其他业务。
+- [x] customerAccessReleased仍false；没有真实提供者调用，不变更时限／费用／开关以促使测试通过。
 
 C1 实际业务源码及注册400行≤400；完整CRM与modules退出0。本地订阅缺demo state未运行，云端以最终提交实测为准。当前SQL一询盘一单，同咨询双单使用显式读取响应夹具，未来一对多必须补真实SQL回归。
+
+C2实际业务/runner391≤400，单次复核一轮修正后check968/968、完整隔离订阅、CRM与modules退出0；无二次复核。私有lease批准阶段须独立读回，详情和延期轻微见C2交接。

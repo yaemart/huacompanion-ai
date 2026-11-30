@@ -1,3 +1,4 @@
+import { isCrmSubscriptionTarget } from "./crm-subscription-target";
 import { assertCrmTarget } from "../../scripts/lib/crm-test-target.mjs";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
@@ -15,7 +16,9 @@ assert.equal(process.env.APP_ENV, "local");
 assert.equal(process.env.HUA_DEMO_SCHEMA_PUSH, "false");
 assert.equal(url.protocol, "postgresql:");
 assert.equal(url.hostname, "127.0.0.1");
-if (process.env.HUA_CRM_ISOLATED === "true") assertCrmTarget(url.toString());
+if (isCrmSubscriptionTarget(url)) {
+  /* Dedicated subscription random DB already validated. */
+} else if (process.env.HUA_CRM_ISOLATED === "true") assertCrmTarget(url.toString());
 else {
   assert.ok(!url.search && !url.hash && /^\/hua_subscriptions_[a-f0-9]{32}$/.test(url.pathname));
   assert.ok(

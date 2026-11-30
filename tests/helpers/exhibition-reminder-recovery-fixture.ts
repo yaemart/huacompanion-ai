@@ -1,3 +1,4 @@
+import { isCrmSubscriptionTarget } from "./crm-subscription-target";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Payload } from "payload";
@@ -17,7 +18,8 @@ export function assertRecoveryDatabase() {
   assert.ok(!url.search && !url.hash);
   assert.ok(
     (url.port === "55442" && url.username === "hua_demo") ||
-      (process.env.GITHUB_ACTIONS === "true" && url.port === "55438" && url.username === "hua"),
+      (process.env.GITHUB_ACTIONS === "true" && url.port === "55438" && url.username === "hua") ||
+      isCrmSubscriptionTarget(url),
   );
 }
 export async function recoveryFixture(p: Payload) {

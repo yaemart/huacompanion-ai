@@ -43,7 +43,7 @@ type UniqueCollection =
 import { isActiveStaff, isManager, isAdmin, relationID } from "../../cms/access";
 import { postponeDate, reminderKey } from "../../lib/workflow";
 import { sendConfiguredMail } from "./mail";
-import { customerOwnsInquiry } from "../customer/service";
+import { dispatchCustomerAccessMail } from "../customer/access-dispatch";
 import { accessTransaction } from "../customer/access-transaction";
 import { currentAccessCustomer } from "../customer/access-auth";
 import { accessTrack } from "../customer/access-read";
@@ -53,7 +53,6 @@ import {
   noticeTargets,
   markAccessNoticeRead,
 } from "../customer/access-notifications";
-import { customerNotificationText } from "../../lib/workflow";
 export type WorkflowEvent = DigestCandidate & {
   key: string;
   inquiry?: string | number;
@@ -764,6 +763,10 @@ export async function runWorkflowJobs(payload: Payload) {
   });
   for (const j of jobs.docs) {
     const lease = randomUUID();
+    if (j.customerNotification) {
+      if (await dispatchCustomerAccessMail(p, j, lease)) processed++;
+      continue;
+    }
     let dispatchReserved = false,
       transportStarted = false,
       sourceReadFailed = false;
@@ -823,44 +826,7 @@ export async function runWorkflowJobs(payload: Payload) {
       };
     else {
       try {
-        if (j.customerNotification) {
-          const n = await p.findByID({
-            collection: "workflow-customer-notifications",
-            id: relationID(j.customerNotification)!,
-            depth: 0,
-          });
-          const customer = await p.findByID({
-            collection: "customer-accounts",
-            id: relationID(n.customer)!,
-            depth: 0,
-          });
-          let allowed = false;
-          try {
-            await customerOwnsInquiry(p, customer, relationID(n.inquiry));
-            allowed = true;
-          } catch {}
-          if (!settings.emailEnabled || !configuredMailEnabled() || !allowed)
-            result = { status: "disabled" };
-          else {
-            const inquiry = await p.findByID({
-              collection: "inquiries",
-              id: relationID(n.inquiry)!,
-              depth: 0,
-            });
-            const copy = customerNotificationText(inquiry.locale);
-            const origin = process.env.APP_URL;
-            const link =
-              origin && /^https?:\/\//.test(origin)
-                ? new URL(`/${copy.locale}/account`, origin).toString()
-                : `/${copy.locale}/account`;
-            result = await deliver({
-              to: customer.email,
-              subject: copy.subject,
-              text: `${copy.text}\n${link}`,
-              idempotencyKey: j.key,
-            });
-          }
-        } else {
+        if (!j.customerNotification) {
           const n = await p.findByID({
             collection: "workflow-notifications",
             id: relationID(j.notification)!,

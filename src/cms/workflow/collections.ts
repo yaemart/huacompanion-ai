@@ -1,3 +1,4 @@
+import { lockBusiness } from "../../server/business/hooks";
 import type { CollectionConfig, GlobalConfig, Field, TextField } from "payload";
 import { isAdmin } from "../access";
 import { defaultInquiryReplies } from "../../lib/intake-receipt";
@@ -109,6 +110,15 @@ export const workflowCollections: CollectionConfig[] = [
 ];
 export const workflowSettings: GlobalConfig = {
   slug: "workflow-settings",
+  hooks: {
+    beforeChange: [
+      async ({ req, data }) => {
+        if (!(await req.transactionID)) throw Error("Workflow settings require a transaction");
+        await lockBusiness(req);
+        return data;
+      },
+    ],
+  },
   label: "通知设置",
   access: { read: ({ req }) => isAdmin(req.user), update: ({ req }) => isAdmin(req.user) },
   fields: [

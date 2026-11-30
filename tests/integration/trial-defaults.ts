@@ -1,3 +1,4 @@
+import { assertCrmTarget } from "../../scripts/lib/crm-test-target.mjs";
 import "dotenv/config";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -9,6 +10,7 @@ import { featureNames } from "../../src/lib/support-features";
 import { visitorAction } from "../../src/server/support/service";
 
 if (process.env.APP_ENV !== "local") throw Error("Local fixture database required");
+if (process.env.HUA_CRM_ISOLATED === "true") assertCrmTarget(process.env.DATABASE_URL ?? "");
 const p = await getPayload({ config });
 const support = await p.findGlobal({ slug: "support-settings" });
 const customer = await p.findGlobal({ slug: "customer-settings" });
@@ -102,12 +104,7 @@ try {
           });
         pending = configureTrial(p, { APP_ENV: "local" }, true);
         let blocked = false;
-        const query =
-          setting === "support"
-            ? "%726280%"
-            : setting === "customer"
-              ? "%726281%"
-              : "%workflow_settings%";
+        const query = setting === "support" ? "%726280%" : "%726281%";
         for (let attempt = 0; attempt < 500; attempt++) {
           const waiting = await pool.query(
             "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() " +

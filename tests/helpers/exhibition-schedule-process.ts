@@ -1,3 +1,4 @@
+import { isCrmSubscriptionTarget } from "./crm-subscription-target";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
@@ -13,7 +14,8 @@ assert.equal(url.hostname, "127.0.0.1");
 assert.match(url.pathname, /^\/hua_subscriptions_[a-f0-9]{32}$/);
 assert.ok(
   (url.port === "55442" && url.username === "hua_demo") ||
-    (process.env.GITHUB_ACTIONS === "true" && url.port === "55438" && url.username === "hua"),
+    (process.env.GITHUB_ACTIONS === "true" && url.port === "55438" && url.username === "hua") ||
+    isCrmSubscriptionTarget(url),
 );
 const state = process.env.HUA_SCHEDULE_TEST_DIR!,
   stage = process.env.HUA_SCHEDULE_TEST_STAGE,

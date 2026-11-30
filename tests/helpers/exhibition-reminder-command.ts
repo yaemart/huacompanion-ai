@@ -1,3 +1,4 @@
+import { isCrmSubscriptionTarget } from "./crm-subscription-target";
 import assert from "node:assert/strict";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync, statSync } from "node:fs";
@@ -20,7 +21,8 @@ export async function testExhibitionReminderCommand(p: Payload) {
   assert.equal(url.hostname, "127.0.0.1");
   assert.ok(
     (url.port === "55442" && url.username === "hua_demo") ||
-      (process.env.GITHUB_ACTIONS === "true" && url.port === "55438" && url.username === "hua"),
+      (process.env.GITHUB_ACTIONS === "true" && url.port === "55438" && url.username === "hua") ||
+      isCrmSubscriptionTarget(url),
   );
   assert.ok(!url.search && !url.hash);
   const db = new pg.Client({ connectionString: url.toString() });

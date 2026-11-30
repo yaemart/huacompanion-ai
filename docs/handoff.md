@@ -1,5 +1,15 @@
 # 当前开发交接
 
+## CRM D1c C2投递前授权与领取（2026-11-30）
+
+[一页小结](crm-d1c-dispatch-summary.md)。已重新核实PR156合并，最新origin/main `5a610591b04e643f38ba668ef2b59787dd78f5ee`，分支`codex/crm-d1c-dispatch`。客户分支在282前分流，281→283→282 READ COMMITTED领取、来源/账户/当前目标view先于占位和attempt；提供者前再复核租约、当前view、地址/语言/键与23h窗口，授权提交为决策点，不持业务/客户/领取锁跨网络。员工流程不变，保留原幂等键、10s/60s/70s及23h/5次边界，无历史补建，开关false。
+
+实际选中后撤权attempt1应0 RED→GREEN；真实PG双顺序、最终复核前失权/停用/地址变化/读错、跨窗口、租约/版本竞争、真实281等待下撤view/停用/logout、来源错同批继续及提交/提供者故障、旧轨文案深等、sent零写通过。提供者开始后通道提交丢响应保留uncertain；logout不撤销独立邮件授权。check968/968，lint0错误/434警告；完整订阅 --crm-isolated 已退出0；完整CRM（build/154页面/HTTP）及modules退出0，业务/runner391≤400；单次整批复核与精确CI待后续记录。为满足完整发送兼容，新增显式--crm-isolated订阅入口，仅已验证专用CRM集群随机库，不触原演示库。无迁移/依赖/产品环境变量/.env变化；原始报告仅忽略归档未上传，其他任务文件保留，不合并、不部署。
+
+单次整批复核原判1严重/4重要/2轻微，退避变化按实际截止影响升重要，一轮修1严重+5重要，真实PG全部RED→GREEN，无二次复核。最终批准写私有lease阶段approved:<UUID>并独立连接确认，实际COMMIT中止不能外发；真实Payload读错kill事务后必须退出，重取锁重读版本/状态退避，不能覆盖已sent胜者；workflow-settings写281互斥；来源/transport期间过期和缺失期限拒绝；历史未知失权/终止保留uncertain、nextAtnull；恢复30/60秒与Retry-After。源码/runner391≤400。修正后check968/968、lint0错误/434警告，完整隔离订阅、CRM（build/154页面/HTTP）及modules均退出0。延期轻微：CRM隔离连接失败提示仍误建议demo，实际不回退。原管理员手动重试重置attempts0未变，五次非跨人工重置终身上限；C1延期/D1d后续门槛仍保持，不据本批放行。复核静态，实际全套与CI由实施者核实。
+
+CI c95b8af数据库集成在旧trial-defaults等待workflow配置行锁断言失败。已核对configureTrial先280→281再表锁，无282反向取锁；新workflow-settings入口先281，实际等待位置改变。把该既有用例纳入隔离modules，本地同断言RED，改观察281，继续验证管理员值先提交、审计快照捕获true及业务数据不变。此补丁仅测试断言/守卫/注册，无生产代码变化；check及modules复验，新SHA云端重跑完整套件，不引用旧SHA为最终通过。
+
 ## CRM D1c C1通知目标与已读（2026-11-30）
 
 [一页小结](crm-d1c-notices-summary.md)。PR155已进入最新origin/main `d8addd0ecd604f19415f478b24531023768bb076`，新分支`codex/crm-d1c-notices`。仅C1：事件/通知两可空serviceCase FK及索引、RESTRICT/禁止有新目标历史时回退；明确业务单号并拒绝错配，新轨按该单view选接收人，旧轨按原咨询关系。当前会话和授权锁后重查，安全分页/错误503、所有权404、重复已读及历史事件重放零写，不给后来授权账户补历史通知。C2领取和发送最终复核待本批用户合并后另开；开关false。
