@@ -68,3 +68,12 @@ test("access union retains strict cutover confirmation parsing", () => {
   assert.equal(parseAccessCommand(cut).action, "apply-cutover");
   assert.throws(() => parseAccessCommand({ ...cut, confirmations: Array(1) }), { status: 400 });
 });
+
+test("imported numeric ID guard rejects nested and cyclic values before traversal", () => {
+  let nested: unknown = 0;
+  for (let n = 0; n < 7000; n++) nested = [nested];
+  const cyclic: unknown[] = [];
+  cyclic.push(cyclic);
+  for (const legacyLinkID of [nested, cyclic])
+    assert.throws(() => parseAccessCommand({ ...command, legacyLinkID }), { status: 400 });
+});

@@ -797,6 +797,10 @@ try {
     ).customerCrmHTTP(p, admin, base, adminHeaders);
 
     await (
+      await import("../helpers/customer-access-http")
+    ).customerAccessHTTP(p, admin, base, adminHeaders);
+
+    await (
       await import("../helpers/customer-business-http")
     ).customerBusinessHTTP(p, admin, base, adminHeaders);
 

@@ -1,5 +1,11 @@
 # 当前开发交接
 
+## CRM D1d D2b2授权HTTP入口（2026-12-01）
+
+[一页小结](crm-d1d-access-api-summary.md)。PR160合并已实核，包含c4297e6；从最新origin/main `00b46f2b1ad5fbc30c2d211d0df1761f1cab3b04` 建立 `codex/crm-d1d-access-api`。新增严格GET来源分页/转换预检/导入影响预览，支持受本客户及目标约束的sourceID取得legacyLinkID和预览；同一RC只读三锁、当前原生身份与全部目标范围由既有服务核对。POST严格联合/同源/流式16KiB/预期员工，产品false仍503零写；深层legacyLinkID栈错已先RED再修为400。
+
+check976/976、lint0/434、1103源码行长无例外；完整CRM（生产build/154页面/实际HTTP）及modules均退出0，业务源码164≤400；独立复核和精确新HEAD CI以本批PR最终回执为准。HTTP回归包含严格参数/安全字段/角色范围/门禁/no-store/全表零写及GET真实281等待期间logout401；闭门POST没有成功写事务，成功写HTTP留D4。D3/D4后续，无依赖/schema/环境变量变更，其他文件及旧任务记录保留；原始日志仅.local/crm-d1d-access-api未上传；不合并、不部署，开关false。
+
 ## CRM D1d D2b1来源分页与导入撤销（2026-11-30）
 
 [一页小结](crm-d1d-imported-summary.md)，草稿[PR160](https://github.com/yaemart/huacompanion-ai/pull/160)。PR159由外部操作合并，D2a最终9a2879c两套CI6/6和订阅2/2实核成功；本次未执行合并。从最新origin/main `ae9d99d0527f6a6c1a2aaadcb04e1a1d27b4573f` 建立 `codex/crm-d1d-imported`。完整D2b草稿422>400，拆D2b1服务与D2b2 HTTP，最终源码/runner396≤400。

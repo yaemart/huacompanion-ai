@@ -29,6 +29,14 @@ export function parseAccessCommand(raw: unknown) {
     )
   )
     throw new CrmError("撤销请求格式无效", 400);
+  if (
+    imported &&
+    (typeof d.legacyLinkID !== "number" ||
+      !Number.isSafeInteger(d.legacyLinkID) ||
+      d.legacyLinkID < 1 ||
+      d.legacyLinkID > 2147483647)
+  )
+    throw new CrmError("编号无效", 400);
   const cutover = imported
     ? parseCutoverCommand({
         action: "apply-cutover",
@@ -58,7 +66,5 @@ export function parseAccessCommand(raw: unknown) {
     if (v && typeof v === "object") for (const value of Object.values(v)) bounded(value);
   };
   bounded(command);
-  if (imported && (typeof d.legacyLinkID !== "number" || d.legacyLinkID < 1))
-    throw new CrmError("编号无效", 400);
   return command as Exclude<typeof command, { legacyLinkID: unknown }> | ImportedRevokeCommand;
 }

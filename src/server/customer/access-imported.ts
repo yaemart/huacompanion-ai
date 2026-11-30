@@ -234,3 +234,59 @@ export async function revokeImportedAccess(
     executeImportedRevokeWithinTransaction(p, actor, raw, req),
   );
 }
+
+export async function previewImportedSource(
+  p: Payload,
+  actor: StaffAccessActor,
+  customerID: number,
+  target: AccessTarget,
+  sourceID: number,
+) {
+  return accessTransaction(p, "read", async (req) => {
+    if (
+      ![customerID, target.id, sourceID].every(
+        (id) => Number.isSafeInteger(id) && id > 0 && id <= 2147483647,
+      ) ||
+      !["inquiry", "service-case"].includes(target.kind)
+    )
+      throw new CrmError("编号无效", 400);
+    const staff = await currentAccessStaff(p, actor, req);
+    await requireAccessTarget(p, staff, target, req);
+    const source = await p.findByID({
+      collection: "customer-grant-sources",
+      id: sourceID,
+      depth: 0,
+      req,
+      disableErrors: true,
+    });
+    const grant =
+      source &&
+      (await p.findByID({
+        collection: "customer-business-grants",
+        id: Number(relationID(source.grant)),
+        depth: 0,
+        req,
+        disableErrors: true,
+      }));
+    if (
+      !source ||
+      source.kind !== "legacy-import" ||
+      !grant ||
+      relationID(grant.customer) !== customerID ||
+      grant.targetKind !== target.kind ||
+      relationID(target.kind === "inquiry" ? grant.inquiry : grant.serviceCase) !== target.id
+    )
+      throw new CrmError("授权不可用", 404);
+    const legacyLinkID = Number(relationID(source.legacyLink));
+    const covered = await scope(p, staff, customerID, legacyLinkID, req);
+    if (!covered.entry.sourceIDs.includes(source.id)) throw new CrmError("授权不可用", 404);
+    const impact = await snapshot(p, covered, req);
+    return {
+      customerID,
+      legacyLinkID,
+      targets: impact.targets,
+      changedCount: impact.changedCount,
+      expectedDigest: impact.expectedDigest,
+    };
+  });
+}
