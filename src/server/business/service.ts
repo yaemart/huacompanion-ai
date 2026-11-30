@@ -91,6 +91,10 @@ import { StaffFormError } from "../../lib/staff-form-feedback";
 import { ContentError } from "../content/service";
 import { keyOf } from "../support/service";
 import { customerOwnsInquiry, customerLinkedInquiries } from "../customer/service";
+import { accessTransaction } from "../customer/access-transaction";
+import { accessTrack } from "../customer/access-read";
+import { parseAccessPage } from "../../lib/customer-access";
+import { accessBusinessPage } from "../customer/business-projection";
 import { enqueueWorkflowEvent } from "../workflow/service";
 export async function businessTransaction<T>(
   p: Payload,
@@ -724,8 +728,31 @@ export async function businessAction(
     return { case: c!.id };
   });
 }
-export async function customerBusinessRead(p: Payload, customer: CustomerIdentity) {
-  return businessTransaction(p, async (req) => {
+export async function customerBusinessRead(
+  p: Payload,
+  customer: CustomerIdentity,
+  params = new URLSearchParams(),
+) {
+  return accessTransaction(p, "read", async (req) => {
+    for (const key of params.keys())
+      if (!["resource", "caseID", "page", "limit"].includes(key) || params.getAll(key).length !== 1)
+        throw new ContentError("请求无效", 400);
+    const resource = params.get("resource");
+    if (
+      (resource !== null && !["cases", "quotes"].includes(resource)) ||
+      (params.has("caseID") && resource !== "quotes")
+    )
+      throw new ContentError("请求无效", 400);
+    if (resource === "quotes" && !/^[1-9][0-9]*$/.test(params.get("caseID") ?? ""))
+      throw new ContentError("请求无效", 400);
+    const paging = new URLSearchParams(params);
+    paging.delete("resource");
+    paging.delete("caseID");
+    const query = parseAccessPage(paging);
+    if ((await accessTrack(p, customer.id, req)) === "v1") {
+      const caseID = resource === "quotes" ? Number(params.get("caseID")) : undefined;
+      return accessBusinessPage(p, customer, query, caseID, req);
+    }
     const db = p;
     const inquiries = await customerLinkedInquiries(p, customer, req);
     const ids = inquiries;
@@ -776,6 +803,8 @@ export async function confirmQuote(
   input: QuoteConfirmationInput,
 ) {
   return businessTransaction(p, async (req) => {
+    if ((await accessTrack(p, customer.id, req)) === "v1")
+      throw new ContentError("新轨确认尚未开放", 503);
     const db = p;
     const quote = await db.findByID({
       collection: "service-quotes",

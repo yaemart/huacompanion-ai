@@ -17,6 +17,14 @@ const records: Record<string, any[]> = {
 };
 let id = 100;
 const p: any = {
+  // This notification-only in-memory fixture has no database. Dedicated customer
+  // access integrations verify transaction isolation and advisory locking on PostgreSQL.
+  db: {
+    beginTransaction: async () => "notification-fixture",
+    commitTransaction: async () => {},
+    rollbackTransaction: async () => {},
+    sessions: { "notification-fixture": { db: { execute: async () => {} } } },
+  },
   findGlobal: async () => ({ enabled: true, emailEnabled: true }),
   findByID: async ({ collection, id }: any) => {
     const found = records[collection]?.find((x) => String(x.id) === String(id));

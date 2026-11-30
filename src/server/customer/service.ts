@@ -36,6 +36,10 @@ import { ContentError } from "../content/service";
 import { admitDispatch, withLocalTransport } from "../local-mail-dispatch";
 import { executeSQL } from "../db-types";
 import { configuredMailEnabled, sendConfiguredMail } from "../workflow/mail";
+import { accessTrack, hasBusinessCapability } from "./access-read";
+import { currentAccessCustomer } from "./access-auth";
+import { accessTransaction } from "./access-transaction";
+import { accessInquiryIDs } from "./business-projection";
 const fresh = () => randomBytes(32).toString("hex");
 const now = () => new Date().toISOString();
 export async function customerTransaction<T>(
@@ -246,7 +250,23 @@ export async function customerOwnsInquiry(
   customer: CustomerIdentity,
   inquiryID: number | string | undefined,
   req?: Partial<PayloadRequest>,
-) {
+): Promise<boolean> {
+  if (!req?.transactionID)
+    return accessTransaction(p, "read", (r) => customerOwnsInquiry(p, customer, inquiryID, r));
+  if ((await accessTrack(p, customer.id, req)) === "v1") {
+    await currentAccessCustomer(p, customer, req);
+    if (
+      !(await hasBusinessCapability(
+        p,
+        customer.id,
+        { kind: "inquiry", id: Number(inquiryID) },
+        "view",
+        req,
+      ))
+    )
+      throw new ContentError("Inquiry unavailable", 404);
+    return true;
+  }
   const denied = () => new ContentError("Inquiry unavailable", 404);
   if (
     !customer?.id ||
@@ -439,7 +459,10 @@ export async function customerLinkedInquiries(
   p: Payload,
   customer: CustomerIdentity,
   req?: Partial<PayloadRequest>,
-) {
+): Promise<(number | undefined)[]> {
+  if (!req?.transactionID)
+    return accessTransaction(p, "read", (r) => customerLinkedInquiries(p, customer, r));
+  if ((await accessTrack(p, customer.id, req)) === "v1") return accessInquiryIDs(p, customer, req);
   const links = (
     await p.find({
       collection: "customer-inquiry-links",

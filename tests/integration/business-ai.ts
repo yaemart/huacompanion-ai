@@ -6,8 +6,13 @@ import config from "../../src/payload.config";
 import {
   businessAction,
   businessRead,
-  customerBusinessRead,
+  customerBusinessRead as readCustomerBusinessResult,
 } from "../../src/server/business/service";
+async function customerBusinessRead(...args: Parameters<typeof readCustomerBusinessResult>) {
+  const result = await readCustomerBusinessResult(...args);
+  assert.ok("cases" in result, "legacy fixture must retain its original response contract");
+  return result;
+}
 import { businessAIAction, businessAIRead, runBusinessAIJob } from "../../src/server/business/ai";
 if (process.env.APP_ENV !== "local") throw Error("Local only");
 const p = await getPayload({ config });

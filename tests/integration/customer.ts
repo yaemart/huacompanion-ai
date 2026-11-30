@@ -8,8 +8,8 @@ import {
   requestVerification as requestVerificationService,
   verifyCustomer,
   customerSession,
-  customerOwnsInquiry,
-  customerLinkedInquiries,
+  customerOwnsInquiry as ownsInquiryService,
+  customerLinkedInquiries as linkedInquiriesService,
   linkCustomerInquiry,
   revokeCustomerInquiry,
   logoutCustomer,
@@ -40,6 +40,13 @@ try {
   transactionID = await p.db.beginTransaction();
   assert.ok(transactionID);
   const req = { transactionID };
+  // The legacy rollback-only harness already owns this real transaction.
+  // New-track read-only transaction and wait behavior have dedicated isolated tests.
+  const customerOwnsInquiry = (...args: Parameters<typeof ownsInquiryService>) =>
+    ownsInquiryService(args[0], args[1], args[2], req);
+  const customerLinkedInquiries = (...args: Parameters<typeof linkedInquiriesService>) =>
+    linkedInquiriesService(args[0], args[1], req);
+
   // Payload killTransaction accesses req.payload.db directly on expected access errors.
   // Keep the outer transaction alive; each real operation has a savepoint below.
   p.db.rollbackTransaction = async (id) => {

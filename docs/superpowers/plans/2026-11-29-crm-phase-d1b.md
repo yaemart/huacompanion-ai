@@ -1,6 +1,6 @@
 # CRM D1b 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。B1已合并；B2因实际501行拆为B2a/B2b，B2a已合并，B2b本轮实施；B3须B2b合并后执行。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。B1已合并；B2因实际501行拆为B2a/B2b，B1/B2a/B2b已合并；B3实际超400行拆B3a读取与B3b确认，顺序PR。
 
 **Goal:** 逐账户预检与转换旧授权，并为新轨接入服务单读取和报价确认。
 **Architecture:** 只读预检不保存pending；apply在同一事务复算完整基线。产品转换wrapper到D4之前一直拒绝。
@@ -77,7 +77,23 @@ Modify `access-cutover-input.ts`、`access-preview.ts`、`src/lib/customer-acces
 - [x] **Step 5 竞争与恢复测试**：预检后增加／撤销关系、修改账户或派生单409；两个相同key只一次、异key同baseline一胜一409；吞COMMIT／丢结果新进程原键找实际结果；失权不回放；down有历史拒绝。产品apply仍503，fixture通过原guard调用事务内函数，不能新增公开绕过参数。
 - [x] **Step 6 GREEN并提交**：本mode、`npm run check`及完整`npm run test:crm`退出0，提交`feat(customer): import scoped legacy grants atomically`，不把fixture的成功当产品切换已开放。
 
-### Task B3：服务单读取及报价确认接入（独立PR，预算360）
+### Task B3a：安全读取与旧咨询权限边界（独立PR，实际240）
+
+完整B3草稿业务/注册472>400，按总约束拆分；本批只交付读取，确认实现草稿仅忽略目录保留，未交付。
+
+**Files:** `src/server/customer/business-projection.ts`、customer/business两个service、business/customer route、测试入口及隔离夹具。
+**Interfaces:** 保留原B3 `AccessCaseView` / `AccessQuoteView` / `readAccessCases` / `readAccessQuotes`；共用原PageQuery、accessTrack、currentAccessCustomer、hasBusinessCapability及publicQuote。服务层返回旧{cases}或新AccessPage联合类型，旧轨测试明确缩窄并深等原契约。
+
+- [x] 缺投影接口RED→GREEN；新轨咨询view不继承服务单，指定单view与确认能力分离，安全字段及未确认安排隐藏。
+- [x] 真实PG101服务单/101报价完整分页、撤权后过滤总数、底层cap=1、存储异常503、旧轨深等、旧active不补权。
+- [x] 严格resource/caseID/page/limit与重复/未知参数；caseID指数拼写反例404→400 RED→GREEN。
+- [x] 新轨customerOwnsInquiry/customerLinkedInquiries仅消费新inquiry view且必须真实客户会话；邮件无会话适配仍留C1/C2。
+- [x] 真实PG等锁撤view、退出、停用拒绝，已批准读取先完成；新轨确认503，禁止落入旧确认逻辑。
+- [ ] 实际HTTP字段/无缓存/查询/身份/新轨确认拒绝、check/完整CRM/modules、单次整批复核及草稿PR/CI交付。
+
+**后续B3b：** 本批用户合并后从最新main接入严格确认；不能把B3a当完整B3或产品开放。原完整B3任务书如下，读取相关条目由B3a覆盖，确认条目仍未完成。
+
+### Task B3b：服务单读取及报价确认接入（独立PR，预算360）
 
 **Files:** Create `src/server/customer/business-projection.ts`、`tests/integration/customer-access-business.ts`；
 Modify `src/server/business/service.ts`、`src/server/customer/access-types.ts`、`src/app/(frontend)/api/business/customer/route.ts`、`scripts/test-crm.mjs`。
