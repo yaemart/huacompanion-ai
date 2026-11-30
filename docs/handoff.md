@@ -4,9 +4,11 @@
 
 [一页小结](crm-d1d-projections-summary.md)。PR157已实核合并，从最新origin/main `63e92d224a47d2c087624c9fbf43809cb54af117`新建`codex/crm-d1d-projections`，本批仅D1，D2–D4顺序独立PR后续。新轨无resource认证摘要，显式咨询/消息/通知25–100分页；完整原始单咨询字符串关联才展示public消息，历史指针仅定位候选，case view不继承。关系验证/消息数/页正文同SQL快照，READ ONLY及281→283→272复核会话/账户/当前view。共享409、无权404、存储503、no-store，旧轨原响应，通知接C1。
 
-旧实现新轨返回旧整包列表、数字JSON引用匹配字符串编号均真实PG RED→GREEN；101/201/101跨页、全部字段白名单及全表零写、真实删除/重复/混合/双方有权共享、关系在SQL前变化、真实281等待下撤权/退出/停用、只读和真实读取故障已验证。最终check968/968、lint0错误/434既有警告；完整test:crm（生产build/154页面/实际HTTP）及test:modules均退出0，业务/runner320≤400。一次整批独立复核及精确HEAD云端CI待实核。本地未单跑subscriptions，本批不改发送，完整CRM回归C2兼容，云端订阅仍须对应HEAD核实。
+旧实现新轨返回旧整包列表、数字JSON引用匹配字符串编号均真实PG RED→GREEN；101/201/101跨页、全部字段白名单及全表零写、真实删除/重复/混合/双方有权共享、关系在SQL前变化、真实281等待下撤权/退出/停用、只读和真实读取故障已验证。最终check968/968、lint0错误/434既有警告；完整test:crm（生产build/154页面/实际HTTP）及test:modules均退出0，业务/runner333≤400。最终复核及CI回执见下。本地未单跑subscriptions，本批不改发送，完整CRM回归C2兼容，云端订阅仍须对应HEAD核实。
 
 无依赖/迁移/产品环境变量或.env变化，其他任务草稿/worktree及非本次遗留空库保留，原演示/真实库未操作。报告仅.local/crm-d1d-projections未上传；不合并、不部署，产品授权false。裁量及误判代价见小结。
+
+单次整批复核0严重/3重要/1轻微；三重要已集中修正且分别真实RED→GREEN：空白引用不能开放历史消息，所有已接受安全整数ID用bigint参数比较、不存在统一404，已读只接受action/id两字段及正安全整数ID、错误正文400零写。随后专项、check968/968（lint0/434）、完整test:crm及modules再次退出0，业务/runner333≤400，无二次复核。延期轻微：内部显式空req可绕过事务，当前HTTP不受影响；范围裁量和误判代价见小结。草稿[PR158](https://github.com/yaemart/huacompanion-ai/pull/158)，精确最终提交/两套CI及订阅步骤以PR实核回执为准。
 
 ## CRM D1c C2投递前授权与领取（2026-11-30）
 
