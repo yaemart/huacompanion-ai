@@ -7,8 +7,13 @@ import {
   businessAction,
   businessRead,
   confirmQuote,
-  customerBusinessRead,
+  customerBusinessRead as readCustomerBusinessResult,
 } from "../../src/server/business/service";
+async function customerBusinessRead(...args: Parameters<typeof readCustomerBusinessResult>) {
+  const result = await readCustomerBusinessResult(...args);
+  assert.ok("cases" in result, "legacy fixture must retain its original response contract");
+  return result;
+}
 if (process.env.APP_ENV !== "local") throw Error("Local only");
 const p = await getPayload({ config });
 const db = p as any;

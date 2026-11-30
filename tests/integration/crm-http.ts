@@ -788,6 +788,10 @@ try {
       "PASS C1 actual Next HTTP: strict commands, current scopes, private collections, original-key lost response recovery and native session lock-wait revocation",
     );
 
+    await (
+      await import("../helpers/customer-business-http")
+    ).customerBusinessHTTP(p, admin, base, adminHeaders);
+
     const logout = await fetch(base + "/api/staff/logout", {
       method: "POST",
       headers: { ...adminHeaders, origin: base },
