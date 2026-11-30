@@ -1,5 +1,13 @@
 # 当前开发交接
 
+## CRM D1d D2a精确撤权与旧入口（2026-11-30）
+
+[一页小结](crm-d1d-crm-summary.md)。PR158已合并，从最新origin/main `869fd378ff1f54ff641b1bf34934bc16cde2bdf8` 开始 `codex/crm-d1d-crm`。完整D2草稿路由前407>400，按硬预算细分D2a CRM/旧入口与D2b新API/来源分页/导入撤销，后批等本批用户合并，不叠加PR。当前只交付D2a。
+
+CRM按精确link/revision回收crm-link，独立与legacy-import保留，最后view级联confirm；来源/槽/CRM/审计/回执同事务。旧证据覆盖合法撤销后仍完整，坏覆盖503/漂移409零写；分页上限1实际反例已修正。CRM回放原变更结果保持，剩余访问按当前来源重读；异常回执白名单及主体/版本验证。旧入口严格动作/字段/编号，合法字符串编号兼容；新轨409不改旧证据，原生会话锁后复核。
+
+真实PG来源遗漏、cap1、重授后过时false及异常回执，真实HTTP未知动作200和logout等锁后200均RED→GREEN。最终check968/968、lint0/434、1088源码行长无例外；完整test:crm（生产build154页面/实际HTTP）与test:modules均退出0，业务/runner310≤400。单次整批独立复核及精确提交两套CI待实核。本地未单跑subscriptions，本批不改订阅发送，云端仍须核实。无依赖/迁移/环境变量变更，其他任务文件保留，报告仅.local/crm-d1d-crm、完整未验证草稿仅.local/crm-d1d-crm-draft，均未上传；不合并、不部署，产品授权false。
+
 ## CRM D1d D1咨询与消息安全分页（2026-11-30）
 
 [一页小结](crm-d1d-projections-summary.md)。PR157已实核合并，从最新origin/main `63e92d224a47d2c087624c9fbf43809cb54af117`新建`codex/crm-d1d-projections`，本批仅D1，D2–D4顺序独立PR后续。新轨无resource认证摘要，显式咨询/消息/通知25–100分页；完整原始单咨询字符串关联才展示public消息，历史指针仅定位候选，case view不继承。关系验证/消息数/页正文同SQL快照，READ ONLY及281→283→272复核会话/账户/当前view。共享409、无权404、存储503、no-store，旧轨原响应，通知接C1。

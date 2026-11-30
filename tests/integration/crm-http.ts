@@ -793,6 +793,10 @@ try {
     ).customerProjectionHTTP(p, admin, base);
 
     await (
+      await import("../helpers/customer-crm-http")
+    ).customerCrmHTTP(p, admin, base, adminHeaders);
+
+    await (
       await import("../helpers/customer-business-http")
     ).customerBusinessHTTP(p, admin, base, adminHeaders);
 

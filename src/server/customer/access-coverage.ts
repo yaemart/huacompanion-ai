@@ -1,3 +1,4 @@
+import { accessRows } from "./business-projection";
 import type { Payload } from "payload";
 import { relationID } from "../../cms/access";
 import { validAccessMarker } from "./access-read";
@@ -80,16 +81,12 @@ export async function legacyCoverageComplete(
     entry.conversationID !== (relationID(link.conversation) ?? null)
   )
     return false;
-  const sources = (
-    await p.find({
-      collection: "customer-grant-sources",
-      where: { legacyLink: { equals: legacyLinkID } },
-      limit: 202,
-      pagination: false,
-      depth: 0,
-      req,
-    })
-  ).docs;
+  const sources = await accessRows(
+    p,
+    "customer-grant-sources",
+    { legacyLink: { equals: legacyLinkID } },
+    req,
+  );
   if (
     sources.length !== entry.sourceIDs.length ||
     sources.some(

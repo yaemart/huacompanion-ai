@@ -1,3 +1,4 @@
+import { accessRows } from "./business-projection";
 import type { Payload, Where } from "payload";
 import { relationID, type Staff } from "../../cms/access";
 import { CrmError } from "../../lib/crm";
@@ -33,7 +34,9 @@ export async function mutateGrantWithinTransaction(
   req: TxReq,
 ): Promise<Omit<GrantReceipt, "replayed">> {
   const target = await requireAccessTarget(p, staff, command.target, req);
-  await requireGrantAccount(p, command.customerID, req);
+  if (command.action === "grant") await requireGrantAccount(p, command.customerID, req);
+  else if ((await accessTrack(p, command.customerID, req)) !== "v1")
+    throw new CrmError("请先核对旧授权", 409);
   const targetField = command.target.kind === "inquiry" ? "inquiry" : "serviceCase";
   const where: Where = {
     customer: { equals: command.customerID },
@@ -49,16 +52,13 @@ export async function mutateGrantWithinTransaction(
   if (revisions.view !== command.expected.view || revisions.confirm !== command.expected.confirm)
     throw new CrmError("授权版本已变化", 409);
   const current = command.capability === "view" ? view : confirm;
-  const active = async (id: number) =>
-    (
-      await p.find({
-        collection: "customer-grant-sources",
-        where: { and: [{ grant: { equals: id } }, { revokedAt: { exists: false } }] },
-        pagination: false,
-        depth: 0,
-        req,
-      })
-    ).docs;
+  const active = (id: number) =>
+    accessRows(
+      p,
+      "customer-grant-sources",
+      { and: [{ grant: { equals: id } }, { revokedAt: { exists: false } }] },
+      req,
+    );
   const context = { ...req.context, customerAccessWriteToken };
   const bump = (slot: (typeof slots)[number]) =>
     p.update({

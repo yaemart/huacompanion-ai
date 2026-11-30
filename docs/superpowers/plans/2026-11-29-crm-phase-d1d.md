@@ -1,6 +1,6 @@
 # CRM D1d 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。Task D1已实施并通过本地完整验证；D2–D4未执行。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。Task D1已合并；D2a已实施并通过本地完整验证；D2b/D3a/b/D4未执行。
 
 **Goal:** 完成分页投影、CRM收权与双方界面，再在隔离本地环境统一放行和验收。
 **Architecture:** 分离员工派权与客户确认；保持单一操作冻结和原键恢复，最终批前不能产品转换。
@@ -41,7 +41,9 @@ Modify `src/server/customer/service.ts`、`src/app/(frontend)/api/customer/route
 - [x] **Step 4 客户GET/已读接入**：新轨委托本批与C1接口，no-store、严格query和原session同源契约；旧轨保留。v1未知resource/action拒绝；通知已读只用C1。查询失败503，无权限404，未登录401；不能catch一切再显示无业务。
 - [x] **Step 5 GREEN提交**：101咨询／201消息／101通知跨页无遗漏，隐藏字段缺失断言，读取全表零写；本mode、`npm run check`、完整CRM及modules，提交`feat(customer): paginate safe scoped portal projections`。
 
-### Task D2：CRM依赖收权及旧API收口（独立PR，预算350）
+### Task D2：CRM依赖收权及旧API收口（拆为D2a/D2b顺序PR）
+
+D2 按格式化后的实际草稿（新路由前407行）拆为 D2a 与 D2b 顺序独立PR；不压缩源码或省略回执校验绕预算。D2a 做 CRM 精确撤权、覆盖校验及旧入口收口；D2b 做新授权API、员工来源分页和导入来源撤销。D3/D4须等D2b合并。完整未验证草稿仅.local/crm-d1d-crm-draft。
 
 **Files:** Create `src/server/customer/access-crm.ts`、`src/app/(frontend)/api/customer/access/route.ts`、`tests/integration/customer-access-crm.ts`；
 Modify `src/server/crm/links.ts`、`src/server/crm/service.ts`、`src/app/(frontend)/api/customer/links/route.ts`、`src/server/customer/service.ts`、`scripts/test-crm.mjs`。
@@ -58,6 +60,19 @@ Modify `src/server/crm/links.ts`、`src/server/crm/service.ts`、`src/app/(front
 - [ ] **Step 3 同事务接入**：applyInquiryLink原版本检查后调收权；CRM变更／grant来源／audit／原CRM回执原子提交。保留原业务/客户权限和来源修订匹配，禁止反复解链误撤新修订来源；扩展安全CRM回执含remainingIndependentAccess，不返回他人邮箱／证据。
 - [ ] **Step 4 API与旧入口收口**：新POST严格身份、origin、16KiB、主体绑定、release guard。旧link/revoke仅允许两个动作；legacy保持原逻辑，v1旧link拒绝409并指引新控件，v1旧revoke不执行并提示使用预览确认的撤销来源动作，不能悄悄全撤。新增`ImportedRevokeCommand={action:"revoke-imported-link";customerID:number;legacyLinkID:number;expectedDigest:string;operationKey:string;expectedActorID:number;reason:string}`，扩充POST动作联合及严格解析器，先预览影响再同事务撤销，仅管理员或全部目标均在其范围的员工可执行。
 - [ ] **Step 5 GREEN提交**：真实logout等待锁HTTP401/403／跨团队拒绝且全零写；CRM审计故障回滚授权及解链；native集合REST/GraphQL/版本/导出/附件均关闭或沿原业务过滤；本mode、check、完整CRM/modules，提交`feat(crm): revoke dependent external access without overreach`。
+
+#### Task D2a：CRM精确撤权与旧入口收口（独立PR）
+
+- 范围：原Step1–3的CRM来源/覆盖校验、原Step4旧link/revoke动作及新轨拒绝、原Step5原生身份竞态/原子回滚/隔离性回归。
+- 不实现新 `/api/customer/access`、readStaffAccess 或导入来源命令；这些保留 D2b，不能把本批称作完整D2。
+- 验收：CRM+independent保留、最后view级联confirm、精确CRM修订、legacy-import保留、旧轨阻断/转换覆盖/合法撤销后仍覆盖、坏覆盖503/源漂移409零写；旧入口新轨拒绝及原生logout等待锁；审计/回执故障回滚、原键重放；mode/check/完整CRM/modules。
+
+- [x] **D2a本地验收**：专项、check968/968、完整CRM（build154页面/实际HTTP）与modules退出0；独立复核和精确CI以本批PR回执为准。
+
+#### Task D2b：授权API及旧来源定向撤销（前批合并后独立PR）
+
+- 范围：上列新接口、原Step4新API及ImportedRevokeCommand、Step1的导入来源命令回放，以及来源列表分页和跨目标范围/同源/原生身份/封套验证。
+- 原D2五步复选框保留为整批验收，待D2b完成后才全部标记。
 
 ### Task D3a：员工授权与转换界面（独立PR，预算380）
 

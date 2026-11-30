@@ -1,3 +1,5 @@
+import { requireLegacyCoverage, revokeCrmAccessSources } from "../customer/access-crm";
+import { accessRows } from "../customer/business-projection";
 import type { Payload, PayloadRequest, Where } from "payload";
 import type { CrmClient } from "../../../payload-types";
 import { inquiryScope, relationID } from "../../cms/access";
@@ -71,20 +73,27 @@ export async function applyInquiryLink(
   const { link, inquiry } = context;
   const conflict = () => new CrmError("关联版本或状态已变化，请核对后重试", 409);
   const at = new Date().toISOString();
+  let remainingIndependentAccess: boolean | undefined;
   if (i.action === "linkInquiry") {
     if (String(relationID(inquiry.team)) !== String(relationID(client.team))) throw conflict();
     if (link?.active || (link?.revision ?? 0) !== i.expectedLinkRevision) throw conflict();
   } else {
     if (!link?.active || link.revision !== i.expectedRevision) throw conflict();
-    const legacy = await p.find({
-      collection: "customer-inquiry-links",
-      where: { and: [{ inquiry: { equals: inquiry.id } }, { active: { equals: true } }] },
-      limit: 1,
-      depth: 0,
+    const legacy = await accessRows(
+      p,
+      "customer-inquiry-links",
+      { and: [{ inquiry: { equals: inquiry.id } }, { active: { equals: true } }] },
       req,
-    });
-    if (legacy.docs.length)
-      throw new CrmError("已有客户访问授权，请先由有权员工核对；本次未撤销关联或授权", 409);
+    );
+    for (const old of legacy) await requireLegacyCoverage(p, old.id, req);
+    ({ remainingIndependentAccess } = await revokeCrmAccessSources(
+      p,
+      actor,
+      link.id,
+      link.revision,
+      i.reason!,
+      req,
+    ));
   }
   const revision = (link?.revision ?? 0) + 1;
   const data =
@@ -137,6 +146,7 @@ export async function applyInquiryLink(
       linkID: saved.id,
       revision,
       clientRevision: client.revision + 1,
+      ...(remainingIndependentAccess === undefined ? {} : { remainingIndependentAccess }),
     },
     before: {
       clientID: link ? relationID(link.client) : null,
