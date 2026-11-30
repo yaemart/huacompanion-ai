@@ -109,6 +109,17 @@ export async function customerCrmHTTP(
   });
   assert.equal(deniedCrm.status, 404);
   assert.deepEqual(await databaseFingerprints(pool), beforeCrmForeign);
+  const shortReason = await fetch(base + "/api/crm", {
+    method: "POST",
+    headers: { ...staffHeaders, origin: base, "content-type": "application/json" },
+    body: JSON.stringify({ ...linked.command, reason: "abcdef\u{1f600}\u{1f600}" }),
+  });
+  assert.equal(
+    shortReason.status,
+    400,
+    "invalid codepoint reason must remain editable, not freeze as unknown500",
+  );
+  assert.deepEqual(await databaseFingerprints(pool), beforeCrmForeign);
   const cr = await fetch(base + "/api/crm", {
     method: "POST",
     headers: { ...staffHeaders, origin: base, "content-type": "application/json" },

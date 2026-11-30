@@ -132,7 +132,9 @@ export function ClientRecords({
         }
       />
       <h3>关联咨询</h3>
-      <p>有旧客户访问授权时，撤销会被阻止；请先由有权员工核对。</p>
+      <p>
+        撤销会回收CRM依赖授权；若失去最后查看授权，确认权限也一并收回。独立或转换来源可能保留；未转换旧授权须先核对。
+      </p>
       <ul className="crm-cards">
         {view.links.items.map((l) => (
           <li key={l.linkID}>
@@ -153,7 +155,7 @@ export function ClientRecords({
             <button
               disabled={locked || !active}
               onClick={() =>
-                open("revokeInquiryLink", "撤销内部关联", {
+                open("revokeInquiryLink", "撤销关联及其依赖授权", {
                   ...base(),
                   linkID: l.linkID,
                   expectedRevision: l.linkRevision,

@@ -149,8 +149,9 @@ try {
   }
   await (await import("../helpers/customer-crm-cases")).customerCrmCases(p, admin, actor, identity);
   await (await import("../helpers/customer-crm-races")).customerCrmRaces(p, admin, identity);
+  await (await import("../helpers/customer-crm-review")).customerCrmReview(p, admin, identity);
   console.log(
-    "PASS D1d D2 CRM: selective source revocation, historical coverage, strict service commands, scoped lists, atomic replay and races",
+    "PASS D1d D2a CRM: selective source revocation, historical coverage, strict legacy commands, atomic replay and races",
   );
 } finally {
   await p.destroy();

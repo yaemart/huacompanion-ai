@@ -1,7 +1,12 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useUnsavedDraft } from "../admin/useDraftProtection";
-import { beginCrmWrite, settleCrmWrite, type CrmWriteState } from "../../lib/crm-client";
+import {
+  beginCrmWrite,
+  settleCrmWrite,
+  crmRevokeMessage,
+  type CrmWriteState,
+} from "../../lib/crm-client";
 import {
   newTransferDraft,
   mergeTransferPage,
@@ -375,7 +380,9 @@ export default function ClientDirectory({ viewerID }: { viewerID: number }) {
             ? transferResultLabel(data) + " 回执已确认。跟进事项未自动改派，请另行显式分派。"
             : original.context
               ? `事项操作已确认，实际变更 ${data.changedCount} 项。以下为重新读取的资料。`
-              : "操作已确认。以下为重新读取的资料。",
+              : original.action === "revokeInquiryLink"
+                ? crmRevokeMessage(data.remainingIndependentAccess)
+                : "操作已确认。以下为重新读取的资料。",
         );
         await Promise.all([
           loadList(list?.page ?? 1),

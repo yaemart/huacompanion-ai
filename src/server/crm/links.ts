@@ -1,5 +1,4 @@
-import { requireLegacyCoverage, revokeCrmAccessSources } from "../customer/access-crm";
-import { accessRows } from "../customer/business-projection";
+import { assertCrmLegacyCoverage, revokeCrmAccessSources } from "../customer/access-crm";
 import type { Payload, PayloadRequest, Where } from "payload";
 import type { CrmClient } from "../../../payload-types";
 import { inquiryScope, relationID } from "../../cms/access";
@@ -79,13 +78,7 @@ export async function applyInquiryLink(
     if (link?.active || (link?.revision ?? 0) !== i.expectedLinkRevision) throw conflict();
   } else {
     if (!link?.active || link.revision !== i.expectedRevision) throw conflict();
-    const legacy = await accessRows(
-      p,
-      "customer-inquiry-links",
-      { and: [{ inquiry: { equals: inquiry.id } }, { active: { equals: true } }] },
-      req,
-    );
-    for (const old of legacy) await requireLegacyCoverage(p, old.id, req);
+    await assertCrmLegacyCoverage(p, inquiry.id, req);
     ({ remainingIndependentAccess } = await revokeCrmAccessSources(
       p,
       actor,

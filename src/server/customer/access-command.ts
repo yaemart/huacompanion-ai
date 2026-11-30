@@ -43,9 +43,7 @@ export async function mutateGrantWithinTransaction(
     targetKind: { equals: command.target.kind },
     [targetField]: { equals: command.target.id },
   };
-  const slots = (
-    await p.find({ collection: "customer-business-grants", where, limit: 3, depth: 0, req })
-  ).docs;
+  const slots = await accessRows(p, "customer-business-grants", where, req);
   const view = slots.find((s) => s.capability === "view"),
     confirm = slots.find((s) => s.capability === "confirm-quote");
   const revisions = { view: view?.revision ?? 0, confirm: confirm?.revision ?? 0 };

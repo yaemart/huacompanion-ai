@@ -67,7 +67,7 @@ Modify `src/server/crm/links.ts`、`src/server/crm/service.ts`、`src/app/(front
 - 不实现新 `/api/customer/access`、readStaffAccess 或导入来源命令；这些保留 D2b，不能把本批称作完整D2。
 - 验收：CRM+independent保留、最后view级联confirm、精确CRM修订、legacy-import保留、旧轨阻断/转换覆盖/合法撤销后仍覆盖、坏覆盖503/源漂移409零写；旧入口新轨拒绝及原生logout等待锁；审计/回执故障回滚、原键重放；mode/check/完整CRM/modules。
 
-- [x] **D2a本地验收**：专项、check968/968、完整CRM（build154页面/实际HTTP）与modules退出0；独立复核和精确CI以本批PR回执为准。
+- [x] **D2a本地验收**：专项、check971/971、完整CRM（build154页面/实际HTTP）与modules退出0；六项重要复核问题RED到GREEN，精确CI以PR159实核回执为准。
 
 #### Task D2b：授权API及旧来源定向撤销（前批合并后独立PR）
 

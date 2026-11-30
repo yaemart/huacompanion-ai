@@ -2,11 +2,13 @@
 
 ## CRM D1d D2a精确撤权与旧入口（2026-11-30）
 
-[一页小结](crm-d1d-crm-summary.md)。PR158已合并，从最新origin/main `869fd378ff1f54ff641b1bf34934bc16cde2bdf8` 开始 `codex/crm-d1d-crm`。完整D2草稿路由前407>400，按硬预算细分D2a CRM/旧入口与D2b新API/来源分页/导入撤销，后批等本批用户合并，不叠加PR。当前只交付D2a。
+[一页小结](crm-d1d-crm-summary.md)，草稿[PR159](https://github.com/yaemart/huacompanion-ai/pull/159)。PR158已合并，从最新origin/main `869fd378ff1f54ff641b1bf34934bc16cde2bdf8` 开始 `codex/crm-d1d-crm`。完整D2草稿路由前407>400，拆D2a CRM/旧入口与D2b新API/来源分页/导入撤销；后批等本批用户合并，不叠加PR。当前只交付D2a，业务/runner379≤400。
 
-CRM按精确link/revision回收crm-link，独立与legacy-import保留，最后view级联confirm；来源/槽/CRM/审计/回执同事务。旧证据覆盖合法撤销后仍完整，坏覆盖503/漂移409零写；分页上限1实际反例已修正。CRM回放原变更结果保持，剩余访问按当前来源重读；异常回执白名单及主体/版本验证。旧入口严格动作/字段/编号，合法字符串编号兼容；新轨409不改旧证据，原生会话锁后复核。
+同一RC事务精确link/revision撤crm-link，逐项绑定原咨询；独立/legacy-import保留、最后view级联confirm，来源/槽/CRM/审计/回执原子提交。历史覆盖从当前旧行、不可变coverage和导入来源图共同核对，移走/失活旧行仍检测漂移。回放历史变更不变，剩余标志重读新旧轨来源；回执严格白名单/主体版本。旧入口严格动作/字段/编号、新轨409、锁后原生身份复核。既有CRM确认与回执提示已同步授权语义，D3新控件未做，reason码点验证400。
 
-真实PG来源遗漏、cap1、重授后过时false及异常回执，真实HTTP未知动作200和logout等锁后200均RED→GREEN。最终check968/968、lint0/434、1088源码行长无例外；完整test:crm（生产build154页面/实际HTTP）与test:modules均退出0，业务/runner310≤400。单次整批独立复核及精确提交两套CI待实核。本地未单跑subscriptions，本批不改订阅发送，云端仍须核实。无依赖/迁移/环境变量变更，其他任务文件保留，报告仅.local/crm-d1d-crm、完整未验证草稿仅.local/crm-d1d-crm-draft，均未上传；不合并、不部署，产品授权false。
+一次整批复核0严重/6重要/2轻微；六重要分别真实RED→GREEN集中修正：旧轨剩余回放、失活/移动历史覆盖、跨咨询来源、授权槽与来源cap1、既有确认提示、Unicode400；不实成功日志亦已改。最终check971/971、lint0/434、1090源码行长无例外；完整test:crm（build154页面/实际HTTP）及test:modules完成，专项和故障原子回滚/两顺序真实竞争通过，无二次复核。延期轻微：旧入口坏邮箱/缺会话可能503代替400/404，无越权。精确最终提交及两套CI/订阅以PR最终实核回执为准，本地未单跑subscriptions，完整CRM含C2兼容。
+
+裁量与误判代价详见小结；D2b/D3a/b/D4及前批D1空req轻微项仍后续，不能把本批视为完整D2或开放验收。无依赖/迁移/环境变量变化，其他任务文件保留，报告仅.local/crm-d1d-crm、完整未验证草稿仅.local/crm-d1d-crm-draft，均未上传；不合并、不部署，产品授权false。
 
 ## CRM D1d D1咨询与消息安全分页（2026-11-30）
 
