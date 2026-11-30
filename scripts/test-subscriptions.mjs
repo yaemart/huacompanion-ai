@@ -1,3 +1,5 @@
+import { assertCrmTarget } from "./lib/crm-test-target.mjs";
+import { realpathSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -18,11 +20,23 @@ function demoState() {
   assertDemo(state);
   return state;
 }
-const state = ci ? undefined : demoState();
+const crm = process.argv.includes("--crm-isolated");
+const state = ci || crm ? undefined : demoState();
 const name = "hua_subscriptions_" + randomUUID().replaceAll("-", "");
-const target = new URL(ci ? (process.env.DATABASE_URL ?? "") : state.databaseURL);
+const target = new URL(
+  crm
+    ? `postgresql://crm_owner@127.0.0.1:55443/hua_crm_test_${randomUUID().replaceAll("-", "")}`
+    : ci
+      ? (process.env.DATABASE_URL ?? "")
+      : state.databaseURL,
+);
+if (crm) {
+  target.password = readFileSync(".local/crm/pg-password", "utf8").trim();
+  assertCrmTarget(target.toString());
+}
 if (
   ci &&
+  !crm &&
   (target.protocol !== "postgresql:" ||
     target.hostname !== "127.0.0.1" ||
     target.port !== "55438" ||
@@ -53,13 +67,38 @@ async function run() {
           : "无法连接本机演示数据库。请先运行 npm run demo。",
       );
     });
+    if (crm) {
+      const {
+        rows: [identity],
+      } = await maintainer.query(
+        "SELECT current_user AS role,current_setting('data_directory') AS directory,current_setting('server_version_num')::int AS version",
+      );
+      if (
+        identity.role !== "crm_owner" ||
+        identity.version < 150000 ||
+        identity.version >= 160000 ||
+        realpathSync(identity.directory) !== realpathSync(".local/crm/pgdata")
+      )
+        throw Error("Wrong CRM subscription cluster");
+    }
     if (signal.aborted) return;
     await maintainer.query(`CREATE DATABASE "${name}"`);
     created = true;
     if (signal.aborted) return;
     target.pathname = "/" + name;
     const env = {
-      ...(ci ? process.env : demoEnvironment(state, resolve(".local/demo/app"))),
+      ...(crm
+        ? {
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            TMPDIR: process.env.TMPDIR,
+            HUA_CRM_ISOLATED: "true",
+            WORKFLOW_MAIL_ENABLED: "false",
+            BUSINESS_AI_ENABLED: "false",
+          }
+        : ci
+          ? process.env
+          : demoEnvironment(state, resolve(".local/demo/app"))),
       DATABASE_URL: target.toString(),
       PAYLOAD_SECRET: randomBytes(32).toString("hex"),
       APP_URL: "http://127.0.0.1:3000",

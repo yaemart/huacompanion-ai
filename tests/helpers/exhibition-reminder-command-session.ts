@@ -1,3 +1,4 @@
+import { isCrmSubscriptionTarget } from "./crm-subscription-target";
 import assert from "node:assert/strict";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -12,7 +13,11 @@ assert.match(url.pathname, /^\/hua_subscriptions_[a-f0-9]{32}$/);
 assert.ok(!url.search && !url.hash);
 assert.ok(
   (url.port === "55442" && url.username === "hua_demo") ||
-    (process.env.GITHUB_ACTIONS === "true" && url.port === "55438" && url.username === "hua"),
+    (process.env.GITHUB_ACTIONS === "true" && url.port === "55438" && url.username === "hua") ||
+    isCrmSubscriptionTarget(
+      url,
+      process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href ? process.env : {},
+    ),
 );
 const marker = process.env.HUA_REMINDER_COMMAND_NETWORK_PROBE;
 if (marker) {

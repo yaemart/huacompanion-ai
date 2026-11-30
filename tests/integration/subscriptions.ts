@@ -1,3 +1,4 @@
+import { isCrmSubscriptionTarget } from "../helpers/crm-subscription-target";
 import { testSignedCampaignFeedback } from "./subscription-campaign-signed-feedback";
 import {
   up as upReminders,
@@ -119,7 +120,8 @@ assert.ok(
     (process.env.GITHUB_ACTIONS === "true" &&
       url.port === "55438" &&
       url.username === "hua" &&
-      /^\/hua_subscriptions_[a-f0-9]{32}$/.test(url.pathname)),
+      /^\/hua_subscriptions_[a-f0-9]{32}$/.test(url.pathname)) ||
+    isCrmSubscriptionTarget(url),
   "Subscriptions require an isolated test database",
 );
 const payload = await getPayload({ config });
