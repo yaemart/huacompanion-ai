@@ -1,5 +1,15 @@
 # 当前开发交接
 
+## CRM D1d D2b1来源分页与导入撤销服务（2026-11-30）
+
+[一页小结](crm-d1d-imported-summary.md)。PR159由外部操作合并，D2a最终9a2879c两套CI6/6和订阅2/2已实核；本次未执行合并。从最新origin/main `ae9d99d0527f6a6c1a2aaadcb04e1a1d27b4573f` 建立 `codex/crm-d1d-imported`。完整D2b草稿422>400，分为D2b1服务和D2b2 HTTP入口，本批暂367≤400；不压缩绕预算。
+
+严格联合命令、员工单目标来源分页、完整影响预览及导入来源撤销/回放已实施。预览绑定覆盖/版本/全部来源，变化409；全部目标当前范围复核，原生身份在三锁RC后核对；缺真实事务/三锁503。只撤指定legacyLink来源，最后view确认级联纳入影响；独立保留。来源/槽/审计/密封回执同事务；当前失权不回放，旧键不撤后授来源，异常回执503零写。列表READ ONLY，先范围后计数，102来源跨页和双表cap1通过。
+
+真实PG专项已通过原子故障、预览漂移、双顺序281竞争、原生logout等待401零写、全目标当前范围和失权回放。两个新Node进程证明COMMIT后丢响应原键零写恢复。非法原型、无事务写及深坏回执400均RED→GREEN。check975/975，lint0错误/434既有警告；完整CRM（生产build/154页面/实际HTTP）和modules均退出0；复核与精确新HEAD CI待实核。首轮单测模块加载及未用导入已修正。
+
+新HTTP入口保留D2b2，完整路由草稿仅.local/crm-d1d-access-api-draft；D3a/b与D4仍后续，不能视作完整D2或开放验收。无依赖/schema/环境变量变化，产品授权false；不合并、不部署，其他任务文件保留。原始报告仅.local/crm-d1d-imported未上传，裁量/误判代价见小结。
+
 ## CRM D1d D2a精确撤权与旧入口（2026-11-30）
 
 [一页小结](crm-d1d-crm-summary.md)，草稿[PR159](https://github.com/yaemart/huacompanion-ai/pull/159)。PR158已合并，从最新origin/main `869fd378ff1f54ff641b1bf34934bc16cde2bdf8` 开始 `codex/crm-d1d-crm`。完整D2草稿路由前407>400，拆D2a CRM/旧入口与D2b新API/来源分页/导入撤销；后批等本批用户合并，不叠加PR。当前只交付D2a，业务/runner379≤400。
