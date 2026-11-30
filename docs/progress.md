@@ -1,5 +1,11 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## CRM D1c C1通知目标与已读（2026-11-30）
+
+[一页小结](crm-d1c-notices-summary.md)。PR155已进入最新origin/main `d8addd0ecd604f19415f478b24531023768bb076`，新分支`codex/crm-d1c-notices`。仅C1：事件/通知两可空serviceCase FK及索引、RESTRICT/禁止有新目标历史时回退；明确业务单号并拒绝错配，新轨按该单view选接收人，旧轨按原咨询关系。当前会话和授权锁后重查，安全分页/错误503、所有权404、重复已读及历史事件重放零写，不给后来授权账户补历史通知。C2领取和发送最终复核待本批用户合并后另开；开关false。
+
+真实PG RED列缺失→GREEN，101可见通知/101接收人、旧通知inquiry-only、队列故障全表回滚、旧行和sent历史迁移指纹、真实281等待下撤view/logout/停用先提交拒绝已读零写、反顺序已批准已读保持。SQL当前一询盘一单，同咨询双单是显式读取夹具，未来基数变化须补真实SQL用例。旧workflow-customer内存fixture改真实隔离PG。check967/967、lint0错误/434警告；完整CRM（build/154页面/HTTP）及modules退出0；独立复核、精确SHA/草稿PR/CI待最终记录。业务源码和注册共392行≤400。无依赖/环境变量/.env变化；只新增两可空列及索引，不操作原演示库，报告忽略归档未上传；其他任务文件保留，不合并、不部署。
+
 ## CRM D1b B3b严格报价确认（2026-11-30）
 
 [一页小结](crm-d1b-confirm-summary.md)。已核实PR154合并，从最新origin/main `722d900b25571cc7c798a5628fa18ae0747a21da`建立`codex/crm-d1b-confirm`。复用B3a读取、A2真实事务/当前客户与HMAC回执、原service-events键及确认写入，产品授权开关仍false，不开放转换或客户UI。

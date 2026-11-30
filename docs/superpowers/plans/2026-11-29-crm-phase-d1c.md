@@ -1,6 +1,6 @@
 # CRM D1c 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。所有任务未执行。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。C1 已实施，本地验证通过；独立复核/CI 见交接。C2 未开始，须待 C1 用户合并。
 
 **Goal:** 将客户通知和投递资格绑定具体业务，并保持旧发送恢复门禁。
 **Architecture:** 新业务事件保存serviceCase，客户接收人按当前view选择；客户投递在原发送占位前进行事务授权判定。
@@ -37,12 +37,12 @@ Modify `src/cms/workflow/collections.ts`、`src/migrations/index.ts`、`payload-
   `AccessNoticeView={id:number;type:string;title:string;target:AccessTarget;readAt:string|null;createdAt:string}`。
 - `markAccessNoticeRead(p:Payload,customer:CustomerIdentity,notificationID:number):Promise<{ok:true}>`。
 
-- [ ] **Step 1 写RED**：同咨询两个单仅授权一个时只收到该单通知；view-only可收但不能确认；旧通知inquiry-only不暴露case；旧轨原接收人不变；新旧轨同事件去重不重复，已有已发通知不复制。
-- [ ] **Step 2 运行RED**：新增`customer-access-notices`模式并运行，实际字段／权限缺失失败。
-- [ ] **Step 3 迁移与生产者**：只加两nullable FK/索引，RESTRICT；旧行不回填推测serviceCase。business emit明确带c.id，并验证serviceCase确属event.inquiry；错配拒绝且整事务回滚。inquiryWorkflowHook的通用case-stage没有确切case时保持无目标；v1无确切目标不生成对客新业务通知。原员工事件／digest不变。
-- [ ] **Step 4 接收人及读取**：同事务计算、稳定去重，customerEventRecipients不得仅取limit100。通知保存原key及customer/inquiry，serviceCase是新增权威对象。读取与mark-read共用notificationAccess，当前session和账户重验；旧通知仅inquiry目标，不把它提升为服务单信息。未知目标／坏引用503，不误标已读；不再catch所有读取错误当作无权限空数组。
-- [ ] **Step 5 分页与故障测试**：101条可见跨页无遗漏，隐藏通知不进入totalDocs；别人的notificationID404；读失败503、等锁撤view后已读拒绝全零写；审计／队列故障事务回滚。migration空库up/down/up，已有新serviceCase目标事件／通知时down拒绝，旧行及发送历史指纹不变。
-- [ ] **Step 6 GREEN提交**：本mode、`npm run check`、`npm run test:crm`、`npm run test:modules`，提交`feat(workflow): bind customer notices to scoped case views`；通知新轨仅fixture，不开放产品转换。
+- [x] **Step 1 写RED**：同咨询两个单仅授权一个时只收到该单通知；view-only可收但不能确认；旧通知inquiry-only不暴露case；旧轨原接收人不变；新旧轨同事件去重不重复，已有已发通知不复制。
+- [x] **Step 2 运行RED**：新增`customer-access-notices`模式并运行，实际字段／权限缺失失败。
+- [x] **Step 3 迁移与生产者**：只加两nullable FK/索引，RESTRICT；旧行不回填推测serviceCase。business emit明确带c.id，并验证serviceCase确属event.inquiry；错配拒绝且整事务回滚。inquiryWorkflowHook的通用case-stage没有确切case时保持无目标；v1无确切目标不生成对客新业务通知。原员工事件／digest不变。
+- [x] **Step 4 接收人及读取**：同事务计算、稳定去重，customerEventRecipients不得仅取limit100。通知保存原key及customer/inquiry，serviceCase是新增权威对象。读取与mark-read共用notificationAccess，当前session和账户重验；旧通知仅inquiry目标，不把它提升为服务单信息。未知目标／坏引用503，不误标已读；不再catch所有读取错误当作无权限空数组。
+- [x] **Step 5 分页与故障测试**：101条可见跨页无遗漏，隐藏通知不进入totalDocs；别人的notificationID404；读失败503、等锁撤view后已读拒绝全零写；审计／队列故障事务回滚。migration空库up/down/up，已有新serviceCase目标事件／通知时down拒绝，旧行及发送历史指纹不变。
+- [x] **Step 6 GREEN提交**：本mode、`npm run check`、`npm run test:crm`、`npm run test:modules`，提交`feat(workflow): bind customer notices to scoped case views`；通知新轨仅fixture，不开放产品转换。
 
 ### Task C2：投递前授权与领取竞争（独立PR，预算360）
 
@@ -68,3 +68,5 @@ Modify `src/server/workflow/service.ts`、`src/server/customer/access-types.ts`�
 
 - [ ] P01/P05/P07–P10/P14/P23的通知／发送用例通过；读取层无关错误不会取消整批邮件或泄露其他业务。
 - [ ] customerAccessReleased仍false；没有真实提供者调用，不变更时限／费用／开关以促使测试通过。
+
+C1 实际业务源码及注册392行≤400；完整CRM与modules退出0。本地订阅缺demo state未运行，云端以最终提交实测为准。当前SQL一询盘一单，同咨询双单使用显式读取响应夹具，未来一对多必须补真实SQL回归。

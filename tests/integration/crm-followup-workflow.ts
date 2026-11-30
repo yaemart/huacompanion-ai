@@ -1,3 +1,4 @@
+import { businessCustomer } from "../helpers/customer-business-fixture";
 import { followupList } from "../../src/server/crm/followup-read";
 import { transactionSession } from "../../src/server/db-types";
 import { changeInquiryStatus } from "../../src/server/inquiry-status";
@@ -64,10 +65,9 @@ try {
     },
   });
   await p.updateGlobal({ slug: "workflow-settings", data: { emailEnabled: true } });
-  const customer = await p.create({
-    collection: "customer-accounts",
-    data: { email: `${key()}@example.invalid`, active: true, verifiedAt: new Date().toISOString() },
-  });
+  await p.updateGlobal({ slug: "customer-settings", data: { enabled: true } });
+  const fixture = await businessCustomer(p, false);
+  const customer = fixture.account;
   await p.create({
     collection: "customer-inquiry-links",
     data: {
@@ -92,7 +92,7 @@ try {
   const old = await legacySourceSet(p, undefined, q.id);
   assert.ok(old.tasks.length > 0);
   assert.ok(old.mail.length > 0);
-  const history = await customerWorkflowRead(p, { id: customer.id });
+  const history = await customerWorkflowRead(p, fixture.identity);
   await importLegacyFollowups(p, user, {
     action: "importLegacyFollowups",
     operationKey: key(),
@@ -119,7 +119,7 @@ try {
   const today = await readStaffToday(p, actor);
   assert.ok(!today.items.some((i) => i.id === `inquiry-${q.id}`));
   assert.ok(today.items.some((i) => i.id.startsWith("crm-followup:") && i.action.includes("核对")));
-  assert.deepEqual(await customerWorkflowRead(p, { id: customer.id }), history);
+  assert.deepEqual(await customerWorkflowRead(p, fixture.identity), history);
   const count = await p.count({ collection: "workflow-events" });
   assert.equal(
     await enqueueWorkflowEvent(p, { ...event, key: `inquiry:${q.id}:followup:late` }),
@@ -141,7 +141,7 @@ try {
   });
   const worker = await runWorkflowJobs(p);
   assert.equal(worker.reminders, 0);
-  assert.deepEqual(await customerWorkflowRead(p, { id: customer.id }), history);
+  assert.deepEqual(await customerWorkflowRead(p, fixture.identity), history);
   await enqueueWorkflowEvent(p, {
     key: `inquiry:${q.id}:owner-change:keep`,
     type: "owner-changed",

@@ -331,6 +331,7 @@ async function emit(
             ? "quote-confirmed"
             : "case-stage",
       inquiry: q.id,
+      serviceCase: c.id,
       recipient: relationID(q.owner),
       title: `服务单 #${c.id} · ${event.action}`,
       routine:

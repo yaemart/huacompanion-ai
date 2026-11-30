@@ -16,6 +16,8 @@ import type {
   WorkflowNotification,
   WorkflowTask,
   WorkflowMailJob,
+  WorkflowEvent as StoredWorkflowEvent,
+  WorkflowCustomerNotification,
 } from "../../../payload-types";
 import type { Staff } from "../../cms/access";
 import type { CustomerIdentity } from "../customer/service";
@@ -42,10 +44,20 @@ import { isActiveStaff, isManager, isAdmin, relationID } from "../../cms/access"
 import { postponeDate, reminderKey } from "../../lib/workflow";
 import { sendConfiguredMail } from "./mail";
 import { customerOwnsInquiry } from "../customer/service";
+import { accessTransaction } from "../customer/access-transaction";
+import { currentAccessCustomer } from "../customer/access-auth";
+import { accessTrack } from "../customer/access-read";
+import {
+  customerEventRecipients,
+  notificationEventTarget,
+  noticeTargets,
+  markAccessNoticeRead,
+} from "../customer/access-notifications";
 import { customerNotificationText } from "../../lib/workflow";
 export type WorkflowEvent = DigestCandidate & {
   key: string;
   inquiry?: string | number;
+  serviceCase?: number;
   contentDraft?: string | number;
   recipient?: string | number;
   title: string;
@@ -156,8 +168,35 @@ async function enqueueWorkflowEventWithin(
   event: WorkflowEvent,
   req?: Partial<PayloadRequest>,
   now = Date.now(),
-) {
+): Promise<StoredWorkflowEvent | undefined> {
   const p = payload;
+  const customerEvent = ["quote-sent", "quote-confirmed", "case-stage"].includes(event.type);
+  if (customerEvent && !req?.transactionID)
+    return accessTransaction(p, "write", (r) => enqueueWorkflowEventWithin(p, event, r, now));
+  if (customerEvent) {
+    const db = transactionSession(p, (await req!.transactionID)!).db;
+    await db.execute("SELECT pg_advisory_xact_lock(726281)");
+    await db.execute("SELECT pg_advisory_xact_lock(726283)");
+    await notificationEventTarget(p, event, req!);
+  }
+  const prior = customerEvent
+    ? (
+        await p.find({
+          collection: "workflow-events",
+          where: { key: { equals: event.key } },
+          depth: 0,
+          limit: 1,
+          req,
+        })
+      ).docs[0]
+    : undefined;
+  if (
+    prior &&
+    (prior.type !== event.type ||
+      Number(relationID(prior.inquiry)) !== Number(event.inquiry) ||
+      (prior.serviceCase && Number(relationID(prior.serviceCase)) !== event.serviceCase))
+  )
+    throw Error("Notification replay target mismatch");
   const settings = await p.findGlobal({ slug: "workflow-settings", req });
   const enabled = !settings.enabledEvents || settings.enabledEvents.includes(event.type);
   const eventData = {
@@ -165,6 +204,7 @@ async function enqueueWorkflowEventWithin(
     type: event.type,
     title: event.title,
     dueAt: event.dueAt,
+    serviceCase: event.serviceCase,
     inquiry: event.inquiry as number | undefined,
     contentDraft: event.contentDraft as number | undefined,
     recipient: event.recipient as number | undefined,
@@ -243,53 +283,34 @@ async function enqueueWorkflowEventWithin(
       },
       req,
     );
-  if (event.inquiry && ["quote-sent", "quote-confirmed", "case-stage"].includes(event.type)) {
-    let page = 1;
-    for (;;) {
-      const links = await p.find({
-        collection: "customer-inquiry-links",
-        where: { and: [{ inquiry: { equals: event.inquiry } }, { active: { equals: true } }] },
-        limit: 100,
-        page,
-        depth: 0,
+  if (event.inquiry && customerEvent && !prior) {
+    for (const customerID of await customerEventRecipients(p, event, req!)) {
+      const notification = await unique(
+        p,
+        "workflow-customer-notifications",
+        `${event.key}:customer:${customerID}`,
+        {
+          customer: customerID,
+          inquiry: Number(event.inquiry),
+          serviceCase: event.serviceCase,
+          type: event.type,
+          title: "Business update",
+        },
         req,
-      });
-      for (const link of links.docs) {
-        const customer = await p.findByID({
-          collection: "customer-accounts",
-          id: relationID(link.customer)!,
-          depth: 0,
-          req,
-        });
-        if (!customer.active || !customer.verifiedAt) continue;
-        const notification = await unique(
+      );
+      if (settings.emailEnabled)
+        await unique(
           p,
-          "workflow-customer-notifications",
-          `${event.key}:customer:${customer.id}`,
+          "workflow-mail-jobs",
+          `customer-notification:${notification.id}`,
           {
-            customer: customer.id,
-            inquiry: event.inquiry as number | undefined,
-            type: event.type,
-            title: "Business update",
+            customerNotification: notification.id,
+            status: "queued",
+            attempts: 0,
+            nextAt: new Date().toISOString(),
           },
           req,
         );
-        if (settings.emailEnabled)
-          await unique(
-            p,
-            "workflow-mail-jobs",
-            `customer-notification:${notification.id}`,
-            {
-              customerNotification: notification.id,
-              status: "queued",
-              attempts: 0,
-              nextAt: new Date().toISOString(),
-            },
-            req,
-          );
-      }
-      if (!links.hasNextPage) break;
-      page++;
     }
   }
   if (!recipient) return e;
@@ -332,8 +353,17 @@ export async function customerWorkflowRead(
   payload: Payload,
   customer: CustomerIdentity,
   req?: Partial<PayloadRequest>,
-) {
+): Promise<
+  (Pick<WorkflowCustomerNotification, "id" | "type" | "title" | "readAt" | "createdAt"> & {
+    inquiry?: string | number;
+    target?: import("../../lib/customer-access").AccessTarget;
+  })[]
+> {
   const p = payload;
+  if (!req) return accessTransaction(p, "read", (r) => customerWorkflowRead(p, customer, r));
+  await currentAccessCustomer(p, customer, req);
+  const targets = await noticeTargets(p, customer.id, req);
+  const native = (await accessTrack(p, customer.id, req)) === "v1";
   const notifications = [];
   let page = 1;
   for (;;) {
@@ -347,15 +377,11 @@ export async function customerWorkflowRead(
       req,
     });
     for (const n of result.docs) {
-      try {
-        await customerOwnsInquiry(p, customer, relationID(n.inquiry), req);
-      } catch {
-        continue;
-      }
+      if (!targets.has(n.id)) continue;
       notifications.push({
         id: n.id,
         type: n.type,
-        inquiry: relationID(n.inquiry),
+        ...(native ? { target: targets.get(n.id)! } : { inquiry: relationID(n.inquiry) }),
         title: n.title,
         readAt: n.readAt,
         createdAt: n.createdAt,
@@ -367,22 +393,12 @@ export async function customerWorkflowRead(
   return notifications;
 }
 export async function customerWorkflowMarkRead(
-  payload: Payload,
+  p: Payload,
   customer: CustomerIdentity,
   id: string | number,
   req?: Partial<PayloadRequest>,
 ) {
-  const p = payload;
-  const n = await p.findByID({ collection: "workflow-customer-notifications", id, depth: 0, req });
-  if (String(relationID(n.customer)) !== String(customer.id)) throw Error("Forbidden");
-  await customerOwnsInquiry(p, customer, relationID(n.inquiry), req);
-  await p.update({
-    collection: "workflow-customer-notifications",
-    id,
-    data: { readAt: new Date().toISOString() },
-    req,
-  });
-  return { ok: true };
+  return markAccessNoticeRead(p, customer, Number(id), req);
 }
 function workflowView(d: WorkflowNotification | WorkflowTask) {
   const task = d as Partial<WorkflowTask>;
