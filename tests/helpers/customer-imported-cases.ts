@@ -80,10 +80,14 @@ export async function importedCases(p: Payload, admin: Staff, actor: StaffAccess
     3,
     "last imported case view includes independent confirmation cascade",
   );
+  assert.equal(cascade.targets.find((t) => t.kind === "service-case")?.confirmCascades, true);
+  assert.equal(cascade.targets.find((t) => t.kind === "service-case")?.confirmRemains, false);
   await grant("view", 1, 1);
   await rejected(() => apply({ ...f.revoke, expectedDigest: cascade.expectedDigest }), 409);
   const latest = await previewImportedRevoke(p, actor, f.customer.id, f.links[0].id);
   assert.equal(latest.changedCount, 2, "independent view preserves independent confirmation");
+  assert.equal(latest.targets.find((t) => t.kind === "service-case")?.confirmCascades, false);
+  assert.equal(latest.targets.find((t) => t.kind === "service-case")?.confirmRemains, true);
   const command = { ...f.revoke, expectedDigest: latest.expectedDigest };
   for (const collection of ["audit-events", "customer-access-receipts"] as const) {
     const broken = new Proxy(p, {

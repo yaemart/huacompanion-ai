@@ -1,6 +1,6 @@
 # CRM D1d 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。Task D1已合并；D2a已实施并通过本地完整验证；D2b1本地实施完成、待复核及CI；D2b2/D3a/b/D4未执行。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。Task D1已合并；D2a已实施并通过本地完整验证；D2b1已修复五重要并通过本地完整验证，精确CI见PR160回执；D2b2/D3a/b/D4未执行。
 
 **Goal:** 完成分页投影、CRM收权与双方界面，再在隔离本地环境统一放行和验收。
 **Architecture:** 分离员工派权与客户确认；保持单一操作冻结和原键恢复，最终批前不能产品转换。
@@ -86,6 +86,8 @@ Modify `src/server/crm/links.ts`、`src/server/crm/service.ts`、`src/app/(front
 - 承接原Step4新GET/POST（含cutover-preview、grants及导入影响预览），严格参数/同源/16KiB/主体绑定/release guard。
 - 补真实HTTP读取、错动作/未登录/跨范围/私表、原生等锁退出及关闭写入口；先不开放产品写入。
 - 完整未验证route草稿仅.local/crm-d1d-access-api-draft，不能当作已交付或已测。
+
+- 对外暴露前先修正Imported parser的legacyLinkID标量早校验，补16KiB内深层无效正文400回归，不能递归栈错。
 
 ### Task D3a：员工授权与转换界面（独立PR，预算380）
 

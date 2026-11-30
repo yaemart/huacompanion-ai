@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { assertCrmTarget } from "../../scripts/lib/crm-test-target.mjs";
-import * as crm from "../../src/server/customer/access-crm";
+import { readStaffAccess } from "../../src/server/customer/access-staff";
+import {
+  previewImportedRevoke,
+  executeImportedRevokeWithinTransaction,
+} from "../../src/server/customer/access-imported";
 import { accessTransaction } from "../../src/server/customer/access-transaction";
 import { executeCutoverWithinTransaction } from "../../src/server/customer/access-cutover";
 import { cutoverFixture } from "../helpers/customer-cutover-fixture";
@@ -25,23 +29,20 @@ try {
   });
   const login = await p.login({ collection: "staff", data: { email: admin.email, password } });
   const actor = { id: admin.id, headers: new Headers({ authorization: "JWT " + login.token }) };
-  const api = crm;
-  assert.equal(typeof api.executeImportedRevokeWithinTransaction, "function");
-  assert.equal(typeof api.readStaffAccess, "function");
   const pool = (p.db as unknown as PostgresAdapter).pool;
   const f = await cutoverFixture(p, admin, actor);
   await accessTransaction(p, "cutover", (req) =>
     executeCutoverWithinTransaction(p, actor, f.command, req),
   );
   const before = await databaseFingerprints(pool);
-  const preview = await api.previewImportedRevoke(p, actor, f.customer.id, f.links[0].id);
+  const preview = await previewImportedRevoke(p, actor, f.customer.id, f.links[0].id);
   assert.equal(preview.customerID, f.customer.id);
   assert.equal(preview.legacyLinkID, f.links[0].id);
   assert.equal(preview.changedCount, 2);
   assert.equal(preview.targets.length, 2);
   assert.match(preview.expectedDigest, /^[0-9a-f]{64}$/);
   assert.deepEqual(await databaseFingerprints(pool), before);
-  const listing = await api.readStaffAccess(
+  const listing = await readStaffAccess(
     p,
     actor,
     f.customer.id,
@@ -74,7 +75,7 @@ try {
   };
   const apply = (raw: unknown) =>
     accessTransaction(p, "write", (req) =>
-      api.executeImportedRevokeWithinTransaction(p, actor, raw, req),
+      executeImportedRevokeWithinTransaction(p, actor, raw, req),
     );
   const result = await apply(command);
   assert.equal(result.length, 2);
@@ -96,6 +97,7 @@ try {
   await (await import("../helpers/customer-imported-cases")).importedCases(p, admin, actor);
   await (await import("../helpers/customer-imported-races")).importedRaces(p, admin, actor);
   await (await import("../helpers/customer-imported-authority")).importedAuthority(p, admin, actor);
+  await (await import("../helpers/customer-imported-review")).importedReview(p, admin, actor);
   console.log(
     "PASS D2b imported preview, target source list, atomic revoke and original-key replay",
   );

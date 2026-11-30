@@ -21,7 +21,7 @@ import { readAccessReceipt, writeAccessReceipt } from "./access-receipt";
 async function scope(
   p: Payload,
   staff: NonNullable<Staff>,
-  customerID: number,
+  customerID: number | undefined,
   legacyLinkID: number,
   req: TxReq,
 ) {
@@ -32,11 +32,26 @@ async function scope(
     tx,
     sql`SELECT count(DISTINCT objid)::int AS n FROM pg_locks
     WHERE locktype='advisory' AND pid=pg_backend_pid() AND granted AND mode='ExclusiveLock'
-    AND classid=0 AND objsubid=1 AND objid IN (726281,726283,726272)`,
+    AND classid=0 AND objsubid=1 AND objid IN (726281,726283,726272)
+    AND current_setting('transaction_isolation')='read committed'`,
   );
   if (Number(held.rows[0].n) !== 3) throw new CrmError("撤销需要完整锁协议", 503);
-  const { link, entry } = await requireLegacyCoverage(p, legacyLinkID, req);
-  if (Number(relationID(link.customer)) !== customerID) throw new CrmError("授权不可用", 404);
+  const link = await p.findByID({
+    collection: "customer-inquiry-links",
+    id: legacyLinkID,
+    depth: 0,
+    req,
+    disableErrors: true,
+  });
+  if (!link || (customerID !== undefined && Number(relationID(link.customer)) !== customerID))
+    throw new CrmError("授权不可用", 404);
+  await requireAccessTarget(
+    p,
+    staff,
+    { kind: "inquiry", id: Number(relationID(link.inquiry)) },
+    req,
+  );
+  const { entry } = await requireLegacyCoverage(p, legacyLinkID, req);
   const targets: AccessTarget[] = [
     { kind: "inquiry", id: entry.inquiryID },
     ...entry.caseIDs.map((id) => ({ kind: "service-case" as const, id })),
@@ -44,30 +59,22 @@ async function scope(
   for (const target of targets)
     if ((await requireAccessTarget(p, staff, target, req)).inquiryID !== entry.inquiryID)
       throw new CrmError("旧授权目标已变化", 409);
-  return { entry, targets };
+  return { entry, targets, customerID: Number(relationID(link.customer)) };
 }
-async function snapshot(
-  p: Payload,
-  customerID: number,
-  legacyLinkID: number,
-  covered: Awaited<ReturnType<typeof scope>>,
-  req: TxReq,
-) {
+async function snapshot(p: Payload, covered: Awaited<ReturnType<typeof scope>>, req: TxReq) {
+  const {
+    customerID,
+    entry: { legacyLinkID },
+  } = covered;
   const slots = await accessRows(
     p,
     "customer-business-grants",
     {
-      and: [
-        { customer: { equals: customerID } },
-        {
-          or: covered.targets.map((t) => ({
-            and: [
-              { targetKind: { equals: t.kind } },
-              { [t.kind === "inquiry" ? "inquiry" : "serviceCase"]: { equals: t.id } },
-            ],
-          })),
-        },
-      ],
+      customer: { equals: customerID },
+      or: covered.targets.map((t) => ({
+        targetKind: { equals: t.kind },
+        [t.kind === "inquiry" ? "inquiry" : "serviceCase"]: { equals: t.id },
+      })),
     },
     req,
   );
@@ -81,22 +88,36 @@ async function snapshot(
     (s) => !s.revokedAt && s.kind === "legacy-import" && relationID(s.legacyLink) === legacyLinkID,
   );
   const removed = new Set(selected.map((s) => s.id));
-  for (const view of slots.filter((g) => g.capability === "view")) {
-    const active = sources.filter((s) => relationID(s.grant) === view.id && !s.revokedAt);
-    if (active.length && active.every((s) => removed.has(s.id))) {
-      const confirm = slots.find(
+  const targets = covered.targets
+    .map((target) => {
+      const here = slots.filter(
         (g) =>
-          g.capability === "confirm-quote" &&
-          relationID(g.serviceCase) === relationID(view.serviceCase),
+          g.targetKind === target.kind &&
+          Number(relationID(target.kind === "inquiry" ? g.inquiry : g.serviceCase)) === target.id,
       );
-      for (const s of sources.filter(
-        (s) => confirm && relationID(s.grant) === confirm.id && !s.revokedAt,
-      ))
-        removed.add(s.id);
-    }
-  }
+      const active = sources.filter(
+        (s) => !s.revokedAt && here.some((g) => g.id === relationID(s.grant)),
+      );
+      const view = here.find((g) => g.capability === "view"),
+        confirm = here.find((g) => g.capability === "confirm-quote");
+      const views = active.filter((s) => relationID(s.grant) === view?.id);
+      const confirmations = active.filter((s) => relationID(s.grant) === confirm?.id);
+      const viewRemains = views.some((s) => !removed.has(s.id));
+      const confirmCascades =
+        views.some((s) => removed.has(s.id)) && !viewRemains && confirmations.length > 0;
+      if (confirmCascades) for (const s of confirmations) removed.add(s.id);
+      return {
+        ...target,
+        changedCount: active.filter((s) => removed.has(s.id)).length,
+        viewRemains,
+        confirmRemains: confirmations.some((s) => !removed.has(s.id)),
+        confirmCascades,
+      };
+    })
+    .filter((target) => target.changedCount > 0);
   return {
     selected,
+    targets,
     changedCount: removed.size,
     expectedDigest: createHash("sha256")
       .update(canonicalAccessBody({ entry: covered.entry, slots, sources }))
@@ -123,11 +144,11 @@ export async function previewImportedRevoke(
       legacyLinkID,
       req,
     );
-    const impact = await snapshot(p, customerID, legacyLinkID, covered, req);
+    const impact = await snapshot(p, covered, req);
     return {
       customerID,
       legacyLinkID,
-      targets: covered.targets,
+      targets: impact.targets,
       changedCount: impact.changedCount,
       expectedDigest: impact.expectedDigest,
     };
@@ -141,10 +162,8 @@ export async function revokeImportedLinkSources(
   reason: string,
   req: TxReq,
 ): Promise<GrantReceipt[]> {
-  const covered = await requireLegacyCoverage(p, legacyLinkID, req);
-  const customerID = Number(relationID(covered.link.customer));
-  const checked = await scope(p, staff, customerID, legacyLinkID, req);
-  const impact = await snapshot(p, customerID, legacyLinkID, checked, req);
+  const checked = await scope(p, staff, undefined, legacyLinkID, req);
+  const impact = await snapshot(p, checked, req);
   if (impact.expectedDigest !== expectedDigest) throw new CrmError("撤销预览已变化", 409);
   if (!impact.selected.length) throw new CrmError("无需变更", 409);
   return revokeSelected(p, staff, impact.selected, reason, req, checked.entry.inquiryID);

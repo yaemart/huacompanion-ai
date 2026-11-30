@@ -195,6 +195,3 @@ export async function assertCrmLegacyCoverage(p: Payload, inquiryID: number, req
       throw new CrmError("旧授权覆盖不可用", 503);
   }
 }
-
-export { readStaffAccess } from "./access-staff";
-export { previewImportedRevoke, executeImportedRevokeWithinTransaction } from "./access-imported";
