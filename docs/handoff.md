@@ -1,5 +1,14 @@
 # 当前开发交接
 
+## CRM D1b B2b转换原子应用（2026-11-30）
+
+[一页小结](crm-d1b-apply-summary.md)。已核实PR152合并，从最新origin/main `de337f55338500ec3f9d34015490eef5f372bd4d`新建`codex/crm-d1b-apply`。复用B2a解析器/四锁守卫/覆盖核验，管理员原生会话在锁后重查；完整重算预检基线，漂移409零写。切换标记、按旧来源建立的view、明确证据才建立的独立confirm、审计及回执同事务；同键回放重查当前身份、完整来源集合与不可变覆盖，故障全回滚，真实COMMIT丢响应由独立子进程原键恢复。
+
+接口缺失及B2a稀疏数组RED→GREEN。单次独立复核0严重/3重要/0轻微，一轮修正并真实PG RED→GREEN：整项coverage遗漏或跨账户替换被503拒绝、首次停用/未验证漂移409而回放404、旧证据Unicode码点规则与新来源一致；另测分页cap=1核对完整来源，合法撤销仍可回放。无二次复核。最终Node24.22.1 `npm run check`967/967、lint0错误/445既有警告，1050源码行长无例外；完整`npm run test:crm`（含生产build、154页面/404及实际HTTP）与`npm run test:modules`均退出0。精确最终提交与对应CI以PR回执为准。
+
+业务/注册改动321≤400，无行长例外；无新依赖、迁移、产品环境变量或.env变化，未操作原演示库。产品wrapper仍503、授权开关false，无公开转换入口。订阅本地未运行：缺.local/demo/state.json且不改邮件路径。原始日志仅.local/crm-d1b-apply未上传；其他任务五份草稿及worktree保留。不合并、不部署，B3须本批用户合并后再从最新main实施。
+
+
 ## CRM D1b B2a转换基础（2026-11-30）
 
 [一页小结](crm-d1b-cutover-foundation-summary.md)。从包含PR151的最新main `1a075c67bc5665ec75d789b92866b3efc9983394` 新建 `codex/crm-d1b-cutover-foundation`。完整B2草稿业务501>400，按计划拆B2a基础契约/锁协议/覆盖核验与B2b原子应用/回执恢复；本批实际290≤400，不提供产品应用入口、不创建真实客户切换，授权开关仍false。B2b开发草稿和记录保留`.local/crm-d1b-b2-draft`，非已交付，用户合并本批后再从最新main继续。

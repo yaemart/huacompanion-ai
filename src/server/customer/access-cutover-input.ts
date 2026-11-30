@@ -37,12 +37,10 @@ export function parseCutoverCommand(raw: unknown): CutoverCommand {
     throw new CrmError("转换请求格式无效", 400);
   const supplied = raw.confirmations === undefined ? [] : raw.confirmations;
   if (!Array.isArray(supplied) || supplied.length > 200) throw new CrmError("确认列表无效", 400);
-  const confirmations = supplied
-    .map((c) => {
-      if (!keys(c, ["caseID", "evidence"]) || !id(c.caseID)) throw new CrmError("确认项无效", 400);
-      return { caseID: c.caseID, evidence: parseAccessEvidence(c.evidence) };
-    })
-    .sort((a, b) => a.caseID - b.caseID);
+  const confirmations = Array.from(supplied, (c) => {
+    if (!keys(c, ["caseID", "evidence"]) || !id(c.caseID)) throw new CrmError("确认项无效", 400);
+    return { caseID: c.caseID, evidence: parseAccessEvidence(c.evidence) };
+  }).sort((a, b) => a.caseID - b.caseID);
   if (new Set(confirmations.map((c) => c.caseID)).size !== confirmations.length)
     throw new CrmError("确认项重复", 400);
   return {

@@ -59,9 +59,13 @@ function integer(value: unknown, min = 1): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min) return invalid();
   return value;
 }
+export function validAccessEvidence(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const length = [...value.trim()].length;
+  return length >= 10 && length <= 2000;
+}
 export function parseAccessEvidence(value: unknown): string {
-  if (typeof value !== "string" || [...value.trim()].length < 10 || [...value.trim()].length > 2000)
-    return invalid();
+  if (!validAccessEvidence(value)) return invalid();
   return value.trim();
 }
 export function parseGrantCommand(raw: unknown): GrantCommand {
