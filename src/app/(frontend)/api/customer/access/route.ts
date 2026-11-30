@@ -17,6 +17,11 @@ import { readStaffAccess } from "@/server/customer/access-staff";
 export const runtime = "nodejs";
 const response = (data: unknown) =>
   Response.json(data, { headers: { "Cache-Control": "no-store" } });
+const reject = (cause: unknown) => {
+  const error = customerBusinessError(cause);
+  if (error.status === 404) error.message = "业务不可用";
+  return failure(error);
+};
 const id = (value: string | null) => {
   if (!value || !/^[1-9][0-9]*$/.test(value) || Number(value) > 2147483647)
     throw new CrmError("编号无效", 400);
@@ -74,12 +79,13 @@ export async function GET(req: Request) {
       await readStaffAccess(p, actor, customerID, { kind, id: id(query.get("targetID")) }, page),
     );
   } catch (e) {
-    return failure(customerBusinessError(e));
+    return reject(e);
   }
 }
 export async function POST(req: Request) {
   try {
     checkOrigin(req);
+    if (new URL(req.url).search) throw new CrmError("查询格式无效", 400);
     const raw = await limitedJSON(req, 16384);
     const p = await supportPayload(),
       actor = await authenticateAccessStaff(p, req.headers),
@@ -93,6 +99,6 @@ export async function POST(req: Request) {
           : customerGrantAction(p, actor, command)),
     );
   } catch (e) {
-    return failure(customerBusinessError(e));
+    return reject(e);
   }
 }

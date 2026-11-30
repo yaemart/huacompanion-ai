@@ -12,6 +12,16 @@ export async function customerAccessHTTP(
   base: string,
   h: Record<string, string>,
 ) {
+  const reviewErrors: unknown[] = [];
+  const review = async (name: string, fn: () => Promise<void>) => {
+    try {
+      await fn();
+      console.log("PASS D2b2 review " + name);
+    } catch (e) {
+      reviewErrors.push(e);
+      console.error("D2b2 review failed " + name + ": " + String(e));
+    }
+  };
   const path = "/api/customer/access",
     pool = (p.db as unknown as PostgresAdapter).pool;
   const get = (q: string, headers = h) => fetch(base + path + "?" + q, { headers });
@@ -101,6 +111,19 @@ export async function customerAccessHTTP(
   assert.equal((await post(command, h, "https://example.invalid")).status, 403);
   assert.equal((await post({ ...command, expectedActorID: admin.id + 10000 })).status, 403);
   assert.equal((await post(command)).status, 503, "release gate remains closed");
+  for (const query of ["?unexpected=1", "?repeat=1&repeat=2"])
+    await review("POST query " + query, async () => {
+      const before = await databaseFingerprints(pool);
+      const response = await fetch(base + path + query, {
+        method: "POST",
+        headers: { ...h, origin: base, "content-type": "application/json" },
+        body: JSON.stringify(command),
+      });
+      assert.equal(response.status, 400);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.deepEqual(await databaseFingerprints(pool), before);
+    });
+
   const grant = {
     action: "grant",
     operationKey: randomUUID(),
@@ -114,12 +137,10 @@ export async function customerAccessHTTP(
     evidence: "Fictional independent verification",
   };
   assert.equal((await post(grant)).status, 503);
-  const deepBody =
-    '{"action":"revoke-imported-link","legacyLinkID":' +
-    "[".repeat(7000) +
-    "0" +
-    "]".repeat(7000) +
-    "}";
+  const deepBody = JSON.stringify({ ...command, legacyLinkID: "DEEP_ID_PLACEHOLDER" }).replace(
+    '"DEEP_ID_PLACEHOLDER"',
+    "[".repeat(7000) + "0" + "]".repeat(7000),
+  );
   assert.ok(Buffer.byteLength(deepBody) < 16384);
   const deep = await fetch(base + path, {
     method: "POST",
@@ -167,6 +188,26 @@ export async function customerAccessHTTP(
     const before = await databaseFingerprints(pool);
     assert.equal((await get(q, headers)).status, role === "editor" ? 403 : 404);
     assert.equal((await get(source, headers)).status, role === "editor" ? 403 : 404);
+    if (role === "operations")
+      await review("opaque legacy404", async () => {
+        const prefix = "resource=imported-link-preview&customerID=";
+        const hidden = await get(
+          prefix + f.customer.id + "&legacyLinkID=" + f.links[0].id,
+          headers,
+        );
+        const missing = await get(prefix + f.customer.id + "&legacyLinkID=2147483647", headers);
+        const wrong = await get(
+          prefix + old.customer.id + "&legacyLinkID=" + f.links[0].id,
+          headers,
+        );
+        for (const response of [hidden, missing, wrong]) {
+          assert.equal(response.status, 404);
+          assert.equal(response.headers.get("cache-control"), "no-store");
+        }
+        const body = await missing.json();
+        assert.deepEqual(await hidden.json(), body);
+        assert.deepEqual(await wrong.json(), body);
+      });
     assert.deepEqual(await databaseFingerprints(pool), before);
   }
   for (const query of [q, source, "resource=cutover-preview&customerID=" + old.customer.id]) {
@@ -219,6 +260,7 @@ export async function customerAccessHTTP(
       hold.release();
     }
   }
+  if (reviewErrors.length) throw new AggregateError(reviewErrors, "D2b2 review regressions");
   console.log(
     "PASS D2b2 actual HTTP strict reads/commands, source preview bridge, closed writes, 16KiB, native logout waits and zero writes",
   );

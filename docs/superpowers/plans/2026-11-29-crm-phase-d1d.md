@@ -89,7 +89,9 @@ Modify `src/server/crm/links.ts`、`src/server/crm/service.ts`、`src/app/(front
 
 - 对外暴露前先修正Imported parser的legacyLinkID标量早校验，补16KiB内深层无效正文400回归，不能递归栈错。
 
-- [x] D2b2本地check976/976、完整CRM/build154/实际HTTP和modules退出0；深层legacyLinkID先校验。业务源码164≤400，独立复核和精确CI见本批PR最终回执。
+- [x] D2b2本地check976/976、完整CRM/build154/实际HTTP和modules退出0；深层legacyLinkID先校验。业务源码170≤400，独立复核和精确CI见本批PR最终回执。
+
+- 单次复核两重要HTTP RED→GREEN：统一公开404正文、拒绝非空POST query；深层HTTP有效命令夹具和分页说明同步纠正。修正后完整验证退出0，精确CI见PR161回执。
 
 ### Task D3a：员工授权与转换界面（独立PR，预算380）
 

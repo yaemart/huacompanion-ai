@@ -4,7 +4,9 @@
 
 [一页小结](crm-d1d-access-api-summary.md)。PR160合并已实核，包含c4297e6；从最新origin/main `00b46f2b1ad5fbc30c2d211d0df1761f1cab3b04` 建立 `codex/crm-d1d-access-api`。新增严格GET来源分页/转换预检/导入影响预览，支持受本客户及目标约束的sourceID取得legacyLinkID和预览；同一RC只读三锁、当前原生身份与全部目标范围由既有服务核对。POST严格联合/同源/流式16KiB/预期员工，产品false仍503零写；深层legacyLinkID栈错已先RED再修为400。
 
-check976/976、lint0/434、1103源码行长无例外；完整CRM（生产build/154页面/实际HTTP）及modules均退出0，业务源码164≤400；独立复核和精确新HEAD CI以本批PR最终回执为准。HTTP回归包含严格参数/安全字段/角色范围/门禁/no-store/全表零写及GET真实281等待期间logout401；闭门POST没有成功写事务，成功写HTTP留D4。D3/D4后续，无依赖/schema/环境变量变更，其他文件及旧任务记录保留；原始日志仅.local/crm-d1d-access-api未上传；不合并、不部署，开关false。
+check976/976、lint0/434、1103源码行长无例外；完整CRM（生产build/154页面/实际HTTP）及modules均退出0，业务源码170≤400；独立复核和精确新HEAD CI以本批PR最终回执为准。HTTP回归包含严格参数/安全字段/角色范围/门禁/no-store/全表零写及GET真实281等待期间logout401；闭门POST没有成功写事务，成功写HTTP留D4。D3/D4后续，无依赖/schema/环境变量变更，其他文件及旧任务记录保留；原始日志仅.local/crm-d1d-access-api未上传；不合并、不部署，开关false。
+
+单次独立复核0严重/2重要/2轻微。两重要均真实HTTP RED→GREEN集中修正：范围外/不存在/错客户旧关联404的完整JSON与no-store统一，POST未知及重复query由503改400且零写。完整有效命令仅替换legacyLinkID构造14KiB深层正文400；分页文字更正为默认25、每页1–100，无延期轻微项，无二次复核。修正后check976/976、lint0/434，完整CRM（build154页面/实际HTTP）及modules均退出0。最终业务源码170≤400；精确提交和两套CI/订阅以[PR161](https://github.com/yaemart/huacompanion-ai/pull/161)最终实核回执为准，旧24fd9aa不能作为修正提交证据。
 
 ## CRM D1d D2b1来源分页与导入撤销（2026-11-30）
 
