@@ -185,6 +185,7 @@ try {
         "calls",
         "support-operations",
         "support-operations-db",
+        "intake-case",
         "workflow-customer",
       ])
         run(["--import", "tsx", `tests/integration/${suite}.ts`]);

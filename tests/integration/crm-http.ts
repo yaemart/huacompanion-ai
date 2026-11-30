@@ -800,6 +800,12 @@ try {
       await import("../helpers/customer-confirm-http")
     ).customerConfirmReviewHTTP(p, admin, base);
 
+    execFileSync(process.execPath, ["--import", "tsx", "tests/integration/intake-case-http.ts"], {
+      env: process.env,
+      stdio: "inherit",
+      timeout: 60000,
+    });
+
     const logout = await fetch(base + "/api/staff/logout", {
       method: "POST",
       headers: { ...adminHeaders, origin: base },

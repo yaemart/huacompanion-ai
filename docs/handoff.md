@@ -4,9 +4,11 @@
 
 [一页小结](crm-d1c-notices-summary.md)。PR155已进入最新origin/main `d8addd0ecd604f19415f478b24531023768bb076`，新分支`codex/crm-d1c-notices`。仅C1：事件/通知两可空serviceCase FK及索引、RESTRICT/禁止有新目标历史时回退；明确业务单号并拒绝错配，新轨按该单view选接收人，旧轨按原咨询关系。当前会话和授权锁后重查，安全分页/错误503、所有权404、重复已读及历史事件重放零写，不给后来授权账户补历史通知。C2领取和发送最终复核待本批用户合并后另开；开关false。
 
-真实PG RED列缺失→GREEN，101可见通知/101接收人、旧通知inquiry-only、队列故障全表回滚、旧行和sent历史迁移指纹、真实281等待下撤view/logout/停用先提交拒绝已读零写、反顺序已批准已读保持。SQL当前一询盘一单，同咨询双单是显式读取夹具，未来基数变化须补真实SQL用例。旧workflow-customer内存fixture改真实隔离PG。check967/967、lint0错误/434警告；完整CRM（build/154页面/HTTP）及modules退出0；单次独立复核及修正见下；精确SHA/草稿PR/CI见PR回执。业务源码和注册共399行≤400。无依赖/环境变量/.env变化；只新增两可空列及索引，不操作原演示库，报告忽略归档未上传；其他任务文件保留，不合并、不部署。
+真实PG RED列缺失→GREEN，101可见通知/101接收人、旧通知inquiry-only、队列故障全表回滚、旧行和sent历史迁移指纹、真实281等待下撤view/logout/停用先提交拒绝已读零写、反顺序已批准已读保持。SQL当前一询盘一单，同咨询双单是显式读取夹具，未来基数变化须补真实SQL用例。旧workflow-customer内存fixture改真实隔离PG。check967/967、lint0错误/434警告；完整CRM（build/154页面/HTTP）及modules退出0；单次独立复核及修正见下；精确SHA/草稿PR/CI见PR回执。业务源码和注册共400行≤400。无依赖/环境变量/.env变化；只新增两可空列及索引，不操作原演示库，报告忽略归档未上传；其他任务文件保留，不合并、不部署。
 
-单次独立整批复核0严重/3重要/2轻微；三重要真实PG RED→GREEN：实际customerRead/markCustomerNotification/businessAction外层默认RR等待撤权，开始即显式RC；全新随机库自动schema push两FK RESTRICT及分别删除拒绝；旧数组同毫秒101条增加-id唯一排序。接收人账户批量读取，源码399≤400。修正后check967/967（lint0错误/434警告），完整CRM（build/154页面/HTTP）及modules均退出0，不做二次复核。延期轻微：旧workflow-customer夹具完整未验证接收人/真实邮箱断言较弱；JSON null正文503非400。C2发送决策和D1d分页UI/消息仍后续验收，静态复核者不声称运行测试或CI。
+单次独立整批复核0严重/3重要/2轻微；三重要真实PG RED→GREEN：实际customerRead/markCustomerNotification/businessAction外层默认RR等待撤权，开始即显式RC；全新随机库自动schema push两FK RESTRICT及分别删除拒绝；旧数组同毫秒101条增加-id唯一排序。接收人账户批量读取，源码400≤400。修正后check967/967（lint0错误/434警告），完整CRM（build/154页面/HTTP）及modules均退出0，不做二次复核。延期轻微：旧workflow-customer夹具完整未验证接收人/真实邮箱断言较弱；JSON null正文503非400。C2发送决策和D1d分页UI/消息仍后续验收，静态复核者不声称运行测试或CI。
+
+22dd6a7对应两套CI在intake-case夹具finally删服务单时被通知目标RESTRICT拒绝；单元作业成功。隔离随机库补注册该旧模块及其实际HTTP测试，两个清理路径均复现23503 RED，再仅调整本次虚构caseID的通知/事件→业务事件/报价→服务单清理顺序，保留生产外键。修正后check967/967、lint0错误/434警告、完整CRM（含新增E3实际HTTP清理回归）及modules均退出0；新提交CI见PR最终回执，不以旧提交检查作通过证据。源码含新增模块注册400≤400。
 
 ## CRM D1b B3b严格报价确认（2026-11-30）
 
@@ -1348,7 +1350,7 @@ Node24.22.1最终完整 `npm run check` 368/368通过，lint0错误/445既有警
 763源码文件行长无例外。28组订阅集成通过，含全部角色/同源/JSON/大小/严格输入、跨主管及跨活动、
 旧版/撤权/非local、领取不算尝试、重复开始/结果幂等、等待/429/5次23小时、旧凭证/中断/review不可绕过、
 暂停/取消/配置失效、选项只读全库指纹及HTTP审计COMMIT失败503后全库回滚。新增9项客户端边界单测。
-源码业务397新增/2删除，共399行，未超过本批400行限制。
+源码业务397新增/2删除，共400行，未超过本批400行限制。
 
 初始RED分别为缺任务选项导出、客户端边界函数和页面区域。新增夹具补正各动作合法字段、配置失效409、
 审计depth0和测试action类型后GREEN，未改既有严格输入、权限或状态规则。一次新上下文只读复核4cfd7f6
