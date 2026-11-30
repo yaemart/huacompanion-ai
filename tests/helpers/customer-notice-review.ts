@@ -174,7 +174,7 @@ async function outerRaces(p: Payload, admin: Staff) {
     });
     const result =
       mode === "read"
-        ? customerRead(paused, customer.identity)
+        ? customerRead(paused, customer.identity, new URLSearchParams("resource=notifications"))
         : mode === "mark"
           ? markCustomerNotification(paused, customer.identity, n.id)
           : businessAction(
@@ -217,7 +217,7 @@ async function outerRaces(p: Payload, admin: Staff) {
       if (mode === "read") {
         assert.equal(outcome.error, null);
         assert.equal(
-          (outcome.value as Awaited<ReturnType<typeof customerRead>>).notifications.length,
+          (outcome.value as { docs: unknown[] }).docs.length,
           0,
           "outer public read must see committed revocation under RR defaults",
         );

@@ -789,6 +789,10 @@ try {
     );
 
     await (
+      await import("../helpers/customer-projection-http")
+    ).customerProjectionHTTP(p, admin, base);
+
+    await (
       await import("../helpers/customer-business-http")
     ).customerBusinessHTTP(p, admin, base, adminHeaders);
 

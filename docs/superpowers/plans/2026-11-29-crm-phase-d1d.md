@@ -1,6 +1,6 @@
 # CRM D1d 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。所有任务未执行。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。Task D1已实施并通过本地完整验证；D2–D4未执行。
 
 **Goal:** 完成分页投影、CRM收权与双方界面，再在隔离本地环境统一放行和验收。
 **Architecture:** 分离员工派权与客户确认；保持单一操作冻结和原键恢复，最终批前不能产品转换。
@@ -35,11 +35,11 @@ Modify `src/server/customer/service.ts`、`src/app/(frontend)/api/customer/route
 - GET `/api/customer`继续返回登录状态及track；v1显式resource=inquiries/messages/notifications；messages要求inquiryID，其他resource禁止该字段。缺resource只返回认证摘要，不自动一次嵌入全部列表；legacy沿旧响应。
 - v1认证摘要明确 `{available:boolean,authenticated:true,track:"v1",customerID:number,email:string}`；未登录仍原authenticated:false且不带客户ID／邮箱，不读业务列表。
 
-- [ ] **Step 1 写RED**：单有效咨询会话public可见internal不可见；多咨询／重复模糊关联／已删除引用／不存在编号均unavailable且无消息或数量。只有case view不能读咨询或会话；关系修改后原页不能继续看消息。
-- [ ] **Step 2 运行RED**：新增mode并运行`node scripts/test-crm.mjs customer-access-projections`，旧实现泄露／截断反例失败。
-- [ ] **Step 3 实现投影**：基于完整关系原值校验恰好一条inquiryLink且解析为当前同一咨询，不能先过滤失效链接后把混合会话当单一。旧源中conversation指针仅定位消息候选，不作为新授权证明。无会话显示none。所有序列先授权过滤再计数／分页；消息稳定createdAt,id，其他id，默认25最大100。
-- [ ] **Step 4 客户GET/已读接入**：新轨委托本批与C1接口，no-store、严格query和原session同源契约；旧轨保留。v1未知resource/action拒绝；通知已读只用C1。查询失败503，无权限404，未登录401；不能catch一切再显示无业务。
-- [ ] **Step 5 GREEN提交**：101咨询／201消息／101通知跨页无遗漏，隐藏字段缺失断言，读取全表零写；本mode、`npm run check`、完整CRM及modules，提交`feat(customer): paginate safe scoped portal projections`。
+- [x] **Step 1 写RED**：单有效咨询会话public可见internal不可见；多咨询／重复模糊关联／已删除引用／不存在编号均unavailable且无消息或数量。只有case view不能读咨询或会话；关系修改后原页不能继续看消息。
+- [x] **Step 2 运行RED**：新增mode并运行`node scripts/test-crm.mjs customer-access-projections`，旧实现泄露／截断反例失败。
+- [x] **Step 3 实现投影**：基于完整关系原值校验恰好一条inquiryLink且解析为当前同一咨询，不能先过滤失效链接后把混合会话当单一。旧源中conversation指针仅定位消息候选，不作为新授权证明。无会话显示none。所有序列先授权过滤再计数／分页；消息稳定createdAt,id，其他id，默认25最大100。
+- [x] **Step 4 客户GET/已读接入**：新轨委托本批与C1接口，no-store、严格query和原session同源契约；旧轨保留。v1未知resource/action拒绝；通知已读只用C1。查询失败503，无权限404，未登录401；不能catch一切再显示无业务。
+- [x] **Step 5 GREEN提交**：101咨询／201消息／101通知跨页无遗漏，隐藏字段缺失断言，读取全表零写；本mode、`npm run check`、完整CRM及modules，提交`feat(customer): paginate safe scoped portal projections`。
 
 ### Task D2：CRM依赖收权及旧API收口（独立PR，预算350）
 

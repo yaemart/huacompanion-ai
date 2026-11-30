@@ -44,3 +44,12 @@ export type CutoverReceipt = {
   replayed: boolean;
 };
 export type ImportedCoverage = LegacyCoverage & { sourceIDs: number[] };
+
+export type AccessInquiryView = {
+  id: number;
+  reference: string;
+  status: string;
+  stage: string;
+  messageState: "available" | "unavailable" | "none";
+};
+export type AccessMessageView = { id: number; text: string; author: string; createdAt: string };

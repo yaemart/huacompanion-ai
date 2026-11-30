@@ -20,11 +20,18 @@ export async function GET(req: Request) {
     const available = await customerAvailable(p);
     try {
       return NextResponse.json(
-        { available, ...(await customerRead(p, await customerSession(p, req.headers))) },
+        {
+          available,
+          ...(await customerRead(
+            p,
+            await customerSession(p, req.headers),
+            new URL(req.url).searchParams,
+          )),
+        },
         { headers },
       );
     } catch (e) {
-      if ((e as any)?.status === 401)
+      if ((e as any)?.status === 401 && !new URL(req.url).searchParams.has("resource"))
         return NextResponse.json({ available, authenticated: false }, { headers });
       throw e;
     }

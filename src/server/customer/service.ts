@@ -40,6 +40,7 @@ import { accessTrack, hasBusinessCapability } from "./access-read";
 import { currentAccessCustomer } from "./access-auth";
 import { accessTransaction } from "./access-transaction";
 import { accessInquiryIDs } from "./business-projection";
+import { readAccessPortal } from "./access-projection";
 const fresh = () => randomBytes(32).toString("hex");
 const now = () => new Date().toISOString();
 export async function customerTransaction<T>(
@@ -384,76 +385,91 @@ export async function linkCustomerInquiry(
     return { ok: true };
   });
 }
-export async function customerRead(p: Payload, customer: CustomerIdentity) {
-  return customerTransaction(p, async (req) => {
-    const links = (
-      await p.find({
-        collection: "customer-inquiry-links",
-        where: { and: [{ customer: { equals: customer.id } }, { active: { equals: true } }] },
-        limit: 100,
-        depth: 0,
-        req,
-      })
-    ).docs;
-    const inquiries = [];
-    const conversations = [];
-    for (const l of links) {
-      await customerOwnsInquiry(p, customer, relationID(l.inquiry), req);
-      const q = await p.findByID({
-        collection: "inquiries",
-        id: relationID(l.inquiry)!,
-        depth: 0,
-        req,
-      });
-      inquiries.push({
-        id: q.id,
-        reference: q.reference,
-        status: q.status,
-        stage: q.coordinationStage,
-      });
-      if (l.conversation) {
-        const c = await p
-          .findByID({
-            collection: "support-conversations",
-            id: relationID(l.conversation)!,
+export async function customerRead(
+  p: Payload,
+  customer: CustomerIdentity,
+  params = new URLSearchParams(),
+  req?: Partial<PayloadRequest>,
+): Promise<
+  Awaited<ReturnType<typeof readAccessPortal>> | Awaited<ReturnType<typeof readLegacyCustomer>>
+> {
+  if (!req) return accessTransaction(p, "read", (r) => customerRead(p, customer, params, r));
+  if ((await accessTrack(p, customer.id, req)) === "v1")
+    return readAccessPortal(p, customer, params, req);
+  return readLegacyCustomer(p, customer, req);
+}
+async function readLegacyCustomer(
+  p: Payload,
+  customer: CustomerIdentity,
+  req: Partial<PayloadRequest>,
+) {
+  const links = (
+    await p.find({
+      collection: "customer-inquiry-links",
+      where: { and: [{ customer: { equals: customer.id } }, { active: { equals: true } }] },
+      limit: 100,
+      depth: 0,
+      req,
+    })
+  ).docs;
+  const inquiries = [];
+  const conversations = [];
+  for (const l of links) {
+    await customerOwnsInquiry(p, customer, relationID(l.inquiry), req);
+    const q = await p.findByID({
+      collection: "inquiries",
+      id: relationID(l.inquiry)!,
+      depth: 0,
+      req,
+    });
+    inquiries.push({
+      id: q.id,
+      reference: q.reference,
+      status: q.status,
+      stage: q.coordinationStage,
+    });
+    if (l.conversation) {
+      const c = await p
+        .findByID({
+          collection: "support-conversations",
+          id: relationID(l.conversation)!,
+          depth: 0,
+          req,
+        })
+        .catch(() => null);
+      if (
+        c &&
+        ((c.inquiryLinks as SupportInquiryLink[] | null) || []).some(
+          (x) => x.reference === q.reference,
+        )
+      ) {
+        const messages = (
+          await p.find({
+            collection: "support-messages",
+            where: {
+              and: [{ conversation: { equals: c.id } }, { visibility: { equals: "public" } }],
+            },
+            limit: 200,
+            sort: "createdAt",
             depth: 0,
             req,
           })
-          .catch(() => null);
-        if (
-          c &&
-          ((c.inquiryLinks as SupportInquiryLink[] | null) || []).some(
-            (x) => x.reference === q.reference,
-          )
-        ) {
-          const messages = (
-            await p.find({
-              collection: "support-messages",
-              where: {
-                and: [{ conversation: { equals: c.id } }, { visibility: { equals: "public" } }],
-              },
-              limit: 200,
-              sort: "createdAt",
-              depth: 0,
-              req,
-            })
-          ).docs.map((m) => ({
-            id: m.id,
-            text: m.text,
-            author: m.author,
-            createdAt: m.createdAt,
-          }));
-          conversations.push({ id: c.id, messages });
-        }
+        ).docs.map((m) => ({
+          id: m.id,
+          text: m.text,
+          author: m.author,
+          createdAt: m.createdAt,
+        }));
+        conversations.push({ id: c.id, messages });
       }
     }
-    return {
-      email: customer.email,
-      inquiries,
-      conversations,
-      notifications: await customerWorkflowRead(p, customer, req),
-    };
-  });
+  }
+  return {
+    email: customer.email,
+    inquiries,
+    conversations,
+    notifications: await customerWorkflowRead(p, customer, req),
+  };
 }
 export async function customerLinkedInquiries(
   p: Payload,

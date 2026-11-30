@@ -1,5 +1,13 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## CRM D1d D1咨询与消息安全分页（2026-11-30）
+
+[一页小结](crm-d1d-projections-summary.md)。PR157已实核合并，从最新origin/main `63e92d224a47d2c087624c9fbf43809cb54af117`新建`codex/crm-d1d-projections`，本批仅D1，D2–D4顺序独立PR后续。新轨无resource认证摘要，显式咨询/消息/通知25–100分页；完整原始单咨询字符串关联才展示public消息，历史指针仅定位候选，case view不继承。关系验证/消息数/页正文同SQL快照，READ ONLY及281→283→272复核会话/账户/当前view。共享409、无权404、存储503、no-store，旧轨原响应，通知接C1。
+
+旧实现新轨返回旧整包列表、数字JSON引用匹配字符串编号均真实PG RED→GREEN；101/201/101跨页、全部字段白名单及全表零写、真实删除/重复/混合/双方有权共享、关系在SQL前变化、真实281等待下撤权/退出/停用、只读和真实读取故障已验证。最终check968/968、lint0错误/434既有警告；完整test:crm（生产build/154页面/实际HTTP）及test:modules均退出0，业务/runner320≤400。一次整批独立复核及精确HEAD云端CI待实核。本地未单跑subscriptions，本批不改发送，完整CRM回归C2兼容，云端订阅仍须对应HEAD核实。
+
+无依赖/迁移/产品环境变量或.env变化，其他任务草稿/worktree及非本次遗留空库保留，原演示/真实库未操作。报告仅.local/crm-d1d-projections未上传；不合并、不部署，产品授权false。裁量及误判代价见小结。
+
 ## CRM D1c C2投递前授权与领取（2026-11-30）
 
 [一页小结](crm-d1c-dispatch-summary.md)。已重新核实PR156合并，最新origin/main `5a610591b04e643f38ba668ef2b59787dd78f5ee`，分支`codex/crm-d1c-dispatch`。客户分支在282前分流，281→283→282 READ COMMITTED领取、来源/账户/当前目标view先于占位和attempt；提供者前再复核租约、当前view、地址/语言/键与23h窗口，授权提交为决策点，不持业务/客户/领取锁跨网络。员工流程不变，保留原幂等键、10s/60s/70s及23h/5次边界，无历史补建，开关false。
