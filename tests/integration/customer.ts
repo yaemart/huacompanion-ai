@@ -219,7 +219,8 @@ try {
   });
   assert.equal(await customerOwnsInquiry(db, customer, q.id), true);
   assert.deepEqual(await customerLinkedInquiries(db, customer), [q.id]);
-  const view = await customerRead(db, customer);
+  const view = await customerRead(db, customer, new URLSearchParams(), req);
+  assert.ok("inquiries" in view);
   assert.equal(view.inquiries.length, 1);
   assert.equal(JSON.stringify(view).includes("contentHash"), false);
   const outsider = await db.create({
