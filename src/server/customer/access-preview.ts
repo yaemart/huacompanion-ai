@@ -4,7 +4,7 @@ import type { CustomerInquiryLink, Inquiry } from "../../../payload-types";
 import { sql } from "@payloadcms/db-postgres";
 import { executeSQL } from "../db-types";
 import { isAdmin, relationID } from "../../cms/access";
-import type { StaffAccessActor } from "../../lib/customer-access";
+import { validAccessEvidence, type StaffAccessActor } from "../../lib/customer-access";
 import { CrmError } from "../../lib/crm";
 import { currentAccessStaff } from "./access-auth";
 import { accessTrack } from "./access-read";
@@ -191,9 +191,7 @@ export async function readCutoverBaseline(
       (s.revocationReason != null && s.revocationReason !== "") ||
       typeof s.dedupe !== "string" ||
       !s.dedupe.trim() ||
-      typeof s.verificationReason !== "string" ||
-      s.verificationReason.trim().length < 10 ||
-      s.verificationReason.length > 2000 ||
+      !validAccessEvidence(s.verificationReason) ||
       !date(s.verifiedAt) ||
       !date(s.updatedAt) ||
       !date(s.createdAt)

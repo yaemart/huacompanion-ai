@@ -64,6 +64,7 @@ try {
     },
   ])
     assert.throws(() => parseCutoverCommand(raw), { status: 400 });
+  assert.throws(() => parseCutoverCommand({ ...valid, confirmations: Array(1) }), { status: 400 });
   assert.equal(
     parseCutoverCommand({
       ...valid,

@@ -1,6 +1,6 @@
 # CRM D1b 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。B1已合并；B2因实际501行拆为B2a/B2b，B2a本地验收完成，B2b/B3须前批合并后执行。
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans，逐任务完成 RED→GREEN；用户另选子代理方式时使用 superpowers:subagent-driven-development。B1已合并；B2因实际501行拆为B2a/B2b，B2a已合并，B2b本轮实施；B3须B2b合并后执行。
 
 **Goal:** 逐账户预检与转换旧授权，并为新轨接入服务单读取和报价确认。
 **Architecture:** 只读预检不保存pending；apply在同一事务复算完整基线。产品转换wrapper到D4之前一直拒绝。
@@ -52,14 +52,14 @@ Modify `src/server/customer/access-types.ts`、`scripts/test-crm.mjs`。
 - [x] 内部cutover模式280→281→283→272，真实后端四锁守卫；旧read/write保持。
 - [x] legacyCoverageComplete按旧关系枚举全部来源，核对切换归属与原目标，不要求合法撤销的新来源继续active；共用原来源快照及marker有效性。
 - [x] 真实PG反例、锁竞争、零写与历史覆盖；最终check/完整CRM/modules通过。单次复核两重要修正RED→GREEN。
-- [ ] 轻微项留B2b：内部JS稀疏confirmations数组严格遍历；HTTP JSON路径无空位。
+- [x] B2b已补内部JS稀疏confirmations数组严格遍历，真实RED→GREEN；HTTP JSON路径无空位。
 
 **交接：** [B2a小结](../../crm-d1b-cutover-foundation-summary.md)，精确提交/草稿PR/CI见PR回执；本批用户合并后才从最新main实施B2b。原完整B2开发草稿仅忽略目录保留，不能冒充已交付。
 
 ### Task B2b：转换原子应用与覆盖凭据（独立PR，原完整B2估算360需扣除已交B2a）
 
 **Files:** Create `src/server/customer/access-cutover.ts`、`tests/integration/customer-access-cutover.ts`；
-Modify `access-types.ts`、`scripts/test-crm.mjs`。
+Modify `access-cutover-input.ts`、`access-preview.ts`、`src/lib/customer-access.ts`、`scripts/test-crm.mjs`；复用B2a DTO，无重复契约。
 
 **Interfaces:**
 
@@ -70,12 +70,12 @@ Modify `access-types.ts`、`scripts/test-crm.mjs`。
   `applyCutoverWithinTransaction(p:Payload,staff:NonNullable<Staff>,input:CutoverCommand,req:TxReq):Promise<Omit<CutoverReceipt,"replayed">>`。
 - `legacyCoverageComplete(p:Payload,legacyLinkID:number,req:TxReq):Promise<boolean>`验证原活动源规范摘要、账户cutover、coverage所有来源归属；新追加服务单不改变历史覆盖结果。
 
-- [ ] **Step 1 写RED**：旧账户／会话／报价／确认时间指纹保持；每旧关联咨询及当时派生单建立legacy-import view；无证据confirm=0且reviewCases完整；同单多旧来源不会重复槽。多咨询会话消息仍不可见。
-- [ ] **Step 2 运行RED**：`node scripts/test-crm.mjs customer-access-cutover`确认缺应用接口失败。
-- [ ] **Step 3 实现转换事务**：验证管理员后复算B1摘要，摘要不符或blocked则409零写。先建cutover供来源FK，建立view和输入逐单明确确认来源；确认项必须属于快照case集合。reviewCases仅记录缺证据的当前单，后续补证不改历史快照。coverage每项保存原LegacyCoverage及`sourceIDs:number[]`，全为空旧关系也可创建import标记。
-- [ ] **Step 4 实现原子回执与覆盖核验**：cutover／来源／槽／audit／receipt同事务，任何写失败全回滚。coverage验证不可变来源归属及其原目标；后续合法撤销source不破坏覆盖、旧源字段漂移则恢复阻断。未覆盖另一旧轨账户不可被本次转换豁免。
-- [ ] **Step 5 竞争与恢复测试**：预检后增加／撤销关系、修改账户或派生单409；两个相同key只一次、异key同baseline一胜一409；吞COMMIT／丢结果新进程原键找实际结果；失权不回放；down有历史拒绝。产品apply仍503，fixture通过原guard调用事务内函数，不能新增公开绕过参数。
-- [ ] **Step 6 GREEN并提交**：本mode、`npm run check`及完整`npm run test:crm`退出0，提交`feat(customer): import scoped legacy grants atomically`，不把fixture的成功当产品切换已开放。
+- [x] **Step 1 写RED**：旧账户／会话／报价／确认时间指纹保持；每旧关联咨询及当时派生单建立legacy-import view；无证据confirm=0且reviewCases完整；同单多旧来源不会重复槽。多咨询会话消息仍不可见。
+- [x] **Step 2 运行RED**：`node scripts/test-crm.mjs customer-access-cutover`确认缺应用接口失败。
+- [x] **Step 3 实现转换事务**：验证管理员后复算B1摘要，摘要不符或blocked则409零写。先建cutover供来源FK，建立view和输入逐单明确确认来源；确认项必须属于快照case集合。reviewCases仅记录缺证据的当前单，后续补证不改历史快照。coverage每项保存原LegacyCoverage及`sourceIDs:number[]`，全为空旧关系也可创建import标记。
+- [x] **Step 4 实现原子回执与覆盖核验**：cutover／来源／槽／audit／receipt同事务，任何写失败全回滚。coverage验证不可变来源归属及其原目标；后续合法撤销source不破坏覆盖、旧源字段漂移则恢复阻断。未覆盖另一旧轨账户不可被本次转换豁免。
+- [x] **Step 5 竞争与恢复测试**：预检后增加／撤销关系、修改账户或派生单409；两个相同key只一次、异key同baseline一胜一409；吞COMMIT／丢结果新进程原键找实际结果；失权不回放；down有历史拒绝。产品apply仍503，fixture通过原guard调用事务内函数，不能新增公开绕过参数。
+- [x] **Step 6 GREEN并提交**：本mode、`npm run check`及完整`npm run test:crm`退出0，提交`feat(customer): import scoped legacy grants atomically`，不把fixture的成功当产品切换已开放。
 
 ### Task B3：服务单读取及报价确认接入（独立PR，预算360）
 
@@ -108,3 +108,7 @@ Modify `src/server/business/service.ts`、`src/server/customer/access-types.ts`�
 ## B1 交付记录（2026-11-30）
 
 见[一页小结](../../crm-d1b-preview-summary.md)。B1只读预检已实现，check/完整CRM/模块回归通过；单次复核三项重要问题已RED→GREEN。100/101旧关联和100单真实PG验证；200/201单因当前一询盘一单约束采用显式读取响应夹具，非SQL基数验收。业务/注册实际322≤400，产品开关仍false。B2/B3未实施，须用户合并本批后继续；精确提交与CI以草稿PR回执为准。
+
+## B2b 交付记录（2026-11-30）
+
+见[一页小结](../../crm-d1b-apply-summary.md)。业务/注册321≤400；复用B2a契约/守卫/覆盖，原子应用/审计/严格回放、新进程未知提交恢复及完整PG竞态已验收。单次复核三重要项均RED→GREEN，无二次复核；稀疏数组延期项已解决。最终check967/967、lint0/445、完整CRM与modules退出0；本地订阅因demo state缺失未跑。产品开关false，B3待本批用户合并；精确SHA/PR/CI见PR回执。
