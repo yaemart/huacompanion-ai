@@ -3,7 +3,12 @@ import {
   validAccessEvidence,
   type AccessTarget,
 } from "../../lib/customer-access.ts";
+export type ExpectedAccessReceipt = {
+  changedCount: number;
+  revisions: { view: number; confirm: number };
+};
 export type AccessDraft = {
+  expectedReceipt?: ExpectedAccessReceipt;
   staffID: number;
   customerID: number;
   target: AccessTarget;
@@ -68,6 +73,7 @@ export function beginAccessDraft(
   t: AccessTarget,
   input: Record<string, unknown>,
   operationKey: string,
+  expectedReceipt?: ExpectedAccessReceipt,
 ): AccessDraft {
   const d: AccessDraft = {
     staffID,
@@ -76,6 +82,7 @@ export function beginAccessDraft(
     operationKey,
     body: JSON.stringify({ ...input, operationKey }),
     state: "pending",
+    ...(expectedReceipt === undefined ? {} : { expectedReceipt: structuredClone(expectedReceipt) }),
   };
   if (!restoreAccessDraft(JSON.stringify(d), staffID, t)) throw Error("授权草稿无效");
   return d;
@@ -89,7 +96,15 @@ export function restoreAccessDraft(
     if (!raw || raw.length > 48000) return;
     const d = JSON.parse(raw) as AccessDraft;
     if (
-      !fields(d, ["staffID", "customerID", "target", "operationKey", "body", "state"]) ||
+      !fields(d, [
+        "staffID",
+        "customerID",
+        "target",
+        "operationKey",
+        "body",
+        "state",
+        ...(Object.hasOwn(d, "expectedReceipt") ? ["expectedReceipt"] : []),
+      ]) ||
       !integer(d.staffID) ||
       d.staffID !== staffID ||
       !integer(d.customerID) ||
@@ -108,6 +123,22 @@ export function restoreAccessDraft(
       return;
     const b = JSON.parse(d.body);
     if (!b || typeof b !== "object" || Array.isArray(b) || !validBody(b, d)) return;
+    if (Object.hasOwn(d, "expectedReceipt")) {
+      const e = d.expectedReceipt,
+        legacy = { ...d };
+      delete legacy.expectedReceipt;
+      if (
+        (b.action !== "revoke-source" && b.action !== "revoke-capability") ||
+        !fields(e, ["changedCount", "revisions"]) ||
+        !validAccessReceipt(legacy, {
+          ...e,
+          customerID: d.customerID,
+          target: d.target,
+          replayed: false,
+        })
+      )
+        return;
+    }
     return { ...d, state: d.state === "pending" ? "unknown" : d.state };
   } catch {
     return;
@@ -182,6 +213,10 @@ export function validAccessReceipt(d: AccessDraft, value: unknown): boolean {
     b.expected.confirm > 0;
   const otherChanged = value.revisions[other] !== b.expected[other];
   return (
+    (!d.expectedReceipt ||
+      (value.changedCount === d.expectedReceipt.changedCount &&
+        value.revisions.view === d.expectedReceipt.revisions.view &&
+        value.revisions.confirm === d.expectedReceipt.revisions.confirm)) &&
     value.customerID === d.customerID &&
     value.target.kind === d.target.kind &&
     value.target.id === d.target.id &&

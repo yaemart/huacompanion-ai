@@ -284,6 +284,35 @@ export async function lookupHTTP(
   assert.deepEqual(await databaseFingerprints(pool), previewBefore);
   const grantSuccess = await businessCustomer(p);
   await businessGrant(p, admin, grantSuccess.account.id, "service-case", f.c.id);
+  const revocation = await businessCustomer(p);
+  const revokeView = await businessGrant(p, admin, revocation.account.id, "service-case", f.c.id);
+  await p.update({
+    collection: "customer-business-grants",
+    id: revokeView.grant.id,
+    context,
+    data: { revision: 2 },
+  });
+  for (let n = 0; n < 25; n++)
+    await p.create({
+      collection: "customer-grant-sources",
+      context,
+      data: {
+        grant: revokeView.grant.id,
+        kind: "independent",
+        evidence: "Fictional scoped source evidence",
+        reason: "Fictional source review",
+        createdBy: admin.id,
+        grantedAt: new Date().toISOString(),
+        ...(n < 24
+          ? {
+              revokedAt: new Date().toISOString(),
+              revokedBy: admin.id,
+              revocationReason: "Fictional history",
+            }
+          : {}),
+      },
+    });
+  await businessGrant(p, admin, revocation.account.id, "service-case", f.c.id, "confirm-quote");
   const settings = await p.findGlobal({ slug: "customer-settings" });
   await p.updateGlobal({ slug: "customer-settings", data: { enabled: true } });
   try {
@@ -324,6 +353,11 @@ export async function lookupHTTP(
         },
       },
       {
+        revocation: {
+          email: revocation.account.email,
+          customerID: revocation.account.id,
+          sourceID: revokeView.source.id,
+        },
         grantSuccess: { email: grantSuccess.account.email, customerID: grantSuccess.account.id },
         staffID: admin.id,
         customerID: c.account.id,

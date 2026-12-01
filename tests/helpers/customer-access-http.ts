@@ -137,6 +137,7 @@ export async function customerAccessHTTP(
     evidence: "Fictional independent verification",
   };
   assert.equal((await post(grant)).status, 503);
+  assert.equal((await post({ ...grant, expected: { view: 2147483648, confirm: 0 } })).status, 503);
   const deepBody = JSON.stringify({ ...command, legacyLinkID: "DEEP_ID_PLACEHOLDER" }).replace(
     '"DEEP_ID_PLACEHOLDER"',
     "[".repeat(7000) + "0" + "]".repeat(7000),

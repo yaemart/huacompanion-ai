@@ -133,6 +133,7 @@ try {
       run(["--import", "tsx", "tests/integration/customer-cutover-ui-render.tsx"]);
       run(["--import", "tsx", "tests/integration/customer-access-recovery-render.tsx"]);
       run(["--import", "tsx", "tests/integration/customer-independent-grant-render.tsx"]);
+      run(["--import", "tsx", "tests/integration/customer-revoke-render.tsx"]);
     }
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);

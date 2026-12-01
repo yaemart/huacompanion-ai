@@ -5,6 +5,7 @@ import {
   settleAccessDraft,
   validAccessReceipt,
   type AccessDraft,
+  type ExpectedAccessReceipt,
 } from "./access-draft.ts";
 export const accessRecoveryKey = "hua.customer.access-draft";
 export type RecoverySnapshot = {
@@ -86,6 +87,7 @@ export function createAccessRecovery(options: {
       current?.target?.kind === original.target.kind &&
       current?.target?.id === original.target.id &&
       (!state || current?.state === original.state) &&
+      JSON.stringify(current?.expectedReceipt) === JSON.stringify(original.expectedReceipt) &&
       current?.operationKey === original.operationKey &&
       current?.body === original.body
     );
@@ -261,7 +263,11 @@ export function createAccessRecovery(options: {
       else emit();
     }
   }
-  async function start(customerID: number, input: Record<string, unknown>) {
+  async function start(
+    customerID: number,
+    input: Record<string, unknown>,
+    expectedReceipt?: ExpectedAccessReceipt,
+  ) {
     if (
       !ready ||
       busy ||
@@ -277,7 +283,14 @@ export function createAccessRecovery(options: {
         fail("本机会话记录已变化，请刷新后核对。");
         return false;
       }
-      const next = beginAccessDraft(staffID, customerID, target, input, crypto.randomUUID());
+      const next = beginAccessDraft(
+        staffID,
+        customerID,
+        target,
+        input,
+        crypto.randomUUID(),
+        expectedReceipt,
+      );
       if (!persist(next)) return false;
       verified = true;
       return (await send()) === true;

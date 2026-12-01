@@ -77,3 +77,24 @@ test("imported numeric ID guard rejects nested and cyclic values before traversa
   for (const legacyLinkID of [nested, cyclic])
     assert.throws(() => parseAccessCommand({ ...command, legacyLinkID }), { status: 400 });
 });
+
+test("access command preserves safe-integer expected versions while IDs stay int32", () => {
+  const revoke = {
+    action: "revoke-capability",
+    customerID: 1,
+    expectedActorID: 3,
+    operationKey: command.operationKey,
+    target: { kind: "service-case", id: 2 },
+    capability: "view",
+    reason: command.reason,
+    expected: { view: 2147483648, confirm: 3 },
+  };
+  const parsed = parseAccessCommand(revoke);
+  assert.ok("expected" in parsed);
+  assert.deepEqual(parsed.expected, { view: 2147483648, confirm: 3 });
+  for (const bad of [
+    { ...revoke, customerID: 2147483648 },
+    { ...revoke, expected: { view: Number.MAX_SAFE_INTEGER + 1, confirm: 3 } },
+  ])
+    assert.throws(() => parseAccessCommand(bad));
+});

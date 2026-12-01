@@ -63,7 +63,8 @@ export function parseAccessCommand(raw: unknown) {
   const bounded = (v: unknown) => {
     if (typeof v === "number" && (!Number.isSafeInteger(v) || v < 0 || v > 2147483647))
       throw new CrmError("编号或版本无效", 400);
-    if (v && typeof v === "object") for (const value of Object.values(v)) bounded(value);
+    if (v && typeof v === "object")
+      for (const [key, value] of Object.entries(v)) if (key !== "expected") bounded(value);
   };
   bounded(command);
   return command as Exclude<typeof command, { legacyLinkID: unknown }> | ImportedRevokeCommand;
