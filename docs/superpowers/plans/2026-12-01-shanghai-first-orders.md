@@ -1,5 +1,6 @@
 # 上海首批订单分阶段实施计划
 
+> 2026-12-02：总体方案已确认；P1按[接续范围](../../crm-d1d-next-scope-summary.md)衔接PR170，D4仍另批。
 > 后续执行者：按阶段取得设计批准后，使用 superpowers:executing-plans 逐项执行；
 > 如用户另选子代理方式，再使用 superpowers:subagent-driven-development。本文仅供评审，不开始实施。
 
@@ -57,7 +58,7 @@ src/cms/customer/access-_、src/components/customer、api/customer、api/busines
 src/server/crm与既有CRM测试。具体改哪些文件依D3a/D3b/D4逐批现状确定，
 不得把本文解释为重做已完成的D1–D3a2f（PR168含精确CRM来源授予）。
 
-- [ ] 逐条核对最新D1d设计／计划与PR168后状态：精确CRM来源已由PR168交付；剩余转换应用草稿、咨询导航、
+- [ ] 逐条核对最新D1d设计／计划与PR168后状态：精确CRM来源已由PR168交付；剩余转换应用草稿、无服务单咨询独立入口（PR170已交付服务单所属咨询导航）、
       D3b客户入口与D4真实成功验收，形成剩余差异清单。
 - [ ] 继续现有D3a恢复／未知提交／同父冻结／原键回执约束，按独立可验收批交付剩余入口。
 - [ ] 按既有计划设计D3b与D4；新写仍关闭直到真实HTTP成功、冲突、撤权、丢响应与旧轨兼容通过。
