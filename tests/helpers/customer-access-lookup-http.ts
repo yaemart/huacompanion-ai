@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import type { Staff } from "../../payload-types";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
-import { businessCase, businessCustomer } from "./customer-business-fixture";
+import { businessCase, businessCustomer, businessGrant } from "./customer-business-fixture";
 import { cutoverFixture } from "./customer-cutover-fixture";
 import { authenticateCrm } from "../../src/server/crm/access";
 import { linkCustomerInquiry } from "../../src/server/customer/service";
@@ -282,6 +282,8 @@ export async function lookupHTTP(
   assert.equal(deniedPreview.headers.get("cache-control"), "no-store");
   assert.equal("links" in (await deniedPreview.json()), false);
   assert.deepEqual(await databaseFingerprints(pool), previewBefore);
+  const grantSuccess = await businessCustomer(p);
+  await businessGrant(p, admin, grantSuccess.account.id, "service-case", f.c.id);
   const settings = await p.findGlobal({ slug: "customer-settings" });
   await p.updateGlobal({ slug: "customer-settings", data: { enabled: true } });
   try {
@@ -322,6 +324,7 @@ export async function lookupHTTP(
         },
       },
       {
+        grantSuccess: { email: grantSuccess.account.email, customerID: grantSuccess.account.id },
         staffID: admin.id,
         customerID: c.account.id,
         otherCaseID: bindingCase.c.id,

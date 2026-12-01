@@ -1,5 +1,15 @@
 # 当前开发交接
 
+## CRM D1d D3a2d 显式独立授予（2026-12-01）
+
+[一页小结](crm-d1d-explicit-grants-summary.md)。PR165合并及099ac6e包含关系已实核，从最新origin/main 8ce2adc8b2cbc7dfefa0b89fc2a12f2af1352788建立codex/crm-d1d-explicit-grants，草稿[PR166](https://github.com/yaemart/huacompanion-ai/pull/166)。交付独立授予查看/报价确认表单：默认零选择，确认需已有view及额外代表权限确认，独立来源持续后果明确，不默认CRM来源。来源分页在同一三锁RC只读事务返回完整授权槽版本与有效能力；已撤销历史版本保留、空槽0、跨页一致，版本安全整数而ID仍int32。新提交先核对缓存；仅严格200回执且清理成功才确认，完成键/计数触发依据重读，只清匹配提交，保留后来编辑。
+
+一次fresh整分支复核0严重/3重要/2轻微；三重要经一轮RED→GREEN修正，无二次复核：GET/POST404响应头撤下整个目标资料与表单且不等JSON，保留未确认原请求；安全刷新先可靠保存唯一原请求且拒绝覆盖后来记录，再按当前目标URL整页重验。A→B/A→B→A迟到成功清理后重载当前恢复状态，旧读取不能重新冻结。成功测试改为真实可授予的view1/confirm0夹具，控制第二次GET返回1/1，并验证下一命令expected1/1；删除重读触发的临时变异确实RED，未进入提交。真实产品新写仍503零写，成功/409/404头/迟到等transport模拟明确标注，不作为D4真实成功HTTP。
+
+最终修正后check1015/1015、lint0错误/434既有警告、1124源码行长无例外；customer-access-http生产构建/实际HTTP/Chromium十组授予＋继承21组恢复已退出0，1440/390无溢出及原生Enter通过；纯恢复/回执33/33。最终修正后完整CRM与modules均退出0；最终提交、提交后task-done、精确HEAD两套CI及两个订阅步骤见PR166最终实核回执，提交前不预填通过。业务/runner398≤400；为保留全部安全守卫撤回前批提示措辞润色，保留原有较简略提示，版本校验共用等价安全整数函数。
+
+轻微延期：首次409缺少明确指向“重新核对授权”；本机会话存储证据的提示应移到提交前。按executing-plans不纳入重要修正轮次。撤销、精确CRM来源、转换应用/咨询草稿导航及D3b/D4仍后续，完整D3a未结束。本地subscriptions缺.local/demo/state.json未运行。无依赖/环境变量/schema/迁移变化；其他任务文件保留，不合并、不部署，产品授权literal false。日志/截图/账本仅.local/crm-d1d-explicit-grants忽略归档，未上传。
+
 ## CRM D1d D3a2c 恢复面板与同父写入冻结（2026-12-01）
 
 [一页小结](crm-d1d-recovery-ui-summary.md)，草稿[PR165](https://github.com/yaemart/huacompanion-ai/pull/165)。PR164合并及e1f52ab包含关系已实核；从最新origin/main 0faa6309bcaba0962f7c3b283d8b5aa3cf03dc8e建立codex/crm-d1d-recovery-ui。恢复面板按SSR员工及原目标核验后才显示原正文/原键，业务区inert，原目标导航/恢复面板保留在外。act、旧关联和AI共享客户端写入互斥；开始同步占用，恢复重试不能与先发子写重叠。已知原生401/403统一清理，旧子实例卸载后拒绝回调无效。

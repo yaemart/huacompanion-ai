@@ -11,6 +11,8 @@ const html = renderToStaticMarkup(
     staffID={2}
     onDenied={() => {}}
     beginWrite={() => () => {}}
+    onGrant={async () => false}
+    onUnavailable={() => {}}
   />,
 );
 assert.match(html, /客户业务授权/);
@@ -22,14 +24,21 @@ assert.match(html, /未核验时仅可按邮箱定向撤销/);
 assert.match(html, /<button[^>]*disabled[^>]*>确认核验并关联/);
 assert.doesNotMatch(html, /type="checkbox"|checked|sessionStorage/);
 const grants = renderToStaticMarkup(
-  <AccessManager customerID={7} target={target} staffID={2} onExpired={() => {}} />,
+  <AccessManager
+    customerID={7}
+    target={target}
+    staffID={2}
+    onExpired={() => {}}
+    onGrant={async () => false}
+    onUnavailable={() => {}}
+  />,
 );
 assert.match(grants, /服务单.*#.*8/);
 assert.match(grants, /客户.*#.*7/);
 assert.match(grants, /产品授权写入尚未开放/);
 assert.match(grants, /aria-busy="true"/);
 assert.match(grants, /<button[^>]*disabled[^>]*>下一页/);
-assert.doesNotMatch(grants, /确认授权|代表证据|type="checkbox"/);
+assert.doesNotMatch(grants, /checked=|代表证据/);
 console.log(
   "PASS D3a1 SSR: explicit target, no initial customer data or selected capability, closed writes",
 );

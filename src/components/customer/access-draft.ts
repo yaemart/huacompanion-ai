@@ -13,6 +13,8 @@ export type AccessDraft = {
 };
 const integer = (v: unknown, min = 1): v is number =>
   typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= 2147483647;
+const revision = (v: unknown, min = 0): v is number =>
+  typeof v === "number" && Number.isSafeInteger(v) && v >= min;
 const fields = (v: unknown, names: string[]): v is Record<string, unknown> =>
   !!v &&
   typeof v === "object" &&
@@ -53,7 +55,7 @@ function validBody(b: Record<string, unknown>, d: AccessDraft): boolean {
   return (
     parsed.target.kind === d.target.kind &&
     parsed.target.id === d.target.id &&
-    [parsed.expected.view, parsed.expected.confirm].every((v) => integer(v, 0)) &&
+    [parsed.expected.view, parsed.expected.confirm].every((v) => revision(v)) &&
     (parsed.action !== "revoke-source" || integer(parsed.sourceID)) &&
     (parsed.action !== "grant" ||
       parsed.origin.kind === "independent" ||
@@ -183,8 +185,8 @@ export function validAccessReceipt(d: AccessDraft, value: unknown): boolean {
     value.customerID === d.customerID &&
     value.target.kind === d.target.kind &&
     value.target.id === d.target.id &&
-    integer(value.revisions.view) &&
-    integer(value.revisions.confirm, b.capability === "confirm-quote" ? 1 : 0) &&
+    revision(value.revisions.view, 1) &&
+    revision(value.revisions.confirm, b.capability === "confirm-quote" ? 1 : 0) &&
     (d.target.kind !== "inquiry" || value.revisions.confirm === 0) &&
     value.revisions[slot] === b.expected[slot] + 1 &&
     [b.expected[other], ...(cascade ? [b.expected[other] + 1] : [])].includes(

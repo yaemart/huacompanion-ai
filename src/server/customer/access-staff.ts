@@ -4,6 +4,7 @@ import { CrmError } from "../../lib/crm";
 import {
   parseAccessPage,
   type AccessPage,
+  type GrantExpected,
   type AccessTarget,
   type AccessTrack,
   type PageQuery,
@@ -12,7 +13,7 @@ import {
 import { executeSQL } from "../db-types";
 import { accessTransaction } from "./access-transaction";
 import { currentAccessStaff, requireAccessTarget } from "./access-auth";
-import { accessTrack } from "./access-read";
+import { hasBusinessCapability, accessTrack } from "./access-read";
 export type StaffGrantView = {
   grantID: number;
   capability: string;
@@ -24,13 +25,17 @@ export type StaffGrantView = {
   grantedAt: string;
   revokedAt: string | null;
 };
+export type StaffAccessPage = AccessPage<StaffGrantView> & {
+  revisions: GrantExpected;
+  capabilities: { view: boolean; confirm: boolean };
+};
 export async function readStaffAccess(
   p: Payload,
   actor: StaffAccessActor,
   customerID: number,
   target: AccessTarget,
   query: PageQuery,
-): Promise<AccessPage<StaffGrantView>> {
+): Promise<StaffAccessPage> {
   return accessTransaction(p, "read", async (req) => {
     parseAccessPage(new URLSearchParams({ page: String(query.page), limit: String(query.limit) }));
     if (
@@ -70,9 +75,23 @@ export async function readStaffAccess(
       SELECT (SELECT count(*)::int FROM visible) AS total,
         coalesce((SELECT jsonb_agg(to_jsonb(page) ORDER BY "sourceID") FROM page),'[]'::jsonb) AS docs`,
     );
+    const slots = await executeSQL(
+      p,
+      (await req.transactionID)!,
+      sql`
+      SELECT coalesce(max(g.revision) FILTER (WHERE g.capability='view'),0) AS view,
+        coalesce(max(g.revision) FILTER (WHERE g.capability='confirm-quote'),0) AS confirm
+      FROM customer_business_grants g
+      WHERE g.customer_id=${customerID} AND g.target_kind=${target.kind} AND ${field}=${target.id}`,
+    );
     const totalDocs = Number(result.rows[0].total);
     return {
       docs: result.rows[0].docs as StaffGrantView[],
+      revisions: { view: Number(slots.rows[0].view), confirm: Number(slots.rows[0].confirm) },
+      capabilities: {
+        view: await hasBusinessCapability(p, customerID, target, "view", req),
+        confirm: await hasBusinessCapability(p, customerID, target, "confirm-quote", req),
+      },
       totalDocs,
       ...query,
       hasMore: query.page * query.limit < totalDocs,

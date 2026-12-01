@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { SubmitGrant } from "./grant-input";
 import type { AccessTarget } from "../../lib/customer-access";
 import { accessRecoveryKey, createAccessRecovery, type RecoverySnapshot } from "./access-recovery";
 type Engine = ReturnType<typeof createAccessRecovery>;
@@ -12,6 +13,7 @@ export function useAccessRecovery(
   const engine = useRef<Engine | undefined>(undefined);
   const binding = (target ? target.kind + ":" + target.id : "none") + ":" + staffID;
   const loaded = useRef("");
+  const blocked = useRef(new Set<string>());
   const owner = useRef(staffID);
   const visible = useRef(true);
   const denied = useRef(false);
@@ -24,6 +26,7 @@ export function useAccessRecovery(
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     owner.current = staffID;
+    blocked.current.clear();
     lease.current = undefined;
     setWriting(false);
     denied.current = false;
@@ -38,6 +41,7 @@ export function useAccessRecovery(
       },
       request: (url, init) => fetch(url, init),
       changed: (value) => setState({ binding: loaded.current, value }),
+      unavailable: (t) => blocked.current.add(t.kind + ":" + t.id + ":" + staffID),
       expired: () => {
         denied.current = true;
         onExpired();
@@ -91,10 +95,12 @@ export function useAccessRecovery(
     void engine.current?.load(kind && id ? { kind, id } : undefined);
   }, [binding, kind, id, onExpired]);
   const current = state.binding === binding ? state.value : undefined;
-  const locked = hidden || !current || current.locked || writing || parentBusy;
-  const draft = hidden ? undefined : current?.draft;
+  const targetUnavailable = blocked.current.has(binding);
+  const locked = targetUnavailable || hidden || !current || current.locked || writing || parentBusy;
+  const draft = hidden || targetUnavailable ? undefined : current?.draft;
   const canWrite = () =>
     !denied.current &&
+    !blocked.current.has(binding) &&
     !lease.current &&
     !parentBusy &&
     visible.current &&
@@ -115,11 +121,28 @@ export function useAccessRecovery(
   const deny = useCallback(() => {
     if (owner.current === staffID && loaded.current === binding) engine.current?.deny();
   }, [staffID, binding]);
+  const unavailable = useCallback(() => {
+    if (owner.current !== staffID || loaded.current !== binding) return;
+    blocked.current.add(binding);
+    engine.current?.hide();
+  }, [staffID, binding]);
   return {
+    targetUnavailable,
+    unavailable,
     locked,
     deny,
     canWrite,
     acquire,
+    confirmation: current?.confirmation ?? 0,
+    confirmedKey: current?.confirmedKey,
+    start: (async (customerID, input, started) => {
+      if (!canWrite()) return false;
+      const current = engine.current!;
+      const result = current.start(customerID, input);
+      const key = current.snapshot().draft?.operationKey;
+      if (key) started?.(key);
+      return result;
+    }) as SubmitGrant,
     panel: (
       <section
         className="support-panel support-message"
@@ -155,7 +178,9 @@ export function useAccessRecovery(
             if (parentBusy || lease.current) return;
             visible.current = !document.hidden && document.hasFocus();
             setHidden(!visible.current);
-            if (visible.current) void engine.current?.refresh();
+            if (visible.current && blocked.current.has(binding)) {
+              if (engine.current?.prepareReload()) window.location.reload();
+            } else if (visible.current) void engine.current?.refresh();
           }}
         >
           安全刷新

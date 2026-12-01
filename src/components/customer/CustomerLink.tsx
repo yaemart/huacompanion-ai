@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { SubmitGrant } from "./grant-input";
 import type { AccessTarget, AccessTrack } from "../../lib/customer-access";
 import AccessManager from "./AccessManager";
 import AccessCutover from "./AccessCutover";
@@ -11,6 +12,10 @@ export default function CustomerLink({
   administrator = false,
   onDenied,
   beginWrite,
+  onGrant,
+  onUnavailable,
+  confirmation,
+  confirmedKey,
 }: {
   inquiryID: string | number;
   target: AccessTarget;
@@ -18,6 +23,10 @@ export default function CustomerLink({
   administrator?: boolean;
   onDenied: () => void;
   beginWrite: () => (() => void) | undefined;
+  onGrant: SubmitGrant;
+  onUnavailable: () => void;
+  confirmation?: number;
+  confirmedKey?: string;
 }) {
   const [email, setEmail] = useState(""),
     [account, setAccount] = useState<Verified>(),
@@ -131,6 +140,10 @@ export default function CustomerLink({
           target={target}
           staffID={staffID}
           onExpired={denied}
+          onGrant={onGrant}
+          onUnavailable={onUnavailable}
+          confirmation={confirmation}
+          confirmedKey={confirmedKey}
         />
       ) : (
         <LegacyCustomerLink
