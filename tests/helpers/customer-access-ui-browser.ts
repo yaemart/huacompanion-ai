@@ -20,6 +20,14 @@ export async function accessBrowser(
     inactiveEmail: string;
     inquiryID: number;
     move: () => Promise<number>;
+    cutover?: {
+      email: string;
+      customerID: number;
+      mutationEmail: string;
+      operatorHeaders: Record<string, string>;
+      operatorID: number;
+      legacyLinkID: number;
+    };
   },
 ) {
   const dir = mkdtempSync(join(tmpdir(), "hua-access-ui-"));
@@ -311,6 +319,162 @@ export async function accessBrowser(
         await click("撤销关联");
         await until(async () => String(await text()).includes("关联已撤销"));
       });
+      if (review.cutover) {
+        const fixture = review.cutover;
+        await verify(
+          "admin cutover preview shows fixed coverage and shared-message limits",
+          async () => {
+            await fresh();
+            await verifyAccount(fixture.email, "旧授权");
+            assert.equal(
+              await evaluate("!!document.querySelector('[aria-label=管理员转换预检]')"),
+              true,
+            );
+            await click("读取转换预检");
+            await until(async () => String(await text()).includes("预检列出旧关联"));
+            assert.match(await text(), new RegExp("旧关联 #" + fixture.legacyLinkID));
+            assert.match(await text(), /消息：不可用/);
+            assert.match(await text(), /待核对报价确认的服务单/);
+            assert.equal(
+              await evaluate(
+                "Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim().startsWith('应用转换')).disabled",
+              ),
+              true,
+            );
+            assert.equal(
+              await evaluate(
+                "document.querySelectorAll('[aria-label=管理员转换预检] input[type=checkbox]').length",
+              ),
+              0,
+            );
+            for (const width of [1440, 390]) {
+              await send("Emulation.setDeviceMetricsOverride", {
+                width,
+                height: 1000,
+                deviceScaleFactor: 1,
+                mobile: width === 390,
+              });
+              await evaluate(
+                "document.querySelector('[aria-label=管理员转换预检]').scrollIntoView({behavior:'instant',block:'start'})",
+              );
+              assert.equal(
+                await evaluate("document.documentElement.scrollWidth<=window.innerWidth"),
+                true,
+              );
+              const png = await send("Page.captureScreenshot", {
+                format: "png",
+                captureBeyondViewport: false,
+              });
+              mkdirSync(".local/crm-d1d-staff-controls", { recursive: true });
+              writeFileSync(
+                ".local/crm-d1d-staff-controls/preview-" + width + ".png",
+                Buffer.from(png.data!, "base64"),
+              );
+            }
+            await send("Network.setExtraHTTPHeaders", { headers: otherHeaders });
+            await click("读取转换预检");
+            await until(async () => String(await text()).includes("登录身份已变化"));
+            assert.equal(
+              await evaluate("!!document.querySelector('[aria-label=管理员转换预检]')"),
+              false,
+            );
+            assert.equal(await evaluate("document.querySelector('input[type=email]').value"), "");
+          },
+        );
+
+        for (const delayed of [false, true]) {
+          await verify(
+            "legacy write invalidates cutover preview and late response " + delayed,
+            async () => {
+              await fresh();
+              await verifyAccount(delayed ? fixture.mutationEmail : review.legacyEmail, "旧授权");
+              await input(
+                "Fictional reviewed legacy preview mutation",
+                "fieldset fieldset textarea",
+              );
+              await click("确认核验并关联");
+              await until(async () => String(await text()).includes("已关联验证客户"));
+              if (delayed) {
+                await evaluate(`(() => {
+                const original = window.fetch.bind(window);
+                window.fetch = async (...args) => {
+                  const response = await original(...args);
+                  if (String(args[0]).includes("resource=cutover-preview"))
+                    return new Promise(resolve => { window.__releaseCutoverPreview = () => resolve(response); });
+                  return response;
+                };
+              })()`);
+              }
+              await click("读取转换预检");
+              if (delayed)
+                await until(
+                  async () =>
+                    (await evaluate("typeof window.__releaseCutoverPreview==='function'")) === true,
+                );
+              else await until(async () => String(await text()).includes("预检列出旧关联 1 条"));
+              await click("撤销关联");
+              await until(async () => String(await text()).includes("关联已撤销"));
+              if (delayed) await evaluate("window.__releaseCutoverPreview()");
+              await new Promise((r) => setTimeout(r, 100));
+              assert.doesNotMatch(await text(), /预检列出旧关联/);
+              if (delayed) {
+                await fresh();
+                await verifyAccount(delayed ? fixture.mutationEmail : review.legacyEmail, "旧授权");
+              }
+              await click("读取转换预检");
+              await until(async () => String(await text()).includes("预检列出旧关联 0 条"));
+            },
+          );
+        }
+        await verify(
+          "operation role has scoped lookup but no cross-account cutover entry",
+          async () => {
+            await send("Network.setExtraHTTPHeaders", { headers: fixture.operatorHeaders });
+            const url = base + "/business-center?id=" + caseID + "&cutoverOperator=" + Date.now();
+            await send("Page.navigate", { url });
+            await until(
+              async () =>
+                (await evaluate("location.href")) === url &&
+                (await evaluate("document.readyState")) === "complete",
+            );
+            await until(async () => String(await text()).includes("客户业务授权"));
+            await verifyAccount(fixture.email, "旧授权");
+            assert.equal(
+              await evaluate("!!document.querySelector('[aria-label=管理员转换预检]')"),
+              false,
+            );
+          },
+        );
+        await verify("late preview cannot restore data after changing customer", async () => {
+          await fresh();
+          await verifyAccount(fixture.email, "旧授权");
+          await evaluate(`(() => {
+            const original=window.fetch.bind(window);
+            window.fetch=async (...args) => {
+              const response=await original(...args);
+              if(String(args[0]).includes("resource=cutover-preview")) {
+                return new Promise(resolve => {
+                  window.__releaseCutoverPreview=()=>resolve(response);
+                });
+              }
+              return response;
+            };
+          })()`);
+          await click("读取转换预检");
+          await until(
+            async () =>
+              (await evaluate("typeof window.__releaseCutoverPreview==='function'")) === true,
+          );
+          await click("更换客户");
+          await evaluate("window.__releaseCutoverPreview()");
+          await new Promise((r) => setTimeout(r, 100));
+          assert.equal(
+            await evaluate("!!document.querySelector('[aria-label=管理员转换预检]')"),
+            false,
+          );
+          assert.doesNotMatch(await text(), /预检列出旧关联/);
+        });
+      }
       for (const verified of [false, true])
         await verify("legacy private reason cleared on leave " + verified, async () => {
           await fresh();

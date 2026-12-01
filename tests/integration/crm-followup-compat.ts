@@ -20,6 +20,19 @@ const { getPayload } = await import("payload");
 const p = await getPayload({ config: (await import("../../src/payload.config")).default });
 const pool = (p.db as unknown as PostgresAdapter).pool;
 const key = () => randomUUID();
+// Keep real service/audit clocks; fixture deadlines must remain safely in the future.
+const runDate = new Date();
+const fixtureMonth = new Date(Date.UTC(runDate.getUTCFullYear(), runDate.getUTCMonth() + 1, 1));
+const year = fixtureMonth.getUTCFullYear(),
+  month = fixtureMonth.getUTCMonth();
+const due = (day: number) => new Date(Date.UTC(year, month, day, 1)).toISOString();
+const periodStart = fixtureMonth.toISOString();
+const periodEnd = new Date(Date.UTC(year, month + 1, 1)).toISOString();
+const previousMonth = new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 7);
+const reportMonth = periodStart.slice(0, 7);
+const reportNow = Date.UTC(year, month + 1, 10);
+assert.ok(Date.parse(due(1)) > Date.now() + 1800000);
+assert.ok(Date.parse(due(9)) < Date.parse(periodEnd));
 let checks = 0;
 const pass = (s: string) => console.log(`PASS C2 compat ${++checks}: ${s}`);
 try {
@@ -73,7 +86,7 @@ try {
         context: { kind: "inquiry", id: unscoped.id, updatedAt: unscoped.updatedAt },
         expectedSlotRevision: 0,
         title: "Cannot bypass source preflight",
-        dueAt: "2026-12-01T01:00:00Z",
+        dueAt: due(1),
         assigneeID: null,
       }),
     { status: 409 },
@@ -122,7 +135,7 @@ try {
         context: { kind: "inquiry", id: unscoped.id, updatedAt: scopedSource.updatedAt },
         expectedSlotRevision: 0,
         title: "Cannot bypass cross team check",
-        dueAt: "2026-12-01T01:00:00Z",
+        dueAt: due(1),
         assigneeID: null,
       }),
     { status: 409 },
@@ -143,7 +156,7 @@ try {
       owner: op.id,
       team: team.id,
       status: "new",
-      nextFollowUp: "2026-12-01T01:00:00Z",
+      nextFollowUp: due(1),
     },
   });
   const account = await p.create({
@@ -167,13 +180,8 @@ try {
   );
   const historical = async () =>
     Promise.all(
-      ["2026-11", "2026-12"].map(async (month) => {
-        const report = await readMonthlyPerformance(
-          p,
-          actor,
-          { month },
-          Date.parse("2027-01-10T00:00:00Z"),
-        );
+      [previousMonth, reportMonth].map(async (month) => {
+        const report = await readMonthlyPerformance(p, actor, { month }, reportNow);
         return { report, csv: monthlyPerformanceCsv([report]) };
       }),
     );
@@ -219,7 +227,7 @@ try {
       kind: "create",
       title: "Next primary",
       description: "",
-      dueAt: "2026-12-02T01:00:00.000Z",
+      dueAt: due(2),
       assigneeID: op.id,
     },
   };
@@ -254,7 +262,7 @@ try {
   assert.equal(done.changedCount, 2);
   assert.deepEqual(await databaseFingerprints(pool, workflowBefore), workflowBefore);
   const after = await p.findByID({ collection: "inquiries", id: q.id, depth: 0 });
-  assert.equal(after.nextFollowUp, "2026-12-02T01:00:00.000Z");
+  assert.equal(after.nextFollowUp, due(2));
   assert.equal((after.followUps as unknown[]).length, 1);
   primary = await readPrimaryFollowup(p, actor, q.id);
   assert.ok(primary.currentTask);
@@ -272,11 +280,8 @@ try {
     ["followup-appended", "update"],
   );
   assert.equal(audits[0].created_at.toISOString(), audits[1].created_at.toISOString());
-  const events = (await pool.query(monthlyFollowups, [op.id, "2027-01-01T00:00:00Z"])).rows;
-  assert.deepEqual(
-    followupTotals(events, op.id, "2026-12-01T00:00:00.000Z", "2027-01-01T00:00:00.000Z"),
-    { due: 2, onTime: 1 },
-  );
+  const events = (await pool.query(monthlyFollowups, [op.id, periodEnd])).rows;
+  assert.deepEqual(followupTotals(events, op.id, periodStart, periodEnd), { due: 2, onTime: 1 });
   assert.deepEqual(await databaseFingerprints(pool, legacyGrants), legacyGrants);
   pass(
     "confirmation preserves old input; primary completion appends real result before next due without external workflow",
@@ -287,7 +292,7 @@ try {
         collection: "inquiries",
         id: q.id,
         req,
-        data: { nextFollowUp: "2026-12-04T01:00:00Z" },
+        data: { nextFollowUp: due(4) },
       }),
     { status: 409 },
   );
@@ -297,7 +302,7 @@ try {
     operationKey: key(),
     title: "Extra",
     description: "",
-    dueAt: "2026-12-03T01:00:00Z",
+    dueAt: due(3),
     assigneeID: op.id,
   });
   const beforeAdhoc = (
@@ -328,7 +333,7 @@ try {
     context: primary.context,
     operationKey: key(),
     title: "Independent reference",
-    dueAt: "2026-12-05T01:00:00Z",
+    dueAt: due(5),
     assigneeID: op.id,
   });
   const referenceCommand = {
@@ -371,7 +376,7 @@ try {
     operationKey: key(),
     expectedSlotRevision: primary.slotRevision,
     title: "Fresh episode",
-    dueAt: "2026-12-06T01:00:00Z",
+    dueAt: due(6),
     assigneeID: op.id,
   });
   primary = await readPrimaryFollowup(p, actor, q.id);
@@ -383,7 +388,7 @@ try {
     expectedSlotRevision: primary.slotRevision,
     taskID: primary.currentTask.id,
     expectedRevision: primary.currentTask.revision,
-    dueAt: "2026-12-07T01:00:00Z",
+    dueAt: due(7),
     reason: "Rearranged",
   };
   const race = await Promise.allSettled([
@@ -392,7 +397,7 @@ try {
   ]);
   assert.equal(race.filter((x) => x.status === "fulfilled").length, 1);
   primary = await readPrimaryFollowup(p, actor, q.id);
-  assert.equal(primary.nextFollowUp, "2026-12-07T01:00:00.000Z");
+  assert.equal(primary.nextFollowUp, due(7));
   assert.equal(primary.legacyFollowUps.length, 2);
   assert.ok(primary.currentTask);
   const episodeID = primary.currentTask.id;
@@ -468,7 +473,7 @@ try {
     operationKey: key(),
     expectedSlotRevision: primary.slotRevision,
     title: "Transfer primary",
-    dueAt: "2026-12-08T01:00:00Z",
+    dueAt: due(8),
     assigneeID: op.id,
   });
   const client = await crmAction(p, user, {
@@ -530,7 +535,7 @@ try {
         operationKey: key(),
         context: primary.context,
         ...target,
-        dueAt: "2026-12-09T01:00:00Z",
+        dueAt: due(9),
         reason: "Cannot execute old assignment",
       }),
     { status: 403 },

@@ -4,6 +4,7 @@ import type { Payload } from "payload";
 import type { Staff } from "../../payload-types";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { businessCase, businessCustomer } from "./customer-business-fixture";
+import { cutoverFixture } from "./customer-cutover-fixture";
 import { authenticateCrm } from "../../src/server/crm/access";
 import { linkCustomerInquiry } from "../../src/server/customer/service";
 import { customerAccessWriteToken } from "../../src/server/customer/access-trusted";
@@ -236,6 +237,51 @@ export async function lookupHTTP(
       status: "new",
     },
   });
+  const cutover = await cutoverFixture(p, admin, { id: admin.id, headers: new Headers(h) });
+  const previewMutationCustomer = await businessCustomer(p, false);
+  const previewTeam = await p.create({
+    collection: "teams",
+    data: { name: "Fictional preview operator team" },
+  });
+  const previewPassword = randomUUID(),
+    previewOperator = await p.create({
+      collection: "staff",
+      context: { allowLocalStaffSetup: true },
+      data: {
+        name: "Fictional preview operator",
+        email: randomUUID() + "@example.invalid",
+        password: previewPassword,
+        role: "operations",
+        active: true,
+        team: previewTeam.id,
+      },
+    });
+  await p.update({
+    collection: "inquiries",
+    id: f.inquiry.id,
+    req: { user: { ...admin, collection: "staff" } },
+    data: { team: previewTeam.id, owner: previewOperator.id },
+  });
+  const previewLogin = await p.login({
+    collection: "staff",
+    data: { email: previewOperator.email, password: previewPassword },
+  });
+  const previewHeaders = { authorization: "JWT " + previewLogin.token };
+  const previewBefore = await databaseFingerprints(pool);
+  const deniedPreview = await fetch(
+    base +
+      "/api/customer/access?" +
+      new URLSearchParams({
+        resource: "cutover-preview",
+        customerID: String(cutover.customer.id),
+        expectedActorID: String(previewOperator.id),
+      }),
+    { headers: previewHeaders },
+  );
+  assert.equal(deniedPreview.status, 403);
+  assert.equal(deniedPreview.headers.get("cache-control"), "no-store");
+  assert.equal("links" in (await deniedPreview.json()), false);
+  assert.deepEqual(await databaseFingerprints(pool), previewBefore);
   const settings = await p.findGlobal({ slug: "customer-settings" });
   await p.updateGlobal({ slug: "customer-settings", data: { enabled: true } });
   try {
@@ -257,6 +303,14 @@ export async function lookupHTTP(
         legacyEmail: old.account.email,
         inactiveEmail: inactiveBrowser.account.email,
         inquiryID: f.inquiry.id,
+        cutover: {
+          email: cutover.customer.email,
+          mutationEmail: previewMutationCustomer.account.email,
+          customerID: cutover.customer.id,
+          operatorHeaders: previewHeaders,
+          operatorID: previewOperator.id,
+          legacyLinkID: cutover.links[0].id,
+        },
         move: async () => {
           await pool.query("UPDATE service_cases SET inquiry_id=$2 WHERE id=$1", [
             f.c.id,
