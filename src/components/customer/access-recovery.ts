@@ -14,6 +14,7 @@ export type RecoverySnapshot = {
   locked: boolean;
   busy: boolean;
   draft?: AccessDraft;
+  originalTarget?: AccessTarget;
   message: string;
 };
 export function createAccessRecovery(options: {
@@ -42,6 +43,7 @@ export function createAccessRecovery(options: {
     return {
       confirmation,
       confirmedKey,
+      originalTarget: visible && !dead && !denied && saved ? { ...saved.target } : undefined,
       locked: !ready || busy || (!!saved && saved.state !== "editing"),
       busy,
       draft: visible && verified && !dead ? saved : undefined,
@@ -142,7 +144,7 @@ export function createAccessRecovery(options: {
       if (!restored) throw Error("invalid cache");
       saved = restored;
       if (!target || target.kind !== restored.target.kind || target.id !== restored.target.id) {
-        fail("恢复记录与当前目标不符；请返回原服务单核对。");
+        fail("恢复记录与当前目标不符；请返回原授权目标核对。");
         return;
       }
       if (!persist(restored)) return;

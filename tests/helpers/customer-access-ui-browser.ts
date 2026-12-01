@@ -286,6 +286,25 @@ export async function accessBrowser(
       }
       if (recovery)
         await (
+          await import("./customer-inquiry-access-browser")
+        ).inquiryAccessBrowser({
+          fixture: recovery,
+          base,
+          headers,
+          inquiryID: review.inquiryID,
+          caseID,
+          email,
+          otherHeaders,
+          send,
+          evaluate,
+          click,
+          until,
+          fresh,
+          verifyAccount,
+          verify,
+        });
+      if (recovery)
+        await (
           await import("./customer-crm-grant-browser")
         ).crmGrantBrowser({
           fixture: recovery,

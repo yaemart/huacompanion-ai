@@ -155,6 +155,24 @@ PR164已实核合并，从最新origin/main 0faa6309bcaba0962f7c3b283d8b5aa3cf03
 
 一次复核0严重/7重要/1轻微；七重要修正依次为缓存完成核对、404取消旧读、忙时前台排队、存储区/焦点区分、旧实例忽略、客户端写互斥、父/AI原生拒绝。轻微状态提示措辞延期，按executing-plans不纳入重要修正轮次。真实产品新写仍503，成功/丢响应用模拟transport并明确标注；D4真实成功验收后续。产品literal false，无依赖/环境变量/schema变化，不合并、不部署。最终整批task-done命令仍为node scripts/test-crm.mjs customer-access-http。
 
+### Task D3a2g：咨询目标与原请求恢复导航
+
+PR168合并已核实，BASE6cadb319dfe52c03dcda73c5538fab586c5d3f53，分支codex/crm-d1d-inquiry-controls。沿已批准D3a补齐咨询入口；仅从当前有权服务单进入其当前所属咨询，不能由URL任意填咨询ID。转换应用仍禁用，D4前不接成功产品写。咨询独立授权不派生服务单、报价确认。
+
+**Files:** 修改BusinessDesk.tsx、business-center/page.tsx、customer-access-ui-browser.ts；新增tests/helpers/customer-inquiry-access-browser.ts；更新交接/进度/本计划及一页小结。
+**Interfaces:** BusinessDesk新增initialAccessKind?:"inquiry"|"service-case"（默认服务单），SSR只传可序列化标量；access=inquiry仅选择目标种类，真实咨询ID来自已读取当前服务单。useAccessRecovery及CustomerLink使用同一精确target，key包含kind/id；同父写仍共享互斥。在途写禁止种类切换，未决结果落定后允许返回原目标。恢复专用recoverInquiry只选同员工有效草稿的原咨询，不挂普通授予表单；originalTarget只返回最小目标元数据，原文须真实范围GET通过。导航位于inert外，未知结果可返回原目标；刷新保留种类和服务单定位，不从缓存自动核验客户。
+
+- [x] Step 1 RED：在guarded真实浏览器新增咨询入口断言，观察缺导航失败。用真实lookup/grants断言咨询目标、无confirm、切换清私字段、当前CRM精确源；真实503保存咨询原文/key，切回服务单冻结且隐藏正文，返回咨询/刷新后重试严格同键。晚到lookup不能污染另一目标，真实员工更换403清父DOM/缓存。全部病例逐组数据库指纹不变。
+- [x] Step 2 GREEN：最小目标模式/导航/SSR query接线，不扩权限或新顶级页面，不猜咨询ID；改挂咨询使用既有当前view，旧子实例卸载。
+- [x] Step 3 验收：npm run check（基线1032/1032）、完整npm run test:crm与npm run test:modules，提交后node scripts/test-crm.mjs customer-access-http；1440/390无横向溢出、原生键盘导航。Expected退出0，业务/runner增删≤400。
+- [ ] Step 4 交付：尽早草稿PR，一次fresh整分支复核、重要项单轮RED→GREEN，中文记录、提交推送/fetch一致，精确HEAD两套CI及两个订阅步骤。产品literalfalse，不合并、不部署；其他任务文件保留。
+
+最终命令node scripts/test-crm.mjs customer-access-http。转换应用禁用仍为正确产品契约，D3a完整闭环及D3b/D4不在本批声称完成。
+
+末尾复核0严重/4重要/2轻微，一轮RED→GREEN：父404快照持续撤下；唯一单改挂后同员工原目标专用恢复/范围失权隐藏；写租约种类互斥/同父AI迟到原生403撤页，旧A-B-A仍隔离；未知结果原生Enter往返及当前地址Page.reload，导航inert变异真实RED。元数据32单测、11咨询浏览器、真实PG转交/改挂和字节相同POST通过。修正后check1033/1033、1137行长无例外，完整CRM/modules均退出0，业务/runner124。两轻微为报价放弃提示措辞和旧浏览器逐请求状态码绑定（独立实际HTTP已覆盖）。最终提交后task-done、同步最新main文档及精确CI见PR170回执。
+
+云端初始89407b3的PR CRM作业已完成test:crm，在modules正常通过期间触及15分钟作业硬上限而取消；同头push CRM已通过。仅把CRM作业时限改为25分钟，全部原步骤保留；新最终提交的两套CI须重新实核，不复用旧头绿色。
+
 ### Task D3a2f：当前业务精确CRM来源授予
 
 BASE4292d2927b506a6297cef4ab038eaad5414d846e，PR167已核实合并且包含f29b240；从最新origin/main建立codex/crm-d1d-crm-grants。延续已批准D3a设计/内联交付；本批仅CRM来源授予，转换应用、咨询导航及D3b/D4后续，产品literal false。
