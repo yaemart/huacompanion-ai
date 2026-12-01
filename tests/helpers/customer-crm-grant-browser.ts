@@ -290,6 +290,79 @@ export async function crmGrantBrowser(d: Parameters<typeof grantBrowser>[0]) {
       assert.equal(await evaluate("window.__cPosts.length"), 0);
     },
   );
+  await verify(
+    "review1 repeated main submit after409 keeps original CRM key and body",
+    async () => {
+      await setup("conflict", true);
+      await fill();
+      await click("提交CRM授权");
+      await until(async () => (await record())?.state === "editing");
+      const first = await record();
+      await click("提交CRM授权");
+      await until(async () => (await evaluate("window.__cPosts.length")) === 2);
+      assert.equal((await record()).operationKey, first.operationKey);
+      assert.deepEqual(await evaluate("window.__cPosts"), [first.body, first.body]);
+    },
+  );
+  for (const mode of ["editABA", "sameRead", "newRead"]) {
+    await verify("review2 confirm-quote clears both consents " + mode, async () => {
+      await setup("real", true);
+      await fill("confirm-quote");
+      assert.equal(
+        await evaluate("document.querySelector('input[name=crmRepresentative]').checked"),
+        true,
+      );
+      assert.equal(
+        await evaluate("document.querySelector('input[name=crmAcknowledged]').checked"),
+        true,
+      );
+      if (mode === "editABA") {
+        const selected = String(await val("CRM来源"));
+        await select("CRM来源", "");
+        await select("CRM来源", selected);
+      } else {
+        const count = Number(await evaluate("window.__cReads.length"));
+        if (mode === "newRead") await evaluate("window.__cRevision=3");
+        await click("重新核对授权");
+        await until(
+          async () =>
+            (await evaluate(
+              "window.__cReads.length>" +
+                count +
+                "&&document.querySelector('[aria-label=业务授权来源]').getAttribute('aria-busy')==='false'",
+            )) === true,
+        );
+      }
+      assert.equal(
+        await evaluate("document.querySelector('input[name=crmRepresentative]').checked"),
+        false,
+      );
+      assert.equal(
+        await evaluate("document.querySelector('input[name=crmAcknowledged]').checked"),
+        false,
+      );
+      await evaluate(
+        field("CRM来源授权") + ".dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))",
+      );
+      assert.equal(await evaluate("window.__cPosts.length"), 0);
+      if (mode === "newRead") {
+        assert.notEqual(await val("CRM来源"), d.fixture.crm!.linkID + ":3");
+        await evaluate("document.querySelector('input[name=crmRepresentative]').click()");
+        await evaluate(
+          field("CRM来源授权") +
+            ".dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))",
+        );
+        assert.equal(await evaluate("window.__cPosts.length"), 0);
+        await select("CRM来源", d.fixture.crm!.linkID + ":3");
+        await evaluate("document.querySelector('input[name=crmRepresentative]').click()");
+        await evaluate("document.querySelector('input[name=crmAcknowledged]').click()");
+        await evaluate("window.__cMode='conflict'");
+        await click("提交CRM授权");
+        await until(async () => (await record())?.state === "editing");
+        assert.equal(JSON.parse((await record()).body).origin.linkRevision, 3);
+      }
+    });
+  }
   await verify("MOCK no current source disables CRM without independent fallback", async () => {
     await setup("none", true);
     assert.equal(

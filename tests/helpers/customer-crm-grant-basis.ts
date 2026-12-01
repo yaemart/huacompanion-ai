@@ -8,6 +8,7 @@ import { readStaffAccess } from "../../src/server/customer/access-staff";
 import { accessTransaction } from "../../src/server/customer/access-transaction";
 import { executeGrantWithinTransaction } from "../../src/server/customer/access-command";
 import { executeSQL } from "../../src/server/db-types";
+import { crmAction } from "../../src/server/crm/service";
 import { sql } from "@payloadcms/db-postgres";
 import { businessCase, businessCustomer } from "./customer-business-fixture";
 import { databaseFingerprints } from "./database-fingerprints";
@@ -58,7 +59,7 @@ export async function crmGrantBasisCases(p: Payload, admin: Staff, actor: StaffA
   const read = (page = 1, t = target, identity = actor) =>
     readStaffAccess(p, identity, customer.account.id, t, { page, limit: 1 });
   assert.equal((await read()).crmSource, null);
-  const { link } = await crmGrantLink(p, admin, f.inquiry.id);
+  const { client, link } = await crmGrantLink(p, admin, f.inquiry.id);
   const before = await databaseFingerprints(pool);
   for (const page of [1, 2, 99]) {
     const data = await read(page);
@@ -131,6 +132,76 @@ export async function crmGrantBasisCases(p: Payload, admin: Staff, actor: StaffA
     data: { active: true, revision: 3, revokedBy: null, revokedAt: null, revocationReason: null },
   });
   assert.deepEqual((await read()).crmSource, { target, linkID: link.id, linkRevision: 3 });
+  const original = {
+    action: "grant",
+    expectedActorID: actor.id,
+    customerID: customer.account.id,
+    target,
+    expected: { view: 0, confirm: 0 },
+    capability: "view",
+    origin: { kind: "crm-link", linkID: link.id, linkRevision: 3 },
+    operationKey: "f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0",
+    reason: "Fictional committed CRM authorization",
+    evidence: "Fictional scoped representative evidence",
+  };
+  const run = () =>
+    accessTransaction(p, "write", (req) => executeGrantWithinTransaction(p, actor, original, req));
+  const granted = await run();
+  assert.equal(granted.replayed, false);
+  const slot = (
+    await p.find({
+      collection: "customer-business-grants",
+      where: {
+        and: [
+          { customer: { equals: customer.account.id } },
+          { serviceCase: { equals: f.c.id } },
+          { capability: { equals: "view" } },
+        ],
+      },
+      depth: 0,
+      limit: 1,
+    })
+  ).docs[0];
+  const source = (
+    await p.find({
+      collection: "customer-grant-sources",
+      where: { grant: { equals: slot.id } },
+      limit: 1,
+      depth: 0,
+    })
+  ).docs[0];
+  assert.equal(!!source.revokedAt, false);
+  await crmAction(
+    p,
+    { ...admin, collection: "staff" },
+    {
+      action: "revokeInquiryLink",
+      operationKey: randomUUID(),
+      clientID: client.id,
+      linkID: link.id,
+      expectedRevision: 3,
+      expectedClientRevision: 1,
+      reason: "Fictional actual CRM dependent source revocation",
+    },
+  );
+  assert.ok(
+    (await p.findByID({ collection: "customer-grant-sources", id: source.id, depth: 0 })).revokedAt,
+  );
+  const current = await read();
+  assert.equal(current.crmSource, null);
+  assert.deepEqual(current.activeSources, { view: 0, confirm: 0 });
+  assert.deepEqual(current.capabilities, { view: false, confirm: false });
+  const replayBefore = await databaseFingerprints(pool);
+  const replayed = await run();
+  assert.deepEqual(replayed, { ...granted, replayed: true });
+  assert.ok(
+    (await p.findByID({ collection: "customer-grant-sources", id: source.id, depth: 0 })).revokedAt,
+  );
+  assert.deepEqual((await read()).capabilities, { view: false, confirm: false });
+  assert.deepEqual(await databaseFingerprints(pool), replayBefore);
+  console.log(
+    "PASS D3a2f committed CRM grant -> actual service unlink -> exact-key historical replay preserves revoked source/capabilities/all-table fingerprints",
+  );
   console.log(
     "PASS D3a2f PostgreSQL exact CRM source, pages/privacy, no link/other target, actual queued unlink and stale origin zero writes",
   );

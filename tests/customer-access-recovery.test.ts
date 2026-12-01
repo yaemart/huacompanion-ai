@@ -616,3 +616,32 @@ test("review1 modified receipt expectation is a different cached record and cann
   assert.equal(r.storage.raw, changed);
   assert.equal(r.recovery.snapshot().confirmation, 0);
 });
+
+test("D3a2f review1 unchanged main submit after409 reuses the exact saved CRM key and body", async () => {
+  const crm = { ...input, origin: { kind: "crm-link", linkID: 11, linkRevision: 4 } };
+  const r = await rig(null);
+  await r.recovery.load(target);
+  r.transport(async (_u, init) => (init?.method === "POST" ? response({}, 409) : page()));
+  assert.equal(await r.recovery.start(4, crm), false);
+  const first = JSON.parse(r.storage.raw!);
+  assert.equal(await r.recovery.start(4, crm), false);
+  assert.equal(JSON.parse(r.storage.raw!).operationKey, first.operationKey);
+  assert.deepEqual(
+    r.calls.filter((c) => c.method === "POST").map((c) => c.body),
+    [first.body, first.body],
+  );
+});
+
+test("D3a2f changed editing intent may create a new key without replaying the previous body", async () => {
+  const crm = { ...input, origin: { kind: "crm-link", linkID: 11, linkRevision: 4 } };
+  const r = await rig(null);
+  await r.recovery.load(target);
+  r.transport(async (_u, init) => (init?.method === "POST" ? response({}, 409) : page()));
+  await r.recovery.start(4, crm);
+  const first = JSON.parse(r.storage.raw!);
+  await r.recovery.start(4, { ...crm, reason: "Fictional explicitly changed intent" });
+  const changed = JSON.parse(r.storage.raw!);
+  assert.notEqual(changed.operationKey, first.operationKey);
+  assert.equal(JSON.parse(changed.body).reason, "Fictional explicitly changed intent");
+  assert.equal(r.calls.filter((c) => c.method === "POST").length, 2);
+});

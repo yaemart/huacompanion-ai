@@ -169,6 +169,8 @@ BASE4292d2927b506a6297cef4ab038eaad5414d846e，PR167已核实合并且包含f29b
 
 最终整批命令node scripts/test-crm.mjs customer-access-http。提交feat(customer): grant access from an explicitly selected current CRM source。
 
+复核后：0严重/3重要/1轻微，一轮处理，无二次复核。相同editing正文主提交复用原键，变更正文仍新意图；补从confirm-quote双确认均勾起始的字段往返/同修订/新修订重读测试，删除重置变异RED；补内核授予→CRM服务解链→原键回放的真实PG不复活/能力/全库指纹断言，跳过回执变异RED后恢复。原实现后两处正确，只补覆盖。提示加载/错误/空来源轻微项延期。check1032/1032、源码/runner274，完整CRM/modules修正后均退出0，12CRM+10撤销+10独立+21恢复通过；最终task-done和精确CI见PR168回执。
+
 ### Task D3a2e：来源撤销与能力撤销控件
 
 BASE 8d6c2cc86b836a01a81e1857a2ba9c700fb2484d；PR166已实核合并且包含7cd5b51，从最新main建立codex/crm-d1d-revocation-controls。延续已确认D3a设计及内联执行授权；本批不重开产品放行。CRM授予/解除关系、转换应用、咨询导航及D3b/D4仍后续。
