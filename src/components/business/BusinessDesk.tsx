@@ -181,7 +181,9 @@ export default function BusinessDesk({
     field.focus();
   }
   async function act(action: string, extra: any = {}) {
-    if (busy || accessExpired || !recovery.canWrite()) return false;
+    if (busy || accessExpired) return false;
+    const release = recovery.acquire();
+    if (!release) return false;
     setBusy(true);
     setError("");
     setErrorAt(
@@ -207,6 +209,10 @@ export default function BusinessDesk({
           key: retry.current.key,
         }),
       });
+      if (r.status === 401 || r.status === 403) {
+        recovery.deny();
+        return false;
+      }
       if (!r.ok && r.status < 500) retry.current = null;
       const j = await readStaffFormResponse<{ case: number }>(r, actionFallback);
       if (!Number.isSafeInteger(j.case) || j.case < 1) throw Error(actionFallback);
@@ -223,6 +229,7 @@ export default function BusinessDesk({
       await refresh().catch(() => {});
       return false;
     } finally {
+      release();
       setBusy(false);
     }
   }
@@ -358,6 +365,7 @@ export default function BusinessDesk({
                   staffID={staffID}
                   administrator={administrator}
                   onDenied={recovery.deny}
+                  beginWrite={recovery.acquire}
                 />
               )}
               <BusinessAI
@@ -366,6 +374,8 @@ export default function BusinessDesk({
                 revision={c.revision}
                 onCopy={(draft, task) => copyQuote(draft, { kind: "task", ...task, ai: true })}
                 onChange={() => refresh(id)}
+                beginWrite={recovery.acquire}
+                onRejected={recovery.deny}
               />
               {customerCenter && (
                 <details>

@@ -426,3 +426,61 @@ test("disposed recovery ignores a late sibling denial", async () => {
   assert.equal(r.expired(), 0);
   assert.equal(r.storage.raw, raw);
 });
+
+test("review1 scope completion refuses a replacement pending operation", async () => {
+  const d = { ...original(), state: "editing" as const };
+  const r = await rig(JSON.stringify(d));
+  const held = deferred<Response>();
+  r.transport(async () => held.promise);
+  const reading = r.recovery.load(target);
+  const newer = original();
+  newer.operationKey = "33333333-3333-4333-8333-333333333333";
+  newer.body = JSON.stringify({ ...JSON.parse(newer.body), operationKey: newer.operationKey });
+  const replacement = JSON.stringify(newer);
+  r.storage.raw = replacement;
+  held.resolve(page());
+  await reading;
+  assert.equal(r.recovery.snapshot().locked, true);
+  assert.equal(r.recovery.snapshot().draft, undefined);
+  assert.equal(r.storage.raw, replacement);
+});
+test("review2 POST404 invalidates scope reads started before its headers", async () => {
+  const r = await rig();
+  await r.recovery.load(target);
+  const post = deferred<Response>(),
+    scope = deferred<Response>();
+  r.transport(async (_url, init) => (init?.method === "POST" ? post.promise : scope.promise));
+  const sending = r.recovery.retry();
+  await r.recovery.load({ kind: "service-case", id: 9 });
+  const reading = r.recovery.load(target);
+  post.resolve(response({}, 404));
+  await sending;
+  assert.equal(r.recovery.snapshot().draft, undefined);
+  scope.resolve(page());
+  await reading;
+  assert.equal(r.recovery.snapshot().draft, undefined);
+  assert.equal(r.recovery.snapshot().locked, true);
+  r.transport(async () => page());
+  await r.recovery.refresh();
+  assert.equal(r.recovery.snapshot().draft?.operationKey, key);
+});
+test("review3 foreground refresh queues behind retry409 and stays locked until new scope", async () => {
+  const r = await rig(JSON.stringify({ ...original(), state: "editing" }));
+  await r.recovery.load(target);
+  const post = deferred<Response>(),
+    scope = deferred<Response>();
+  r.transport(async (_url, init) => (init?.method === "POST" ? post.promise : scope.promise));
+  const sending = r.recovery.retry();
+  r.recovery.hide();
+  await r.recovery.refresh();
+  await r.recovery.refresh();
+  post.resolve(response({}, 409));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(r.calls.filter((c) => c.method === "GET").length, 2);
+  assert.equal(r.recovery.snapshot().locked, true);
+  assert.equal(r.recovery.snapshot().draft, undefined);
+  scope.resolve(page());
+  await sending;
+  assert.equal(r.recovery.snapshot().locked, false);
+  assert.equal(r.recovery.snapshot().draft?.operationKey, key);
+});

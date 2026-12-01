@@ -86,6 +86,8 @@ export async function recoveryBrowser(d: {
       window.__businessPosts = 0;
       window.__siblingPosts = [];
       window.__scopeDone = false;
+      window.__scopeRequests = 0;
+      window.__siblingStatuses = [];
       if (settings.mode === "initial-hidden") {
         window.__testHidden = true;
         Object.defineProperty(document, "hidden", {get() {return window.__testHidden;}});
@@ -93,6 +95,17 @@ export async function recoveryBrowser(d: {
 
       window.fetch = async (...args) => {
         const url = String(args[0]), init = args[1] || {};
+        if (url.includes("resource=grants")) window.__scopeRequests++;
+        if (url.startsWith("/api/business/ai?") && settings.mode.includes("ai-denied"))
+          return new Response(JSON.stringify({enabled:false,tasks:[{id:99,status:"unconfigured"}]}));
+        if (init.method === "POST" &&
+            ((url === "/api/customer/links" && settings.mode === "hold-legacy-denied") ||
+             (url === "/api/business/ai" && settings.mode === "hold-ai-denied"))) {
+          window.__siblingPosts.push(url);
+          return new Promise(resolve => {
+            window.__releaseSibling = () => resolve(new Response(JSON.stringify({error:"MOCK delayed refusal"}),{status:403}));
+          });
+        }
         if (init.method === "POST" && url !== "/api/customer/access") {
           window.__siblingPosts.push(url);
           if (window.__recoveryMode === "siblings") throw Error("MOCK sibling write transport");
@@ -100,6 +113,10 @@ export async function recoveryBrowser(d: {
         if (url === "/api/business" && init.method === "POST") window.__businessPosts++;
         if (url === "/api/customer/access" && init.method === "POST") {
           window.__recoveryPosts.push(init.body);
+          if (window.__recoveryMode === "hold-post409")
+            return new Promise(resolve => {
+              window.__releasePost409 = () => resolve(new Response("{}",{status:409}));
+            });
           if (window.__recoveryMode === "not-found") {
             const response = new Response(null, {status:404});
             response.json = () => new Promise(() => {});
@@ -112,6 +129,8 @@ export async function recoveryBrowser(d: {
         }
         const response = await original(...args);
         if (url.includes("resource=grants")) window.__scopeDone = true;
+        if (init.method === "POST" && url !== "/api/customer/access")
+          window.__siblingStatuses.push(response.status);
         if (url === "/api/business" && window.__recoveryMode === "hold-business")
           return new Promise(resolve => { window.__releaseBusinessDirectory = () => resolve(response); });
         if (url === "/api/customer/access" && init.method === "POST") window.__recoveryStatuses.push(response.status);
@@ -593,4 +612,172 @@ export async function recoveryBrowser(d: {
     assert.equal(await visible(), false);
     assert.equal(await record(), null);
   });
+  async function legacyReady() {
+    await until(
+      async () =>
+        !(await frozen()) &&
+        (await evaluate("!!document.querySelector('fieldset fieldset textarea')")) === true,
+    );
+    await evaluate("document.querySelector('input[type=email]').focus()");
+    await send("Input.insertText", { text: "fictional@example.invalid" });
+    await evaluate("document.querySelector('fieldset fieldset textarea').focus()");
+    await send("Input.insertText", { text: "Fictional held legacy write reason" });
+    await until(
+      async () =>
+        (await evaluate(
+          "Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='撤销关联'&&!b.disabled)",
+        )) === true,
+    );
+  }
+  async function navigate(id: number) {
+    const expression =
+      "Array.from(document.querySelectorAll('aside button')).find(b=>b.textContent.trim().startsWith(" +
+      JSON.stringify("#" + id + " ") +
+      "))";
+    await until(
+      async () =>
+        (await evaluate("!!(" + expression + ") && !(" + expression + ").disabled")) === true,
+    );
+    await evaluate("(" + expression + ").click()");
+  }
+  await verify(
+    "review3 foreground during POST409 queues a fresh scope before unlocking",
+    async () => {
+      await setup("hold-post409", false, { ...pending, state: "editing" });
+      await until(visible);
+      await click("按原请求重试");
+      await until(
+        async () => (await evaluate("typeof window.__releasePost409==='function'")) === true,
+      );
+      await evaluate(
+        "window.__holdRecoveryScope=true;window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'))",
+      );
+      await evaluate("window.__releasePost409()");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      assert.equal(await evaluate("window.__scopeRequests"), 2);
+      assert.equal(await frozen(), true);
+      assert.equal(await visible(), false);
+      await until(
+        async () => (await evaluate("typeof window.__releaseRecoveryScope==='function'")) === true,
+      );
+      await evaluate("window.__releaseRecoveryScope()");
+      await until(async () => (await visible()) && !(await frozen()));
+    },
+  );
+  await verify(
+    "review4 MOCK unrelated and session storage events do not foreground a blurred window",
+    async () => {
+      await setup();
+      await until(visible);
+      const before = await evaluate("window.__scopeRequests");
+      await evaluate("window.dispatchEvent(new Event('blur'))");
+      for (const area of ["localStorage", "sessionStorage"]) {
+        await evaluate(
+          "window.dispatchEvent(new StorageEvent('storage',{key:null,storageArea:" + area + "}))",
+        );
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        assert.equal(await evaluate("window.__scopeRequests"), before);
+        assert.equal(await visible(), false);
+        assert.equal(await frozen(), true);
+      }
+      await evaluate("window.dispatchEvent(new Event('focus'))");
+      await until(visible);
+    },
+  );
+  await verify("review5 MOCK old A-B-A child refusal cannot erase current recovery", async () => {
+    await setup("hold-legacy-denied", false, { ...pending, state: "editing" });
+    await until(visible);
+    await legacyReady();
+    await click("撤销关联");
+    await until(
+      async () => (await evaluate("typeof window.__releaseSibling==='function'")) === true,
+    );
+    await navigate(fixture.otherCaseID);
+    await until(async () => !(await visible()));
+    await navigate(d.caseID);
+    await until(visible);
+    const newer = { ...pending, operationKey: randomUUID() };
+    newer.body = JSON.stringify({ ...JSON.parse(pending.body), operationKey: newer.operationKey });
+    await evaluate(
+      "sessionStorage.setItem(" +
+        JSON.stringify(accessRecoveryKey) +
+        "," +
+        JSON.stringify(JSON.stringify(newer)) +
+        ")",
+    );
+    await navigate(fixture.otherCaseID);
+    await until(async () => !(await visible()));
+    await navigate(d.caseID);
+    await until(
+      async () =>
+        (await visible()) &&
+        (await evaluate("document.querySelector('textarea[aria-label=原授权请求]').value")) ===
+          newer.body,
+    );
+    await evaluate("window.__releaseSibling()");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal((await record())?.operationKey, newer.operationKey);
+    assert.equal(await visible(), true);
+    assert.equal(await frozen(), true);
+  });
+  for (const ai of [false, true])
+    await verify(
+      "review6 MOCK held " + (ai ? "AI" : "legacy") + " write prevents recovery POST",
+      async () => {
+        await setup(ai ? "hold-ai-denied" : "hold-legacy-denied", false, {
+          ...pending,
+          state: "editing",
+        });
+        await until(visible);
+        if (ai)
+          await until(
+            async () =>
+              (await evaluate(
+                "Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='取消任务')",
+              )) === true,
+          );
+        else await legacyReady();
+        await click(ai ? "取消任务" : "撤销关联");
+        await until(
+          async () => (await evaluate("typeof window.__releaseSibling==='function'")) === true,
+        );
+        await click("按原请求重试");
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        assert.equal(await evaluate("window.__recoveryPosts.length"), 0);
+        assert.equal(
+          await evaluate(
+            "Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='按原请求重试').disabled",
+          ),
+          true,
+        );
+        await evaluate("window.__releaseSibling()");
+        await until(async () => (await record()) === null);
+      },
+    );
+  for (const ai of [false, true])
+    await verify(
+      "review7 actual " + (ai ? "AI" : "parent") + " native refusal clears recovery",
+      async () => {
+        await setup(ai ? "native-ai-denied" : "real", false, { ...pending, state: "editing" });
+        await until(visible);
+        const button = ai ? "取消任务" : "保存说明";
+        await until(
+          async () =>
+            (await evaluate(
+              "Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()===" +
+                JSON.stringify(button) +
+                ")",
+            )) === true,
+        );
+        await send("Network.setExtraHTTPHeaders", { headers: {} });
+        await click(button);
+        await until(
+          async () =>
+            (await evaluate("window.__siblingStatuses.some(s=>s===401||s===403)")) === true,
+        );
+        assert.equal(await visible(), false);
+        assert.equal(await record(), null);
+        assert.equal(await evaluate("!!document.querySelector('.support-grid')"), false);
+      },
+    );
 }

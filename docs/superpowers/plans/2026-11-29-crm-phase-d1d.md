@@ -142,19 +142,18 @@ BASE aa8263a00fbc4367efa519ef82f3ede04790af7d（PR163已合并）；分支codex/
 
 ### Task D3a2c：恢复面板与同父冻结接线
 
-从最新main另开；消费上述已修复内核，新增useAccessRecovery及SSR/实际浏览器恢复测试，将恢复面板置冻结区外、保留原目标导航，业务面板inert并给act/copy同步守卫。保留既有onDenied父失效；首次错页、editing重试刷新、存储异常/变更、迟到JSON、401/403及404、同键重试均须覆盖。界面控件测试先确认真实按钮存在，再检查零POST；独立子写控件须实际键盘/指针验证。产品false真实503与明确模拟成功transport分开。未验证UI草稿仅.local/crm-d1d-access-recovery-ui-draft，不能直接覆盖最新BusinessDesk或丢掉统一失效。后续显式grant/revoke/CRM/apply仍遵守原D3a2契约及400预算，不将整体视为完成。
+PR164已实核合并，从最新origin/main 0faa6309bcaba0962f7c3b283d8b5aa3cf03dc8e建立codex/crm-d1d-recovery-ui，草稿PR165。只交付原服务单恢复面板/同父冻结，不新增grant/revoke/CRM/apply表单或咨询草稿导航，D3a整体未完成。业务/runner289≤400。
 
-**本批执行范围（2026-12-01）：** PR164已实核合并，从origin/main 0faa6309bcaba0962f7c3b283d8b5aa3cf03dc8e建立codex/crm-d1d-recovery-ui。未复用旧父组件覆盖文件，保留onDenied；复用已有内核，补统一deny入口让普通原生拒绝清理自身恢复记录，不新增写命令表单。
-**Files:** 新建src/components/customer/useAccessRecovery.tsx、tests/helpers/customer-access-recovery-browser.ts、tests/integration/customer-access-recovery-render.tsx；修改BusinessDesk、access-recovery.ts、恢复单测、既有浏览器/HTTP夹具和test-crm注册。
-**Interfaces:** useAccessRecovery(staffID,target,onExpired,parentBusy?)返回locked、canWrite()、deny()、panel；SSR初始冻结，生命周期私下持有内核；panel置父冻结区外、原服务单导航保留，act/copy同步查当前内核。
+**Files:** 新增useAccessRecovery.tsx、恢复SSR及浏览器helper；修改access-recovery.ts、BusinessDesk、BusinessAI、CustomerLink、恢复单测、既有UI/HTTP夹具和test-crm注册。
+**Interfaces:** useAccessRecovery(staffID,target,onExpired,parentBusy?)返回locked、canWrite()、acquire()、deny()、panel。acquire同步占用同父客户端写入，返回一次性release；BusinessDesk.act、LegacyCustomerLink.save和BusinessAI.action均参与，重试及复制检查同一当前状态。Client控件新增beginWrite，AI新增onRejected；原生拒绝仍统一撤下父DOM，已卸载实例忽略迟到回调。内核deny复用匹配记录清理，hide作废读/冻结，忙时refresh排队，GET完成时复核缓存及状态。
 
-- [x] Step 1 RED：SSR缺模块；尚未接入父组件的真实浏览器恢复范围等待失败。基线998/998。
-- [x] Step 2 GREEN：接入恢复面板、同父inert及同步act/copy守卫，身份拒绝保留整父失效。
-- [x] Step 3 竞态验收：冷错页/返回、editing重试pending刷新、缓存丢失/变化/异常、迟到JSON、原生401/403、404头、原键重试；独立子控件真实键盘/指针与父合成事件；1440/390无溢出。
-- [ ] Step 4 整体验证：check、完整CRM、modules，以及customer-access-http task-done。
-- [ ] Step 5 交付：单次整分支复核、一轮重要修正，更新交接/中文小结；提交推送/fetch一致、草稿PR、精确HEAD两套CI及订阅步骤实核。不合并、不部署，产品false。
+- [x] Step 1 RED：SSR缺模块、未接线真实浏览器等待失败；后台初始显示证据、普通原生403残留缓存均真实RED。
+- [x] Step 2 GREEN：恢复面板在inert外、原目标导航保留，SSR先冻结；act/copy同步守卫，旧onDenied保留并扩展安全清理。
+- [x] Step 3 竞态：内核23组、浏览器21组。冷错页返回、editing重试刷新、缓存丢失/替换/异常、迟到JSON、401/403/404、原键、初始隐藏/失焦存储区、旧A-B-A回调、三写互斥及父/AI原生拒绝；独立子控件真实键盘/指针与父合成事件，1440/390、DB指纹不变。
+- [x] Step 4 修正后本地验收：check1004/1004（lint0/434，1118行长无例外）、完整CRM/build/实际HTTP与modules退出0。七重要各RED→GREEN集中修正，无二次复核。
+- [x] Step 5 交接记录及草稿PR165已建立；最终推送提交、task-done与对应CI实时结果以PR最终实核回执为准，不把初始1de0e3d检查代替修正头。
 
-本地全套check1001/1001（lint0/434，1118行长无例外）、完整CRM及modules退出0，新增内核20组/浏览器14组；后台初始隐藏与普通原生拒绝缓存清理已RED→GREEN。最后样式新构建customer-access-http专项再次退出0（14组），task-done及最终复核/CI尚待。
+一次复核0严重/7重要/1轻微；七重要修正依次为缓存完成核对、404取消旧读、忙时前台排队、存储区/焦点区分、旧实例忽略、客户端写互斥、父/AI原生拒绝。轻微状态提示措辞延期，按executing-plans不纳入重要修正轮次。真实产品新写仍503，成功/丢响应用模拟transport并明确标注；D4真实成功验收后续。产品literal false，无依赖/环境变量/schema变化，不合并、不部署。最终整批task-done命令仍为node scripts/test-crm.mjs customer-access-http。
 
 ### Task D3a2：转换预检、显式授权及未知提交恢复（D3a1合并后另开）
 

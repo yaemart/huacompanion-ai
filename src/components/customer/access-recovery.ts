@@ -31,6 +31,7 @@ export function createAccessRecovery(options: {
   let generation = 0,
     controller: AbortController | undefined,
     message = "";
+  let refreshPending = false;
   function snapshot(): RecoverySnapshot {
     return {
       locked: !ready || busy || (!!saved && saved.state !== "editing"),
@@ -60,18 +61,24 @@ export function createAccessRecovery(options: {
     }
   }
   function hide() {
+    refreshPending = false;
+    ready = false;
     visible = false;
     verified = false;
     generation++;
     controller?.abort();
     emit();
   }
-  function sameRecord(original: AccessDraft, missing = false) {
+  function sameRecord(original: AccessDraft, missing = false, state = false) {
     const raw = storage.getItem(accessRecoveryKey);
     if (raw === null) return missing;
     const current = JSON.parse(raw);
     return (
       current?.staffID === staffID &&
+      current?.customerID === original.customerID &&
+      current?.target?.kind === original.target.kind &&
+      current?.target?.id === original.target.id &&
+      (!state || current?.state === original.state) &&
       current?.operationKey === original.operationKey &&
       current?.body === original.body
     );
@@ -101,7 +108,7 @@ export function createAccessRecovery(options: {
     let raw: string | null;
     try {
       raw = storage.getItem(accessRecoveryKey);
-      if (raw === null && previous && previous.state !== "editing") raw = JSON.stringify(previous);
+      if (raw === null && previous) raw = JSON.stringify({ ...previous, state: "unknown" });
       if (raw === null) {
         saved = undefined;
         ready = true;
@@ -168,6 +175,10 @@ export function createAccessRecovery(options: {
           : !("docs" in value) || !Array.isArray(value.docs))
       )
         throw Error("invalid scope response");
+      if (!sameRecord(original, false, true)) {
+        fail("本机会话记录已变化，请刷新后核对。");
+        return;
+      }
       ready = true;
       verified = true;
       emit();
@@ -204,11 +215,7 @@ export function createAccessRecovery(options: {
         body: original.body,
       });
       status = r.status;
-      if (status === 404) {
-        ready = false;
-        verified = false;
-        emit();
-      }
+      if (status === 404) hide();
       if (status !== 401 && status !== 403 && status !== 404)
         receipt = validAccessReceipt(original, await r.json().catch(() => null));
     } catch {}
@@ -234,7 +241,8 @@ export function createAccessRecovery(options: {
       fail();
     } finally {
       busy = false;
-      emit();
+      if (refreshPending && !dead && !denied) await load(target);
+      else emit();
     }
   }
   async function start(customerID: number, input: Record<string, unknown>) {
@@ -266,7 +274,12 @@ export function createAccessRecovery(options: {
     hide,
     start,
     retry: send,
-    refresh: () => (busy ? Promise.resolve() : load(target)),
+    refresh: () => {
+      if (!busy) return load(target);
+      hide();
+      refreshPending = true;
+      return Promise.resolve();
+    },
     dispose: () => {
       dead = true;
       hide();

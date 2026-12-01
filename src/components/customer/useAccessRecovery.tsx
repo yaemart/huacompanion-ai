@@ -15,6 +15,8 @@ export function useAccessRecovery(
   const owner = useRef(staffID);
   const visible = useRef(true);
   const denied = useRef(false);
+  const lease = useRef<symbol | undefined>(undefined);
+  const [writing, setWriting] = useState(false);
   const [state, setState] = useState<{ binding: string; value: RecoverySnapshot }>({
     binding: "",
     value: { locked: true, busy: false, message: "正在核对授权恢复状态…" },
@@ -22,9 +24,11 @@ export function useAccessRecovery(
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     owner.current = staffID;
+    lease.current = undefined;
+    setWriting(false);
     denied.current = false;
-    visible.current = !document.hidden;
-    setHidden(document.hidden);
+    visible.current = !document.hidden && document.hasFocus();
+    setHidden(!visible.current);
     const current = createAccessRecovery({
       staffID,
       storage: {
@@ -46,16 +50,21 @@ export function useAccessRecovery(
       current.hide();
     };
     const show = () => {
-      if (document.hidden) return;
+      if (document.hidden || !document.hasFocus()) return;
       visible.current = true;
       setHidden(false);
       void current.refresh();
     };
     const visibility = () => (document.hidden ? hide() : show());
     const storage = (event: StorageEvent) => {
-      if (event.key === accessRecoveryKey || event.key === null) {
+      if (event.key !== accessRecoveryKey && event.key !== null) return;
+      try {
+        if (event.storageArea !== window.sessionStorage) return;
+        const active = visible.current && document.hasFocus() && !document.hidden;
         hide();
-        show();
+        if (active) show();
+      } catch {
+        hide();
       }
     };
     window.addEventListener("blur", hide);
@@ -82,14 +91,27 @@ export function useAccessRecovery(
     void engine.current?.load(kind && id ? { kind, id } : undefined);
   }, [binding, kind, id, onExpired]);
   const current = state.binding === binding ? state.value : undefined;
-  const locked = hidden || !current || current.locked;
+  const locked = hidden || !current || current.locked || writing || parentBusy;
   const draft = hidden ? undefined : current?.draft;
   const canWrite = () =>
     !denied.current &&
+    !lease.current &&
+    !parentBusy &&
     visible.current &&
     loaded.current === binding &&
     !!engine.current &&
     !engine.current.snapshot().locked;
+  const acquire = () => {
+    if (!canWrite()) return;
+    const token = Symbol();
+    lease.current = token;
+    setWriting(true);
+    return () => {
+      if (lease.current !== token) return;
+      lease.current = undefined;
+      setWriting(false);
+    };
+  };
   const deny = useCallback(() => {
     if (owner.current === staffID && loaded.current === binding) engine.current?.deny();
   }, [staffID, binding]);
@@ -97,6 +119,7 @@ export function useAccessRecovery(
     locked,
     deny,
     canWrite,
+    acquire,
     panel: (
       <section
         className="support-panel support-message"
@@ -117,9 +140,9 @@ export function useAccessRecovery(
             <p>请求含核验证据，仅在本机会话暂存。核对后仅按原正文和原键重试。</p>
             <textarea aria-label="原授权请求" readOnly rows={6} value={draft.body} />
             <button
-              disabled={current?.busy || parentBusy}
+              disabled={current?.busy || parentBusy || writing}
               onClick={() => {
-                if (!parentBusy) void engine.current?.retry();
+                if (!parentBusy && !lease.current) void engine.current?.retry();
               }}
             >
               按原请求重试
@@ -127,11 +150,12 @@ export function useAccessRecovery(
           </>
         )}
         <button
-          disabled={current?.busy || parentBusy}
+          disabled={current?.busy || parentBusy || writing}
           onClick={() => {
-            visible.current = !document.hidden;
-            setHidden(document.hidden);
-            if (!document.hidden && !parentBusy) void engine.current?.refresh();
+            if (parentBusy || lease.current) return;
+            visible.current = !document.hidden && document.hasFocus();
+            setHidden(!visible.current);
+            if (visible.current) void engine.current?.refresh();
           }}
         >
           安全刷新

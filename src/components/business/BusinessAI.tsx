@@ -13,6 +13,8 @@ export default function BusinessAI({
   revision,
   onCopy,
   onChange,
+  beginWrite,
+  onRejected,
 }: {
   id: number;
   revision: number;
@@ -24,6 +26,8 @@ export default function BusinessAI({
     task: { id: number; updatedAt: string },
   ) => void;
   onChange: () => Promise<void>;
+  beginWrite: () => (() => void) | undefined;
+  onRejected: () => void;
 }) {
   const [data, setData] = useState<any>({ tasks: [], enabled: false }),
     [brief, setBrief] = useState(""),
@@ -32,17 +36,31 @@ export default function BusinessAI({
     [quote, setQuote] = useState<any>(initial),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const retry = useRef<{ signature: string; key: string } | null>(null);
   async function refresh() {
     const r = await fetch("/api/business/ai?id=" + id, { cache: "no-store" });
+    if (!mounted.current) return;
+    if (r.status === 401 || r.status === 403) {
+      onRejected();
+      return;
+    }
     const d = await r.json();
     if (!r.ok) throw Error(d.error);
-    setData(d);
+    if (mounted.current) setData(d);
   }
   useEffect(() => {
     void refresh().catch((e) => setMessage(e.message));
   }, [id, revision]);
   async function action(action: string, extra: any = {}) {
+    const release = beginWrite();
+    if (!release) return;
     setBusy(true);
     setMessage("");
     const input = { action, id, revision, ...extra };
@@ -55,8 +73,14 @@ export default function BusinessAI({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...input, key: retry.current.key }),
       });
+      if (!mounted.current) return;
+      if (r.status === 401 || r.status === 403) {
+        onRejected();
+        return;
+      }
       const d = await r.json();
       if (!r.ok) throw Error(d.error);
+      if (!mounted.current) return;
       retry.current = null;
       await refresh();
       await onChange();
@@ -64,7 +88,8 @@ export default function BusinessAI({
     } catch (e) {
       setMessage((e as Error).message);
     } finally {
-      setBusy(false);
+      release();
+      if (mounted.current) setBusy(false);
     }
   }
   if (!data.enabled && !data.tasks.length) return null;
