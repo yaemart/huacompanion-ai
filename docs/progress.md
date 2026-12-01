@@ -12,6 +12,30 @@
 
 无服务单咨询普通授予、完整D3a及D3b/D4后续；转换应用禁用，产品literalfalse，模拟写拒绝不是D4产品成功。无依赖/环境变量/schema/迁移变化，其他任务文件保留，不合并PR、不部署。本地订阅缺demo状态未运行，最终云端两步骤须实核。原始日志/截图仅.local/crm-d1d-inquiry-controls未上传。
 
+## 2026-12-01 上海首批订单调研与规划（仅文档）
+
+- 基线：fetch后的origin/main 4292d2927b506a6297cef4ab038eaad5414d846e，
+  分支codex/shanghai-business-plan。交付前再次fetch发现PR168合并，
+  已整合main 6cadb319dfe52c03dcda73c5538fab586c5d3f53；精确CRM来源授予不再重复排期。
+  两边handoff／progress同位置追加冲突已保留双方记录。未查真实数据库。
+- 产出：[总体索引](superpowers/specs/2026-12-01-shanghai-first-orders-design.md)、
+  [经营者摘要](planning/shanghai-first-orders/00-owner-summary.md)、十项规划交付物及分阶段营业验收。
+  已区分事实／建议／假设／待决定，不把信息订阅、展示、确认当会员、售票、到账。
+- 只读方案复核一次，发现人工确认路径、未成交成本锚点、价格版本任务3处缺口，已修正。
+  未实施功能，不将方案复核当产品验收；D01–D04待经营者决定。
+- 实际检查：Node v24.22.1，npm run check首次退出1，lint0错误／434警告、
+  Prettier／1129文件行长／typecheck通过；单元1023通过、2失败（listen EPERM）。
+  允许本地监听后完整重跑退出0，1025/1025，lint0错误／434警告，类型与行长通过。
+  整合PR168后再次完整check退出0：1032/1032，lint0错误／434警告，1135文件行长与类型通过。
+  使用虚构PAYLOAD_SECRET、指向127.0.0.1:1的无效测试DATABASE_URL及APP_ENV=ci，未用真实密钥。
+- 12份新规划Markdown的相对链接存在性检查0断链；Prettier格式通过；
+  git diff --check作为提交前文档检查。纯文档未运行数据库集成、生产build、真实HTTP或浏览器。
+- 原始check日志仅.local/planning-20261201-check.log、-check-retry.log及-check-final.log，未上传。
+  无新依赖／迁移／环境变量／.env／运行服务变化；没有线上或另一电脑同步结论。
+- 五份冲突的本地未跟踪草稿先逐字节备份至.local/planning-20261201-original-drafts/docs/，
+  再从最新main建立本任务；原草稿未丢弃、未入本次提交。
+- 交付及远程完整SHA／草稿PR以最终消息实核结果为准；CI未在此预填通过。
+
 ## CRM D1d D3a2f 当前业务CRM来源授予（2026-12-01）
 
 [一页小结](crm-d1d-crm-grants-summary.md)，[草稿PR168](https://github.com/yaemart/huacompanion-ai/pull/168)。PR167已实核合并且包含f29b240，从最新origin/main 4292d2927b506a6297cef4ab038eaad5414d846e建立codex/crm-d1d-crm-grants。新增独立CRM来源表单，只显式选当前业务唯一有效关联ID/修订，无手填编号、CRM搜索或独立来源回退。同一三锁RC只读事务返回target/linkID/linkRevision或null，分页一致，不返回CRM客户名称/联系人等资料。

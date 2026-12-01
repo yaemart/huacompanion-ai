@@ -12,6 +12,33 @@
 
 无服务单咨询普通授予、完整D3a及D3b/D4后续；转换应用禁用，产品literalfalse，模拟写拒绝不是D4产品成功。无依赖/环境变量/schema/迁移变化，其他任务文件保留，不合并PR、不部署。本地订阅缺demo状态未运行，最终云端两步骤须实核。原始日志/截图仅.local/crm-d1d-inquiry-controls未上传。
 
+## 上海首批订单总体规划（2026-12-01，仅文档，待评审）
+
+[经营者一页摘要](planning/shanghai-first-orders/00-owner-summary.md)、
+[总体方案／十份交付物索引](superpowers/specs/2026-12-01-shanghai-first-orders-design.md)、
+[分阶段计划](superpowers/plans/2026-12-01-shanghai-first-orders.md)。
+已执行status／branch／fetch，基于origin/main 4292d2927b506a6297cef4ab038eaad5414d846e
+建立codex/shanghai-business-plan；PR167包含于初始基线；交付前PR168合并，已将main 6cadb319dfe52c03dcda73c5538fab586c5d3f53
+整合到本分支，保留两边交接／progress；精确CRM来源授予已完成，不再重复排期。
+复用现有CRM、授权来源账、报价与服务单；先完成D1d剩余，再加责任／价格版本、
+交付子项、人工资金核实与工时经营账。P1–P3为内部能力，P4真实门禁后才限量营业。
+12类是需求地图，首期建议上海三类服务，英文前台／中文后台；活动有负责人后再纳入。
+跨境电商独立，不共享客户／品牌／商品／营销同意。
+D01经营收款主体、D02责任退款、D03范围、D04材料保管待确认，本方案未授权业务实施。
+
+本轮仅新增规划及更新交接／progress，无代码、数据库、依赖、环境变量或实际.env变化；
+未部署、未发邮件、未接支付、未操作演示／真实库。原五份未跟踪草稿因与main同名冲突，
+已逐字节备份至忽略目录.local/planning-20261201-original-drafts/docs/后切换新分支；
+main中的已入库新版保留，原稿不提交、不丢弃。其他任务工作树未操作。
+一次只读方案复核发现3项一致性缺口并修正；不是业务测试或上线验收。
+初始基线Node24.22.1完整check重跑退出0：1025/1025，lint0错误／434警告，1129源码行长无例外；
+整合PR168后再次完整check退出0：1032/1032，lint0错误／434警告，1135源码行长无例外，类型通过；
+首次沙箱check为1023/1025，两项本地监听EPERM，允许本地测试监听后完整重跑通过。
+文档相对链接及格式另验；纯文档无相关DB集成，本轮未跑DB／build／真实HTTP／浏览器。
+原始日志仅.local/planning-20261201-check*.log，未上传，不提交Git。
+提交／已确认远端SHA及草稿PR以本次最终交接消息为准；本段不预填云端CI通过。
+下一步仅评审总体方案和D01–D04，不自动进入P1、不自动合并。
+
 ## CRM D1d D3a2f 当前业务CRM来源授予（2026-12-01）
 
 [一页小结](crm-d1d-crm-grants-summary.md)，[草稿PR168](https://github.com/yaemart/huacompanion-ai/pull/168)。PR167已实核合并且包含f29b240，从最新origin/main 4292d2927b506a6297cef4ab038eaad5414d846e建立codex/crm-d1d-crm-grants。新增独立CRM来源表单，只显式选当前业务唯一有效关联ID/修订，无手填编号、CRM搜索或独立来源回退。同一三锁RC只读事务返回target/linkID/linkRevision或null，分页一致，不返回CRM客户名称/联系人等资料。
