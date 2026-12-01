@@ -332,7 +332,7 @@ export default function BusinessDesk({
               </p>
               {customerCenter && (
                 <CustomerLink
-                  key={staffID + ":" + c.id}
+                  key={staffID + ":" + c.id + ":" + view.inquiry.id}
                   inquiryID={view.inquiry.id}
                   target={{ kind: "service-case", id: Number(c.id) }}
                   staffID={staffID}

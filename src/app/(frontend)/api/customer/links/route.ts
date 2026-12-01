@@ -25,9 +25,12 @@ export async function POST(req: Request) {
             "email",
             "reason",
             "expectedActorID",
+            "expectedCustomerID",
             ...(input.action === "link" ? ["conversationID"] : []),
           ].includes(key),
       ) ||
+      (input.expectedCustomerID !== undefined &&
+        (typeof input.expectedCustomerID !== "number" || !validID(input.expectedCustomerID))) ||
       !validID(input.inquiryID) ||
       (input.conversationID !== undefined && !validID(input.conversationID))
     )

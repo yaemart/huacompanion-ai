@@ -9,7 +9,9 @@ assert.match(html, /客户业务授权/);
 assert.match(html, /服务单.*#.*8/);
 assert.match(html, /<label>客户已验证邮箱/);
 assert.match(html, /<button[^>]*disabled[^>]*>核验客户/);
-assert.doesNotMatch(html, /确认核验并关联|撤销关联|来源 #|代表证据/);
+assert.doesNotMatch(html, /来源 #|代表证据/);
+assert.match(html, /未核验时仅可按邮箱定向撤销/);
+assert.match(html, /<button[^>]*disabled[^>]*>确认核验并关联/);
 assert.doesNotMatch(html, /type="checkbox"|checked|sessionStorage/);
 const grants = renderToStaticMarkup(
   <AccessManager customerID={7} target={target} staffID={2} onExpired={() => {}} />,

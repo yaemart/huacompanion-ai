@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AccessTarget, AccessTrack } from "../../lib/customer-access";
 import AccessManager from "./AccessManager";
 type Verified = { customerID: number; maskedEmail: string; track: AccessTrack };
@@ -15,13 +15,32 @@ export default function CustomerLink({
   const [email, setEmail] = useState(""),
     [account, setAccount] = useState<Verified>(),
     [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
-  const expired = useCallback(() => {
+    [busy, setBusy] = useState(false),
+    [clearVersion, setClearVersion] = useState(0);
+  const request = useRef<AbortController | null>(null);
+  const expired = useCallback((text = "登录身份已变化，请刷新页面重新登录") => {
+    request.current?.abort();
+    setClearVersion((value) => value + 1);
+    setBusy(false);
     setAccount(undefined);
     setEmail("");
-    setMessage("登录身份已变化，请刷新页面重新登录");
+    setMessage(text);
   }, []);
+  useEffect(() => {
+    const clear = () => expired("页面离开后资料已清除，请重新核验");
+    const events = ["blur", "pagehide"];
+    events.forEach((event) => window.addEventListener(event, clear));
+    document.addEventListener("visibilitychange", clear);
+    return () => {
+      events.forEach((event) => window.removeEventListener(event, clear));
+      document.removeEventListener("visibilitychange", clear);
+      request.current?.abort();
+    };
+  }, [expired]);
   async function lookup() {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     setBusy(true);
     setAccount(undefined);
     setMessage("");
@@ -30,6 +49,7 @@ export default function CustomerLink({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
+        signal: controller.signal,
         body: JSON.stringify({
           action: "resolve-account",
           email,
@@ -37,16 +57,18 @@ export default function CustomerLink({
           expectedActorID: staffID,
         }),
       });
+      if (controller.signal.aborted) return;
       if (r.status === 401 || r.status === 403) {
         expired();
         return;
       }
       if (!r.ok) throw Error("无法核验该客户或业务范围");
-      setAccount(await r.json());
+      const result = await r.json();
+      if (!controller.signal.aborted) setAccount(result);
     } catch {
-      setMessage("无法核验该客户或业务范围，请重试");
+      if (!controller.signal.aborted) setMessage("无法核验该客户或业务范围，请重试");
     } finally {
-      setBusy(false);
+      if (!controller.signal.aborted) setBusy(false);
     }
   }
   return (
@@ -86,23 +108,27 @@ export default function CustomerLink({
           >
             更换客户
           </button>
-          {account.track === "v1" ? (
-            <AccessManager
-              customerID={account.customerID}
-              target={target}
-              staffID={staffID}
-              onExpired={expired}
-            />
-          ) : (
-            <LegacyCustomerLink
-              inquiryID={inquiryID}
-              verifiedEmail={email}
-              staffID={staffID}
-              onExpired={expired}
-              onBusy={setBusy}
-            />
-          )}
         </>
+      )}
+      {account?.track === "v1" ? (
+        <AccessManager
+          customerID={account.customerID}
+          target={target}
+          staffID={staffID}
+          onExpired={expired}
+        />
+      ) : (
+        <LegacyCustomerLink
+          key={clearVersion + ":" + (account?.customerID ?? "unverified")}
+          inquiryID={inquiryID}
+          verifiedEmail={email}
+          staffID={staffID}
+          expectedCustomerID={account?.customerID}
+          revokeOnly={!account}
+          disabled={busy}
+          onExpired={expired}
+          onBusy={setBusy}
+        />
       )}
     </fieldset>
   );
@@ -114,12 +140,18 @@ function LegacyCustomerLink({
   staffID,
   onExpired,
   onBusy,
+  expectedCustomerID,
+  revokeOnly,
+  disabled,
 }: {
   inquiryID: string | number;
   verifiedEmail: string;
   staffID: number;
   onExpired: () => void;
   onBusy: (busy: boolean) => void;
+  expectedCustomerID?: number;
+  revokeOnly: boolean;
+  disabled: boolean;
 }) {
   const [reason, setReason] = useState(""),
     [message, setMessage] = useState(""),
@@ -132,7 +164,14 @@ function LegacyCustomerLink({
       const r = await fetch("/api/customer/links", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, inquiryID, email, reason, expectedActorID: staffID }),
+        body: JSON.stringify({
+          action,
+          inquiryID,
+          email,
+          reason,
+          expectedActorID: staffID,
+          expectedCustomerID,
+        }),
       });
       if (r.status === 401 || r.status === 403) {
         onExpired();
@@ -149,7 +188,12 @@ function LegacyCustomerLink({
   }
   return (
     <fieldset>
-      <legend>核验客户关联</legend>
+      <legend>旧咨询关联管理</legend>
+      <p>
+        咨询 #{inquiryID}
+        ：关联与撤销按整条咨询生效，覆盖现有及后续服务单，沿用旧查看与报价确认规则。
+      </p>
+      <p>未核验时仅可按邮箱定向撤销；停用账户也可撤销。关联须先核验并人工确认代表身份。</p>
       <p>仅在客户已完成邮箱验证，并人工核对其咨询身份后关联。相同邮箱不会自动关联历史记录。</p>
       <label>
         客户已验证邮箱
@@ -166,14 +210,14 @@ function LegacyCustomerLink({
       </label>
       <button
         type="button"
-        disabled={busy || !email || reason.trim().length < 10}
+        disabled={disabled || busy || revokeOnly || !email || reason.trim().length < 10}
         onClick={() => save("link")}
       >
         确认核验并关联
       </button>
       <button
         type="button"
-        disabled={busy || !email || reason.trim().length < 10}
+        disabled={disabled || busy || !email || reason.trim().length < 10}
         onClick={() => save("revoke")}
       >
         撤销关联

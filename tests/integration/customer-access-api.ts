@@ -99,6 +99,7 @@ try {
   await (await import("../helpers/customer-imported-authority")).importedAuthority(p, admin, actor);
   await (await import("../helpers/customer-imported-review")).importedReview(p, admin, actor);
   await (await import("../helpers/customer-access-lookup")).lookupCases(p, admin, actor);
+  await (await import("../helpers/customer-access-review")).bindingReview(p, admin, actor);
   console.log(
     "PASS D2b imported preview, target source list, atomic revoke and original-key replay",
   );

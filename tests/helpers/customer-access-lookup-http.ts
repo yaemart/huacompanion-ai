@@ -4,6 +4,8 @@ import type { Payload } from "payload";
 import type { Staff } from "../../payload-types";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { businessCase, businessCustomer } from "./customer-business-fixture";
+import { authenticateCrm } from "../../src/server/crm/access";
+import { linkCustomerInquiry } from "../../src/server/customer/service";
 import { customerAccessWriteToken } from "../../src/server/customer/access-trusted";
 import { databaseFingerprints } from "./database-fingerprints";
 export async function lookupHTTP(
@@ -120,6 +122,48 @@ export async function lookupHTTP(
     if (role === "operations") assert.deepEqual(await response.json(), hidden);
     assert.deepEqual(await databaseFingerprints(pool), before);
   }
+  const bindA = await businessCustomer(p, false),
+    bindB = await businessCustomer(p, false),
+    bindingCase = await businessCase(p, admin),
+    email = bindA.account.email;
+  await p.update({
+    collection: "customer-accounts",
+    id: bindA.account.id,
+    data: { email: randomUUID() + "@example.invalid" },
+  });
+  await p.update({ collection: "customer-accounts", id: bindB.account.id, data: { email } });
+  const bound = {
+    inquiryID: bindingCase.inquiry.id,
+    email,
+    reason: "Fictional verified subject frozen before email moved",
+    expectedActorID: admin.id,
+    expectedCustomerID: bindB.account.id,
+  };
+  const legacyPost = (input: unknown) =>
+    fetch(base + "/api/customer/links", {
+      method: "POST",
+      headers: { ...h, origin: base, "content-type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  for (const action of ["link", "revoke"]) {
+    const before = await databaseFingerprints(pool);
+    assert.equal(
+      (await legacyPost({ ...bound, action, expectedCustomerID: bindA.account.id })).status,
+      409,
+    );
+    assert.deepEqual(await databaseFingerprints(pool), before);
+    for (const expectedCustomerID of [null, "1", 0, 2147483648, {}, []])
+      assert.equal((await legacyPost({ ...bound, action, expectedCustomerID })).status, 400);
+    assert.deepEqual(await databaseFingerprints(pool), before);
+    assert.equal(
+      (await legacyPost({ ...bound, action })).status,
+      200,
+      "verified current customer remains compatible",
+    );
+  }
+  console.log(
+    "PASS D3a1 review actual legacy HTTP customer binding409/strict400/positive compatibility",
+  );
   const context = { customerAccessWriteToken };
   for (const capability of ["view", "confirm-quote"] as const) {
     const slot = await p.create({
@@ -167,6 +211,31 @@ export async function lookupHTTP(
       },
     });
   const login = await p.login({ collection: "staff", data: { email: other.email, password } });
+  const inactiveBrowser = await businessCustomer(p, false);
+  await linkCustomerInquiry(p, await authenticateCrm(p, new Headers(h)), {
+    inquiryID: f.inquiry.id,
+    email: inactiveBrowser.account.email,
+    reason: "Fictional prior legacy grant before suspension",
+  });
+  await p.update({
+    collection: "customer-accounts",
+    id: inactiveBrowser.account.id,
+    data: { active: false },
+  });
+  const replacement = await p.create({
+    collection: "inquiries",
+    req: { user: { ...admin, collection: "staff" } },
+    data: {
+      reference: randomUUID(),
+      requestKey: randomUUID(),
+      contentHash: randomUUID(),
+      name: "Fictional new parent",
+      email: "fictional@example.invalid",
+      categories: ["business"],
+      city: "Shanghai",
+      status: "new",
+    },
+  });
   const settings = await p.findGlobal({ slug: "customer-settings" });
   await p.updateGlobal({ slug: "customer-settings", data: { enabled: true } });
   try {
@@ -175,6 +244,69 @@ export async function lookupHTTP(
       await import("./customer-access-ui-browser")
     ).accessBrowser(base, h, f.c.id, c.account.email, { authorization: "JWT " + login.token });
     assert.deepEqual(await databaseFingerprints(pool), before);
+    let movedBefore: Awaited<ReturnType<typeof databaseFingerprints>> | undefined;
+    await (
+      await import("./customer-access-ui-browser")
+    ).accessBrowser(
+      base,
+      h,
+      f.c.id,
+      c.account.email,
+      { authorization: "JWT " + login.token },
+      {
+        legacyEmail: old.account.email,
+        inactiveEmail: inactiveBrowser.account.email,
+        inquiryID: f.inquiry.id,
+        move: async () => {
+          await pool.query("UPDATE service_cases SET inquiry_id=$2 WHERE id=$1", [
+            f.c.id,
+            replacement.id,
+          ]);
+          movedBefore = await databaseFingerprints(pool);
+          return replacement.id;
+        },
+      },
+    );
+    assert.ok(movedBefore);
+    assert.deepEqual(await databaseFingerprints(pool), movedBefore);
+    await p.update({
+      collection: "customer-accounts",
+      id: inactiveBrowser.account.id,
+      data: { active: true },
+    });
+    const revoked = await p.find({
+      collection: "customer-inquiry-links",
+      depth: 0,
+      where: {
+        and: [
+          { customer: { equals: inactiveBrowser.account.id } },
+          { inquiry: { equals: f.inquiry.id } },
+        ],
+      },
+    });
+    assert.equal(revoked.docs.length, 1);
+    assert.equal(revoked.docs[0].active, false);
+    await p.create({
+      collection: "service-cases",
+      data: {
+        inquiry: f.inquiry.id,
+        title: "Fictional later case after revocation",
+        stage: "discovery",
+        revision: 1,
+      },
+    });
+    const reopened = await fetch(base + "/api/business/customer", {
+      headers: { cookie: "hua-customer=" + inactiveBrowser.token },
+    });
+    assert.equal(reopened.status, 200);
+    assert.deepEqual(
+      await reopened.json(),
+      { cases: [] },
+      "re-enable and a later case must not revive revoked legacy access",
+    );
+    console.log(
+      "PASS D3a1 review disabled legacy revocation remains denied after reactivation and a future case",
+    );
   } finally {
     await p.updateGlobal({ slug: "customer-settings", data: { enabled: settings.enabled } });
   }
