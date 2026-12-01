@@ -31,6 +31,7 @@ try {
   const actor = { id: admin.id, headers: new Headers({ authorization: "JWT " + login.token }) };
   const pool = (p.db as unknown as PostgresAdapter).pool;
   await (await import("../helpers/customer-grant-basis")).grantBasisCases(p, admin, actor);
+  await (await import("../helpers/customer-crm-grant-basis")).crmGrantBasisCases(p, admin, actor);
   const f = await cutoverFixture(p, admin, actor);
   await accessTransaction(p, "cutover", (req) =>
     executeCutoverWithinTransaction(p, actor, f.command, req),

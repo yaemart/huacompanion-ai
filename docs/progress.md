@@ -3,7 +3,9 @@
 ## 2026-12-01 上海首批订单调研与规划（仅文档）
 
 - 基线：fetch后的origin/main 4292d2927b506a6297cef4ab038eaad5414d846e，
-  分支codex/shanghai-business-plan。核对交接／代码／配置／测试及历史记录，未查真实数据库。
+  分支codex/shanghai-business-plan。交付前再次fetch发现PR168合并，
+  已整合main 6cadb319dfe52c03dcda73c5538fab586c5d3f53；精确CRM来源授予不再重复排期。
+  两边handoff／progress同位置追加冲突已保留双方记录。未查真实数据库。
 - 产出：[总体索引](superpowers/specs/2026-12-01-shanghai-first-orders-design.md)、
   [经营者摘要](planning/shanghai-first-orders/00-owner-summary.md)、十项规划交付物及分阶段营业验收。
   已区分事实／建议／假设／待决定，不把信息订阅、展示、确认当会员、售票、到账。
@@ -12,14 +14,27 @@
 - 实际检查：Node v24.22.1，npm run check首次退出1，lint0错误／434警告、
   Prettier／1129文件行长／typecheck通过；单元1023通过、2失败（listen EPERM）。
   允许本地监听后完整重跑退出0，1025/1025，lint0错误／434警告，类型与行长通过。
+  整合PR168后再次完整check退出0：1032/1032，lint0错误／434警告，1135文件行长与类型通过。
   使用虚构PAYLOAD_SECRET、指向127.0.0.1:1的无效测试DATABASE_URL及APP_ENV=ci，未用真实密钥。
 - 12份新规划Markdown的相对链接存在性检查0断链；Prettier格式通过；
   git diff --check作为提交前文档检查。纯文档未运行数据库集成、生产build、真实HTTP或浏览器。
-- 原始check日志仅.local/planning-20261201-check.log及-check-retry.log，未上传。
+- 原始check日志仅.local/planning-20261201-check.log、-check-retry.log及-check-final.log，未上传。
   无新依赖／迁移／环境变量／.env／运行服务变化；没有线上或另一电脑同步结论。
 - 五份冲突的本地未跟踪草稿先逐字节备份至.local/planning-20261201-original-drafts/docs/，
   再从最新main建立本任务；原草稿未丢弃、未入本次提交。
 - 交付及远程完整SHA／草稿PR以最终消息实核结果为准；CI未在此预填通过。
+
+## CRM D1d D3a2f 当前业务CRM来源授予（2026-12-01）
+
+[一页小结](crm-d1d-crm-grants-summary.md)，[草稿PR168](https://github.com/yaemart/huacompanion-ai/pull/168)。PR167已实核合并且包含f29b240，从最新origin/main 4292d2927b506a6297cef4ab038eaad5414d846e建立codex/crm-d1d-crm-grants。新增独立CRM来源表单，只显式选当前业务唯一有效关联ID/修订，无手填编号、CRM搜索或独立来源回退。同一三锁RC只读事务返回target/linkID/linkRevision或null，分页一致，不返回CRM客户名称/联系人等资料。
+
+默认来源/能力零选、确认零勾；报价确认须已有view并另行核对代表权限，编辑或依据重读清确认，修订改变需重新选源。明示当前业务范围、关联解除回收本来源和其他来源可能保留访问，摘要暂存提示前置。复用同父互斥、原正文/key恢复、404头撤下资料与员工拒绝。成功只清匹配提交、保留后来编辑并重读；旧请求的关联修订不随当前关联变化替换。独立授权/撤销语义与产品release未修改；共享恢复内核修正相同editing正文在主按钮重提时走原键send，不再生成新UUID，明确变更正文仍可开始新意图。
+
+一次fresh整分支复核0严重/3重要/1轻微，一轮RED→GREEN处理，无二次复核：原键替换实际复现并修正；confirm-quote从代表权限/CRM确认均勾选开始，分别验证字段往返、同修订重读、新修订重读都清确认、未重选新来源前0POST，删除相应清勾代码的变异真实RED；真实内核成功授予→CRM服务解链→首发正文原键回放，回执replayed:true、来源仍撤销、当前能力仍无、全库指纹不变，跳过历史回执的临时内核变异实际409 RED后恢复。所有临时变异未提交，后两项原实现保持正确，只补强覆盖。
+
+当前修正后check1032/1032、lint0错误/434既有警告、1135源码行长无例外；完整CRM/modules最终修正版均退出0。PG精确/空来源/分页/隐私/他目标、关联持锁后读取及旧修订404零写通过；新历史回放真实PG专项通过。浏览器12组CRM＋继承10撤销/10独立授予/21恢复，1440/390/Enter与154页构建均沿同完整绿套件通过。业务/runner274≤400。初始90ca99c已push/fetch和task-done通过；修正后最终提交/task-done/精确HEAD两套CI及订阅步骤见PR168最终实核回执，提交前不预填通过。
+
+轻微延期：读取中/失败与明确无关联共用“当前没有来源”提示（父面板仍显示加载/错误，表单保持禁用）。转换应用、咨询导航、D3b/D4后续，完整D3a未结束，旧轻微项不顺手修改。真实新写503零写，成功/冲突/丢响应/新修订等为模拟transport，真实历史回放则在隔离PG通过受控内核执行，不是产品写入放行。本地subscriptions缺.local/demo/state.json未运行。无依赖/环境变量/schema/迁移变化，其他任务文件保留，不合并、不部署，产品literal false。日志/截图/账本仅.local/crm-d1d-crm-grants忽略归档，未上传。
 
 ## CRM D1d D3a2e 来源与能力撤销（2026-12-01）
 

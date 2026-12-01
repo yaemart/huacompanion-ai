@@ -3,9 +3,11 @@
 ## 核对基线与证据等级
 
 【事实】2026-12-01执行git status、git branch -vv和git fetch origin成功后，
-origin/main为`4292d2927b506a6297cef4ab038eaad5414d846e`，最近合并PR167。
+初次origin/main为`4292d2927b506a6297cef4ab038eaad5414d846e`（PR167）；
+交付前再次fetch发现PR168已合并，最新为`6cadb319dfe52c03dcda73c5538fab586c5d3f53`，
+已将最新main整合到本规划分支。
 原工作区HEAD为`50870dc68675e4e3aa418fb5343e7426fe36994e`（展会循环分支），不能代表最新项目。
-本规划分支`codex/shanghai-business-plan`从上述main建立。
+本规划分支`codex/shanghai-business-plan`从初次main建立，再合并交付前最新main。
 原五份未跟踪设计稿与main同名文件冲突，已逐字节核对备份至忽略目录
 `.local/planning-20261201-original-drafts/docs/`，未作为本批成果提交。
 
@@ -25,7 +27,7 @@ origin/main为`4292d2927b506a6297cef4ab038eaad5414d846e`，最近合并PR167。
 | 服务商         | A：cms/collections.ts providers、server/provider-review.ts；申请、核实、签约、暂停、展示许可                        | provider相关集成与历史PR43；C：申请补资料门户设计；D：任务门户。E：qualification文本不足以证明逐项能力及有效期                                                |
 | CRM            | A：cms/crm、server/crm、components/crm；个人／企业档案、联系人、咨询关联、总览、转交、跟进                          | test:crm及迁移存在；A/B/C总体设计并非仍全是未实施。实际演示库版本未核                                                                                         |
 | 客户登录       | A/B：cms/customer/collections.ts、server/customer/service.ts；邮箱挑战、会话、人工绑定                              | customer-settings默认关闭；邮件适配代码存在不代表实发通过；HTTPS与域名真实验收待做                                                                            |
-| 客户授权       | A/B：access-collections、access-command、access-crm、access-cutover、access-projection及新控件                      | access-release.ts固定false；API新写503零写。D3a剩余／D3b／D4未结束；不能把模拟成功当真实HTTP成功                                                              |
+| 客户授权       | A/B：access-collections、access-command、access-crm、access-cutover、access-projection及新控件                      | access-release.ts固定false；API新写503零写。PR168已补精确CRM来源授予；转换应用／咨询导航／D3b／D4未结束；不能把模拟成功当真实HTTP成功                         |
 | 报价           | A：cms/business/collections.ts、server/business/quote-review.ts、quote-lines.ts；费用行、成本、审核、版本、客户确认 | business及报价测试存在；E：quote-lines服务把collects与managed绑定，自营固定签约／收款同方；旧模式兼容保留，不能据此推导三种责任；售后责任／华伴承诺须独立快照 |
 | 工作流         | A：server/workflow、cms/workflow；通知、任务、去重、重试与投递前核权                                                | test:workflow、CRM通知与dispatch历史；外发开关及真实邮件另验，不重建队列                                                                                      |
 | 客服           | A/B：server/support、cms/support、客服会话、语音及通话代码                                                          | support多组测试；trial限制、模型／外部通信能力待真实配置。首期人工客服，不默认开启语音AI                                                                      |
@@ -49,7 +51,7 @@ origin/main为`4292d2927b506a6297cef4ab038eaad5414d846e`，最近合并PR167。
 - 测试事实：测试文件和CI工作流存在，CI配置含checks/database；不证明当前HEAD的云端运行通过。
 - 历史事实：最新交接明确D3a尚未结束、新写503；旧总体设计或页面状态不能覆盖后续交接。
   PR19／PR1–18条款保留为历史整合规则，本次不关闭、不重写、不合并任何PR；
-  当前main日志已至PR167，后续顺序任务按新main执行，不再要求从旧PR19叠加。
+  当前main日志已至PR168，后续顺序任务按新main执行，不再要求从旧PR19叠加。
 
 免费账户收藏／个人清单：本轮未发现完整实现，列D；不可用已有关联订单视图替代该能力。
 

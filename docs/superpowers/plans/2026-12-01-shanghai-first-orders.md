@@ -55,9 +55,9 @@
 文件范围：复用src/server/customer/access-_、business-confirm／projection、
 src/cms/customer/access-_、src/components/customer、api/customer、api/business/customer、
 src/server/crm与既有CRM测试。具体改哪些文件依D3a/D3b/D4逐批现状确定，
-不得把本文解释为重做已完成的D1–D3a2e。
+不得把本文解释为重做已完成的D1–D3a2f（PR168含精确CRM来源授予）。
 
-- [ ] 逐条核对最新D1d设计／计划与PR167后状态：剩余精确CRM来源、转换应用草稿、咨询导航、
+- [ ] 逐条核对最新D1d设计／计划与PR168后状态：精确CRM来源已由PR168交付；剩余转换应用草稿、咨询导航、
       D3b客户入口与D4真实成功验收，形成剩余差异清单。
 - [ ] 继续现有D3a恢复／未知提交／同父冻结／原键回执约束，按独立可验收批交付剩余入口。
 - [ ] 按既有计划设计D3b与D4；新写仍关闭直到真实HTTP成功、冲突、撤权、丢响应与旧轨兼容通过。

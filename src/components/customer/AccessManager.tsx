@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { AccessTarget } from "../../lib/customer-access";
+import CrmGrant from "./CrmGrant";
 import RevokeAccess from "./RevokeAccess";
 import IndependentGrant from "./IndependentGrant";
 import { grantBasis, type SubmitGrant } from "./grant-input";
@@ -96,6 +97,16 @@ export default function AccessManager({
           </ul>
         </>
       )}
+      <CrmGrant
+        key={"crm:" + [staffID, customerID, target.kind, target.id].join(":")}
+        staffID={staffID}
+        customerID={customerID}
+        target={target}
+        basis={value}
+        confirmation={confirmation}
+        confirmedKey={confirmedKey}
+        onGrant={onGrant}
+      />
       <RevokeAccess
         key={"revoke:" + [staffID, customerID, target.kind, target.id].join(":")}
         staffID={staffID}

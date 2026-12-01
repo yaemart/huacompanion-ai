@@ -155,6 +155,22 @@ PR164已实核合并，从最新origin/main 0faa6309bcaba0962f7c3b283d8b5aa3cf03
 
 一次复核0严重/7重要/1轻微；七重要修正依次为缓存完成核对、404取消旧读、忙时前台排队、存储区/焦点区分、旧实例忽略、客户端写互斥、父/AI原生拒绝。轻微状态提示措辞延期，按executing-plans不纳入重要修正轮次。真实产品新写仍503，成功/丢响应用模拟transport并明确标注；D4真实成功验收后续。产品literal false，无依赖/环境变量/schema变化，不合并、不部署。最终整批task-done命令仍为node scripts/test-crm.mjs customer-access-http。
 
+### Task D3a2f：当前业务精确CRM来源授予
+
+BASE4292d2927b506a6297cef4ab038eaad5414d846e，PR167已核实合并且包含f29b240；从最新origin/main建立codex/crm-d1d-crm-grants。延续已批准D3a设计/内联交付；本批仅CRM来源授予，转换应用、咨询导航及D3b/D4后续，产品literal false。
+
+**Files:** 新建src/components/customer/crm-grant-input.ts、CrmGrant.tsx、tests/customer-crm-grant-input.test.ts、tests/integration/customer-crm-grant-render.tsx、tests/helpers/customer-crm-grant-browser.ts、tests/helpers/customer-crm-grant-basis.ts；修改access-staff.ts、AccessManager.tsx及guarded测试注册/夹具、交接/进度。
+**Interfaces:** StaffAccessPage新增crmSource:{target:AccessTarget;linkID:number;linkRevision:number}|null；同一三锁RC只读事务从当前业务所属咨询的唯一active CRM关联取得，仅返回必要ID/修订和当前目标，拒绝多义，不提供CRM客户资料。crmSource(raw,target)校验精确目标及int32正ID/修订；crmGrant(staffID,customerID,target,raw,{source,capability,reason,evidence,representative,acknowledged})返回无operationKey的严格grant输入，origin固定crm-link且id/revision只能来自当前元数据并由员工显式选择，不能任意填号或降级independent。确认须已有view及额外代表权限确认。CrmGrant默认来源/能力零选、确认零勾；每次编辑/依据读取清确认，源或版本变化需重新选择。SubmitGrant沿原body/key恢复及同父互斥，grant严格回执沿既有规则（changedCount1及确切版本），不修改撤销预期缓存协议。成功仅清匹配提交，保留后来文本编辑；错误/丢响应不能换CRM修订或操作键。
+
+- [x] Step 1 RED：纯模型缺模块/默认零选/不接受手填或其他目标CRM来源/版本变化/缺代表权限/缺证据/ID及体积界限；PG无关联null、精确当前关联、分页一致、停用/重关联新修订、他目标隔离、只读指纹及实际写锁后重验；SSR默认态/无关联禁止提交/咨询无confirm。
+- [x] Step 2 GREEN：最小来源元数据及新表单接现有原键桥，不默认CRM，不修改独立授予/撤销语义或release。
+- [x] Step 3 浏览器/集成：真实503零写及当前link修订精确body；模拟409保留/丢响应后原键回放/来源修订变化不替换原文/确认与来源A-B-A清勾/匹配成功重读/后来编辑保留/真实换员工403及404头撤下资料；1440/390/键盘与DB指纹。Expected check、完整CRM/modules、guarded customer-access-http均退出0，业务/runner≤400。
+- [ ] Step 4 交付：尽早草稿PR、一页中文小结和交接；一次fresh整分支复核、一轮重要修正RED→GREEN与绿套件；提交推送/fetch一致，提交后task-done及精确HEAD两套CI/订阅步骤实核。不合并、不部署、产品false。
+
+最终整批命令node scripts/test-crm.mjs customer-access-http。提交feat(customer): grant access from an explicitly selected current CRM source。
+
+复核后：0严重/3重要/1轻微，一轮处理，无二次复核。相同editing正文主提交复用原键，变更正文仍新意图；补从confirm-quote双确认均勾起始的字段往返/同修订/新修订重读测试，删除重置变异RED；补内核授予→CRM服务解链→原键回放的真实PG不复活/能力/全库指纹断言，跳过回执变异RED后恢复。原实现后两处正确，只补覆盖。提示加载/错误/空来源轻微项延期。check1032/1032、源码/runner274，完整CRM/modules修正后均退出0，12CRM+10撤销+10独立+21恢复通过；最终task-done和精确CI见PR168回执。
+
 ### Task D3a2e：来源撤销与能力撤销控件
 
 BASE 8d6c2cc86b836a01a81e1857a2ba9c700fb2484d；PR166已实核合并且包含7cd5b51，从最新main建立codex/crm-d1d-revocation-controls。延续已确认D3a设计及内联执行授权；本批不重开产品放行。CRM授予/解除关系、转换应用、咨询导航及D3b/D4仍后续。

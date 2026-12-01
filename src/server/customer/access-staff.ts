@@ -27,6 +27,7 @@ export type StaffGrantView = {
 };
 export type StaffAccessPage = AccessPage<StaffGrantView> & {
   revisions: GrantExpected;
+  crmSource: { target: AccessTarget; linkID: number; linkRevision: number } | null;
   activeSources: { view: number; confirm: number };
   capabilities: { view: boolean; confirm: boolean };
 };
@@ -87,9 +88,20 @@ export async function readStaffAccess(
       FROM customer_business_grants g LEFT JOIN customer_grant_sources s ON s.grant_id=g.id
       WHERE g.customer_id=${customerID} AND g.target_kind=${target.kind} AND ${field}=${target.id}`,
     );
+    const links = await executeSQL(
+      p,
+      (await req.transactionID)!,
+      sql`
+      SELECT id,revision FROM crm_inquiry_links WHERE inquiry_id=${inquiryID} AND active LIMIT 2`,
+    );
+    if (links.rows.length > 1) throw new CrmError("CRM来源暂不可用", 503);
+    const link = links.rows[0];
     const totalDocs = Number(result.rows[0].total);
     return {
       docs: result.rows[0].docs as StaffGrantView[],
+      crmSource: link
+        ? { target: { ...target }, linkID: Number(link.id), linkRevision: Number(link.revision) }
+        : null,
       revisions: { view: Number(slots.rows[0].view), confirm: Number(slots.rows[0].confirm) },
       activeSources: {
         view: Number(slots.rows[0].viewSources),
