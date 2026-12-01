@@ -1,5 +1,29 @@
 # 当前开发交接
 
+## CRM D1d D3a2h 咨询独立普通入口（2026-12-02，本地绿、待末尾复核）
+
+[一页小结](crm-d1d-inquiry-entry-summary.md)，[草稿PR172](https://github.com/yaemart/huacompanion-ai/pull/172)。
+PR171合并及a684309包含关系已实核，从origin/main 99728e428345c7d5e4971f78f953b24ce6131ca1
+建立codex/crm-d1d-inquiry-entry，用户确认内联实施。已保存咨询可直接进入现有business-center独立模式，
+不先建服务单。严格参数／三锁RC只读／当前会话及咨询范围复核，只返target、reference及既有开关。
+旧轨只读说明＋管理员预检，新轨复用原授权及恢复，仅咨询view；关客户中心不挂普通表单。
+失焦／回焦独立重查上下文，不以无草稿ready代替权限。源404撤下父资料，未知保留原body/key并冻结，
+原目标导航回原专用恢复，不改PR170其他导航、同父互斥或原子／回放语义。
+
+当前本地check1033/1033，lint0错误／434既有警告、1143文件行长／类型通过；
+完整CRM（154页build／真实HTTP／Chromium1440/390/原生Enter）及modules均退出0；
+新增14浏览器组，含独立／CRM授予、单来源撤销真实503／原键／指纹、明确模拟200/409/丢响应、
+关闭门槛、晚建服务单、跨目标unknown、存储、迟到读、真实负责人变化、原生403／404；
+READ ONLY/RC、真实锁等待scope/logout、跨团队、实际读错503已验。业务/runner264≤400。
+预期RED及夹具／响应等待失败见progress；唯一末尾复核、提交后task-done、最终精确SHA／CI仍待实核，
+不使用初始4e634fc的结果冒充最终头。
+
+无依赖／产品环境变量／.env／schema迁移变化。只复用已验证的专用PG15/55443和运行器随机库，
+未操作用户库、未停止已有测试集群；没有3000/3100监听。新临时Next／Chrome均隔离测试后收尾。
+日志／截图仅.local/d3a2h*未上传。本地subscriptions未运行，不称通过。
+release保持literal false，转换禁用、新写503，未部署／调用真实服务。后续转换准备、导入来源界面评估、
+D3a结案／D3b及需独立确认的D4；不自动合并。
+
 ## 上海方案确认与D1d下一批范围（2026-12-02，仅范围设计）
 
 [一页小结](crm-d1d-next-scope-summary.md)、[D3a2h范围与验收计划](superpowers/plans/2026-12-02-crm-d1d-inquiry-entry.md)。

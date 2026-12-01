@@ -5,7 +5,7 @@ import type { Payload } from "payload";
 import type { Staff } from "../../payload-types";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { databaseFingerprints } from "./database-fingerprints";
-import { businessCustomer } from "./customer-business-fixture";
+import { businessCustomer, businessGrant } from "./customer-business-fixture";
 import { entryBrowserDriver } from "./inquiry-entry-browser-driver";
 import { beginAccessDraft } from "../../src/components/customer/access-draft";
 import { accessRecoveryKey } from "../../src/components/customer/access-recovery";
@@ -23,6 +23,18 @@ export async function inquiryEntryBrowser(
 ) {
   const native = await businessCustomer(p),
     legacy = await businessCustomer(p, false);
+  const revokeCustomer = await businessCustomer(p);
+  const revokeSource = await businessGrant(
+    p,
+    admin,
+    revokeCustomer.account.id,
+    "inquiry",
+    inquiry.id,
+  );
+  const teamID = Number(typeof operator.team === "object" ? operator.team?.id : operator.team);
+  const crm = await (
+    await import("./customer-crm-grant-basis")
+  ).crmGrantLink(p, admin, inquiry.id, teamID);
   const pool = (p.db as unknown as PostgresAdapter).pool;
   const path = base + "/business-center?inquiryID=" + inquiry.id;
   await entryBrowserDriver(async ({ send, evaluate, until, click }) => {
@@ -114,7 +126,7 @@ export async function inquiryEntryBrowser(
       async () => {
         assert.doesNotMatch(
           await text(),
-          /PRIVATE entry subject|创建服务单|更新阶段|旧咨询关联管理/,
+          /PRIVATE entry subject|PRIVATE CRM CLIENT NAME|创建服务单|更新阶段|旧咨询关联管理/,
         );
         await verify(legacy.account.email, "旧账户仅可查看转换预检");
         assert.doesNotMatch(await text(), /确认核验并关联|撤销关联/);
@@ -167,6 +179,56 @@ export async function inquiryEntryBrowser(
         );
       },
     );
+    const select = async (label: string, value: string) => {
+      await evaluate(
+        `(()=>{const s=document.querySelector('[aria-label=${JSON.stringify(label)}]');s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));})()`,
+      );
+    };
+    await scenario("CRM source503 is exact inquiry and source revision", async () => {
+      await verify(native.account.email, "当前页无授权来源");
+      await select("CRM来源", crm.link.id + ":" + crm.link.revision);
+      await select("本次CRM能力", "view");
+      await input('[aria-label="CRM授权原因"]', "Fictional inquiry CRM reason");
+      await input('[aria-label="CRM核验摘要"]', "Fictional inquiry CRM evidence");
+      await evaluate("document.querySelector('input[name=crmAcknowledged]').click()");
+      await click("提交CRM授权");
+      await until(async () => (await record())?.state === "unknown");
+      const body = JSON.parse((await record()).body);
+      assert.deepEqual(body.target, { kind: "inquiry", id: inquiry.id });
+      assert.equal(body.capability, "view");
+      assert.deepEqual(body.origin, {
+        kind: "crm-link",
+        linkID: crm.link.id,
+        linkRevision: crm.link.revision,
+      });
+      await until(
+        async () =>
+          (await evaluate(
+            "window.__entryStatuses.some(x=>x.url==='/api/customer/access'&&x.status===503)",
+          )) === true,
+      );
+    });
+    await scenario("single inquiry source revoke503 cannot confirm or affect a case", async () => {
+      await verify(revokeCustomer.account.email, "共 1 条来源");
+      await select("撤销方式", "revoke-source");
+      await select("撤销能力", "view");
+      await select("撤销来源", String(revokeSource.source.id));
+      await input('[aria-label="撤销原因"]', "Fictional inquiry source revoke reason");
+      await evaluate("document.querySelector('input[name=revokeAcknowledged]').click()");
+      await click("提交撤销");
+      await until(async () => (await record())?.state === "unknown");
+      const body = JSON.parse((await record()).body);
+      assert.deepEqual(body.target, { kind: "inquiry", id: inquiry.id });
+      assert.equal(body.capability, "view");
+      assert.equal(body.action, "revoke-source");
+      assert.equal(body.sourceID, revokeSource.source.id);
+      await until(
+        async () =>
+          (await evaluate(
+            "window.__entryStatuses.some(x=>x.url==='/api/customer/access'&&x.status===503)",
+          )) === true,
+      );
+    });
     await scenario("actual503 original body key retry and current URL reload", async () => {
       await submit();
       await until(async () => (await record())?.state === "unknown");
