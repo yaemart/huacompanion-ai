@@ -86,7 +86,6 @@ export function createAccessRecovery(options: {
     visible = true;
     target = nextTarget ? { ...nextTarget } : undefined;
     ready = false;
-    saved = undefined;
     message = "";
     emit();
     let raw: string | null;
@@ -94,6 +93,7 @@ export function createAccessRecovery(options: {
       raw = storage.getItem(accessRecoveryKey);
       if (!raw && previous && previous.state !== "editing") raw = JSON.stringify(previous);
       if (!raw) {
+        saved = undefined;
         ready = true;
         emit();
         return;

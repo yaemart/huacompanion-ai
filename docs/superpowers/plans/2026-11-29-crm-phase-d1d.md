@@ -134,14 +134,14 @@ BASE aa8263a00fbc4367efa519ef82f3ede04790af7d（PR163已合并，包含c30913f�
 
 - [x] Step 1 写RED：新增纯控制器测试；原pending刷新unknown且body/key相同；成功/失权清存储；401/403锁住父级并清授权资料；首409editing、unknown遇409仍unknown；坏200回执仍unknown；重复retry仅一个POST；新操作setItem失败零POST。
 - [x] Step 2 运行RED：Node24.22.1执行node --experimental-strip-types --test tests/customer-access-recovery.test.ts，Expected缺模块失败。所有异步反例用可控promise，不用真实等待制造假竞态。
-- [x] Step 3 实现控制器：先可靠存储pending再POST，安全刷新仅GET且不改原正文/key；读取存储失败/坏记录阻断写入并隐藏正文。不同员工清记录；当前目标不符或无目标时保留记录并冻结，不静默丢失未知提交。blur/pagehide/hidden立即隐藏缓存正文并作废在途GET，包括json阶段；重新可见必须再次GET当前原生身份/原目标范围，401/403清理，其他失败不能当无草稿。dispose不复活旧状态，不覆盖较新记录；内存已有unknown而存储清空时仍原键重验，不当作无草稿放行。
+- [x] Step 3 实现控制器：先可靠存储pending再POST，安全刷新仅GET且不改原正文/key；读取存储失败/坏记录阻断写入并隐藏正文。不同员工清记录；当前目标不符或无目标时保留记录并冻结，不静默丢失未知提交。blur/pagehide/hidden立即隐藏缓存正文并作废在途GET，包括json阶段；重新可见必须再次GET当前原生身份/原目标范围，401/403清理，其他失败不能当无草稿。dispose不复活旧状态，不覆盖较新记录；内存已有unknown而存储清空时仍保留原键，切目标失败也不清私有记录，返回原单重验，不当作无草稿放行。
 - [x] Step 4 接入父级：SSR/恢复未就绪及pending/unknown使业务面板inert，并在act/copy入口拒绝其他写；只读服务单导航保留，恢复面板在冻结区域之外。401/403父页面撤下旧业务/授权DOM，要求刷新原生登录。恢复原请求只以冻结body发送，证据提示仅本机会话暂存，安全刷新与重试分别明确。
 - [x] Step 5 实际验证：customer-access-http mode先SSR再生产build和实际HTTP；真实Chromium预填虚构sessionStorage，原生GET成功前无正文，离页清正文及迟到GET失效、换员工拒绝/清缓存、换服务单保留原键并冻结/回到原单可恢复、父业务零POST、实际503不产生写。模拟transport标明非产品成功HTTP，验证提交丢响应、刷新后同键重试/严格回执清理、401/403、storage错误。1440/390及键盘检查；目录GET受控延迟时须等实际目标导航按钮就绪，不把恢复GET完成当目录已到。
 - [ ] Step 6 交付：check、完整CRM/modules、一次fresh整分支复核及重要项一次修正RED→GREEN，中文小结/交接、提交推送草稿PR、fetch一致性及精确HEAD两套CI和两个订阅步骤实核。源码+runner增删≤400，不压缩绕预算；若实际格式化超限，按总计划继续拆分。
 
 整批最终验证命令：node scripts/test-crm.mjs customer-access-http；另需npm run check、npm run test:crm、npm run test:modules。提交feat(customer): recover original access requests and freeze sibling writes。无环境变量/依赖/schema变更，不合并、不部署，不开放产品授权。
 
-本地最终check991/991、lint0/434、1118源码行长无例外，完整CRM（build154/真实HTTP/浏览器）及modules退出0；源码/runner389。复核、最终推送及精确CI见本批PR回执。
+本地最终check992/992、lint0/434、1118源码行长无例外，完整CRM（build154/真实HTTP/浏览器）及modules退出0；源码/runner389。复核、最终推送及精确CI见本批PR回执。
 
 ### Task D3a2：转换预检、显式授权及未知提交恢复（D3a1合并后另开）
 

@@ -273,3 +273,16 @@ test("safe refresh cannot forget an in-memory unknown request when session stora
   assert.equal(JSON.parse(r.storage.raw!).body, original().body);
   assert.equal(r.calls.filter((c) => c.method === "GET").length, 2);
 });
+
+test("wrong-page navigation retains private in-memory unknown if storage disappears before returning", async () => {
+  const r = await rig();
+  await r.recovery.load(target);
+  await r.recovery.load({ ...target, id: 9 });
+  r.storage.raw = null;
+  await r.recovery.refresh();
+  assert.equal(r.recovery.snapshot().locked, true);
+  assert.equal(r.recovery.snapshot().draft, undefined);
+  await r.recovery.load(target);
+  assert.equal(r.recovery.snapshot().draft?.operationKey, key);
+  assert.equal(JSON.parse(r.storage.raw!).body, original().body);
+});

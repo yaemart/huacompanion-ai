@@ -266,6 +266,10 @@ export async function recoveryBrowser(d: {
       );
       assert.equal((await record()).operationKey, pending.operationKey);
       assert.equal(await frozen(), true);
+      await evaluate("sessionStorage.removeItem(" + JSON.stringify(accessRecoveryKey) + ")");
+      await click("安全刷新");
+      assert.equal(await visible(), false);
+      assert.equal(await frozen(), true);
       await evaluate(
         "Array.from(document.querySelectorAll('aside button')).find(b=>b.textContent.trim().startsWith(" +
           JSON.stringify("#" + d.caseID + " ") +
