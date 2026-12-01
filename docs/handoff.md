@@ -12,6 +12,8 @@
 
 无服务单咨询普通授予、完整D3a及D3b/D4后续；转换应用禁用，产品literalfalse，模拟写拒绝不是D4产品成功。无依赖/环境变量/schema/迁移变化，其他任务文件保留，不合并PR、不部署。本地订阅缺demo状态未运行，最终云端两步骤须实核。原始日志/截图仅.local/crm-d1d-inquiry-controls未上传。
 
+云端初始89407b3的PR CRM作业已完成test:crm，在modules正常通过期间触及15分钟作业硬上限而取消；同头push CRM已通过。仅把CRM作业时限改为25分钟，全部原步骤保留；新最终提交的两套CI须重新实核，不复用旧头绿色。
+
 ## 上海首批订单总体规划（2026-12-01，仅文档，待评审）
 
 [经营者一页摘要](planning/shanghai-first-orders/00-owner-summary.md)、

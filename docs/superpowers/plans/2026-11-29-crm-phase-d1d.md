@@ -171,6 +171,8 @@ PR168合并已核实，BASE6cadb319dfe52c03dcda73c5538fab586c5d3f53，分支code
 
 末尾复核0严重/4重要/2轻微，一轮RED→GREEN：父404快照持续撤下；唯一单改挂后同员工原目标专用恢复/范围失权隐藏；写租约种类互斥/同父AI迟到原生403撤页，旧A-B-A仍隔离；未知结果原生Enter往返及当前地址Page.reload，导航inert变异真实RED。元数据32单测、11咨询浏览器、真实PG转交/改挂和字节相同POST通过。修正后check1033/1033、1137行长无例外，完整CRM/modules均退出0，业务/runner124。两轻微为报价放弃提示措辞和旧浏览器逐请求状态码绑定（独立实际HTTP已覆盖）。最终提交后task-done、同步最新main文档及精确CI见PR170回执。
 
+云端初始89407b3的PR CRM作业已完成test:crm，在modules正常通过期间触及15分钟作业硬上限而取消；同头push CRM已通过。仅把CRM作业时限改为25分钟，全部原步骤保留；新最终提交的两套CI须重新实核，不复用旧头绿色。
+
 ### Task D3a2f：当前业务精确CRM来源授予
 
 BASE4292d2927b506a6297cef4ab038eaad5414d846e，PR167已核实合并且包含f29b240；从最新origin/main建立codex/crm-d1d-crm-grants。延续已批准D3a设计/内联交付；本批仅CRM来源授予，转换应用、咨询导航及D3b/D4后续，产品literal false。
