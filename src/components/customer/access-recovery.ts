@@ -76,12 +76,13 @@ export function createAccessRecovery(options: {
       current?.body === original.body
     );
   }
-  function forbidden(original: AccessDraft) {
+  function forbidden(original?: AccessDraft) {
+    hide();
     denied = true;
     verified = false;
     saved = undefined;
     try {
-      if (sameRecord(original, true)) storage.removeItem(accessRecoveryKey);
+      if (original && sameRecord(original, true)) storage.removeItem(accessRecoveryKey);
     } catch {}
     ready = false;
     message = "登录身份已失效，请刷新页面重新登录。";
@@ -258,6 +259,9 @@ export function createAccessRecovery(options: {
   }
   return {
     snapshot,
+    deny: () => {
+      if (!dead) forbidden(saved);
+    },
     load,
     hide,
     start,

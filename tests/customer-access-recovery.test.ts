@@ -390,3 +390,39 @@ test("review5 first opening wrong page retains validated private pending through
   assert.equal(r.recovery.snapshot().draft?.operationKey, key);
   assert.equal(JSON.parse(r.storage.raw!).body, original().body);
 });
+
+test("ordinary sibling denial invalidates recovery and aborts a late scoped read", async () => {
+  const r = await rig();
+  await r.recovery.load(target);
+  const held = deferred<Response>();
+  r.transport(async () => held.promise);
+  const reading = r.recovery.refresh();
+  r.recovery.deny();
+  assert.equal(r.expired(), 1);
+  assert.equal(r.storage.raw, null);
+  held.resolve(page());
+  await reading;
+  assert.equal(r.recovery.snapshot().locked, true);
+  assert.equal(r.recovery.snapshot().draft, undefined);
+});
+test("ordinary sibling denial preserves a newer operation record", async () => {
+  const r = await rig();
+  await r.recovery.load(target);
+  const newer = original();
+  newer.operationKey = "22222222-2222-4222-8222-222222222222";
+  newer.body = JSON.stringify({ ...JSON.parse(newer.body), operationKey: newer.operationKey });
+  r.storage.raw = JSON.stringify(newer);
+  r.recovery.deny();
+  assert.equal(r.expired(), 1);
+  assert.equal(JSON.parse(r.storage.raw!).operationKey, newer.operationKey);
+  assert.equal(r.recovery.snapshot().draft, undefined);
+});
+test("disposed recovery ignores a late sibling denial", async () => {
+  const r = await rig();
+  await r.recovery.load(target);
+  const raw = r.storage.raw;
+  r.recovery.dispose();
+  r.recovery.deny();
+  assert.equal(r.expired(), 0);
+  assert.equal(r.storage.raw, raw);
+});

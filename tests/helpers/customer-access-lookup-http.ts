@@ -290,6 +290,7 @@ export async function lookupHTTP(
       await import("./customer-access-ui-browser")
     ).accessBrowser(base, h, f.c.id, c.account.email, { authorization: "JWT " + login.token });
     assert.deepEqual(await databaseFingerprints(pool), before);
+    let recoveryBefore: Awaited<ReturnType<typeof databaseFingerprints>>;
     let movedBefore: Awaited<ReturnType<typeof databaseFingerprints>> | undefined;
     await (
       await import("./customer-access-ui-browser")
@@ -319,6 +320,15 @@ export async function lookupHTTP(
           movedBefore = await databaseFingerprints(pool);
           return replacement.id;
         },
+      },
+      {
+        staffID: admin.id,
+        customerID: c.account.id,
+        otherCaseID: bindingCase.c.id,
+        checkpoint: async () => {
+          recoveryBefore = await databaseFingerprints(pool);
+        },
+        unchanged: async () => assert.deepEqual(await databaseFingerprints(pool), recoveryBefore),
       },
     );
     assert.ok(movedBefore);

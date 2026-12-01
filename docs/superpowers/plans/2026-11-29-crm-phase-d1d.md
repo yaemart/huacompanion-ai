@@ -140,9 +140,21 @@ BASE aa8263a00fbc4367efa519ef82f3ede04790af7d（PR163已合并）；分支codex/
 
 整批最终验证命令：node scripts/test-crm.mjs customer-access-http；另需npm run check、npm run test:crm、npm run test:modules。产品授权literalfalse，无环境变量/依赖/schema变化，不合并、不部署。
 
-### Task D3a2c：恢复面板与同父冻结接线（本批人工合并后）
+### Task D3a2c：恢复面板与同父冻结接线
 
 从最新main另开；消费上述已修复内核，新增useAccessRecovery及SSR/实际浏览器恢复测试，将恢复面板置冻结区外、保留原目标导航，业务面板inert并给act/copy同步守卫。保留既有onDenied父失效；首次错页、editing重试刷新、存储异常/变更、迟到JSON、401/403及404、同键重试均须覆盖。界面控件测试先确认真实按钮存在，再检查零POST；独立子写控件须实际键盘/指针验证。产品false真实503与明确模拟成功transport分开。未验证UI草稿仅.local/crm-d1d-access-recovery-ui-draft，不能直接覆盖最新BusinessDesk或丢掉统一失效。后续显式grant/revoke/CRM/apply仍遵守原D3a2契约及400预算，不将整体视为完成。
+
+**本批执行范围（2026-12-01）：** PR164已实核合并，从origin/main 0faa6309bcaba0962f7c3b283d8b5aa3cf03dc8e建立codex/crm-d1d-recovery-ui。未复用旧父组件覆盖文件，保留onDenied；复用已有内核，补统一deny入口让普通原生拒绝清理自身恢复记录，不新增写命令表单。
+**Files:** 新建src/components/customer/useAccessRecovery.tsx、tests/helpers/customer-access-recovery-browser.ts、tests/integration/customer-access-recovery-render.tsx；修改BusinessDesk、access-recovery.ts、恢复单测、既有浏览器/HTTP夹具和test-crm注册。
+**Interfaces:** useAccessRecovery(staffID,target,onExpired,parentBusy?)返回locked、canWrite()、deny()、panel；SSR初始冻结，生命周期私下持有内核；panel置父冻结区外、原服务单导航保留，act/copy同步查当前内核。
+
+- [x] Step 1 RED：SSR缺模块；尚未接入父组件的真实浏览器恢复范围等待失败。基线998/998。
+- [x] Step 2 GREEN：接入恢复面板、同父inert及同步act/copy守卫，身份拒绝保留整父失效。
+- [x] Step 3 竞态验收：冷错页/返回、editing重试pending刷新、缓存丢失/变化/异常、迟到JSON、原生401/403、404头、原键重试；独立子控件真实键盘/指针与父合成事件；1440/390无溢出。
+- [ ] Step 4 整体验证：check、完整CRM、modules，以及customer-access-http task-done。
+- [ ] Step 5 交付：单次整分支复核、一轮重要修正，更新交接/中文小结；提交推送/fetch一致、草稿PR、精确HEAD两套CI及订阅步骤实核。不合并、不部署，产品false。
+
+本地全套check1001/1001（lint0/434，1118行长无例外）、完整CRM及modules退出0，新增内核20组/浏览器14组；后台初始隐藏与普通原生拒绝缓存清理已RED→GREEN。最后样式新构建customer-access-http专项再次退出0（14组），task-done及最终复核/CI尚待。
 
 ### Task D3a2：转换预检、显式授权及未知提交恢复（D3a1合并后另开）
 

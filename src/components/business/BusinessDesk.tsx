@@ -10,6 +10,7 @@ import QuoteReview from "./QuoteReview";
 import { QuoteMarginAmounts } from "./QuoteMargin";
 import BusinessAI from "./BusinessAI";
 import CustomerLink from "../customer/CustomerLink";
+import { useAccessRecovery } from "../customer/useAccessRecovery";
 import { fillQuoteTerms, type QuoteTemplate } from "../../lib/quote-templates";
 import { serviceCategoryOptions } from "../../lib/routes";
 import { quoteLocalTime, quoteTime } from "../../lib/quote-time";
@@ -77,6 +78,12 @@ export default function BusinessDesk({
     [confirmed, setConfirmed] = useState(false);
   const [accessExpired, setAccessExpired] = useState(false);
   const expireAccess = useCallback(() => setAccessExpired(true), []);
+  const recovery = useAccessRecovery(
+    staffID,
+    id ? { kind: "service-case", id } : undefined,
+    expireAccess,
+    busy,
+  );
   const retry = useRef<{ signature: string; key: string; revision?: number } | null>(null);
   const quoteEditor = useRef<HTMLDetailsElement>(null);
   const quoteTitle = useRef<HTMLTextAreaElement>(null);
@@ -93,7 +100,7 @@ export default function BusinessDesk({
     setQuoteFieldsChanged(false);
   }
   function copyQuote(original: DraftSource, origin: Omit<DraftOrigin, "editorKey">) {
-    if (busy) return;
+    if (busy || accessExpired || !recovery.canWrite()) return;
     if (quoteDirty && !window.confirm("替换当前未保存的报价内容？")) return;
     setError("");
     const { title, scope, included, excluded, terms, currency, expiresAt, lines } = original;
@@ -174,6 +181,7 @@ export default function BusinessDesk({
     field.focus();
   }
   async function act(action: string, extra: any = {}) {
+    if (busy || accessExpired || !recovery.canWrite()) return false;
     setBusy(true);
     setError("");
     setErrorAt(
@@ -249,6 +257,7 @@ export default function BusinessDesk({
         发送记录不代表邮件已送达。客户确认不代表预约、付款或资源已落实。
       </p>
       {error && !errorIsInline && <p role="alert">{error}</p>}
+      {recovery.panel}
       <div className="support-grid">
         <aside className="support-panel">
           <h2>权限内服务单</h2>
@@ -288,7 +297,7 @@ export default function BusinessDesk({
           </ul>
           <p>展示最近200个权限内咨询关联服务单。</p>
         </aside>
-        <section className="support-panel">
+        <section className="support-panel" inert={recovery.locked}>
           {!id ? (
             <form
               onInvalid={(event) => invalid(event, "case")}
@@ -348,7 +357,7 @@ export default function BusinessDesk({
                   target={{ kind: "service-case", id: Number(c.id) }}
                   staffID={staffID}
                   administrator={administrator}
-                  onDenied={expireAccess}
+                  onDenied={recovery.deny}
                 />
               )}
               <BusinessAI
