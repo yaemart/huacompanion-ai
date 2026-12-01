@@ -23,6 +23,7 @@ export async function accessBrowser(
     cutover?: {
       email: string;
       customerID: number;
+      mutationEmail: string;
       operatorHeaders: Record<string, string>;
       operatorID: number;
       legacyLinkID: number;
@@ -380,6 +381,51 @@ export async function accessBrowser(
             assert.equal(await evaluate("document.querySelector('input[type=email]').value"), "");
           },
         );
+
+        for (const delayed of [false, true]) {
+          await verify(
+            "legacy write invalidates cutover preview and late response " + delayed,
+            async () => {
+              await fresh();
+              await verifyAccount(delayed ? fixture.mutationEmail : review.legacyEmail, "旧授权");
+              await input(
+                "Fictional reviewed legacy preview mutation",
+                "fieldset fieldset textarea",
+              );
+              await click("确认核验并关联");
+              await until(async () => String(await text()).includes("已关联验证客户"));
+              if (delayed) {
+                await evaluate(`(() => {
+                const original = window.fetch.bind(window);
+                window.fetch = async (...args) => {
+                  const response = await original(...args);
+                  if (String(args[0]).includes("resource=cutover-preview"))
+                    return new Promise(resolve => { window.__releaseCutoverPreview = () => resolve(response); });
+                  return response;
+                };
+              })()`);
+              }
+              await click("读取转换预检");
+              if (delayed)
+                await until(
+                  async () =>
+                    (await evaluate("typeof window.__releaseCutoverPreview==='function'")) === true,
+                );
+              else await until(async () => String(await text()).includes("预检列出旧关联 1 条"));
+              await click("撤销关联");
+              await until(async () => String(await text()).includes("关联已撤销"));
+              if (delayed) await evaluate("window.__releaseCutoverPreview()");
+              await new Promise((r) => setTimeout(r, 100));
+              assert.doesNotMatch(await text(), /预检列出旧关联/);
+              if (delayed) {
+                await fresh();
+                await verifyAccount(delayed ? fixture.mutationEmail : review.legacyEmail, "旧授权");
+              }
+              await click("读取转换预检");
+              await until(async () => String(await text()).includes("预检列出旧关联 0 条"));
+            },
+          );
+        }
         await verify(
           "operation role has scoped lookup but no cross-account cutover entry",
           async () => {

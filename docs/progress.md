@@ -2,11 +2,11 @@
 
 ## CRM D1d D3a2a 管理员转换预检与草稿契约（2026-12-01）
 
-[一页小结](crm-d1d-staff-controls-summary.md)。已实核PR162合并且包含最终433e84e；从最新origin/main `f183b019161a3123f291282c18dfee7561721f5c` 建立 `codex/crm-d1d-staff-controls`。SSR当前管理员角色控制只读转换预检入口，后端继续校验当前原生身份；运营无入口且直接HTTP403/no-store。预检列明旧/新范围、后续新单不继承、逐单报价确认、共享消息不可用、待核对及阻断，应用按钮始终禁用。换员工401/403清父资料，换客户/卸载丢弃迟到响应。
+[一页小结](crm-d1d-staff-controls-summary.md)，草稿[PR163](https://github.com/yaemart/huacompanion-ai/pull/163)。已实核PR162合并且包含最终433e84e；从最新origin/main `f183b019161a3123f291282c18dfee7561721f5c` 建立 `codex/crm-d1d-staff-controls`。SSR有效管理员显示预检，后台仍核验当前原生身份；运营无入口、直接HTTP403/no-store零写。列明旧/新及未来单范围、逐单确认、共享消息限制和阻断，应用始终禁用。401/403清资料，客户切换丢迟到读；旧关联写开始卸载预检/取消在途GET，结束须重读。
 
-实际格式化协议/恢复控制器/预检草稿446>400，按计划继续拆分；本批仅预检及纯草稿/回执契约，sessionStorage恢复、同父冻结和显式写控件未接线，D3a2及D3a整体未完成。原正文/key/主体/目标、严格回执及unknown状态转换只由纯单测验证，不能当作浏览器原键恢复已完成。完整未验证控制器仅本机忽略归档。既有followup-compat因固定2026-12-01截止到期真实失败两次，改测试夹具为下一UTC月并同步报告窗口，保留真实业务时钟、SQL和due2/onTime1断言；专项重跑通过。
+初稿446>400继续拆D3a2a，最终源码/runner349≤400；仅交付预检与纯草稿/回执契约，未接sessionStorage恢复、同父冻结及显式写表单，D3a2/D3a整体未完成，完整未验证控制器仅.local。一次独立复核0严重/4重要/1轻微，四重要均RED→GREEN集中修正：授权能力精确版本/数量、转换版本及覆盖数量、旧写预检失效、严格页面目标绑定；错误回执保留原正文/key和unknown。无二次复核，延期轻微为阻断预检先显示零计数再警告不完整，产品应用仍禁用。
 
-最终check978/978、lint0/434、1113源码行长无例外；专项HTTP及完整CRM（SSR/build154/实际HTTP/真实Chromium1440及390）与modules退出0。业务源码及runner323≤400；单次复核/精确CI将在本批PR最终实核回执记录。本地subscriptions未运行（缺.local/demo/state.json），云端须核实本批精确HEAD。无依赖/环境变量/schema变更；保留其他任务文件，不合并、不部署，产品授权false。日志、截图及未验证草稿仅.local归档，未上传。
+修正后check981/981、lint0/434、1113源码行长无例外；完整CRM（build154页面/真实HTTP/Chromium1440及390）与modules退出0。旧followup-compat固定日程到期两次失败，改下一UTC月测试夹具和报告窗口，保留真实时钟/SQL/due2-onTime1；专项和全套GREEN。精确最终SHA、push/PR各3项CI及两订阅步骤见PR最终实核回执，初始89e83ed不作修正头证据。本地subscriptions未运行（缺.local/demo/state.json）。无依赖/环境变量/schema变更；其他任务文件保留，不合并、不部署，产品授权false。日志/截图/账本及未验证草稿仅本机忽略归档，未上传。
 
 ## CRM D1d D3a1 员工授权只读入口（2026-12-01）
 

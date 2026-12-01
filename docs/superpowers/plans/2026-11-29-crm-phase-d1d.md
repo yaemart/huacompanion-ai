@@ -114,13 +114,13 @@ D3a1已合并为PR162；新BASE为f183b019161a3123f291282c18dfee7561721f5c。实
 
 **Files:** 新增`src/components/customer/AccessCutover.tsx`、`access-draft.ts`，修改business-center/page、BusinessDesk、CustomerLink、scripts/test-crm.mjs；新增纯draft单测和cutover SSR，扩展现有真实HTTP/浏览器夹具。
 
-**Interfaces:** SSR传必需administrator:boolean给BusinessDesk，CustomerLink默认false；AccessCutover增加必需onExpired Client回调，清理父账户资料。后台权限仍以当前原生管理员身份为准。AccessDraft及begin/restore/settle/validReceipt为未接线的纯契约，不声称实际浏览器原键恢复。
+**Interfaces:** SSR传必需administrator:boolean给BusinessDesk，CustomerLink默认false；AccessCutover增加必需onExpired Client回调，清理父账户资料。后台权限仍以当前原生管理员身份为准。AccessDraft及begin/restore/settle/validReceipt为未接线的纯契约，不声称实际浏览器原键恢复。restore另要求当前页面expectedTarget，严格绑定外层目标；回执按原命令精确版本/数量核验，失败200保持unknown。旧关联写busy期间卸载预检并取消在途GET。
 
 - [x] Step 1 RED：缺draft模块、缺cutover组件均真实失败；扩展无效NaN状态测试先RED，修为unknown后GREEN。
 - [x] Step 2 GREEN：严格主体/客户/目标/UUID/原正文及16KiB、转换摘要/证据/显式确认、精确回执；pending恢复unknown，401/403清理、unknown遇409不解冻。
 - [x] Step 3 只读界面：管理员旧轨显示预检，运营无入口；现有/未来范围、固定来源、共享消息、逐单确认与阻断解释；应用始终禁用，默认无选择。
 - [x] Step 4 实际验证：受guard模式先SSR再生产build、真实HTTP和Chromium；运营直接GET403零写，管理员换身份403清资料、换客户忽略迟到预检，1440/390无横向溢出。无真实新写成功声明。
-- [ ] Step 5 交付：check、完整CRM/modules、一次整分支复核、更新中文交接、提交推送草稿PR及精确HEAD两套CI和订阅步骤实核。
+- [x] Step 5 本地交付：修正后check981/981、完整CRM/modules退出0，一次复核四重要RED→GREEN、轻微显示项延期，无二次复核；草稿PR163已建立。最终精确HEAD推送及两套CI/订阅步骤以PR最终实核回执为准，旧89e83ed不作修正头证据。
 
 整批最终验证命令：`node scripts/test-crm.mjs customer-access-http`；另需check及完整CRM/modules。提交`feat(customer): preview legacy cutover and validate access drafts`。产品开关false，无新页面/依赖/迁移；后续D3a2b须本批人工合并后从最新main继续。
 

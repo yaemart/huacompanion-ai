@@ -238,6 +238,7 @@ export async function lookupHTTP(
     },
   });
   const cutover = await cutoverFixture(p, admin, { id: admin.id, headers: new Headers(h) });
+  const previewMutationCustomer = await businessCustomer(p, false);
   const previewTeam = await p.create({
     collection: "teams",
     data: { name: "Fictional preview operator team" },
@@ -304,6 +305,7 @@ export async function lookupHTTP(
         inquiryID: f.inquiry.id,
         cutover: {
           email: cutover.customer.email,
+          mutationEmail: previewMutationCustomer.account.email,
           customerID: cutover.customer.id,
           operatorHeaders: previewHeaders,
           operatorID: previewOperator.id,

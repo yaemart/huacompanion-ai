@@ -19,9 +19,7 @@ const fields = (v: unknown, names: string[]): v is Record<string, unknown> =>
   !Array.isArray(v) &&
   Object.keys(v).sort().join() === names.sort().join();
 const target = (v: unknown): v is AccessTarget =>
-  fields(v, ["kind", "id"]) &&
-  ["inquiry", "service-case"].includes(String(v.kind)) &&
-  integer(v.id);
+  fields(v, ["kind", "id"]) && (v.kind === "inquiry" || v.kind === "service-case") && integer(v.id);
 function validBody(b: Record<string, unknown>, d: AccessDraft): boolean {
   if (
     b.expectedActorID !== d.staffID ||
@@ -77,10 +75,14 @@ export function beginAccessDraft(
     body: JSON.stringify({ ...input, operationKey }),
     state: "pending",
   };
-  if (!restoreAccessDraft(JSON.stringify(d), staffID)) throw Error("授权草稿无效");
+  if (!restoreAccessDraft(JSON.stringify(d), staffID, t)) throw Error("授权草稿无效");
   return d;
 }
-export function restoreAccessDraft(raw: string | null, staffID: number): AccessDraft | undefined {
+export function restoreAccessDraft(
+  raw: string | null,
+  staffID: number,
+  expectedTarget: AccessTarget,
+): AccessDraft | undefined {
   try {
     if (!raw || raw.length > 48000) return;
     const d = JSON.parse(raw) as AccessDraft;
@@ -90,6 +92,9 @@ export function restoreAccessDraft(raw: string | null, staffID: number): AccessD
       d.staffID !== staffID ||
       !integer(d.customerID) ||
       !target(d.target) ||
+      !target(expectedTarget) ||
+      d.target.kind !== expectedTarget.kind ||
+      d.target.id !== expectedTarget.id ||
       typeof d.operationKey !== "string" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
         d.operationKey,
@@ -142,11 +147,18 @@ export function validAccessReceipt(d: AccessDraft, value: unknown): boolean {
     return (
       value.customerID === d.customerID &&
       integer(value.cutoverID) &&
-      integer(value.revision) &&
+      value.revision === 1 &&
       integer(value.importedViews, 0) &&
+      integer(value.confirmedCases, 0) &&
       value.confirmedCases === b.confirmations.length &&
       typeof value.replayed === "boolean" &&
       Array.isArray(value.reviewCases) &&
+      value.confirmedCases + value.reviewCases.length <= 200 &&
+      value.importedViews >=
+        value.confirmedCases +
+          value.reviewCases.length +
+          (value.confirmedCases + value.reviewCases.length > 0 ? 1 : 0) &&
+      value.importedViews <= value.confirmedCases + value.reviewCases.length + 100 &&
       value.reviewCases.every(
         (v) => integer(v) && !b.confirmations.some((c: { caseID: number }) => c.caseID === v),
       ) &&
@@ -159,15 +171,29 @@ export function validAccessReceipt(d: AccessDraft, value: unknown): boolean {
     !fields(value.revisions, ["view", "confirm"])
   )
     return false;
+  const slot = b.capability === "view" ? "view" : "confirm";
+  const other = slot === "view" ? "confirm" : "view";
+  const cascade =
+    b.action !== "grant" &&
+    d.target.kind === "service-case" &&
+    b.capability === "view" &&
+    b.expected.confirm > 0;
+  const otherChanged = value.revisions[other] !== b.expected[other];
   return (
     value.customerID === d.customerID &&
     value.target.kind === d.target.kind &&
     value.target.id === d.target.id &&
-    integer(value.revisions.view, 0) &&
-    integer(value.revisions.confirm, 0) &&
-    value.revisions.view >= b.expected.view &&
-    value.revisions.confirm >= b.expected.confirm &&
-    integer(value.changedCount, 0) &&
+    integer(value.revisions.view) &&
+    integer(value.revisions.confirm, b.capability === "confirm-quote" ? 1 : 0) &&
+    (d.target.kind !== "inquiry" || value.revisions.confirm === 0) &&
+    value.revisions[slot] === b.expected[slot] + 1 &&
+    [b.expected[other], ...(cascade ? [b.expected[other] + 1] : [])].includes(
+      value.revisions[other],
+    ) &&
+    integer(value.changedCount) &&
+    (b.action !== "grant" || value.changedCount === 1) &&
+    (!otherChanged || (cascade && value.changedCount >= 2)) &&
+    (b.action !== "revoke-source" || otherChanged || value.changedCount === 1) &&
     typeof value.replayed === "boolean"
   );
 }

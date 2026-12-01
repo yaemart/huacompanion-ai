@@ -133,7 +133,7 @@ export default function CustomerLink({
           onBusy={setBusy}
         />
       )}
-      {administrator && account?.track === "legacy" && (
+      {administrator && !busy && account?.track === "legacy" && (
         <AccessCutover customerID={account.customerID} staffID={staffID} onExpired={expired} />
       )}
     </fieldset>
