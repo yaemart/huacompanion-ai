@@ -1,5 +1,30 @@
 # 当前开发交接
 
+## 上海首批订单总体规划（2026-12-01，仅文档，待评审）
+
+[经营者一页摘要](planning/shanghai-first-orders/00-owner-summary.md)、
+[总体方案／十份交付物索引](superpowers/specs/2026-12-01-shanghai-first-orders-design.md)、
+[分阶段计划](superpowers/plans/2026-12-01-shanghai-first-orders.md)。
+已执行status／branch／fetch，基于origin/main 4292d2927b506a6297cef4ab038eaad5414d846e
+建立codex/shanghai-business-plan；PR167包含于基线，不沿旧展会HEAD判断CRM状态。
+复用现有CRM、授权来源账、报价与服务单；先完成D1d剩余，再加责任／价格版本、
+交付子项、人工资金核实与工时经营账。P1–P3为内部能力，P4真实门禁后才限量营业。
+12类是需求地图，首期建议上海三类服务，英文前台／中文后台；活动有负责人后再纳入。
+跨境电商独立，不共享客户／品牌／商品／营销同意。
+D01经营收款主体、D02责任退款、D03范围、D04材料保管待确认，本方案未授权业务实施。
+
+本轮仅新增规划及更新交接／progress，无代码、数据库、依赖、环境变量或实际.env变化；
+未部署、未发邮件、未接支付、未操作演示／真实库。原五份未跟踪草稿因与main同名冲突，
+已逐字节备份至忽略目录.local/planning-20261201-original-drafts/docs/后切换新分支；
+main中的已入库新版保留，原稿不提交、不丢弃。其他任务工作树未操作。
+一次只读方案复核发现3项一致性缺口并修正；不是业务测试或上线验收。
+Node24.22.1完整check重跑退出0：1025/1025，lint0错误／434警告，1129源码行长无例外；
+首次沙箱check为1023/1025，两项本地监听EPERM，允许本地测试监听后完整重跑通过。
+文档相对链接及格式另验；纯文档无相关DB集成，本轮未跑DB／build／真实HTTP／浏览器。
+原始日志仅.local/planning-20261201-check*.log，未上传，不提交Git。
+提交／已确认远端SHA及草稿PR以本次最终交接消息为准；本段不预填云端CI通过。
+下一步仅评审总体方案和D01–D04，不自动进入P1、不自动合并。
+
 ## CRM D1d D3a2e 来源与能力撤销（2026-12-01）
 
 [一页小结](crm-d1d-revocation-controls-summary.md)，[草稿PR167](https://github.com/yaemart/huacompanion-ai/pull/167)。PR166已实核合并且包含7cd5b51，从最新origin/main 8d6c2cc86b836a01a81e1857a2ba9c700fb2484d建立codex/crm-d1d-revocation-controls。区分撤销单条来源与整项能力，不解除CRM关系或影响其他业务；来源仅当前页有效同能力/版本记录可选。来源分页同一三锁RC只读事务追加全部未撤销来源计数，不由当前页估算；最后view联动全部confirm，非最后view保留其他来源访问，单撤confirm不动view。

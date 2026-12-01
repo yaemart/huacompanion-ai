@@ -1,5 +1,26 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## 2026-12-01 上海首批订单调研与规划（仅文档）
+
+- 基线：fetch后的origin/main 4292d2927b506a6297cef4ab038eaad5414d846e，
+  分支codex/shanghai-business-plan。核对交接／代码／配置／测试及历史记录，未查真实数据库。
+- 产出：[总体索引](superpowers/specs/2026-12-01-shanghai-first-orders-design.md)、
+  [经营者摘要](planning/shanghai-first-orders/00-owner-summary.md)、十项规划交付物及分阶段营业验收。
+  已区分事实／建议／假设／待决定，不把信息订阅、展示、确认当会员、售票、到账。
+- 只读方案复核一次，发现人工确认路径、未成交成本锚点、价格版本任务3处缺口，已修正。
+  未实施功能，不将方案复核当产品验收；D01–D04待经营者决定。
+- 实际检查：Node v24.22.1，npm run check首次退出1，lint0错误／434警告、
+  Prettier／1129文件行长／typecheck通过；单元1023通过、2失败（listen EPERM）。
+  允许本地监听后完整重跑退出0，1025/1025，lint0错误／434警告，类型与行长通过。
+  使用虚构PAYLOAD_SECRET、指向127.0.0.1:1的无效测试DATABASE_URL及APP_ENV=ci，未用真实密钥。
+- 12份新规划Markdown的相对链接存在性检查0断链；Prettier格式通过；
+  git diff --check作为提交前文档检查。纯文档未运行数据库集成、生产build、真实HTTP或浏览器。
+- 原始check日志仅.local/planning-20261201-check.log及-check-retry.log，未上传。
+  无新依赖／迁移／环境变量／.env／运行服务变化；没有线上或另一电脑同步结论。
+- 五份冲突的本地未跟踪草稿先逐字节备份至.local/planning-20261201-original-drafts/docs/，
+  再从最新main建立本任务；原草稿未丢弃、未入本次提交。
+- 交付及远程完整SHA／草稿PR以最终消息实核结果为准；CI未在此预填通过。
+
 ## CRM D1d D3a2e 来源与能力撤销（2026-12-01）
 
 [一页小结](crm-d1d-revocation-controls-summary.md)，[草稿PR167](https://github.com/yaemart/huacompanion-ai/pull/167)。PR166已实核合并且包含7cd5b51，从最新origin/main 8d6c2cc86b836a01a81e1857a2ba9c700fb2484d建立codex/crm-d1d-revocation-controls。区分撤销单条来源与整项能力，不解除CRM关系或影响其他业务；来源仅当前页有效同能力/版本记录可选。来源分页同一三锁RC只读事务追加全部未撤销来源计数，不由当前页估算；最后view联动全部confirm，非最后view保留其他来源访问，单撤confirm不动view。
