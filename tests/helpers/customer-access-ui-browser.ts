@@ -29,6 +29,7 @@ export async function accessBrowser(
       legacyLinkID: number;
     };
   },
+  recovery?: import("./customer-access-recovery-browser").RecoveryBrowserFixture,
 ) {
   const dir = mkdtempSync(join(tmpdir(), "hua-access-ui-"));
   const executable =
@@ -283,6 +284,22 @@ export async function accessBrowser(
               )) === true),
         );
       }
+      if (recovery)
+        await (
+          await import("./customer-access-recovery-browser")
+        ).recoveryBrowser({
+          base,
+          caseID,
+          headers,
+          otherHeaders,
+          fixture: recovery,
+          send,
+          evaluate,
+          click,
+          until,
+          fresh,
+          verify,
+        });
       await verify("legacy scope explicitly includes inquiry and future cases", async () => {
         await fresh();
         await verifyAccount(review.legacyEmail, "旧授权");

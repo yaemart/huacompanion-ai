@@ -5,7 +5,13 @@ import CustomerLink from "../../src/components/customer/CustomerLink";
 import AccessManager from "../../src/components/customer/AccessManager";
 const target = { kind: "service-case" as const, id: 8 };
 const html = renderToStaticMarkup(
-  <CustomerLink inquiryID={4} target={target} staffID={2} onDenied={() => {}} />,
+  <CustomerLink
+    inquiryID={4}
+    target={target}
+    staffID={2}
+    onDenied={() => {}}
+    beginWrite={() => () => {}}
+  />,
 );
 assert.match(html, /客户业务授权/);
 assert.match(html, /服务单.*#.*8/);

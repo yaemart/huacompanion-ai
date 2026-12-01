@@ -1,5 +1,13 @@
 # 当前开发交接
 
+## CRM D1d D3a2c 恢复面板与同父写入冻结（2026-12-01）
+
+[一页小结](crm-d1d-recovery-ui-summary.md)，草稿[PR165](https://github.com/yaemart/huacompanion-ai/pull/165)。PR164合并及e1f52ab包含关系已实核；从最新origin/main 0faa6309bcaba0962f7c3b283d8b5aa3cf03dc8e建立codex/crm-d1d-recovery-ui。恢复面板按SSR员工及原目标核验后才显示原正文/原键，业务区inert，原目标导航/恢复面板保留在外。act、旧关联和AI共享客户端写入互斥；开始同步占用，恢复重试不能与先发子写重叠。已知原生401/403统一清理，旧子实例卸载后拒绝回调无效。
+
+一次独立整批复核0严重/7重要/1轻微，七重要均先RED再集中修正，无二次复核：范围GET完成前核对缓存与状态；404作废先发读取；忙时前台重验排队、验证前不解冻；区分sessionStorage与前台焦点；A-B-A旧实例不能删新记录；三写入口互斥；父业务/AI原生拒绝撤下旧父页面。修正后check1004/1004，lint0错误/434既有警告，1118源码行长无例外；完整CRM（build/实际HTTP/Chromium1440与390）和modules均退出0；内核23组、浏览器21组，真实指针/键盘与父合成事件、每组真实DB指纹不变通过。业务/runner289≤400。最后提交、task-done和对应HEAD两套CI/两个订阅步骤以PR最终实核回执为准，初始1de0e3d的检查不能替代修正提交。
+
+轻微延期：已核验unknown/editing状态的提示文字可能与可用操作矛盾。显式grant/revoke/CRM/apply表单、咨询草稿导航及D3b/D4仍后续，完整D3a未完成。真实新产品写503零写；成功/丢响应/404头及存储/可见性故障为明确模拟，不声称D4真实成功HTTP。本地subscriptions未运行（缺.local/demo/state.json），云端订阅步骤须对应最终HEAD实核。无依赖/环境变量/schema/迁移变化；其他任务文件保留，不合并、不部署，产品授权literal false。原始日志/截图/账本仅.local/crm-d1d-recovery-ui忽略归档，未上传。
+
 ## CRM D1d D3a2b 恢复内核与员工失效清理（2026-12-01）
 
 [一页小结](crm-d1d-access-recovery-summary.md)，草稿[PR164](https://github.com/yaemart/huacompanion-ai/pull/164)。PR163已实核合并且包含最终c30913f；从最新origin/main `aa8263a00fbc4367efa519ef82f3ede04790af7d` 建立 `codex/crm-d1d-access-recovery`。本批交付可独立验证的恢复内核：每次重试先可靠保存原正文/key为pending，editing重载也变unknown；恢复范围GET成功前保持冻结，404立即隐藏正文/重试入口并保留原键。401/403不被存储丢失/异常吞掉，旧页必失效且不删除后来另一操作。首次错页私下保留同员工记录，空字符串损坏值闭门。既有客户核验、来源分页、旧关联写入、预检的401/403统一撤下旧父业务DOM；blur仅清子资料不误触父失效。

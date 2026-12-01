@@ -10,12 +10,14 @@ export default function CustomerLink({
   staffID,
   administrator = false,
   onDenied,
+  beginWrite,
 }: {
   inquiryID: string | number;
   target: AccessTarget;
   staffID: number;
   administrator?: boolean;
   onDenied: () => void;
+  beginWrite: () => (() => void) | undefined;
 }) {
   const [email, setEmail] = useState(""),
     [account, setAccount] = useState<Verified>(),
@@ -23,6 +25,7 @@ export default function CustomerLink({
     [busy, setBusy] = useState(false),
     [clearVersion, setClearVersion] = useState(0);
   const request = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
   const expired = useCallback((text = "登录身份已变化，请刷新页面重新登录") => {
     request.current?.abort();
     setClearVersion((value) => value + 1);
@@ -32,15 +35,18 @@ export default function CustomerLink({
     setMessage(text);
   }, []);
   const denied = useCallback(() => {
+    if (!mounted.current) return;
     expired();
     onDenied();
   }, [expired, onDenied]);
   useEffect(() => {
+    mounted.current = true;
     const clear = () => expired("页面离开后资料已清除，请重新核验");
     const events = ["blur", "pagehide"];
     events.forEach((event) => window.addEventListener(event, clear));
     document.addEventListener("visibilitychange", clear);
     return () => {
+      mounted.current = false;
       events.forEach((event) => window.removeEventListener(event, clear));
       document.removeEventListener("visibilitychange", clear);
       request.current?.abort();
@@ -137,6 +143,7 @@ export default function CustomerLink({
           disabled={busy}
           onExpired={denied}
           onBusy={setBusy}
+          beginWrite={beginWrite}
         />
       )}
       {administrator && !busy && account?.track === "legacy" && (
@@ -155,6 +162,7 @@ function LegacyCustomerLink({
   expectedCustomerID,
   revokeOnly,
   disabled,
+  beginWrite,
 }: {
   inquiryID: string | number;
   verifiedEmail: string;
@@ -164,11 +172,21 @@ function LegacyCustomerLink({
   expectedCustomerID?: number;
   revokeOnly: boolean;
   disabled: boolean;
+  beginWrite: () => (() => void) | undefined;
 }) {
   const [reason, setReason] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   async function save(action: string) {
+    const release = beginWrite();
+    if (!release) return;
     setBusy(true);
     onBusy(true);
     setMessage("");
@@ -185,17 +203,22 @@ function LegacyCustomerLink({
           expectedCustomerID,
         }),
       });
+      if (!mounted.current) return;
       if (r.status === 401 || r.status === 403) {
         onExpired();
         return;
       }
       const d = await r.json();
-      setMessage(r.ok ? (action === "revoke" ? "关联已撤销" : "已关联验证客户") : d.error);
+      if (mounted.current)
+        setMessage(r.ok ? (action === "revoke" ? "关联已撤销" : "已关联验证客户") : d.error);
     } catch {
       setMessage("操作未完成，请重试");
     } finally {
-      setBusy(false);
-      onBusy(false);
+      release();
+      if (mounted.current) {
+        setBusy(false);
+        onBusy(false);
+      }
     }
   }
   return (
