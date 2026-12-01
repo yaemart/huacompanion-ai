@@ -1,5 +1,15 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## CRM D1d D3a2f 当前业务CRM来源授予（2026-12-01）
+
+[一页小结](crm-d1d-crm-grants-summary.md)。PR167已实核合并且包含f29b240，从最新origin/main 4292d2927b506a6297cef4ab038eaad5414d846e建立codex/crm-d1d-crm-grants。本批在现有业务授权面板新增独立的CRM来源表单，仅选择当前业务精确有效关联，不提供手填编号/全站CRM搜索，不默认CRM或回退独立来源。来源页同一三锁RC只读事务返回target/linkID/linkRevision或null，分页一致；不返回CRM客户名称、联系人或其他关联资料。
+
+默认来源/能力零选、确认零勾；报价确认须已有view及单独代表权限确认。每次编辑或依据重读清确认，关联修订改变后须重新选源。明示只授权当前业务、关联解除回收本来源及其他来源可能保留访问；原因和证据暂存提示前置。复用同父互斥、原正文/key恢复、404头撤回及员工拒绝清理；匹配成功才清提交并重读，后来文本编辑保留。原请求中的关联ID/修订不会被当前新关联替换；已提交历史回执只确认原操作，不复活已收回来源。独立授权/撤销及产品release未修改。
+
+当前check1030/1030、lint0错误/434既有警告、1135源码行长无例外；5组模型、SSR及PG无来源/精确来源/分页/隐私/他目标隔离/关联持锁后读取失效/旧修订404零写通过。额外完整HTTP退出0，8组新增CRM授予＋继承10撤销/10独立授予/21恢复，生产构建154页、实际HTTP、Chromium1440/390无溢出和原生Enter通过。初始业务/runner267≤400；完整CRM/modules均退出0。草稿PR、单次独立复核、最终提交/task-done及精确CI/订阅步骤待本批最终回执补齐。
+
+转换应用、咨询导航及D3b/D4后续，完整D3a未结束；旧轻微项未顺手修改。新产品写仍503零写，成功/409/丢响应/修订变化等明确模拟transport，不作为D4真实成功验收。本地subscriptions缺.local/demo/state.json未运行。无依赖/环境变量/schema/迁移变化，其他任务文件保留，不合并、不部署，产品literal false。日志/截图/账本仅.local/crm-d1d-crm-grants忽略归档，未上传。
+
 ## CRM D1d D3a2e 来源与能力撤销（2026-12-01）
 
 [一页小结](crm-d1d-revocation-controls-summary.md)，[草稿PR167](https://github.com/yaemart/huacompanion-ai/pull/167)。PR166已实核合并且包含7cd5b51，从最新origin/main 8d6c2cc86b836a01a81e1857a2ba9c700fb2484d建立codex/crm-d1d-revocation-controls。区分撤销单条来源与整项能力，不解除CRM关系或影响其他业务；来源仅当前页有效同能力/版本记录可选。来源分页同一三锁RC只读事务追加全部未撤销来源计数，不由当前页估算；最后view联动全部confirm，非最后view保留其他来源访问，单撤confirm不动view。
