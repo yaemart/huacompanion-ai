@@ -2,15 +2,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AccessTarget, AccessTrack } from "../../lib/customer-access";
 import AccessManager from "./AccessManager";
+import AccessCutover from "./AccessCutover";
 type Verified = { customerID: number; maskedEmail: string; track: AccessTrack };
 export default function CustomerLink({
   inquiryID,
   target,
   staffID,
+  administrator = false,
 }: {
   inquiryID: string | number;
   target: AccessTarget;
   staffID: number;
+  administrator?: boolean;
 }) {
   const [email, setEmail] = useState(""),
     [account, setAccount] = useState<Verified>(),
@@ -129,6 +132,9 @@ export default function CustomerLink({
           onExpired={expired}
           onBusy={setBusy}
         />
+      )}
+      {administrator && account?.track === "legacy" && (
+        <AccessCutover customerID={account.customerID} staffID={staffID} onExpired={expired} />
       )}
     </fieldset>
   );

@@ -1,5 +1,13 @@
 # 当前开发交接
 
+## CRM D1d D3a2a 管理员转换预检与草稿契约（2026-12-01）
+
+[一页小结](crm-d1d-staff-controls-summary.md)。已实核PR162合并且包含最终433e84e；从最新origin/main `f183b019161a3123f291282c18dfee7561721f5c` 建立 `codex/crm-d1d-staff-controls`。SSR当前管理员角色控制只读转换预检入口，后端继续校验当前原生身份；运营无入口且直接HTTP403/no-store。预检列明旧/新范围、后续新单不继承、逐单报价确认、共享消息不可用、待核对及阻断，应用按钮始终禁用。换员工401/403清父资料，换客户/卸载丢弃迟到响应。
+
+实际格式化协议/恢复控制器/预检草稿446>400，按计划继续拆分；本批仅预检及纯草稿/回执契约，sessionStorage恢复、同父冻结和显式写控件未接线，D3a2及D3a整体未完成。原正文/key/主体/目标、严格回执及unknown状态转换只由纯单测验证，不能当作浏览器原键恢复已完成。完整未验证控制器仅本机忽略归档。既有followup-compat因固定2026-12-01截止到期真实失败两次，改测试夹具为下一UTC月并同步报告窗口，保留真实业务时钟、SQL和due2/onTime1断言；专项重跑通过。
+
+最终check978/978、lint0/434、1113源码行长无例外；专项HTTP及完整CRM（SSR/build154/实际HTTP/真实Chromium1440及390）与modules退出0。业务源码及runner323≤400；单次复核/精确CI将在本批PR最终实核回执记录。本地subscriptions未运行（缺.local/demo/state.json），云端须核实本批精确HEAD。无依赖/环境变量/schema变更；保留其他任务文件，不合并、不部署，产品授权false。日志、截图及未验证草稿仅.local归档，未上传。
+
 ## CRM D1d D3a1 员工授权只读入口（2026-12-01）
 
 [一页小结](crm-d1d-staff-ui-summary.md)，草稿[PR162](https://github.com/yaemart/huacompanion-ai/pull/162)。PR161合并已实核，从最新origin/main `e766511e0fcb29b5983a531f993968060b3c6058` 建立 `codex/crm-d1d-staff-ui`。SSR员工编号、服务单和咨询绑定控件；新增同源16KiB只读邮箱核验，锁内原生会话/目标权限、启用验证检查及统一404，只返ID/脱敏邮箱/轨道。新轨来源分页只读；旧轨明示咨询及后续服务单/报价确认范围，未核验保留定向撤销以收回停用账户，关联须核验；已核验旧写在事务内绑定expectedCustomerID，旧调用可省略。401/403、离页/切回清资料及旧依据，迟到lookup作废，同单改挂咨询重置。

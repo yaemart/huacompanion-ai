@@ -50,9 +50,11 @@ type DraftOrigin = {
 export default function BusinessDesk({
   initialCaseID,
   staffID,
+  administrator,
 }: {
   initialCaseID?: number;
   staffID: number;
+  administrator: boolean;
 }) {
   const [data, setData] = useState<any>({ inquiries: [], cases: [] }),
     [id, setId] = useState<number | undefined>(initialCaseID),
@@ -336,6 +338,7 @@ export default function BusinessDesk({
                   inquiryID={view.inquiry.id}
                   target={{ kind: "service-case", id: Number(c.id) }}
                   staffID={staffID}
+                  administrator={administrator}
                 />
               )}
               <BusinessAI
