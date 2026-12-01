@@ -286,6 +286,21 @@ export async function accessBrowser(
       }
       if (recovery)
         await (
+          await import("./customer-independent-grant-browser")
+        ).grantBrowser({
+          fixture: recovery,
+          email,
+          otherHeaders,
+          send,
+          evaluate,
+          click,
+          until,
+          fresh,
+          verifyAccount,
+          verify,
+        });
+      if (recovery)
+        await (
           await import("./customer-access-recovery-browser")
         ).recoveryBrowser({
           base,

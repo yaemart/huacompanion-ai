@@ -366,6 +366,9 @@ export default function BusinessDesk({
                   administrator={administrator}
                   onDenied={recovery.deny}
                   beginWrite={recovery.acquire}
+                  onGrant={recovery.start}
+                  confirmation={recovery.confirmation}
+                  confirmedKey={recovery.confirmedKey}
                 />
               )}
               <BusinessAI

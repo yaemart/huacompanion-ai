@@ -8,6 +8,8 @@ import {
 } from "./access-draft.ts";
 export const accessRecoveryKey = "hua.customer.access-draft";
 export type RecoverySnapshot = {
+  confirmation?: number;
+  confirmedKey?: string;
   locked: boolean;
   busy: boolean;
   draft?: AccessDraft;
@@ -32,8 +34,12 @@ export function createAccessRecovery(options: {
     controller: AbortController | undefined,
     message = "";
   let refreshPending = false;
+  let confirmation = 0;
+  let confirmedKey: string | undefined;
   function snapshot(): RecoverySnapshot {
     return {
+      confirmation,
+      confirmedKey,
       locked: !ready || busy || (!!saved && saved.state !== "editing"),
       busy,
       draft: visible && verified && !dead ? saved : undefined,
@@ -235,7 +241,12 @@ export function createAccessRecovery(options: {
         message = next
           ? "操作未获确认；请保留原请求核对或重试。"
           : "授权操作已确认，恢复记录已清除。";
-        if (!next) verified = false;
+        if (!next) {
+          verified = false;
+          confirmation++;
+          confirmedKey = original.operationKey;
+          return status === 200 && receipt;
+        }
       }
     } catch {
       fail();
@@ -255,14 +266,19 @@ export function createAccessRecovery(options: {
       !target ||
       (saved && saved.state !== "editing")
     )
-      return;
+      return false;
     try {
+      if (saved ? !sameRecord(saved, false, true) : storage.getItem(accessRecoveryKey) !== null) {
+        fail("本机会话记录已变化，请刷新后核对。");
+        return false;
+      }
       const next = beginAccessDraft(staffID, customerID, target, input, crypto.randomUUID());
-      if (!persist(next)) return;
+      if (!persist(next)) return false;
       verified = true;
-      await send();
+      return (await send()) === true;
     } catch {
       fail("无法保存有效原请求；请重新核对输入。");
+      return false;
     }
   }
   return {

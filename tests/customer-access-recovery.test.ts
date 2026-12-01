@@ -484,3 +484,25 @@ test("review3 foreground refresh queues behind retry409 and stays locked until n
   assert.equal(r.recovery.snapshot().locked, false);
   assert.equal(r.recovery.snapshot().draft?.operationKey, key);
 });
+
+test("new grant start confirms only strict success after durable receipt cleanup", async () => {
+  const r = await rig(null);
+  await r.recovery.load(target);
+  assert.equal(await r.recovery.start(4, input), true);
+  assert.equal(r.storage.raw, null);
+  const f = await rig(null);
+  await f.recovery.load(target);
+  f.storage.broken = "set";
+  assert.equal(await f.recovery.start(4, input), false);
+  assert.equal(f.calls.filter((c) => c.method === "POST").length, 0);
+});
+
+test("new start cannot overwrite an operation that appeared after initial load", async () => {
+  const r = await rig(null);
+  await r.recovery.load(target);
+  const later = JSON.stringify(original());
+  r.storage.raw = later;
+  assert.equal(await r.recovery.start(4, input), false);
+  assert.equal(r.storage.raw, later);
+  assert.equal(r.calls.filter((c) => c.method === "POST").length, 0);
+});

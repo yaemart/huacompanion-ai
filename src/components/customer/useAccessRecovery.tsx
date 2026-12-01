@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { SubmitGrant } from "./grant-input";
 import type { AccessTarget } from "../../lib/customer-access";
 import { accessRecoveryKey, createAccessRecovery, type RecoverySnapshot } from "./access-recovery";
 type Engine = ReturnType<typeof createAccessRecovery>;
@@ -120,6 +121,16 @@ export function useAccessRecovery(
     deny,
     canWrite,
     acquire,
+    confirmation: current?.confirmation ?? 0,
+    confirmedKey: current?.confirmedKey,
+    start: (async (customerID, input, started) => {
+      if (!canWrite()) return false;
+      const current = engine.current!;
+      const result = current.start(customerID, input);
+      const key = current.snapshot().draft?.operationKey;
+      if (key) started?.(key);
+      return result;
+    }) as SubmitGrant,
     panel: (
       <section
         className="support-panel support-message"
@@ -129,7 +140,14 @@ export function useAccessRecovery(
         <p role="status">
           {hidden
             ? "页面离开后恢复资料已隐藏，请安全刷新。"
-            : current?.message || (locked ? "正在核对授权恢复状态…" : "当前没有待恢复授权操作。")}
+            : current?.message ||
+              (draft
+                ? draft.state === "editing"
+                  ? "原请求需要重新核对，可保留原文重试。"
+                  : "原请求结果尚未确认，其他写入已暂停。"
+                : locked
+                  ? "正在核对授权恢复状态…"
+                  : "当前没有待恢复授权操作。")}
         </p>
         {draft && (
           <>

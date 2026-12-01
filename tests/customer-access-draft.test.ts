@@ -229,3 +229,29 @@ test("cutover restore binds literal target to current page rather than coercing 
     );
   assert.equal(d.restoreAccessDraft(JSON.stringify(draft), 2, target)?.state, "unknown");
 });
+
+test("safe revision values exceed record ID bounds without truncating receipts", async () => {
+  const d = await import("../src/components/customer/access-draft.ts");
+  const body = { ...command, expected: { view: 2147483648, confirm: 0 } };
+  const draft = d.beginAccessDraft(2, 4, target, body, key);
+  assert.equal(
+    d.validAccessReceipt(draft, {
+      customerID: 4,
+      target,
+      revisions: { view: 2147483649, confirm: 0 },
+      changedCount: 1,
+      replayed: true,
+    }),
+    true,
+  );
+  assert.equal(
+    d.validAccessReceipt(draft, {
+      customerID: 4,
+      target,
+      revisions: { view: 1, confirm: 0 },
+      changedCount: 1,
+      replayed: true,
+    }),
+    false,
+  );
+});

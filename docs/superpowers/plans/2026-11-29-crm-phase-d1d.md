@@ -155,6 +155,22 @@ PR164已实核合并，从最新origin/main 0faa6309bcaba0962f7c3b283d8b5aa3cf03
 
 一次复核0严重/7重要/1轻微；七重要修正依次为缓存完成核对、404取消旧读、忙时前台排队、存储区/焦点区分、旧实例忽略、客户端写互斥、父/AI原生拒绝。轻微状态提示措辞延期，按executing-plans不纳入重要修正轮次。真实产品新写仍503，成功/丢响应用模拟transport并明确标注；D4真实成功验收后续。产品literal false，无依赖/环境变量/schema变化，不合并、不部署。最终整批task-done命令仍为node scripts/test-crm.mjs customer-access-http。
 
+### Task D3a2d：显式独立授予与授权依据快照
+
+PR165已实核合并，包含099ac6e；BASE 8ce2adc8b2cbc7dfefa0b89fc2a12f2af1352788，分支codex/crm-d1d-explicit-grants。按400行业务/runner硬预算先交付独立授予；撤销、精确CRM来源、转换应用和咨询草稿导航仍顺序后续，完整D3a不勾完成。产品授权literal false，不修改release或通过测试开启产品写入。
+
+**Files:** 新建src/components/customer/grant-input.ts、IndependentGrant.tsx及单测/SSR/浏览器helper；修改access-staff.ts、AccessManager、CustomerLink、BusinessDesk、useAccessRecovery、access-recovery及既有guarded测试注册/夹具。
+**Interfaces:** StaffAccessPage=AccessPage<StaffGrantView>&{revisions:GrantExpected;capabilities:{view:boolean;confirm:boolean}}，同一当前身份/目标三锁RC只读事务返回两个槽的最新版本及有效来源能力，不从某页推导。grant-input严格验证依据快照/ID/能力/证据和独立来源明确确认；默认零选择，确认能力须已有view且只允许服务单。hook.start(customerID,input,started?:(key:string)=>void)同步检查同父互斥后调用原内核，原正文/key先保存再POST；内核仅完整有效200且清理成功返回true，其他不得冒充成功。回传接受键及非隐私完成计数/键；成功只清匹配已提交填写并重读依据，409/后来未提交编辑保留；unknown冻结、身份变化/离页/卸载不复活旧表单。仅Client之间传函数，SSR只序列化原数字/布尔。
+
+- [x] Step 1 RED：纯输入校验缺模块/缺证据/默认零选/确认需view/咨询禁confirm；PG分页边界、历史无有效来源但版本保留、空槽0、只读零写；UI真实503及模拟成功/409/丢响应、存储失败零POST、互斥与换客户/离页迟到响应。
+- [x] Step 2 GREEN：原锁内追加依据元数据；独立授予表单明示目标/查看与报价确认/独立来源持续后果，默认零选择；接原键恢复内核和同父互斥，无新顶级页面、依赖或环境开关。
+- [ ] Step 3 验收：check、完整CRM与modules、guarded customer-access-http task-done；桌面1440/390/键盘、真实按钮存在及DB指纹不变。真实成功新产品HTTP留D4，模拟明确标注。
+- [ ] Step 4 交付：一页中文小结、交接/进度、单次整分支fresh复核、一轮重要修正；提交推送/fetch一致、面向main草稿PR及精确HEAD CI/订阅步骤实核。不合并、不部署、产品开关false。
+
+Expected：RED必须观察缺功能/行为断言失败；GREEN全部命令退出0；业务/runner增删≤400。最终命令node scripts/test-crm.mjs customer-access-http。提交feat(customer): add explicit independent access grants。
+
+本地阶段：check1013/1013、lint0/434；纯输入6组、恢复新增两组及安全整数回执，PG分页/历史版本/0槽/大版本/零写，SSR与浏览器授予7组+继承恢复21组通过。源码/runner约361；完整CRM/build154/真实HTTP/原生Enter/1440/390及modules已退出0；独立复核及最终交付待实核。
+
 ### Task D3a2：转换预检、显式授权及未知提交恢复（D3a1合并后另开）
 
 以下为原D3a完整契约；D3a1已交付只读部分，其余待D3a2，不将整体勾选完成。
