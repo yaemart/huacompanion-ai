@@ -356,6 +356,31 @@ export async function lookupHTTP(
         },
       },
       {
+        inquiryScope: {
+          headers: previewHeaders,
+          staffID: previewOperator.id,
+          reparent: async () => {
+            await pool.query("UPDATE service_cases SET inquiry_id=$2 WHERE id=$1", [
+              f.c.id,
+              replacement.id,
+            ]);
+            return async () => {
+              await pool.query("UPDATE service_cases SET inquiry_id=$2 WHERE id=$1", [
+                f.c.id,
+                f.inquiry.id,
+              ]);
+            };
+          },
+          transfer: async () => {
+            await pool.query("UPDATE inquiries SET owner_id=NULL WHERE id=$1", [f.inquiry.id]);
+            return async () => {
+              await pool.query("UPDATE inquiries SET owner_id=$2 WHERE id=$1", [
+                f.inquiry.id,
+                previewOperator.id,
+              ]);
+            };
+          },
+        },
         crm: { linkID: crm.link.id, linkRevision: crm.link.revision },
         revocation: {
           email: revocation.account.email,

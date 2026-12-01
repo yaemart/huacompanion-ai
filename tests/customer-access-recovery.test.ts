@@ -645,3 +645,23 @@ test("D3a2f changed editing intent may create a new key without replaying the pr
   assert.equal(JSON.parse(changed.body).reason, "Fictional explicitly changed intent");
   assert.equal(r.calls.filter((c) => c.method === "POST").length, 2);
 });
+
+test("wrong target exposes only owner-bound original navigation metadata until native scope recheck", async () => {
+  const r = await rig();
+  await r.recovery.load({ kind: "inquiry", id: 7 });
+  assert.deepEqual(r.recovery.snapshot().originalTarget, { kind: "service-case", id: 8 });
+  assert.equal(r.recovery.snapshot().draft, undefined);
+  assert.doesNotMatch(JSON.stringify(r.recovery.snapshot()), /private evidence/);
+  assert.equal(r.calls.length, 0);
+  const metadata = r.recovery.snapshot().originalTarget!;
+  metadata.id = 99;
+  assert.deepEqual(r.recovery.snapshot().originalTarget, { kind: "service-case", id: 8 });
+  await r.recovery.load(target);
+  assert.equal(r.recovery.snapshot().draft?.body, original().body);
+  r.recovery.hide();
+  assert.equal(r.recovery.snapshot().originalTarget, undefined);
+  const other = await rig(JSON.stringify(original()), 3);
+  await other.recovery.load(target);
+  assert.equal(other.recovery.snapshot().originalTarget, undefined);
+  assert.equal(other.recovery.snapshot().draft, undefined);
+});

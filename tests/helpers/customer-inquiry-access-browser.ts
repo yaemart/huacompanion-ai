@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { nativeAccessNavigation, reviewInquiryNavigation } from "./customer-inquiry-access-review";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { accessRecoveryKey } from "../../src/components/customer/access-recovery";
 import type { grantBrowser } from "./customer-independent-grant-browser";
@@ -14,7 +15,6 @@ export async function inquiryAccessBrowser(
   const text = async () => String(await evaluate("document.body.innerText"));
   const record = async () =>
     JSON.parse(String(await evaluate("sessionStorage.getItem(" + key + ")")));
-  const url = d.base + "/business-center?id=" + d.caseID + "&access=inquiry";
   let script: string | undefined;
   async function enter() {
     await d.fresh();
@@ -55,7 +55,7 @@ export async function inquiryAccessBrowser(
   async function instrument() {
     const r = (await send("Page.addScriptToEvaluateOnNewDocument", {
       source:
-        "(()=>{const native=fetch.bind(window);window.__iPosts=[];" +
+        "(()=>{const native=fetch.bind(window);window.__iPosts=[];window.__iEpoch=String(Math.random());" +
         "window.fetch=async(...args)=>{const u=String(args[0]),i=args[1]||{};" +
         "if(i.method==='POST')window.__iPosts.push({url:u,body:i.body});return native(...args);};})()",
     })) as { identifier: string };
@@ -201,7 +201,7 @@ export async function inquiryAccessBrowser(
       assert.deepEqual(JSON.parse(saved.body).target, { kind: "inquiry", id: d.inquiryID });
       assert.equal(JSON.parse(saved.body).capability, "view");
       assert.deepEqual(JSON.parse(saved.body).expected, { view: 0, confirm: 0 });
-      await click("服务单授权");
+      await nativeAccessNavigation(d, "服务单授权");
       await until(async () => (await text()).includes("恢复记录与当前目标不符"));
       assert.equal(await evaluate("!!document.querySelector('[aria-label=原授权请求]')"), false);
       assert.equal(await evaluate("document.querySelector('section[inert]')!==null"), true);
@@ -211,13 +211,19 @@ export async function inquiryAccessBrowser(
         "document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))",
       );
       assert.equal(Number(await evaluate("window.__iPosts.length")), before);
-      await click("咨询授权");
+      await nativeAccessNavigation(d, "咨询授权");
       await until(
         async () =>
           (await evaluate("document.querySelector('[aria-label=原授权请求]')?.value")) ===
           saved.body,
       );
-      await send("Page.navigate", { url: url + "&reload=" + Date.now() });
+      const epoch = await evaluate("window.__iEpoch");
+      await send("Page.reload", { ignoreCache: true });
+      await until(
+        async () =>
+          (await evaluate("window.__iEpoch")) !== epoch &&
+          (await evaluate("document.readyState==='complete'")) === true,
+      );
       await until(
         async () =>
           (await evaluate("document.querySelector('[aria-label=原授权请求]')?.value")) ===
@@ -277,4 +283,5 @@ export async function inquiryAccessBrowser(
       assert.equal(await evaluate("sessionStorage.getItem(" + key + ")"), null);
     },
   );
+  await reviewInquiryNavigation(d);
 }

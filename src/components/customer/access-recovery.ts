@@ -14,6 +14,7 @@ export type RecoverySnapshot = {
   locked: boolean;
   busy: boolean;
   draft?: AccessDraft;
+  originalTarget?: AccessTarget;
   message: string;
 };
 export function createAccessRecovery(options: {
@@ -42,6 +43,7 @@ export function createAccessRecovery(options: {
     return {
       confirmation,
       confirmedKey,
+      originalTarget: visible && !dead && !denied && saved ? { ...saved.target } : undefined,
       locked: !ready || busy || (!!saved && saved.state !== "editing"),
       busy,
       draft: visible && verified && !dead ? saved : undefined,

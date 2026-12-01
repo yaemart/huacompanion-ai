@@ -121,12 +121,20 @@ export function useAccessRecovery(
   const deny = useCallback(() => {
     if (owner.current === staffID && loaded.current === binding) engine.current?.deny();
   }, [staffID, binding]);
+  const denyStaff = useCallback(() => {
+    if (owner.current === staffID) engine.current?.deny();
+  }, [staffID]);
   const unavailable = useCallback(() => {
     if (owner.current !== staffID || loaded.current !== binding) return;
     blocked.current.add(binding);
     engine.current?.hide();
   }, [staffID, binding]);
   return {
+    busy: writing || parentBusy || current?.busy === true,
+    originalTarget: hidden ? undefined : current?.originalTarget,
+    canNavigate: () =>
+      !denied.current && !lease.current && !parentBusy && !engine.current?.snapshot().busy,
+    denyStaff,
     targetUnavailable,
     unavailable,
     locked,

@@ -4,6 +4,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { beginAccessDraft, type AccessDraft } from "../../src/components/customer/access-draft";
 import { accessRecoveryKey } from "../../src/components/customer/access-recovery";
 export type RecoveryBrowserFixture = {
+  inquiryScope?: {
+    headers: Record<string, string>;
+    staffID: number;
+    reparent: () => Promise<() => Promise<void>>;
+    transfer: () => Promise<() => Promise<void>>;
+  };
   crm?: { linkID: number; linkRevision: number };
   revocation?: { email: string; customerID: number; sourceID: number };
   grantSuccess?: { email: string; customerID: number };
