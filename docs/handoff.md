@@ -1,5 +1,13 @@
 # 当前开发交接
 
+## CRM D1d D3a2g 咨询授权目标与恢复导航（2026-12-01）
+
+[一页小结](crm-d1d-inquiry-controls-summary.md)。PR168已实核合并且包含31353a1；从最新origin/main 6cadb319dfe52c03dcda73c5538fab586c5d3f53建立codex/crm-d1d-inquiry-controls。复用现有授权表单和恢复内核，新增当前服务单所属咨询授权导航；URL仅选目标种类，咨询编号来自已读取当前服务单，不接受任意咨询ID。默认服务单保留，切换重新核验客户，子key绑定员工/服务单/所属咨询/精确目标，咨询无confirm选项。
+
+真实503后咨询原文/key跨错目标、返回及刷新保留，错目标不展示正文且同父写冻结；导航位于inert外。迟到lookup不污染另一目标，实际员工切换403清父DOM与缓存。初次新增入口RED，已有同单改挂咨询隐私回归再次RED后恢复原身份key；原生Enter事件补齐回车文本。最终check1032/1032、lint0/434、1136源码行长无例外；完整CRM/modules均退出0。四组新咨询及继承12CRM/10撤销/10独立/21恢复、154页构建/真实HTTP、1440/390/原生Enter与零写指纹通过。原生键盘后须等目标输入非inert且实际可聚焦再键入，测试不在暂时冻结时丢输入。业务/runner61≤400；一次fresh复核、最终提交后task-done与精确HEAD CI以本批最终回执为准，不预填通过。
+
+无服务单咨询导航、完整D3a及D3b/D4仍后续；转换应用禁用，产品literalfalse，不把503恢复当真实写入成功。无依赖/环境变量/schema变化，其他任务文件保留，不合并、不部署。原始截图/日志仅.local/crm-d1d-inquiry-controls未上传；本地订阅缺demo状态未运行，最终两套CI与两个订阅步骤须实核。
+
 ## CRM D1d D3a2f 当前业务CRM来源授予（2026-12-01）
 
 [一页小结](crm-d1d-crm-grants-summary.md)，[草稿PR168](https://github.com/yaemart/huacompanion-ai/pull/168)。PR167已实核合并且包含f29b240，从最新origin/main 4292d2927b506a6297cef4ab038eaad5414d846e建立codex/crm-d1d-crm-grants。新增独立CRM来源表单，只显式选当前业务唯一有效关联ID/修订，无手填编号、CRM搜索或独立来源回退。同一三锁RC只读事务返回target/linkID/linkRevision或null，分页一致，不返回CRM客户名称/联系人等资料。

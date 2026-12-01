@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string | string[] }>;
+  searchParams: Promise<{ id?: string | string[]; access?: string | string[] }>;
 }) {
   let staff;
   try {
@@ -16,9 +16,11 @@ export default async function Page({
   } catch {
     redirect("/admin/login");
   }
+  const query = await searchParams;
   return (
     <BusinessDesk
-      initialCaseID={inquiryCaseID((await searchParams).id)}
+      initialCaseID={inquiryCaseID(query.id)}
+      initialAccessKind={query.access === "inquiry" ? "inquiry" : "service-case"}
       staffID={Number(staff.id)}
       administrator={isAdmin(staff)}
     />

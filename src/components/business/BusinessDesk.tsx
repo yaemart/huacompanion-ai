@@ -10,6 +10,7 @@ import QuoteReview from "./QuoteReview";
 import { QuoteMarginAmounts } from "./QuoteMargin";
 import BusinessAI from "./BusinessAI";
 import CustomerLink from "../customer/CustomerLink";
+import type { AccessTarget } from "../../lib/customer-access";
 import { useAccessRecovery } from "../customer/useAccessRecovery";
 import { fillQuoteTerms, type QuoteTemplate } from "../../lib/quote-templates";
 import { serviceCategoryOptions } from "../../lib/routes";
@@ -50,10 +51,12 @@ type DraftOrigin = {
 };
 export default function BusinessDesk({
   initialCaseID,
+  initialAccessKind = "service-case",
   staffID,
   administrator,
 }: {
   initialCaseID?: number;
+  initialAccessKind?: "inquiry" | "service-case";
   staffID: number;
   administrator: boolean;
 }) {
@@ -76,14 +79,24 @@ export default function BusinessDesk({
     [internal, setInternal] = useState(""),
     [provider, setProvider] = useState(""),
     [confirmed, setConfirmed] = useState(false);
+  const [accessKind, setAccessKind] = useState(initialAccessKind);
+  const accessTarget: AccessTarget | undefined =
+    accessKind === "inquiry"
+      ? view?.case?.id === id && view?.inquiry?.id
+        ? { kind: "inquiry", id: Number(view.inquiry.id) }
+        : undefined
+      : id
+        ? { kind: "service-case", id }
+        : undefined;
   const [accessExpired, setAccessExpired] = useState(false);
   const expireAccess = useCallback(() => setAccessExpired(true), []);
-  const recovery = useAccessRecovery(
-    staffID,
-    id ? { kind: "service-case", id } : undefined,
-    expireAccess,
-    busy,
-  );
+  const recovery = useAccessRecovery(staffID, accessTarget, expireAccess, busy);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (id && accessKind === "inquiry") url.searchParams.set("access", "inquiry");
+    else url.searchParams.delete("access");
+    window.history.replaceState(null, "", url);
+  }, [id, accessKind]);
   const retry = useRef<{ signature: string; key: string; revision?: number } | null>(null);
   const quoteEditor = useRef<HTMLDetailsElement>(null);
   const quoteTitle = useRef<HTMLTextAreaElement>(null);
@@ -276,6 +289,7 @@ export default function BusinessDesk({
             disabled={busy}
             onClick={() => {
               if (!id || !confirmDiscard()) return;
+              setAccessKind("service-case");
               setId(undefined);
               setView(undefined);
               resetQuote();
@@ -293,6 +307,7 @@ export default function BusinessDesk({
                   onClick={() => {
                     if (x.id === id || !confirmDiscard()) return;
                     setView(undefined);
+                    setAccessKind("service-case");
                     setId(x.id);
                     setInquiry("");
                     setTitle("");
@@ -307,6 +322,24 @@ export default function BusinessDesk({
             ))}
           </ul>
           <p>展示最近200个权限内咨询关联服务单。</p>
+          {customerCenter && view?.case?.id === id && (
+            <nav aria-label="授权目标">
+              <p>咨询查看不包含服务单或报价确认。切换目标后须重新核验客户。</p>
+              {(["service-case", "inquiry"] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={accessKind === kind}
+                  onClick={() => {
+                    if (accessKind !== kind && confirmDiscard()) setAccessKind(kind);
+                  }}
+                >
+                  {kind === "inquiry" ? "咨询授权" : "服务单授权"}
+                </button>
+              ))}
+            </nav>
+          )}
         </aside>
         <section className="support-panel" inert={recovery.locked}>
           {!id ? (
@@ -361,11 +394,13 @@ export default function BusinessDesk({
               <p>
                 <a href={`/performance-center?source=case&record=${c.id}`}>登记服务投诉</a>
               </p>
-              {customerCenter && (
+              {customerCenter && accessTarget && (
                 <CustomerLink
-                  key={staffID + ":" + c.id + ":" + view.inquiry.id}
+                  key={[staffID, c.id, view.inquiry.id, accessTarget.kind, accessTarget.id].join(
+                    ":",
+                  )}
                   inquiryID={view.inquiry.id}
-                  target={{ kind: "service-case", id: Number(c.id) }}
+                  target={accessTarget}
                   staffID={staffID}
                   administrator={administrator}
                   onDenied={recovery.deny}
