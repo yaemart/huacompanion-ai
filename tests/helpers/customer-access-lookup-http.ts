@@ -313,6 +313,9 @@ export async function lookupHTTP(
       },
     });
   await businessGrant(p, admin, revocation.account.id, "service-case", f.c.id, "confirm-quote");
+  const crm = await (
+    await import("./customer-crm-grant-basis")
+  ).crmGrantLink(p, admin, f.inquiry.id, previewTeam.id);
   const settings = await p.findGlobal({ slug: "customer-settings" });
   await p.updateGlobal({ slug: "customer-settings", data: { enabled: true } });
   try {
@@ -353,6 +356,7 @@ export async function lookupHTTP(
         },
       },
       {
+        crm: { linkID: crm.link.id, linkRevision: crm.link.revision },
         revocation: {
           email: revocation.account.email,
           customerID: revocation.account.id,

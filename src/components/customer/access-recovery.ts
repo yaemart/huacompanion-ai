@@ -283,6 +283,13 @@ export function createAccessRecovery(options: {
         fail("本机会话记录已变化，请刷新后核对。");
         return false;
       }
+      if (
+        saved?.state === "editing" &&
+        beginAccessDraft(staffID, customerID, target, input, saved.operationKey).body === saved.body
+      ) {
+        verified = true;
+        return (await send()) === true;
+      }
       const next = beginAccessDraft(
         staffID,
         customerID,
