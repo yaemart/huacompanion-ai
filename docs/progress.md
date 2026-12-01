@@ -2,11 +2,13 @@
 
 ## CRM D1d D3a2d 显式独立授予（2026-12-01）
 
-[一页小结](crm-d1d-explicit-grants-summary.md)。PR165合并及099ac6e包含关系已实核，从最新origin/main 8ce2adc8b2cbc7dfefa0b89fc2a12f2af1352788建立codex/crm-d1d-explicit-grants。本批交付独立授予查看/报价确认表单；默认零选择，确认需已有view及另行代表权限确认，不默认CRM来源。来源分页同一三锁RC只读事务返回完整授权槽版本及有效来源能力，历史撤销版本保留/空槽0/跨页一致；授权槽版本沿安全整数契约，ID仍32位。新提交先核对缓存防误覆盖，严格成功并清理后才确认；接受键与完成计数重读依据，只清匹配已提交填写，保留后来未提交编辑，同父互斥与旧实例失效延续。
+[一页小结](crm-d1d-explicit-grants-summary.md)。PR165合并及099ac6e包含关系已实核，从最新origin/main 8ce2adc8b2cbc7dfefa0b89fc2a12f2af1352788建立codex/crm-d1d-explicit-grants，草稿[PR166](https://github.com/yaemart/huacompanion-ai/pull/166)。本批交付独立授予查看/报价确认表单；默认零选择，确认需已有view及另行代表权限确认，不默认CRM来源。来源分页同一三锁RC只读事务返回完整授权槽版本及有效来源能力，历史撤销版本保留/空槽0/跨页一致；授权槽版本沿安全整数契约，ID仍32位。新提交先核对缓存防误覆盖，严格成功并清理后才确认；接受键与完成计数重读依据，只清匹配已提交填写，保留后来未提交编辑，同父互斥与旧实例失效延续。
 
-当前check1013/1013、lint0错误/434既有警告、1124源码行长无例外；完整CRM（build154页面/真实HTTP/Chromium1440/390/原生Enter）及modules退出0；新增授予浏览器7组及继承恢复21组、PG分页/无有效源历史版本/0槽/大版本/范围隔离/只读指纹通过。缺字段、错误32位版本范围、缺严格成功返回、新提交覆盖后来缓存及父未接线均有RED→GREEN。夹具撤销审计tuple/参数及2000emoji实际未超16KiB的断言已修正，不改生产限制。源码/runner361≤400，单次独立复核、最终SHA/草稿PR及对应CI待实核。
+当前check1013/1013、lint0错误/434既有警告、1124源码行长无例外；完整CRM（build154页面/真实HTTP/Chromium1440/390/原生Enter）及modules退出0；新增授予浏览器8组及继承恢复21组、PG分页/无有效源历史版本/0槽/大版本/范围隔离/只读指纹通过。缺字段、错误32位版本范围、缺严格成功返回、新提交覆盖后来缓存及父未接线均有RED→GREEN。夹具撤销审计tuple/参数及2000emoji实际未超16KiB的断言已修正，不改生产限制。源码/runner362≤400，草稿[PR166](https://github.com/yaemart/huacompanion-ai/pull/166)已建立；单次独立复核、最终SHA及对应CI待实核。
 
 上批状态提示轻微项随表单接线修正。撤销、精确CRM来源、转换应用/咨询草稿导航及D3b/D4仍后续，完整D3a未完成。真实新产品写仍503零写，成功/冲突/迟到回执为明确模拟transport，不作为D4真实成功验收。本地subscriptions缺.local/demo/state.json未运行；云端订阅步骤须对应最终HEAD实核。无依赖/环境变量/schema/迁移变化；其他任务文件保留，不合并、不部署，产品授权literal false。日志/截图/账本仅.local/crm-d1d-explicit-grants未上传。
+
+补充专项已退出0：新表单丢响应后刷新，以原正文/key回放；本批8组授予和继承21组恢复全部通过，生产源码无后续变更。
 
 ## CRM D1d D3a2c 恢复面板与同父写入冻结（2026-12-01）
 

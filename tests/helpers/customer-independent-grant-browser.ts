@@ -174,6 +174,16 @@ export async function grantBrowser(d: {
       assert.equal(body.capability, "confirm-quote");
       assert.equal("representative" in body, false);
       assert.equal(await value("授权核验摘要"), "");
+      await until(
+        async () =>
+          (await evaluate(
+            "document.querySelector('[aria-label=业务授权来源]').getAttribute('aria-busy')",
+          )) === "false",
+      );
+      assert.equal(
+        await evaluate("!!document.querySelector('[aria-label=独立授权] [role=alert]')"),
+        false,
+      );
     },
   );
   await verify(
@@ -192,6 +202,23 @@ export async function grantBrowser(d: {
       assert.deepEqual(await evaluate("window.__grantPosts"), [body, body]);
     },
   );
+  await verify("MOCK lost new grant response reloads and replays exact body", async () => {
+    await setup("loss");
+    await fill();
+    await click("提交独立授权");
+    await until(async () => (await record())?.state === "unknown");
+    const body = (await record()).body;
+    await send("Page.reload", { ignoreCache: true });
+    await until(
+      async () =>
+        (await evaluate("!!document.querySelector('textarea[aria-label=原授权请求]')")) === true,
+    );
+    assert.equal((await record()).body, body);
+    await evaluate("window.__grantMode='success'");
+    await click("按原请求重试");
+    await until(async () => (await record()) === null);
+    assert.deepEqual(await evaluate("window.__grantPosts"), [body]);
+  });
   await verify("MOCK recovered old body preserves edited unsent input", async () => {
     await setup("conflict");
     await fill();

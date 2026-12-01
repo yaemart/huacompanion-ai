@@ -169,7 +169,9 @@ PR165已实核合并，包含099ac6e；BASE 8ce2adc8b2cbc7dfefa0b89fc2a12f2af135
 
 Expected：RED必须观察缺功能/行为断言失败；GREEN全部命令退出0；业务/runner增删≤400。最终命令node scripts/test-crm.mjs customer-access-http。提交feat(customer): add explicit independent access grants。
 
-本地阶段：check1013/1013、lint0/434；纯输入6组、恢复新增两组及安全整数回执，PG分页/历史版本/0槽/大版本/零写，SSR与浏览器授予7组+继承恢复21组通过。源码/runner约361；完整CRM/build154/真实HTTP/原生Enter/1440/390及modules已退出0；独立复核及最终交付待实核。
+本地阶段：check1013/1013、lint0/434；纯输入6组、恢复新增两组及安全整数回执，PG分页/历史版本/0槽/大版本/零写，SSR与浏览器授予8组+继承恢复21组通过。源码/runner362；完整CRM/build154/真实HTTP/原生Enter/1440/390及modules已退出0；独立复核及最终交付待实核。
+
+草稿PR166已建立；新表单丢响应刷新原键回放补充专项也退出0，本批8组+继承21组。生产代码不变，提交完整测试范围后执行task-done并进行一次fresh整分支复核。
 
 ### Task D3a2：转换预检、显式授权及未知提交恢复（D3a1合并后另开）
 

@@ -66,6 +66,7 @@ export default function IndependentGrant({
           });
           if (!mounted.current) return;
           if (confirmed) {
+            last.current = undefined;
             setFields(empty());
             setError("");
           } else setError("本次尚未确认，请保留填写并核对原请求的恢复状态。");
