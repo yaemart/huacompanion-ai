@@ -138,6 +138,7 @@ test("new employee clears previous cache; malformed and unavailable storage stay
   assert.equal(switched.recovery.snapshot().draft, undefined);
   assert.equal(switched.calls.length, 0);
   for (const raw of [
+    "",
     "bad-json",
     JSON.stringify({ ...original(), staffID: 2147483648 }),
     JSON.stringify({ ...original(), target: { kind: ["inquiry"], id: 8 } }),
@@ -278,6 +279,109 @@ test("wrong-page navigation retains private in-memory unknown if storage disappe
   const r = await rig();
   await r.recovery.load(target);
   await r.recovery.load({ ...target, id: 9 });
+  r.storage.raw = null;
+  await r.recovery.refresh();
+  assert.equal(r.recovery.snapshot().locked, true);
+  assert.equal(r.recovery.snapshot().draft, undefined);
+  await r.recovery.load(target);
+  assert.equal(r.recovery.snapshot().draft?.operationKey, key);
+  assert.equal(JSON.parse(r.storage.raw!).body, original().body);
+});
+
+test("review1 editing retry persists pending so a reloaded controller remains frozen", async () => {
+  const r = await rig(JSON.stringify({ ...original(), state: "editing" })),
+    gate = deferred<Response>();
+  await r.recovery.load(target);
+  r.transport(async () => gate.promise);
+  const sending = r.recovery.retry();
+  const persistedDuringSend = r.storage.raw;
+  gate.resolve(response({}, 503));
+  await sending;
+  assert.equal(JSON.parse(persistedDuringSend!).state, "pending");
+  const reloaded = await rig(persistedDuringSend);
+  await reloaded.recovery.load(target);
+  assert.equal(reloaded.recovery.snapshot().locked, true);
+});
+test("review1 every retry persists original key first and refuses another stored operation", async () => {
+  for (const change of ["missing", "different", "broken"] as const) {
+    const r = await rig();
+    await r.recovery.load(target);
+    const other = beginAccessDraft(2, 4, target, input, "22222222-2222-4222-8222-222222222222");
+    if (change === "missing") r.storage.raw = null;
+    if (change === "different") r.storage.raw = JSON.stringify(other);
+    if (change === "broken") r.storage.broken = "set";
+    let rawAtPost: string | null = null;
+    r.transport(async () => {
+      rawAtPost = r.storage.raw;
+      return response({}, 503);
+    });
+    await r.recovery.retry();
+    assert.equal(r.calls.filter((c) => c.method === "POST").length, change === "missing" ? 1 : 0);
+    if (change === "missing") {
+      assert.equal(JSON.parse(rawAtPost!).operationKey, key);
+      assert.equal(JSON.parse(rawAtPost!).state, "pending");
+    }
+    if (change === "different") assert.equal(r.storage.raw, JSON.stringify(other));
+  }
+});
+test("review2 native denial always expires old parent even if cache disappeared, changed or throws", async () => {
+  for (const change of ["missing", "different", "get-failure"] as const) {
+    const r = await rig(),
+      gate = deferred<Response>();
+    await r.recovery.load(target);
+    r.transport(async () => gate.promise);
+    const sending = r.recovery.retry();
+    const other = JSON.stringify(
+      beginAccessDraft(2, 4, target, input, "22222222-2222-4222-8222-222222222222"),
+    );
+    if (change === "missing") r.storage.raw = null;
+    if (change === "different") r.storage.raw = other;
+    if (change === "get-failure") r.storage.broken = "get";
+    gate.resolve(response({}, 403));
+    await sending;
+    assert.equal(r.expired(), 1);
+    assert.equal(r.recovery.snapshot().draft, undefined);
+    assert.equal(r.recovery.snapshot().locked, true);
+    if (change === "different") assert.equal(r.storage.raw, other);
+  }
+});
+test("review3 restored editing cannot unlock or start another command before current scoped GET succeeds", async () => {
+  const r = await rig(JSON.stringify({ ...original(), state: "editing" })),
+    gate = deferred<Response>();
+  r.transport(async (_url, init) => (init?.method === "POST" ? response(receipt) : gate.promise));
+  const loading = r.recovery.load(target);
+  const before = r.recovery.snapshot().locked;
+  await r.recovery.start(4, input);
+  gate.resolve(response({}, 404));
+  await loading;
+  assert.equal(before, true);
+  assert.equal(r.calls.filter((c) => c.method === "POST").length, 0);
+  assert.equal(r.recovery.snapshot().locked, true);
+  assert.equal(r.recovery.snapshot().draft, undefined);
+});
+test("review4 target404 hides cached evidence at headers and requires scoped read before retry", async () => {
+  const r = await rig(),
+    body = deferred<unknown>();
+  await r.recovery.load(target);
+  const denied = response({}, 404);
+  denied.json = () => body.promise;
+  r.transport(async () => denied);
+  const sending = r.recovery.retry();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  const beforeBody = r.recovery.snapshot().draft;
+  body.resolve({});
+  await sending;
+  assert.equal(beforeBody, undefined);
+  assert.equal(r.recovery.snapshot().draft, undefined);
+  assert.equal(r.recovery.snapshot().locked, true);
+  await r.recovery.retry();
+  assert.equal(r.calls.filter((c) => c.method === "POST").length, 1);
+  assert.equal(JSON.parse(r.storage.raw!).operationKey, key);
+});
+test("review5 first opening wrong page retains validated private pending through missing storage", async () => {
+  const r = await rig();
+  await r.recovery.load({ ...target, id: 9 });
+  assert.equal(r.recovery.snapshot().draft, undefined);
   r.storage.raw = null;
   await r.recovery.refresh();
   assert.equal(r.recovery.snapshot().locked, true);

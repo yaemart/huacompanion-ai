@@ -1,12 +1,12 @@
 # 当前开发交接
 
-## CRM D1d D3a2b 原键恢复与同父写入冻结（2026-12-01）
+## CRM D1d D3a2b 恢复内核与员工失效清理（2026-12-01）
 
-[一页小结](crm-d1d-access-recovery-summary.md)。PR163已实核合并且包含最终c30913f；从最新origin/main `aa8263a00fbc4367efa519ef82f3ede04790af7d` 建立 `codex/crm-d1d-access-recovery`，草稿[PR164](https://github.com/yaemart/huacompanion-ai/pull/164)。父级持有原请求，pending刷新为unknown；当前原生身份/原目标GET成功前不显示缓存正文。换目标保留原键并冻结，返回原单可恢复；blur/pagehide/hidden及迟到JSON作废，401/403立即清资料并撤下旧父页面，须刷新登录。安全刷新只GET，存储清空时保留内存unknown，切目标后也不丢此记录，返回原单再原键重验；错误回执不解冻，重复重试只有一个POST。
+[一页小结](crm-d1d-access-recovery-summary.md)，草稿[PR164](https://github.com/yaemart/huacompanion-ai/pull/164)。PR163已实核合并且包含最终c30913f；从最新origin/main `aa8263a00fbc4367efa519ef82f3ede04790af7d` 建立 `codex/crm-d1d-access-recovery`。本批交付可独立验证的恢复内核：每次重试先可靠保存原正文/key为pending，editing重载也变unknown；恢复范围GET成功前保持冻结，404立即隐藏正文/重试入口并保留原键。401/403不被存储丢失/异常吞掉，旧页必失效且不删除后来另一操作。首次错页私下保留同员工记录，空字符串损坏值闭门。既有客户核验、来源分页、旧关联写入、预检的401/403统一撤下旧父业务DOM；blur仅清子资料不误触父失效。
 
-业务面板inert且act/copy同步拒绝，恢复控件在外、只读导航保留；新请求先可靠存储pending再发送由纯单测验证，显式授予/撤销/CRM来源/apply表单尚未接入，D3a2/D3a整体未完成。实际产品POST仍503零写，成功/丢响应场景明确为模拟transport，不声称真实产品成功HTTP。源码及runner389≤400。
+一次独立复核0严重/6重要/1轻微，六重要各有RED→GREEN并集中修正，无二次复核。修正后完整UI草稿已411>400且尚未含第六项，因此本批仅恢复内核+员工失效清理，最终业务源码297≤400；恢复面板、同父inert冻结及新授权表单没有交付，归D3a2c及后续，D3a整体未完成。UI草稿及旧截图仅.local/crm-d1d-access-recovery-ui-draft，不能当作已接入验收。轻微延期为后批UI测试须断言真实写按钮存在并补独立子控件键盘/指针inert，避免零POST空点击假通过。
 
-本地check992/992、lint0/434、1118源码行长无例外；完整CRM（build154/真实HTTP/Chromium1440及390）与modules退出0，纯控制器11组GREEN、缺模块/SSR及401正文等待/缓存清空边界RED→GREEN。首次完整CRM因测试未等侧栏目录而空点击超时，受控目录GET延迟稳定复现后改等真实目标按钮，未放宽超时或改业务，最终全套通过。整分支独立复核和精确提交/两套CI/两订阅步骤将在本批PR最终回执实核；本地subscriptions未运行（缺.local/demo/state.json）。无依赖/环境变量/schema变更；其他任务文件保留，不合并、不部署，产品授权false。日志/截图/账本仅本机忽略归档，未上传。
+最终check998/998、lint0/434、1115源码行长无例外；完整CRM（build154页面/真实HTTP/既有界面Chromium1440及390）及modules退出0，恢复内核17组纯模拟transport通过，原生员工拒绝父DOM真实浏览器RED→GREEN。新产品写仍503零写，不声称真实grant/apply成功或UI丢成功响应验收。精确最终SHA、push/PR各3项CI和两个订阅步骤见PR最终实核回执，旧986eb4e/1d49f10不作最终头证据。本地subscriptions未运行（缺.local/demo/state.json）。无依赖/环境变量/schema变更；其他任务文件保留，不合并、不部署，产品授权false。原始日志/账本/草稿仅本机忽略归档，未上传。
 
 ## CRM D1d D3a2a 管理员转换预检与草稿契约（2026-12-01）
 

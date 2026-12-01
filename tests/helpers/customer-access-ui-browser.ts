@@ -20,7 +20,6 @@ export async function accessBrowser(
     inactiveEmail: string;
     inquiryID: number;
     move: () => Promise<number>;
-    recovery?: import("./customer-access-recovery-browser").RecoveryBrowserFixture;
     cutover?: {
       email: string;
       customerID: number;
@@ -217,10 +216,16 @@ export async function accessBrowser(
     }
     await send("Network.setExtraHTTPHeaders", { headers: otherHeaders });
     await click("上一页");
-    await until(async () => String(await text()).includes("登录身份已变化"));
-    assert.equal(await evaluate("document.querySelector('input[type=email]').value"), "");
+    await until(async () => /登录身份已(?:变化|失效)/.test(await text()));
+    assert.equal(await evaluate("!!document.querySelector('input[type=email]')"), false);
     assert.doesNotMatch(await text(), /代表证据|共 26 条来源/);
     await send("Network.setExtraHTTPHeaders", { headers });
+    await send("Page.navigate", {
+      url: base + "/business-center?id=" + caseID + "&reauth=" + Date.now(),
+    });
+    await until(
+      async () => (await evaluate("!!document.querySelector('input[type=email]')")) === true,
+    );
     await evaluate("document.querySelector('input[type=email]').focus()");
     await send("Input.insertText", { text: email });
     await click("核验客户");
@@ -232,8 +237,8 @@ export async function accessBrowser(
     await evaluate("document.querySelector('input[type=email]').focus()");
     await send("Input.insertText", { text: email });
     await click("核验客户");
-    await until(async () => String(await text()).includes("登录身份已变化"));
-    assert.equal(await evaluate("document.querySelector('input[type=email]').value"), "");
+    await until(async () => /登录身份已(?:变化|失效)/.test(await text()));
+    assert.equal(await evaluate("!!document.querySelector('input[type=email]')"), false);
     assert.doesNotMatch(await text(), /代表证据|共 26 条来源/);
     assert.equal(await evaluate("sessionStorage.length"), 0);
     if (review) {
@@ -302,6 +307,16 @@ export async function accessBrowser(
             Buffer.from(png.data!, "base64"),
           );
         }
+      });
+      await verify("native legacy denial removes old parent business DOM", async () => {
+        await fresh();
+        await verifyAccount(review.legacyEmail, "旧授权");
+        await input("Fictional native denial reason", "fieldset fieldset textarea");
+        await send("Network.setExtraHTTPHeaders", { headers: otherHeaders });
+        await click("撤销关联");
+        await until(async () => String(await text()).includes("登录身份已失效"));
+        assert.equal(await evaluate("!!document.querySelector('input[type=email]')"), false);
+        assert.doesNotMatch(await text(), /方案报价与服务履约|方案与报价版本|代表证据/);
       });
       await verify("inactive legacy revoke survives reactivation", async () => {
         await fresh();
@@ -375,12 +390,12 @@ export async function accessBrowser(
             }
             await send("Network.setExtraHTTPHeaders", { headers: otherHeaders });
             await click("读取转换预检");
-            await until(async () => String(await text()).includes("登录身份已变化"));
+            await until(async () => /登录身份已(?:变化|失效)/.test(await text()));
             assert.equal(
               await evaluate("!!document.querySelector('[aria-label=管理员转换预检]')"),
               false,
             );
-            assert.equal(await evaluate("document.querySelector('input[type=email]').value"), "");
+            assert.equal(await evaluate("!!document.querySelector('input[type=email]')"), false);
           },
         );
 
@@ -475,23 +490,6 @@ export async function accessBrowser(
             false,
           );
           assert.doesNotMatch(await text(), /预检列出旧关联/);
-        });
-      }
-      if (review.recovery) {
-        await (
-          await import("./customer-access-recovery-browser")
-        ).recoveryBrowser({
-          base,
-          caseID,
-          headers,
-          otherHeaders,
-          fixture: review.recovery,
-          send,
-          evaluate,
-          click,
-          until,
-          fresh,
-          verify,
         });
       }
       for (const verified of [false, true])

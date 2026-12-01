@@ -53,7 +53,6 @@ export function createAccessRecovery(options: {
       if (next) storage.setItem(accessRecoveryKey, JSON.stringify(next));
       else storage.removeItem(accessRecoveryKey);
       saved = next;
-      ready = true;
       return true;
     } catch {
       fail();
@@ -67,12 +66,22 @@ export function createAccessRecovery(options: {
     controller?.abort();
     emit();
   }
-  function forbidden() {
+  function sameRecord(original: AccessDraft, missing = false) {
+    const raw = storage.getItem(accessRecoveryKey);
+    if (raw === null) return missing;
+    const current = JSON.parse(raw);
+    return (
+      current?.staffID === staffID &&
+      current?.operationKey === original.operationKey &&
+      current?.body === original.body
+    );
+  }
+  function forbidden(original: AccessDraft) {
     denied = true;
     verified = false;
     saved = undefined;
     try {
-      storage.removeItem(accessRecoveryKey);
+      if (sameRecord(original, true)) storage.removeItem(accessRecoveryKey);
     } catch {}
     ready = false;
     message = "登录身份已失效，请刷新页面重新登录。";
@@ -91,8 +100,8 @@ export function createAccessRecovery(options: {
     let raw: string | null;
     try {
       raw = storage.getItem(accessRecoveryKey);
-      if (!raw && previous && previous.state !== "editing") raw = JSON.stringify(previous);
-      if (!raw) {
+      if (raw === null && previous && previous.state !== "editing") raw = JSON.stringify(previous);
+      if (raw === null) {
         saved = undefined;
         ready = true;
         emit();
@@ -108,17 +117,15 @@ export function createAccessRecovery(options: {
       )
         throw Error("invalid cache");
       if (meta.staffID !== staffID) {
-        persist(undefined);
+        ready = persist(undefined);
         emit();
         return;
       }
-      if (!target) {
-        fail("存在待核对的授权操作，请返回提交时的服务单。");
-        return;
-      }
-      const restored = restoreAccessDraft(raw, staffID, target);
-      if (!restored) {
-        fail("恢复记录与当前目标不符或已损坏；请返回原服务单核对。");
+      const restored = restoreAccessDraft(raw, staffID, meta.target);
+      if (!restored) throw Error("invalid cache");
+      saved = restored;
+      if (!target || target.kind !== restored.target.kind || target.id !== restored.target.id) {
+        fail("恢复记录与当前目标不符；请返回原服务单核对。");
         return;
       }
       if (!persist(restored)) return;
@@ -146,7 +153,7 @@ export function createAccessRecovery(options: {
       });
       if (stamp !== generation || dead || !visible) return;
       if (r.status === 401 || r.status === 403) {
-        forbidden();
+        forbidden(original);
         return;
       }
       if (!r.ok) throw Error("scope unavailable");
@@ -160,6 +167,7 @@ export function createAccessRecovery(options: {
           : !("docs" in value) || !Array.isArray(value.docs))
       )
         throw Error("invalid scope response");
+      ready = true;
       verified = true;
       emit();
     } catch {
@@ -173,6 +181,16 @@ export function createAccessRecovery(options: {
   async function send() {
     if (!ready || !verified || !visible || busy || dead || denied || !saved) return;
     const original = saved;
+    try {
+      if (!sameRecord(original, true)) {
+        fail("本机会话记录已变化，请刷新后核对。");
+        return;
+      }
+      if (!persist({ ...original, state: "pending" })) return;
+    } catch {
+      fail();
+      return;
+    }
     busy = true;
     emit();
     let status: number | undefined,
@@ -185,19 +203,23 @@ export function createAccessRecovery(options: {
         body: original.body,
       });
       status = r.status;
-      if (status !== 401 && status !== 403)
+      if (status === 404) {
+        ready = false;
+        verified = false;
+        emit();
+      }
+      if (status !== 401 && status !== 403 && status !== 404)
         receipt = validAccessReceipt(original, await r.json().catch(() => null));
     } catch {}
     try {
-      if (dead || saved?.operationKey !== original.operationKey || saved.body !== original.body)
-        return;
-      const current = JSON.parse(storage.getItem(accessRecoveryKey) ?? "null");
-      if (current?.operationKey !== original.operationKey || current?.body !== original.body) {
-        fail("本机会话记录已变化，请刷新后核对。");
+      if (dead) return;
+      if (status === 401 || status === 403) {
+        forbidden(original);
         return;
       }
-      if (status === 401 || status === 403) {
-        forbidden();
+      if (saved?.operationKey !== original.operationKey || saved.body !== original.body) return;
+      if (!sameRecord(original, true)) {
+        fail("本机会话记录已变化，请刷新后核对。");
         return;
       }
       const next = settleAccessDraft(original, status, receipt);
