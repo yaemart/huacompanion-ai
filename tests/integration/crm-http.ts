@@ -219,6 +219,16 @@ try {
       opHeaders = await login(operator.email),
       editorHeaders = await login(editor.email),
       managerHeaders = await login(manager.email);
+    await (
+      await import("../helpers/customer-inquiry-entry-http")
+    ).inquiryEntryHTTP(
+      p,
+      admin,
+      base,
+      { admin: adminHeaders, op: opHeaders, editor: editorHeaders, manager: managerHeaders },
+      operator,
+      manager,
+    );
     const get = (query: string, h: Record<string, string> = {}) =>
       fetch(base + "/api/crm?" + query, { headers: h });
     const post = (body: unknown, h = adminHeaders, origin = base) =>

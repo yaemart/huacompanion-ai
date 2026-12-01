@@ -1,7 +1,8 @@
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { supportAuth } from "@/server/support/auth";
 import { isAdmin } from "@/cms/access";
+import InquiryAccessDesk from "@/components/customer/InquiryAccessDesk";
 import BusinessDesk from "@/components/business/BusinessDesk";
 import { inquiryCaseID } from "@/lib/intake-case";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export default async function Page({
     id?: string | string[];
     access?: string | string[];
     recoverInquiry?: string | string[];
+    inquiryID?: string | string[];
   }>;
 }) {
   let staff;
@@ -21,6 +23,23 @@ export default async function Page({
     redirect("/admin/login");
   }
   const query = await searchParams;
+  if (Object.hasOwn(query, "inquiryID")) {
+    const inquiryID = inquiryCaseID(query.inquiryID);
+    if (
+      !inquiryID ||
+      inquiryID > 2147483647 ||
+      Object.keys(query).some((key) => key !== "inquiryID")
+    )
+      notFound();
+    return (
+      <InquiryAccessDesk
+        key={String(staff.id) + ":" + inquiryID}
+        inquiryID={inquiryID}
+        staffID={Number(staff.id)}
+        administrator={isAdmin(staff)}
+      />
+    );
+  }
   const recoveryInquiryID = inquiryCaseID(query.recoverInquiry);
   return (
     <BusinessDesk

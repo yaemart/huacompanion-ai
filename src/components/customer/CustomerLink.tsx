@@ -16,6 +16,7 @@ export default function CustomerLink({
   onUnavailable,
   confirmation,
   confirmedKey,
+  standalone = false,
 }: {
   inquiryID: string | number;
   target: AccessTarget;
@@ -27,6 +28,7 @@ export default function CustomerLink({
   onUnavailable: () => void;
   confirmation?: number;
   confirmedKey?: string;
+  standalone?: boolean;
 }) {
   const [email, setEmail] = useState(""),
     [account, setAccount] = useState<Verified>(),
@@ -145,6 +147,8 @@ export default function CustomerLink({
           confirmation={confirmation}
           confirmedKey={confirmedKey}
         />
+      ) : standalone ? (
+        account?.track === "legacy" && <p>旧账户仅可查看转换预检；此入口不修改旧咨询关联。</p>
       ) : (
         <LegacyCustomerLink
           key={clearVersion + ":" + (account?.customerID ?? "unverified")}

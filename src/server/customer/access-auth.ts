@@ -62,7 +62,7 @@ export async function requireAccessTarget(
   staff: NonNullable<Staff>,
   target: AccessTarget,
   req: TxReq,
-): Promise<{ inquiryID: number; teamID: number }> {
+): Promise<{ inquiryID: number; teamID: number; reference: string }> {
   if (!isOperator(staff)) throw new CrmError("无业务权限", 403);
   const item =
     target.kind === "service-case"
@@ -86,5 +86,9 @@ export async function requireAccessTarget(
     disableErrors: true,
   });
   if (!q) throw new CrmError("业务不可用", 404);
-  return { inquiryID: Number(q.id), teamID: Number(relationID(q.team) ?? 0) };
+  return {
+    inquiryID: Number(q.id),
+    teamID: Number(relationID(q.team) ?? 0),
+    reference: q.reference,
+  };
 }
