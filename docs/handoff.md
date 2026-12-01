@@ -1,5 +1,22 @@
 # 当前开发交接
 
+## 上海方案确认与D1d下一批范围（2026-12-02，仅范围设计）
+
+[一页小结](crm-d1d-next-scope-summary.md)、[D3a2h范围与验收计划](superpowers/plans/2026-12-02-crm-d1d-inquiry-entry.md)。
+用户确认总体上海业务方案；已重新fetch，main为6e96f85c36e43e559f83247f0c941c0bb735d5f4，
+包含PR169文档71fca92及PR170最终源da4152b。原工作区干净，从最新main新建codex/crm-d1d-next-scope。
+上海P1保留原D1d，PR170服务单所属咨询导航与原请求恢复不重做；下一批建议D3a2h无服务单咨询普通入口，
+复用现有业务页及授权／恢复服务，仅咨询view，旧轨只读说明，不为授权提前造服务单。
+其后转换准备、导入旧来源界面评估、D3b、单独确认的D4；开关仍literal false，转换禁用、产品新写503。
+经营主体／责任退款人员／敏感材料具体值仍在相关功能前落定，不重复询问总体方向。
+
+本批仅文档，未开始D3a2h业务实现；无依赖／环境变量／schema／迁移／实际.env变化，
+不部署、不调用真实服务、不操作用户库。Node24.22.1完整check1033/1033，lint0错误/434警告，
+1137源码行长及类型通过；纯文档无相关DB集成，本轮未跑本地CRM/modules/subscriptions/build／浏览器。
+已读取GitHub PR170最终源PR运行46646136053及两组jobs（另46646127764），6作业及订阅步骤成功；
+此为基线证据，不替代本任务HEAD CI。本任务CI及最终远端SHA见最终交接，不预填通过。
+日志仅.local/crm-d1d-next-scope-check.log忽略归档，未上传。
+
 ## CRM D1d D3a2g 咨询授权与原请求恢复导航（2026-12-01）
 
 [一页小结](crm-d1d-inquiry-controls-summary.md)，[草稿PR170](https://github.com/yaemart/huacompanion-ai/pull/170)。PR168合并与31353a1包含关系已实核；BASE6cadb319dfe52c03dcda73c5538fab586c5d3f53，分支codex/crm-d1d-inquiry-controls。普通咨询授权只取当前有权服务单所属咨询，URL仅选种类；切换重新核验客户，key绑定员工/服务单/所属咨询/精确目标。咨询无confirm。未知结果继续同父冻结，原生导航在inert外，真实当前地址刷新保持原请求。

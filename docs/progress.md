@@ -1,5 +1,23 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## 2026-12-02 上海已确认方案接续与下一批范围（仅文档）
+
+- 重新status／branch／fetch；原工作区干净，origin/main 6e96f85c36e43e559f83247f0c941c0bb735d5f4，
+  PR169源71fca92、PR170源da4152b均为祖先；从此main建立codex/crm-d1d-next-scope。
+- 阅读最新handoff、multi-computer、progress、PR170小结、D1d及上海计划、实际页／API／
+  AccessCutover／AccessManager／恢复／鉴权代码。记录总体已确认与待具体经营参数分界。
+- 输出[一页映射](crm-d1d-next-scope-summary.md)与[D3a2h具体范围](superpowers/plans/2026-12-02-crm-d1d-inquiry-entry.md)。
+  PR170已有导航不重复做；下一批无服务单咨询普通入口，后续转换准备／D3b／D4不混入。
+- 实际Node24.22.1 npm run check退出0：1033/1033，lint0错误／434警告，1137文件行长与类型通过。
+  使用虚构secret、127.0.0.1:1无效DB地址、APP_ENV=ci；无真实密钥／用户库。
+  文档格式、相对链接与diff空白检查提交前另验；纯文档未跑DB、build、HTTP或浏览器集成。
+- GitHub复核基线：da4152b对应PR运行46646136053 success，两组jobs（另46646127764）
+  共6作业及两个订阅步骤success；不当作本轮HEAD验证。本轮本地subscriptions未跑。
+- 一次只读范围复核提出2项重要边界，已补：关闭客户中心不挂普通表单；无恢复草稿时
+  失焦／回焦仍须父上下文独立重核，内核ready不作授权证明。不是应用验收。
+- 无业务代码、依赖、环境变量、schema、迁移或运行服务变化，产品false、转换禁用。
+  原始日志仅.local/crm-d1d-next-scope-check.log未上传；最终提交／PR／CI以最终实核回执为准。
+
 ## CRM D1d D3a2g 咨询授权与原请求恢复导航（2026-12-01）
 
 [一页小结](crm-d1d-inquiry-controls-summary.md)，[草稿PR170](https://github.com/yaemart/huacompanion-ai/pull/170)。PR168合并与31353a1包含关系已实核；BASE6cadb319dfe52c03dcda73c5538fab586c5d3f53，分支codex/crm-d1d-inquiry-controls。普通咨询授权只取当前有权服务单所属咨询，URL仅选种类；切换重新核验客户，key绑定员工/服务单/所属咨询/精确目标。咨询无confirm。未知结果继续同父冻结，原生导航在inert外，真实当前地址刷新保持原请求。
