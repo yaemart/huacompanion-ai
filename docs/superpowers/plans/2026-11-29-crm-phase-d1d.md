@@ -155,6 +155,20 @@ PR164已实核合并，从最新origin/main 0faa6309bcaba0962f7c3b283d8b5aa3cf03
 
 一次复核0严重/7重要/1轻微；七重要修正依次为缓存完成核对、404取消旧读、忙时前台排队、存储区/焦点区分、旧实例忽略、客户端写互斥、父/AI原生拒绝。轻微状态提示措辞延期，按executing-plans不纳入重要修正轮次。真实产品新写仍503，成功/丢响应用模拟transport并明确标注；D4真实成功验收后续。产品literal false，无依赖/环境变量/schema变化，不合并、不部署。最终整批task-done命令仍为node scripts/test-crm.mjs customer-access-http。
 
+### Task D3a2e：来源撤销与能力撤销控件
+
+BASE 8d6c2cc86b836a01a81e1857a2ba9c700fb2484d；PR166已实核合并且包含7cd5b51，从最新main建立codex/crm-d1d-revocation-controls。延续已确认D3a设计及内联执行授权；本批不重开产品放行。CRM授予/解除关系、转换应用、咨询导航及D3b/D4仍后续。
+
+**Files:** 新建src/components/customer/revoke-input.ts、RevokeAccess.tsx、tests/customer-revoke-input.test.ts、tests/integration/customer-revoke-render.tsx、tests/helpers/customer-revoke-browser.ts；修改AccessManager.tsx、access-staff.ts、access-input.ts及guarded测试注册/夹具、交接文档。
+**Interfaces:** StaffAccessPage新增activeSources:{view:number;confirm:number}，同一现有三锁RC只读事务统计当前对象全部未撤销来源，不由当前分页推导，不增加来源ID披露。revocation(staffID,customerID,target,basis,{action,capability,sourceID,reason,acknowledged})返回{input,removed:{view,confirm},remaining:{view,confirm}}；仅当前页明确且未撤销来源可选，cap/source版本匹配当前槽。撤销整项能力与单来源分开，最后view同时撤销全部confirm来源，非最后view保留其他来源支持的能力，confirm撤销不动view。组件复用SubmitGrant通用命令桥及原键恢复；默认零选择/零确认，明确目标、来源、级联和剩余访问，摘要变化需重新确认，证据仅本机会话提示在提交前。确认成功清匹配提交，后来编辑保留；重新读取依据。parseAccessCommand预检意外发现递归int32界限包含expected版本，本批以测试保持版本安全整数、ID int32的既定契约。
+
+- [x] Step 1 RED：纯校验抓错来源/历史源/版本/未知动作/缺确认/跨页统计错误；PG两页/空页同activeSources、历史不计、0槽/大版本/只读指纹；SSR零选/无依据禁提交/咨询无confirm；浏览器缺表单、真实503原正文保存、模拟409/丢响应回放/级联/剩余访问/新版本重读及员工拒绝。
+- [x] Step 2 GREEN：最小模型、来源全量计数、撤销表单接现有桥与恢复，不改release；源分页保留，当前未显示的来源不能作为单来源提交。
+- [x] Step 3 验收：npm run check、完整test:crm与test:modules、guarded customer-access-http、1440/390及键盘；真实PG指纹零写。Expected均退出0，业务/runner增删≤400。
+- [ ] Step 4 交付：尽早面向main草稿PR，一页中文小结及交接/进度；一次fresh整分支复核、一轮重要修正RED→GREEN及完整绿套件；提交推送/fetch一致、提交后task-done与精确HEAD CI/订阅步骤实核。不合并、不部署、产品授权false。
+
+最终整批验证命令：node scripts/test-crm.mjs customer-access-http。提交feat(customer): add explicit source and capability revocation controls。
+
 ### Task D3a2d：显式独立授予与授权依据快照
 
 PR165已实核合并，包含099ac6e；BASE 8ce2adc8b2cbc7dfefa0b89fc2a12f2af1352788，分支codex/crm-d1d-explicit-grants。按400行业务/runner硬预算先交付独立授予；撤销、精确CRM来源、转换应用和咨询草稿导航仍顺序后续，完整D3a不勾完成。产品授权literal false，不修改release或通过测试开启产品写入。

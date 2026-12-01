@@ -27,6 +27,7 @@ export type StaffGrantView = {
 };
 export type StaffAccessPage = AccessPage<StaffGrantView> & {
   revisions: GrantExpected;
+  activeSources: { view: number; confirm: number };
   capabilities: { view: boolean; confirm: boolean };
 };
 export async function readStaffAccess(
@@ -80,14 +81,20 @@ export async function readStaffAccess(
       (await req.transactionID)!,
       sql`
       SELECT coalesce(max(g.revision) FILTER (WHERE g.capability='view'),0) AS view,
-        coalesce(max(g.revision) FILTER (WHERE g.capability='confirm-quote'),0) AS confirm
-      FROM customer_business_grants g
+        coalesce(max(g.revision) FILTER (WHERE g.capability='confirm-quote'),0) AS confirm,
+        count(s.id) FILTER (WHERE g.capability='view' AND s.revoked_at IS NULL) AS "viewSources",
+        count(s.id) FILTER (WHERE g.capability='confirm-quote' AND s.revoked_at IS NULL) AS "confirmSources"
+      FROM customer_business_grants g LEFT JOIN customer_grant_sources s ON s.grant_id=g.id
       WHERE g.customer_id=${customerID} AND g.target_kind=${target.kind} AND ${field}=${target.id}`,
     );
     const totalDocs = Number(result.rows[0].total);
     return {
       docs: result.rows[0].docs as StaffGrantView[],
       revisions: { view: Number(slots.rows[0].view), confirm: Number(slots.rows[0].confirm) },
+      activeSources: {
+        view: Number(slots.rows[0].viewSources),
+        confirm: Number(slots.rows[0].confirmSources),
+      },
       capabilities: {
         view: await hasBusinessCapability(p, customerID, target, "view", req),
         confirm: await hasBusinessCapability(p, customerID, target, "confirm-quote", req),

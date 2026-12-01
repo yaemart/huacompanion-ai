@@ -1,5 +1,15 @@
 # 当前开发交接
 
+## CRM D1d D3a2e 来源与能力撤销（2026-12-01）
+
+[一页小结](crm-d1d-revocation-controls-summary.md)。PR166已实核合并且包含7cd5b51720a42e7d33015a0c0bcd867d83c286d3，从最新origin/main 8d6c2cc86b836a01a81e1857a2ba9c700fb2484d建立codex/crm-d1d-revocation-controls。本批明确区分撤销单条来源与整项能力，不解除CRM关系、不影响其他业务。当前来源页同一三锁RC只读事务追加全部未撤销来源计数，不从分页估计；最后view联动移除全部confirm来源，非最后view保留其他来源访问，单独撤销confirm不动view。来源只能选当前页有效、同能力、同槽版本记录；历史/未知/跨页未选源不能提交。
+
+新表单默认零选择/零确认，列明目标、移除数量、级联与剩余访问；确认绑定当前命令和影响摘要，依据或输入改变需重新核对。原因摘要提交前提示仅本机会话暂存。复用既有同父写入互斥、原正文/key恢复、404撤下资料与原生拒绝清理；严格确认并可靠清缓存才清匹配填写，后来未提交编辑保留，成功重读依据。预检发现路由递归int32限制误含expected版本，补RED修为版本安全整数、所有ID仍int32，产品release不改。
+
+当前check1022/1022、lint0错误/434既有警告、1129源码行长无例外；纯输入/版本边界、SSR、PG分页/历史/0槽/大版本/范围/只读指纹通过。真实PG写持锁时来源依据读取确实排队；最后view撤销提交后读得一致2/2版本与0/0来源。guarded customer-access-http退出0：8组撤销＋继承10组授予/21组恢复，生产构建/实际HTTP/Chromium1440/390无溢出及原生Enter通过；后补计数/能力矛盾拒绝的RED→GREEN后，最终候选完整CRM/modules均退出0。当前业务/runner265≤400。
+
+草稿PR、单次整分支独立复核、最终提交/task-done与精确HEAD两套CI及订阅步骤待本批最终回执补齐。真实新产品POST仍503零写；成功/冲突/丢响应/404头等为明确模拟transport，不作为D4真实成功验收。本地subscriptions缺.local/demo/state.json未运行。CRM授予、转换应用、咨询导航与D3b/D4仍后续，完整D3a未结束。上批两轻微项及旧恢复提示未在本批顺手修改。无依赖/环境变量/schema/迁移变化，其他任务文件保留，不合并、不部署，产品授权literal false。日志/截图/账本仅.local/crm-d1d-revocation-controls忽略归档，未上传。
+
 ## CRM D1d D3a2d 显式独立授予（2026-12-01）
 
 [一页小结](crm-d1d-explicit-grants-summary.md)。PR165合并及099ac6e包含关系已实核，从最新origin/main 8ce2adc8b2cbc7dfefa0b89fc2a12f2af1352788建立codex/crm-d1d-explicit-grants，草稿[PR166](https://github.com/yaemart/huacompanion-ai/pull/166)。交付独立授予查看/报价确认表单：默认零选择，确认需已有view及额外代表权限确认，独立来源持续后果明确，不默认CRM来源。来源分页在同一三锁RC只读事务返回完整授权槽版本与有效能力；已撤销历史版本保留、空槽0、跨页一致，版本安全整数而ID仍int32。新提交先核对缓存；仅严格200回执且清理成功才确认，完成键/计数触发依据重读，只清匹配提交，保留后来编辑。

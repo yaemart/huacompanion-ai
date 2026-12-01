@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { AccessTarget } from "../../lib/customer-access";
+import RevokeAccess from "./RevokeAccess";
 import IndependentGrant from "./IndependentGrant";
 import { grantBasis, type SubmitGrant } from "./grant-input";
 import type { StaffAccessPage } from "../../server/customer/access-staff";
@@ -95,6 +96,16 @@ export default function AccessManager({
           </ul>
         </>
       )}
+      <RevokeAccess
+        key={"revoke:" + [staffID, customerID, target.kind, target.id].join(":")}
+        staffID={staffID}
+        customerID={customerID}
+        target={target}
+        basis={value}
+        confirmation={confirmation}
+        confirmedKey={confirmedKey}
+        onGrant={onGrant}
+      />
       <IndependentGrant
         key={[staffID, customerID, target.kind, target.id].join(":")}
         staffID={staffID}
