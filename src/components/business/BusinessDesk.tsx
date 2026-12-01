@@ -1,6 +1,6 @@
 "use client";
 import { staffDateTime, staffVersion } from "@/lib/staff-display";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { MobileSaveBar, StaffEditorGroup } from "@/components/admin/StaffMobileEditor";
 import { StaffActionButton } from "@/components/admin/StaffActionButton";
 import { actionInProgress, quoteSendReason } from "@/lib/staff-action-reasons";
@@ -75,6 +75,8 @@ export default function BusinessDesk({
     [internal, setInternal] = useState(""),
     [provider, setProvider] = useState(""),
     [confirmed, setConfirmed] = useState(false);
+  const [accessExpired, setAccessExpired] = useState(false);
+  const expireAccess = useCallback(() => setAccessExpired(true), []);
   const retry = useRef<{ signature: string; key: string; revision?: number } | null>(null);
   const quoteEditor = useRef<HTMLDetailsElement>(null);
   const quoteTitle = useRef<HTMLTextAreaElement>(null);
@@ -228,6 +230,13 @@ export default function BusinessDesk({
   const customerCenter = view?.features?.customerCenter === true;
   const templates: QuoteTemplate[] = view?.quoteTemplates ?? [];
   const template = templates.find(({ category }) => category === templateCategory);
+  if (accessExpired)
+    return (
+      <main>
+        <p role="alert">登录身份已失效，原页面资料已清除。请刷新后重新登录。</p>
+      </main>
+    );
+
   return (
     <main className="section support-page">
       <p>
@@ -339,6 +348,7 @@ export default function BusinessDesk({
                   target={{ kind: "service-case", id: Number(c.id) }}
                   staffID={staffID}
                   administrator={administrator}
+                  onDenied={expireAccess}
                 />
               )}
               <BusinessAI

@@ -9,11 +9,13 @@ export default function CustomerLink({
   target,
   staffID,
   administrator = false,
+  onDenied,
 }: {
   inquiryID: string | number;
   target: AccessTarget;
   staffID: number;
   administrator?: boolean;
+  onDenied: () => void;
 }) {
   const [email, setEmail] = useState(""),
     [account, setAccount] = useState<Verified>(),
@@ -29,6 +31,10 @@ export default function CustomerLink({
     setEmail("");
     setMessage(text);
   }, []);
+  const denied = useCallback(() => {
+    expired();
+    onDenied();
+  }, [expired, onDenied]);
   useEffect(() => {
     const clear = () => expired("页面离开后资料已清除，请重新核验");
     const events = ["blur", "pagehide"];
@@ -62,7 +68,7 @@ export default function CustomerLink({
       });
       if (controller.signal.aborted) return;
       if (r.status === 401 || r.status === 403) {
-        expired();
+        denied();
         return;
       }
       if (!r.ok) throw Error("无法核验该客户或业务范围");
@@ -118,7 +124,7 @@ export default function CustomerLink({
           customerID={account.customerID}
           target={target}
           staffID={staffID}
-          onExpired={expired}
+          onExpired={denied}
         />
       ) : (
         <LegacyCustomerLink
@@ -129,12 +135,12 @@ export default function CustomerLink({
           expectedCustomerID={account?.customerID}
           revokeOnly={!account}
           disabled={busy}
-          onExpired={expired}
+          onExpired={denied}
           onBusy={setBusy}
         />
       )}
       {administrator && !busy && account?.track === "legacy" && (
-        <AccessCutover customerID={account.customerID} staffID={staffID} onExpired={expired} />
+        <AccessCutover customerID={account.customerID} staffID={staffID} onExpired={denied} />
       )}
     </fieldset>
   );

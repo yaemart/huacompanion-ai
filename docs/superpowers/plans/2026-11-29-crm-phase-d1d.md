@@ -124,6 +124,26 @@ D3a1已合并为PR162；新BASE为f183b019161a3123f291282c18dfee7561721f5c。实
 
 整批最终验证命令：`node scripts/test-crm.mjs customer-access-http`；另需check及完整CRM/modules。提交`feat(customer): preview legacy cutover and validate access drafts`。产品开关false，无新页面/依赖/迁移；后续D3a2b须本批人工合并后从最新main继续。
 
+### Task D3a2b：恢复内核与统一员工失效清理
+
+BASE aa8263a00fbc4367efa519ef82f3ede04790af7d（PR163已合并）；分支codex/crm-d1d-access-recovery。一次复核六重要安全修正后完整UI已411>400且尚未含父失效，因此本批收敛为恢复内核+既有员工控件失效清理，最终源码297。恢复面板/同父冻结接线归D3a2c，新授权表单仍后续，D3a整体不勾完成。
+
+**Files:** 新增src/components/customer/access-recovery.ts及tests/customer-access-recovery.test.ts；修改BusinessDesk、CustomerLink、既有customer-access-ui-render.tsx及customer-access-ui-browser.ts。无新runner模式、顶级页面或依赖。
+
+**Interfaces:** createAccessRecovery({staffID,storage,request,changed,expired})提供load(target?)、hide、refresh、retry、start(customerID,input)、dispose及snapshot（locked/busy/draft/message）。恢复内核当前未挂载；start的先存储再发送由纯测试验证。CustomerLink新增必需onDenied:()=>void，只在原生401/403调用；原expired保留blur局部清理，父BusinessDesk回调永久撤下旧业务DOM直到刷新登录。
+
+- [x] Step 1 RED：缺内核模块、未可靠保存重试pending、存储变动吞401/403、editing范围未过即解冻、POST404仍显正文、首次错页/空缓存丢键、普通原生拒绝后父DOM残留均观察失败。
+- [x] Step 2 GREEN内核：每次POST前可靠保存pending及原body/key；比较不同记录避免覆盖，401/403清页独立于存储I/O且仅删除匹配记录；范围GET期间/失败保持锁定；404响应头即隐藏正文并等重验；同员工冷错页记录只私下持有，空字符串不是缺键，迟到/隐藏/dispose不复活旧状态。
+- [x] Step 3 既有界面：核验/来源分页/旧写/预检四路径原生拒绝统一父失效；blur仅局部，SSR回调只跨Client边界。真实浏览器先RED再GREEN，重新载入后才继续操作，不让旧报价/服务单可交互。
+- [x] Step 4 本地验收：内核17组，check998/998、lint0/434、1115源码行长无例外；完整CRM（build154/真实HTTP/Chromium1440/390）及modules退出0。六重要集中修正，无二次复核；后批UI按钮就绪/独立子控件inert测试轻微延期。
+- [ ] Step 5 最终交付：更新中文交接、最终提交推送/fetch一致、草稿PR164及精确HEAD两套CI/两订阅步骤实核；以PR最终回执为准，不复用旧986eb4e/1d49f10检查。
+
+整批最终验证命令：node scripts/test-crm.mjs customer-access-http；另需npm run check、npm run test:crm、npm run test:modules。产品授权literalfalse，无环境变量/依赖/schema变化，不合并、不部署。
+
+### Task D3a2c：恢复面板与同父冻结接线（本批人工合并后）
+
+从最新main另开；消费上述已修复内核，新增useAccessRecovery及SSR/实际浏览器恢复测试，将恢复面板置冻结区外、保留原目标导航，业务面板inert并给act/copy同步守卫。保留既有onDenied父失效；首次错页、editing重试刷新、存储异常/变更、迟到JSON、401/403及404、同键重试均须覆盖。界面控件测试先确认真实按钮存在，再检查零POST；独立子写控件须实际键盘/指针验证。产品false真实503与明确模拟成功transport分开。未验证UI草稿仅.local/crm-d1d-access-recovery-ui-draft，不能直接覆盖最新BusinessDesk或丢掉统一失效。后续显式grant/revoke/CRM/apply仍遵守原D3a2契约及400预算，不将整体视为完成。
+
 ### Task D3a2：转换预检、显式授权及未知提交恢复（D3a1合并后另开）
 
 以下为原D3a完整契约；D3a1已交付只读部分，其余待D3a2，不将整体勾选完成。

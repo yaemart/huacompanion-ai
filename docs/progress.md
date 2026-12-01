@@ -1,5 +1,13 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## CRM D1d D3a2b 恢复内核与员工失效清理（2026-12-01）
+
+[一页小结](crm-d1d-access-recovery-summary.md)，草稿[PR164](https://github.com/yaemart/huacompanion-ai/pull/164)。PR163已实核合并且包含最终c30913f；从最新origin/main `aa8263a00fbc4367efa519ef82f3ede04790af7d` 建立 `codex/crm-d1d-access-recovery`。本批交付可独立验证的恢复内核：每次重试先可靠保存原正文/key为pending，editing重载也变unknown；恢复范围GET成功前保持冻结，404立即隐藏正文/重试入口并保留原键。401/403不被存储丢失/异常吞掉，旧页必失效且不删除后来另一操作。首次错页私下保留同员工记录，空字符串损坏值闭门。既有客户核验、来源分页、旧关联写入、预检的401/403统一撤下旧父业务DOM；blur仅清子资料不误触父失效。
+
+一次独立复核0严重/6重要/1轻微，六重要各有RED→GREEN并集中修正，无二次复核。修正后完整UI草稿已411>400且尚未含第六项，因此本批仅恢复内核+员工失效清理，最终业务源码297≤400；恢复面板、同父inert冻结及新授权表单没有交付，归D3a2c及后续，D3a整体未完成。UI草稿及旧截图仅.local/crm-d1d-access-recovery-ui-draft，不能当作已接入验收。轻微延期为后批UI测试须断言真实写按钮存在并补独立子控件键盘/指针inert，避免零POST空点击假通过。
+
+最终check998/998、lint0/434、1115源码行长无例外；完整CRM（build154页面/真实HTTP/既有界面Chromium1440及390）及modules退出0，恢复内核17组纯模拟transport通过，原生员工拒绝父DOM真实浏览器RED→GREEN。新产品写仍503零写，不声称真实grant/apply成功或UI丢成功响应验收。精确最终SHA、push/PR各3项CI和两个订阅步骤见PR最终实核回执，旧986eb4e/1d49f10不作最终头证据。本地subscriptions未运行（缺.local/demo/state.json）。无依赖/环境变量/schema变更；其他任务文件保留，不合并、不部署，产品授权false。原始日志/账本/草稿仅本机忽略归档，未上传。
+
 ## CRM D1d D3a2a 管理员转换预检与草稿契约（2026-12-01）
 
 [一页小结](crm-d1d-staff-controls-summary.md)，草稿[PR163](https://github.com/yaemart/huacompanion-ai/pull/163)。已实核PR162合并且包含最终433e84e；从最新origin/main `f183b019161a3123f291282c18dfee7561721f5c` 建立 `codex/crm-d1d-staff-controls`。SSR有效管理员显示预检，后台仍核验当前原生身份；运营无入口、直接HTTP403/no-store零写。列明旧/新及未来单范围、逐单确认、共享消息限制和阻断，应用始终禁用。401/403清资料，客户切换丢迟到读；旧关联写开始卸载预检/取消在途GET，结束须重读。
