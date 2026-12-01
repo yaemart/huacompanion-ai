@@ -164,14 +164,12 @@ PR165已实核合并，包含099ac6e；BASE 8ce2adc8b2cbc7dfefa0b89fc2a12f2af135
 
 - [x] Step 1 RED：纯输入校验缺模块/缺证据/默认零选/确认需view/咨询禁confirm；PG分页边界、历史无有效来源但版本保留、空槽0、只读零写；UI真实503及模拟成功/409/丢响应、存储失败零POST、互斥与换客户/离页迟到响应。
 - [x] Step 2 GREEN：原锁内追加依据元数据；独立授予表单明示目标/查看与报价确认/独立来源持续后果，默认零选择；接原键恢复内核和同父互斥，无新顶级页面、依赖或环境开关。
-- [ ] Step 3 验收：check、完整CRM与modules、guarded customer-access-http task-done；桌面1440/390/键盘、真实按钮存在及DB指纹不变。真实成功新产品HTTP留D4，模拟明确标注。
+- [x] Step 3 验收：check、完整CRM与modules、guarded customer-access-http task-done；桌面1440/390/键盘、真实按钮存在及DB指纹不变。真实成功新产品HTTP留D4，模拟明确标注。
 - [ ] Step 4 交付：一页中文小结、交接/进度、单次整分支fresh复核、一轮重要修正；提交推送/fetch一致、面向main草稿PR及精确HEAD CI/订阅步骤实核。不合并、不部署、产品开关false。
 
 Expected：RED必须观察缺功能/行为断言失败；GREEN全部命令退出0；业务/runner增删≤400。最终命令node scripts/test-crm.mjs customer-access-http。提交feat(customer): add explicit independent access grants。
 
-本地阶段：check1013/1013、lint0/434；纯输入6组、恢复新增两组及安全整数回执，PG分页/历史版本/0槽/大版本/零写，SSR与浏览器授予8组+继承恢复21组通过。源码/runner362；完整CRM/build154/真实HTTP/原生Enter/1440/390及modules已退出0；独立复核及最终交付待实核。
-
-草稿PR166已建立；新表单丢响应刷新原键回放补充专项也退出0，本批8组+继承21组。生产代码不变，提交完整测试范围后执行task-done并进行一次fresh整分支复核。
+最终复核：0严重/3重要/2轻微，三重要一轮RED→GREEN，无二次复核。404头撤下目标资料/表单，安全整页刷新前可靠保存唯一原请求且不覆盖后来记录；A→B/A→B→A迟到成功后重载当前状态；可授予夹具＋受控第二次GET＋下一命令版本，删除重读触发的变异真实RED。轻微延期为409重读指引及存储提示前置；前批提示润色为398≤400预算撤回，全部安全守卫保留。check1015/1015、lint0/434、纯恢复/回执33/33、customer-access-http十组授予+继承21组通过，最终修正后完整CRM及modules退出0；提交后task-done与精确CI以PR166最终实核回执为准。草稿PR166已建立。
 
 ### Task D3a2：转换预检、显式授权及未知提交恢复（D3a1合并后另开）
 

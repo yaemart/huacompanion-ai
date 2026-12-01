@@ -5,6 +5,7 @@ import type { RecoveryBrowserFixture } from "./customer-access-recovery-browser"
 export async function grantBrowser(d: {
   fixture: RecoveryBrowserFixture;
   email: string;
+  caseID: number;
   otherHeaders: Record<string, string>;
   send: (method: string, params?: Record<string, unknown>) => Promise<unknown>;
   evaluate: (source: string) => Promise<unknown>;
@@ -53,12 +54,13 @@ export async function grantBrowser(d: {
     );
   }
   let script: string | undefined;
-  async function setup(mode: string) {
+  async function setup(mode: string, successAccount = false) {
     await evaluate("sessionStorage.removeItem(" + key + ")");
     const registered = (await send("Page.addScriptToEvaluateOnNewDocument", {
       source: `(()=>{
    const native=window.fetch.bind(window);
    window.__grantMode=${JSON.stringify(mode)};window.__grantPosts=[];window.__grantStatuses=[];
+   window.__grantScopeReads=[];window.__grantUpdated=null;
    window.fetch=async(...args)=>{
     const url=String(args[0]),init=args[1]||{},input=init.method==="POST"&&typeof init.body==="string"?JSON.parse(init.body):null;
     if(url==="/api/customer/access"&&input?.action==="grant"){
@@ -66,7 +68,8 @@ export async function grantBrowser(d: {
      const receipt={customerID:input.customerID,target:input.target,revisions:{...input.expected},
       changedCount:1,replayed:false};
      receipt.revisions[input.capability==="view"?"view":"confirm"]++;
-     if(window.__grantMode==="success")return new Response(JSON.stringify(receipt),{status:200});
+     if(window.__grantMode==="success"){window.__grantUpdated=receipt;return new Response(JSON.stringify(receipt),{status:200});}
+     if(window.__grantMode==="post404")return {status:404,json:()=>new Promise(()=>{})};
      if(window.__grantMode==="conflict")return new Response("{}",{status:409});
      if(window.__grantMode==="loss")throw Error("MOCK grant response loss");
      if(window.__grantMode==="hold")return new Promise(resolve=>{
@@ -74,13 +77,28 @@ export async function grantBrowser(d: {
      });
      const response=await native(...args);window.__grantStatuses.push(response.status);return response;
     }
+    if(url.startsWith("/api/customer/access?")&&new URL(url,location.origin).searchParams.get("resource")==="grants"){
+     window.__grantScopeReads.push(url);
+     if(window.__grantMode==="read404")return {status:404,ok:false,json:()=>new Promise(()=>{})};
+     const response=await native(...args);
+     if(window.__grantUpdated&&url.includes("page=")){
+      const data=await response.json();
+      data.revisions=window.__grantUpdated.revisions;data.capabilities={view:true,confirm:true};
+      if(window.__grantHoldBasis)await new Promise(resolve=>{window.__releaseGrantBasis=resolve});
+      return new Response(JSON.stringify(data),{status:response.status});
+     }
+     return response;
+    }
     return native(...args);
    };
   })()`,
     })) as { identifier: string };
     script = registered.identifier;
     await d.fresh();
-    await d.verifyAccount(d.email, "共 26 条来源");
+    await d.verifyAccount(
+      successAccount ? d.fixture.grantSuccess!.email : d.email,
+      successAccount ? "共 1 条来源" : "共 26 条来源",
+    );
     assert.equal(await evaluate("!!document.querySelector('[aria-label=独立授权]')"), true);
     assert.equal(await value("本次授予能力"), "");
     assert.equal(
@@ -166,7 +184,8 @@ export async function grantBrowser(d: {
   await verify(
     "MOCK explicit confirmation success clears only submitted input and reloads basis",
     async () => {
-      await setup("success");
+      await setup("success", true);
+      await evaluate("window.__grantHoldBasis=true");
       await fill("confirm-quote");
       await click("提交独立授权");
       await until(async () => (await record()) === null && (await value("本次授予能力")) === "");
@@ -174,6 +193,17 @@ export async function grantBrowser(d: {
       assert.equal(body.capability, "confirm-quote");
       assert.equal("representative" in body, false);
       assert.equal(await value("授权核验摘要"), "");
+      await until(
+        async () => (await evaluate("typeof window.__releaseGrantBasis==='function'")) === true,
+      );
+      const reads = (await evaluate("window.__grantScopeReads")) as string[];
+      assert.equal(reads.length, 2);
+      const query = new URL(reads[1], "http://localhost").searchParams;
+      assert.equal(query.get("customerID"), String(d.fixture.grantSuccess!.customerID));
+      assert.equal(query.get("expectedActorID"), String(d.fixture.staffID));
+      assert.equal(query.get("targetID"), String(d.caseID));
+      assert.deepEqual(body.expected, { view: 1, confirm: 0 });
+      await evaluate("window.__grantHoldBasis=false;window.__releaseGrantBasis()");
       await until(
         async () =>
           (await evaluate(
@@ -184,13 +214,18 @@ export async function grantBrowser(d: {
         await evaluate("!!document.querySelector('[aria-label=独立授权] [role=alert]')"),
         false,
       );
+      await fill("confirm-quote");
+      await evaluate("window.__grantMode='conflict'");
+      await click("提交独立授权");
+      await until(async () => (await record())?.state === "editing");
+      assert.deepEqual(JSON.parse((await record()).body).expected, { view: 1, confirm: 1 });
     },
   );
   await verify(
     "MOCK409 retains input and original retry success clears matching fields",
     async () => {
-      await setup("conflict");
-      await fill();
+      await setup("conflict", true);
+      await fill("confirm-quote");
       const evidence = await value("授权核验摘要");
       await click("提交独立授权");
       await until(async () => (await record())?.state === "editing");
@@ -203,8 +238,8 @@ export async function grantBrowser(d: {
     },
   );
   await verify("MOCK lost new grant response reloads and replays exact body", async () => {
-    await setup("loss");
-    await fill();
+    await setup("loss", true);
+    await fill("confirm-quote");
     await click("提交独立授权");
     await until(async () => (await record())?.state === "unknown");
     const body = (await record()).body;
@@ -220,8 +255,8 @@ export async function grantBrowser(d: {
     assert.deepEqual(await evaluate("window.__grantPosts"), [body]);
   });
   await verify("MOCK recovered old body preserves edited unsent input", async () => {
-    await setup("conflict");
-    await fill();
+    await setup("conflict", true);
+    await fill("confirm-quote");
     await click("提交独立授权");
     await until(async () => (await record())?.state === "editing");
     await evaluate("document.querySelector('[aria-label=授权核验摘要]').focus()");
@@ -232,6 +267,47 @@ export async function grantBrowser(d: {
     await until(async () => (await record()) === null);
     assert.equal(await value("授权核验摘要"), edited);
   });
+  for (const mode of ["read404", "post404"]) {
+    await verify("MOCK " + mode + " headers withdraw form and historical evidence", async () => {
+      await setup("real");
+      await fill();
+      assert.equal(await value("授权核验摘要"), "Fictional representative authority verified");
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[aria-label=业务授权来源]').innerText.includes('Fictional representative verification')",
+        ),
+        true,
+      );
+      await evaluate("window.__grantMode=" + JSON.stringify(mode));
+      await click(mode === "read404" ? "重新核对授权" : "提交独立授权");
+      await until(
+        async () => (await evaluate("!!document.querySelector('[aria-label=独立授权]')")) === false,
+      );
+      assert.equal(await evaluate("!!document.querySelector('[aria-label=业务授权来源]')"), false);
+      assert.equal(
+        await evaluate("!!document.querySelector('textarea[aria-label=原授权请求]')"),
+        false,
+      );
+      assert.equal(
+        await evaluate("document.body.innerText.includes('Fictional representative verification')"),
+        false,
+      );
+      if (mode === "post404") {
+        const body = (await record()).body;
+        await click("安全刷新");
+        await until(
+          async () =>
+            (await evaluate("!!document.querySelector('textarea[aria-label=原授权请求]')")) ===
+            true,
+        );
+        assert.equal(
+          await evaluate("document.querySelector('textarea[aria-label=原授权请求]').value"),
+          body,
+        );
+        assert.equal((await record()).body, body);
+      } else assert.equal(await record(), null);
+    });
+  }
   await verify("storage failure prevents all grant POSTs", async () => {
     await setup("real");
     await fill();
@@ -247,8 +323,8 @@ export async function grantBrowser(d: {
     assert.equal(await record(), null);
   });
   await verify("MOCK late success after leaving never restores old evidence", async () => {
-    await setup("hold");
-    await fill();
+    await setup("hold", true);
+    await fill("confirm-quote");
     await click("提交独立授权");
     await until(async () => (await evaluate("typeof window.__releaseGrant==='function'")) === true);
     await evaluate("window.dispatchEvent(new Event('blur'));window.__releaseGrant()");

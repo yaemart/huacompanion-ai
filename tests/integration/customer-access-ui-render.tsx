@@ -12,6 +12,7 @@ const html = renderToStaticMarkup(
     onDenied={() => {}}
     beginWrite={() => () => {}}
     onGrant={async () => false}
+    onUnavailable={() => {}}
   />,
 );
 assert.match(html, /客户业务授权/);
@@ -29,6 +30,7 @@ const grants = renderToStaticMarkup(
     staffID={2}
     onExpired={() => {}}
     onGrant={async () => false}
+    onUnavailable={() => {}}
   />,
 );
 assert.match(grants, /服务单.*#.*8/);

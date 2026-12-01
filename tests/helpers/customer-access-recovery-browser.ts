@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { beginAccessDraft, type AccessDraft } from "../../src/components/customer/access-draft";
 import { accessRecoveryKey } from "../../src/components/customer/access-recovery";
 export type RecoveryBrowserFixture = {
+  grantSuccess?: { email: string; customerID: number };
   staffID: number;
   customerID: number;
   otherCaseID: number;

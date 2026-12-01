@@ -13,6 +13,7 @@ export function useAccessRecovery(
   const engine = useRef<Engine | undefined>(undefined);
   const binding = (target ? target.kind + ":" + target.id : "none") + ":" + staffID;
   const loaded = useRef("");
+  const blocked = useRef(new Set<string>());
   const owner = useRef(staffID);
   const visible = useRef(true);
   const denied = useRef(false);
@@ -25,6 +26,7 @@ export function useAccessRecovery(
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     owner.current = staffID;
+    blocked.current.clear();
     lease.current = undefined;
     setWriting(false);
     denied.current = false;
@@ -39,6 +41,7 @@ export function useAccessRecovery(
       },
       request: (url, init) => fetch(url, init),
       changed: (value) => setState({ binding: loaded.current, value }),
+      unavailable: (t) => blocked.current.add(t.kind + ":" + t.id + ":" + staffID),
       expired: () => {
         denied.current = true;
         onExpired();
@@ -92,10 +95,12 @@ export function useAccessRecovery(
     void engine.current?.load(kind && id ? { kind, id } : undefined);
   }, [binding, kind, id, onExpired]);
   const current = state.binding === binding ? state.value : undefined;
-  const locked = hidden || !current || current.locked || writing || parentBusy;
-  const draft = hidden ? undefined : current?.draft;
+  const targetUnavailable = blocked.current.has(binding);
+  const locked = targetUnavailable || hidden || !current || current.locked || writing || parentBusy;
+  const draft = hidden || targetUnavailable ? undefined : current?.draft;
   const canWrite = () =>
     !denied.current &&
+    !blocked.current.has(binding) &&
     !lease.current &&
     !parentBusy &&
     visible.current &&
@@ -116,7 +121,14 @@ export function useAccessRecovery(
   const deny = useCallback(() => {
     if (owner.current === staffID && loaded.current === binding) engine.current?.deny();
   }, [staffID, binding]);
+  const unavailable = useCallback(() => {
+    if (owner.current !== staffID || loaded.current !== binding) return;
+    blocked.current.add(binding);
+    engine.current?.hide();
+  }, [staffID, binding]);
   return {
+    targetUnavailable,
+    unavailable,
     locked,
     deny,
     canWrite,
@@ -140,14 +152,7 @@ export function useAccessRecovery(
         <p role="status">
           {hidden
             ? "页面离开后恢复资料已隐藏，请安全刷新。"
-            : current?.message ||
-              (draft
-                ? draft.state === "editing"
-                  ? "原请求需要重新核对，可保留原文重试。"
-                  : "原请求结果尚未确认，其他写入已暂停。"
-                : locked
-                  ? "正在核对授权恢复状态…"
-                  : "当前没有待恢复授权操作。")}
+            : current?.message || (locked ? "正在核对授权恢复状态…" : "当前没有待恢复授权操作。")}
         </p>
         {draft && (
           <>
@@ -173,7 +178,9 @@ export function useAccessRecovery(
             if (parentBusy || lease.current) return;
             visible.current = !document.hidden && document.hasFocus();
             setHidden(!visible.current);
-            if (visible.current) void engine.current?.refresh();
+            if (visible.current && blocked.current.has(binding)) {
+              if (engine.current?.prepareReload()) window.location.reload();
+            } else if (visible.current) void engine.current?.refresh();
           }}
         >
           安全刷新

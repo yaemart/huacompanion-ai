@@ -13,6 +13,7 @@ export default function CustomerLink({
   onDenied,
   beginWrite,
   onGrant,
+  onUnavailable,
   confirmation,
   confirmedKey,
 }: {
@@ -23,6 +24,7 @@ export default function CustomerLink({
   onDenied: () => void;
   beginWrite: () => (() => void) | undefined;
   onGrant: SubmitGrant;
+  onUnavailable: () => void;
   confirmation?: number;
   confirmedKey?: string;
 }) {
@@ -139,6 +141,7 @@ export default function CustomerLink({
           staffID={staffID}
           onExpired={denied}
           onGrant={onGrant}
+          onUnavailable={onUnavailable}
           confirmation={confirmation}
           confirmedKey={confirmedKey}
         />

@@ -289,6 +289,7 @@ export async function accessBrowser(
           await import("./customer-independent-grant-browser")
         ).grantBrowser({
           fixture: recovery,
+          caseID,
           email,
           otherHeaders,
           send,

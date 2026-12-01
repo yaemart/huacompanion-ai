@@ -133,6 +133,10 @@ export default function BusinessDesk({
     }
   }
   useEffect(() => {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("id", String(id));
+    else url.searchParams.delete("id");
+    window.history.replaceState(null, "", url);
     let live = true;
     void (async () => {
       try {
@@ -233,7 +237,7 @@ export default function BusinessDesk({
       setBusy(false);
     }
   }
-  const c = view?.case;
+  const c = recovery.targetUnavailable ? undefined : view?.case;
   const errorIsInline =
     (errorAt === "case" && !id) ||
     (errorAt === "draft" && c?.id === id) ||
@@ -367,6 +371,7 @@ export default function BusinessDesk({
                   onDenied={recovery.deny}
                   beginWrite={recovery.acquire}
                   onGrant={recovery.start}
+                  onUnavailable={recovery.unavailable}
                   confirmation={recovery.confirmation}
                   confirmedKey={recovery.confirmedKey}
                 />
@@ -853,7 +858,9 @@ export default function BusinessDesk({
               </details>
             </>
           ) : (
-            <p>正在读取…</p>
+            <p>
+              {recovery.targetUnavailable ? "当前目标不可用，请安全刷新重新核验。" : "正在读取…"}
+            </p>
           )}
         </section>
       </div>

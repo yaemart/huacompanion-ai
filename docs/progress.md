@@ -2,13 +2,13 @@
 
 ## CRM D1d D3a2d 显式独立授予（2026-12-01）
 
-[一页小结](crm-d1d-explicit-grants-summary.md)。PR165合并及099ac6e包含关系已实核，从最新origin/main 8ce2adc8b2cbc7dfefa0b89fc2a12f2af1352788建立codex/crm-d1d-explicit-grants，草稿[PR166](https://github.com/yaemart/huacompanion-ai/pull/166)。本批交付独立授予查看/报价确认表单；默认零选择，确认需已有view及另行代表权限确认，不默认CRM来源。来源分页同一三锁RC只读事务返回完整授权槽版本及有效来源能力，历史撤销版本保留/空槽0/跨页一致；授权槽版本沿安全整数契约，ID仍32位。新提交先核对缓存防误覆盖，严格成功并清理后才确认；接受键与完成计数重读依据，只清匹配已提交填写，保留后来未提交编辑，同父互斥与旧实例失效延续。
+[一页小结](crm-d1d-explicit-grants-summary.md)。PR165合并及099ac6e包含关系已实核，从最新origin/main 8ce2adc8b2cbc7dfefa0b89fc2a12f2af1352788建立codex/crm-d1d-explicit-grants，草稿[PR166](https://github.com/yaemart/huacompanion-ai/pull/166)。交付独立授予查看/报价确认表单：默认零选择，确认需已有view及额外代表权限确认，独立来源持续后果明确，不默认CRM来源。来源分页在同一三锁RC只读事务返回完整授权槽版本与有效能力；已撤销历史版本保留、空槽0、跨页一致，版本安全整数而ID仍int32。新提交先核对缓存；仅严格200回执且清理成功才确认，完成键/计数触发依据重读，只清匹配提交，保留后来编辑。
 
-当前check1013/1013、lint0错误/434既有警告、1124源码行长无例外；完整CRM（build154页面/真实HTTP/Chromium1440/390/原生Enter）及modules退出0；新增授予浏览器8组及继承恢复21组、PG分页/无有效源历史版本/0槽/大版本/范围隔离/只读指纹通过。缺字段、错误32位版本范围、缺严格成功返回、新提交覆盖后来缓存及父未接线均有RED→GREEN。夹具撤销审计tuple/参数及2000emoji实际未超16KiB的断言已修正，不改生产限制。源码/runner362≤400，草稿[PR166](https://github.com/yaemart/huacompanion-ai/pull/166)已建立；单次独立复核、最终SHA及对应CI待实核。
+一次fresh整分支复核0严重/3重要/2轻微；三重要经一轮RED→GREEN修正，无二次复核：GET/POST404响应头撤下整个目标资料与表单且不等JSON，保留未确认原请求；安全刷新先可靠保存唯一原请求且拒绝覆盖后来记录，再按当前目标URL整页重验。A→B/A→B→A迟到成功清理后重载当前恢复状态，旧读取不能重新冻结。成功测试改为真实可授予的view1/confirm0夹具，控制第二次GET返回1/1，并验证下一命令expected1/1；删除重读触发的临时变异确实RED，未进入提交。真实产品新写仍503零写，成功/409/404头/迟到等transport模拟明确标注，不作为D4真实成功HTTP。
 
-上批状态提示轻微项随表单接线修正。撤销、精确CRM来源、转换应用/咨询草稿导航及D3b/D4仍后续，完整D3a未完成。真实新产品写仍503零写，成功/冲突/迟到回执为明确模拟transport，不作为D4真实成功验收。本地subscriptions缺.local/demo/state.json未运行；云端订阅步骤须对应最终HEAD实核。无依赖/环境变量/schema/迁移变化；其他任务文件保留，不合并、不部署，产品授权literal false。日志/截图/账本仅.local/crm-d1d-explicit-grants未上传。
+最终修正后check1015/1015、lint0错误/434既有警告、1124源码行长无例外；customer-access-http生产构建/实际HTTP/Chromium十组授予＋继承21组恢复已退出0，1440/390无溢出及原生Enter通过；纯恢复/回执33/33。最终修正后完整CRM与modules均退出0；最终提交、提交后task-done、精确HEAD两套CI及两个订阅步骤见PR166最终实核回执，提交前不预填通过。业务/runner398≤400；为保留全部安全守卫撤回前批提示措辞润色，保留原有较简略提示，版本校验共用等价安全整数函数。
 
-补充专项已退出0：新表单丢响应后刷新，以原正文/key回放；本批8组授予和继承21组恢复全部通过，生产源码无后续变更。
+轻微延期：首次409缺少明确指向“重新核对授权”；本机会话存储证据的提示应移到提交前。按executing-plans不纳入重要修正轮次。撤销、精确CRM来源、转换应用/咨询草稿导航及D3b/D4仍后续，完整D3a未结束。本地subscriptions缺.local/demo/state.json未运行。无依赖/环境变量/schema/迁移变化；其他任务文件保留，不合并、不部署，产品授权literal false。日志/截图/账本仅.local/crm-d1d-explicit-grants忽略归档，未上传。
 
 ## CRM D1d D3a2c 恢复面板与同父写入冻结（2026-12-01）
 

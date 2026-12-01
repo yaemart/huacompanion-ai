@@ -21,6 +21,7 @@ export function createAccessRecovery(options: {
   request: (url: string, init?: RequestInit) => Promise<Response>;
   changed: (snapshot: RecoverySnapshot) => void;
   expired: () => void;
+  unavailable?: (target: AccessTarget) => void;
 }) {
   const { staffID, storage, request, changed, expired } = options;
   let saved: AccessDraft | undefined, target: AccessTarget | undefined;
@@ -170,6 +171,7 @@ export function createAccessRecovery(options: {
         forbidden(original);
         return;
       }
+      if (r.status === 404) options.unavailable?.(original.target);
       if (!r.ok) throw Error("scope unavailable");
       const value: unknown = await r.json();
       if (stamp !== generation || dead || !visible) return;
@@ -221,7 +223,10 @@ export function createAccessRecovery(options: {
         body: original.body,
       });
       status = r.status;
-      if (status === 404) hide();
+      if (status === 404 && !dead) {
+        options.unavailable?.(original.target);
+        hide();
+      }
       if (status !== 401 && status !== 403 && status !== 404)
         receipt = validAccessReceipt(original, await r.json().catch(() => null));
     } catch {}
@@ -252,7 +257,7 @@ export function createAccessRecovery(options: {
       fail();
     } finally {
       busy = false;
-      if (refreshPending && !dead && !denied) await load(target);
+      if ((refreshPending || (!saved && !ready && visible)) && !dead && !denied) await load(target);
       else emit();
     }
   }
@@ -283,6 +288,13 @@ export function createAccessRecovery(options: {
   }
   return {
     snapshot,
+    prepareReload: () => {
+      try {
+        return !saved || (sameRecord(saved, true) && persist(saved));
+      } catch {
+        return false;
+      }
+    },
     deny: () => {
       if (!dead) forbidden(saved);
     },

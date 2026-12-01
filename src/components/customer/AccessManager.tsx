@@ -10,6 +10,7 @@ export default function AccessManager({
   staffID,
   onExpired,
   onGrant,
+  onUnavailable,
   confirmation = 0,
   confirmedKey,
 }: {
@@ -18,6 +19,7 @@ export default function AccessManager({
   staffID: number;
   onExpired: () => void;
   onGrant: SubmitGrant;
+  onUnavailable: () => void;
   confirmation?: number;
   confirmedKey?: string;
 }) {
@@ -51,6 +53,7 @@ export default function AccessManager({
           onExpired();
           return;
         }
+        if (r.status === 404) return onUnavailable();
         if (!r.ok) throw Error("授权资料暂不可用，请重新核验");
         const d = await r.json();
         if (!Array.isArray(d.docs)) throw Error("授权资料暂不可用，请重新核验");
@@ -64,7 +67,7 @@ export default function AccessManager({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [customerID, target.kind, target.id, staffID, page, onExpired, scope]);
+  }, [customerID, target.kind, target.id, staffID, page, onExpired, onUnavailable, scope]);
   return (
     <section aria-label="业务授权来源" aria-busy={loading}>
       <h3>当前业务授权来源</h3>
