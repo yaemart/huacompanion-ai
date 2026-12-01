@@ -47,7 +47,13 @@ type DraftOrigin = {
   ai: boolean;
   editorKey: string;
 };
-export default function BusinessDesk({ initialCaseID }: { initialCaseID?: number }) {
+export default function BusinessDesk({
+  initialCaseID,
+  staffID,
+}: {
+  initialCaseID?: number;
+  staffID: number;
+}) {
   const [data, setData] = useState<any>({ inquiries: [], cases: [] }),
     [id, setId] = useState<number | undefined>(initialCaseID),
     [view, setView] = useState<any>(),
@@ -324,7 +330,14 @@ export default function BusinessDesk({ initialCaseID }: { initialCaseID?: number
               <p>
                 <a href={`/performance-center?source=case&record=${c.id}`}>登记服务投诉</a>
               </p>
-              {customerCenter && <CustomerLink inquiryID={view.inquiry.id} />}
+              {customerCenter && (
+                <CustomerLink
+                  key={staffID + ":" + c.id + ":" + view.inquiry.id}
+                  inquiryID={view.inquiry.id}
+                  target={{ kind: "service-case", id: Number(c.id) }}
+                  staffID={staffID}
+                />
+              )}
               <BusinessAI
                 key={id}
                 id={id}

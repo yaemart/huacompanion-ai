@@ -9,10 +9,16 @@ export default async function Page({
 }: {
   searchParams: Promise<{ id?: string | string[] }>;
 }) {
+  let staff;
   try {
-    await supportAuth(await headers());
+    staff = (await supportAuth(await headers())).user;
   } catch {
     redirect("/admin/login");
   }
-  return <BusinessDesk initialCaseID={inquiryCaseID((await searchParams).id)} />;
+  return (
+    <BusinessDesk
+      initialCaseID={inquiryCaseID((await searchParams).id)}
+      staffID={Number(staff.id)}
+    />
+  );
 }

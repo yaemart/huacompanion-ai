@@ -14,6 +14,7 @@ interface VerificationInput {
   token?: unknown;
 }
 interface CustomerLinkInput {
+  expectedCustomerID?: number;
   inquiryID: number | string;
   reason?: unknown;
   email?: unknown;
@@ -342,6 +343,8 @@ export async function linkCustomerInquiry(
         req,
       })
     ).docs[0];
+    if (input.expectedCustomerID !== undefined && input.expectedCustomerID !== c?.id)
+      throw new ContentError("客户身份已变化，请重新核验", 409);
     if (!c?.active || !c.verifiedAt)
       throw new ContentError("Customer must verify their email first");
     if ((await accessTrack(p, c.id, req)) === "v1")
@@ -531,6 +534,8 @@ export async function revokeCustomerInquiry(
         req,
       })
     ).docs[0];
+    if (input.expectedCustomerID !== undefined && input.expectedCustomerID !== c?.id)
+      throw new ContentError("客户身份已变化，请重新核验", 409);
     if (!c) throw new ContentError("Association unavailable", 404);
     if ((await accessTrack(p, c.id, req)) === "v1")
       throw new ContentError("请预览并定向撤销转换来源；当前入口不修改旧授权证据", 409);

@@ -24,15 +24,24 @@ export async function POST(req: Request) {
             "inquiryID",
             "email",
             "reason",
+            "expectedActorID",
+            "expectedCustomerID",
             ...(input.action === "link" ? ["conversationID"] : []),
           ].includes(key),
       ) ||
+      (input.expectedCustomerID !== undefined &&
+        (typeof input.expectedCustomerID !== "number" || !validID(input.expectedCustomerID))) ||
       !validID(input.inquiryID) ||
       (input.conversationID !== undefined && !validID(input.conversationID))
     )
       throw new ContentError("授权请求格式无效", 400);
     const p = await supportPayload();
     const user = await authenticateCrm(p, req.headers);
+    if (
+      input.expectedActorID !== undefined &&
+      (!validID(input.expectedActorID) || Number(input.expectedActorID) !== Number(user.id))
+    )
+      throw new ContentError("发起身份已变化", 403);
     return Response.json(
       await (input.action === "revoke"
         ? revokeCustomerInquiry(p, user, input)

@@ -1,5 +1,11 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## CRM D1d D3a1 员工授权只读入口（2026-12-01）
+
+[一页小结](crm-d1d-staff-ui-summary.md)，草稿[PR162](https://github.com/yaemart/huacompanion-ai/pull/162)。PR161合并已实核，从最新origin/main `e766511e0fcb29b5983a531f993968060b3c6058` 建立 `codex/crm-d1d-staff-ui`。SSR员工编号、服务单和咨询绑定控件；新增同源16KiB只读邮箱核验，锁内原生会话/目标权限、启用验证检查及统一404，只返ID/脱敏邮箱/轨道。新轨来源分页只读；旧轨明示咨询及后续服务单/报价确认范围，未核验保留定向撤销以收回停用账户，关联须核验；已核验旧写在事务内绑定expectedCustomerID，旧调用可省略。401/403、离页/切回清资料及旧依据，迟到lookup作废，同单改挂咨询重置。
+
+格式化初稿472>400，按硬预算交付D3a1，最终源码及runner395≤400；D3a整体未完成。D3a2转换预检、显式授权/撤销、精确CRM来源、未知提交恢复/父冻结须PR162合并后从最新main开始。单次复核0严重/5重要/1轻微，5重要均RED→GREEN集中修正并回归，未二次复核；轻微Chrome路径/启动报错提示延期。修正后check976/976、lint0/434、源码行长无例外，完整CRM（build/154页面/真实HTTP）及modules退出0；真实Chromium1440/390/键盘、分页、员工切换、离页资料/旧依据、改挂咨询和停用撤销再启用/后续单拒绝均通过。模拟transport有明确标注，未声称新授权成功写。最终SHA、push/PR各3项CI和两订阅步骤见PR162最终实核回执，旧bf332b1不作修正头证据；本地订阅未运行（缺.local/demo/state.json）。无依赖/环境变量/schema变更，其他文件及旧记录保留；不合并、不部署，开关false。日志/截图/账本仅本机忽略归档，未上传。
+
 ## CRM D1d D2b2授权HTTP入口（2026-12-01）
 
 [一页小结](crm-d1d-access-api-summary.md)。PR160合并已实核，包含c4297e6；从最新origin/main `00b46f2b1ad5fbc30c2d211d0df1761f1cab3b04` 建立 `codex/crm-d1d-access-api`。新增严格GET来源分页/转换预检/导入影响预览，支持受本客户及目标约束的sourceID取得legacyLinkID和预览；同一RC只读三锁、当前原生身份与全部目标范围由既有服务核对。POST严格联合/同源/流式16KiB/预期员工，产品false仍503零写；深层legacyLinkID栈错已先RED再修为400。
