@@ -36,6 +36,7 @@ test("source revocation preserves other sources using whole-target counts beyond
       sourceID: 11,
       reason: fields.reason,
     },
+    expectedReceipt: { changedCount: 1, revisions: { view: 8, confirm: 3 } },
     removed: { view: 1, confirm: 0 },
     remaining: { view: true, confirm: true },
   });
@@ -50,6 +51,7 @@ test("last view cascades every confirm source; all-view revoke cannot be confuse
     fields,
   );
   assert.deepEqual(single.removed, { view: 1, confirm: 4 });
+  assert.deepEqual(single.expectedReceipt, { changedCount: 5, revisions: { view: 8, confirm: 4 } });
   assert.deepEqual(single.remaining, { view: false, confirm: false });
   const all = revocation(2, 4, target, basis, { ...fields, action: "revoke-capability" });
   assert.deepEqual(all.removed, { view: 2, confirm: 4 });

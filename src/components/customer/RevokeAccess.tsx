@@ -52,6 +52,10 @@ export default function RevokeAccess({
     preview = revocation(staffID, customerID, target, basis, { ...fields, acknowledged: true });
   } catch {}
   const token = preview ? JSON.stringify(preview) : "";
+  function edit(next: typeof fields) {
+    setFields(next);
+    setAck("");
+  }
   return (
     <form
       aria-label="撤销授权"
@@ -61,9 +65,14 @@ export default function RevokeAccess({
         setBusy(true);
         setError("");
         try {
-          const confirmed = await onGrant(customerID, preview.input, (key) => {
-            last.current = { key, signature: JSON.stringify(fields) };
-          });
+          const confirmed = await onGrant(
+            customerID,
+            preview.input,
+            (key) => {
+              last.current = { key, signature: JSON.stringify(fields) };
+            },
+            preview.expectedReceipt,
+          );
           if (!mounted.current) return;
           if (confirmed) {
             last.current = undefined;
@@ -89,7 +98,7 @@ export default function RevokeAccess({
           <select
             aria-label="撤销方式"
             value={fields.action}
-            onChange={(e) => setFields({ ...fields, action: e.target.value, sourceID: "" })}
+            onChange={(e) => edit({ ...fields, action: e.target.value, sourceID: "" })}
           >
             <option value="">请选择</option>
             <option value="revoke-source">仅撤销一条来源</option>
@@ -101,7 +110,7 @@ export default function RevokeAccess({
           <select
             aria-label="撤销能力"
             value={fields.capability}
-            onChange={(e) => setFields({ ...fields, capability: e.target.value, sourceID: "" })}
+            onChange={(e) => edit({ ...fields, capability: e.target.value, sourceID: "" })}
           >
             <option value="">请选择</option>
             <option value="view">查看</option>
@@ -114,7 +123,7 @@ export default function RevokeAccess({
             <select
               aria-label="撤销来源"
               value={fields.sourceID}
-              onChange={(e) => setFields({ ...fields, sourceID: e.target.value })}
+              onChange={(e) => edit({ ...fields, sourceID: e.target.value })}
             >
               <option value="">请选择来源</option>
               {basis?.docs
@@ -134,7 +143,7 @@ export default function RevokeAccess({
             required
             maxLength={4000}
             value={fields.reason}
-            onChange={(e) => setFields({ ...fields, reason: e.target.value })}
+            onChange={(e) => edit({ ...fields, reason: e.target.value })}
           />
         </label>
         <p>

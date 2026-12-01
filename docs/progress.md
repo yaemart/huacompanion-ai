@@ -2,13 +2,13 @@
 
 ## CRM D1d D3a2e 来源与能力撤销（2026-12-01）
 
-[一页小结](crm-d1d-revocation-controls-summary.md)。PR166已实核合并且包含7cd5b51720a42e7d33015a0c0bcd867d83c286d3，从最新origin/main 8d6c2cc86b836a01a81e1857a2ba9c700fb2484d建立codex/crm-d1d-revocation-controls。本批明确区分撤销单条来源与整项能力，不解除CRM关系、不影响其他业务。当前来源页同一三锁RC只读事务追加全部未撤销来源计数，不从分页估计；最后view联动移除全部confirm来源，非最后view保留其他来源访问，单独撤销confirm不动view。来源只能选当前页有效、同能力、同槽版本记录；历史/未知/跨页未选源不能提交。
+[一页小结](crm-d1d-revocation-controls-summary.md)，[草稿PR167](https://github.com/yaemart/huacompanion-ai/pull/167)。PR166已实核合并且包含7cd5b51，从最新origin/main 8d6c2cc86b836a01a81e1857a2ba9c700fb2484d建立codex/crm-d1d-revocation-controls。区分撤销单条来源与整项能力，不解除CRM关系或影响其他业务；来源仅当前页有效同能力/版本记录可选。来源分页同一三锁RC只读事务追加全部未撤销来源计数，不由当前页估算；最后view联动全部confirm，非最后view保留其他来源访问，单撤confirm不动view。
 
-新表单默认零选择/零确认，列明目标、移除数量、级联与剩余访问；确认绑定当前命令和影响摘要，依据或输入改变需重新核对。原因摘要提交前提示仅本机会话暂存。复用既有同父写入互斥、原正文/key恢复、404撤下资料与原生拒绝清理；严格确认并可靠清缓存才清匹配填写，后来未提交编辑保留，成功重读依据。预检发现路由递归int32限制误含expected版本，补RED修为版本安全整数、所有ID仍int32，产品release不改。
+默认零选择/零确认，列明目标、移除数量、级联与剩余访问；原因摘要提交前提示仅本机会话暂存。复用原键恢复/同父互斥、404资料撤回和员工拒绝清理。既有路由误把expected版本限制int32已先RED再修正，版本保持安全整数、所有ID仍int32。一次fresh整分支复核0严重/2重要/2轻微，两重要一轮RED→GREEN修正，无二次复核：新撤销将expectedReceipt={changedCount,revisions}随缓存冻结，首发/重载/原键回放都匹配精确数量与两槽结果版本，矛盾200保持unknown/原body/key，缓存预期被改动也不清后来记录；四类字段编辑立即清确认，A→B→A不能自动复选或合成提交。API正文/key不改；旧无元数据草稿仍按旧格式与原有较弱回执规则兼容，不从新版本猜原影响。仅清匹配提交，保留后来编辑并重读依据。
 
-当前check1022/1022、lint0错误/434既有警告、1129源码行长无例外；纯输入/版本边界、SSR、PG分页/历史/0槽/大版本/范围/只读指纹通过。真实PG写持锁时来源依据读取确实排队；最后view撤销提交后读得一致2/2版本与0/0来源。guarded customer-access-http退出0：8组撤销＋继承10组授予/21组恢复，生产构建/实际HTTP/Chromium1440/390无溢出及原生Enter通过；后补计数/能力矛盾拒绝的RED→GREEN后，最终候选完整CRM/modules均退出0。当前业务/runner265≤400。
+修正后check1025/1025、lint0错误/434既有警告、1129源码行长无例外；纯恢复/草稿/撤销42/42，完整CRM及modules均退出0。PG分页/历史/0槽/大版本/客户目标隔离及只读指纹通过；实际撤销持锁时读取排队，提交后返回一致2/2版本和0/0来源。浏览器10组撤销（含四类往返编辑）＋继承10组授予/21组恢复、生产构建154页/真实HTTP/Chromium1440/390无溢出/原生Enter通过。业务/runner353≤400。初始af1bae8的task-done已退出0；修正后最终提交、提交后task-done与精确HEAD两套CI/两个订阅步骤以PR167最终实核回执为准，不预填通过。
 
-草稿PR、单次整分支独立复核、最终提交/task-done与精确HEAD两套CI及订阅步骤待本批最终回执补齐。真实新产品POST仍503零写；成功/冲突/丢响应/404头等为明确模拟transport，不作为D4真实成功验收。本地subscriptions缺.local/demo/state.json未运行。CRM授予、转换应用、咨询导航与D3b/D4仍后续，完整D3a未结束。上批两轻微项及旧恢复提示未在本批顺手修改。无依赖/环境变量/schema/迁移变化，其他任务文件保留，不合并、不部署，产品授权literal false。日志/截图/账本仅.local/crm-d1d-revocation-controls忽略归档，未上传。
+轻微延期：咨询最后view的提示不应提服务单报价级联；混合范围来源的聚合数量/明细隐私尚缺联合断言（当前查询已审查正确）。当前导航只挂载服务单，咨询入口后续；旧两轻微项及简略恢复提示不顺手修改。CRM授予/转换应用/咨询导航及D3b/D4仍后续，完整D3a未结束。真实新产品写仍503零写，成功/冲突/丢响应等明确模拟，不是D4真实成功验收。本地subscriptions缺.local/demo/state.json未运行。无依赖/环境变量/schema/迁移变化，其他任务文件保留，不合并、不部署，产品literal false。日志/截图/账本仅.local/crm-d1d-revocation-controls忽略归档，未上传。
 
 ## CRM D1d D3a2d 显式独立授予（2026-12-01）
 

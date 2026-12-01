@@ -54,10 +54,28 @@ export function revocation(
     reason: fields.reason.trim(),
     ...(fields.action === "revoke-source" ? { sourceID: source.sourceID } : {}),
   };
-  beginAccessDraft(staffID, customerID, target, input, "11111111-1111-4111-8111-111111111111");
   const removed = { view: 0, confirm: 0 };
   removed[slot] = fields.action === "revoke-source" ? 1 : counts[slot];
   if (slot === "view" && removed.view === counts.view) removed.confirm = counts.confirm;
+  const expectedReceipt = {
+    changedCount: removed.view + removed.confirm,
+    revisions: { ...basis.revisions },
+  };
+  expectedReceipt.revisions[slot]++;
+  if (slot === "view" && removed.confirm) expectedReceipt.revisions.confirm++;
+  beginAccessDraft(
+    staffID,
+    customerID,
+    target,
+    input,
+    "11111111-1111-4111-8111-111111111111",
+    expectedReceipt,
+  );
   const view = counts.view > removed.view;
-  return { input, removed, remaining: { view, confirm: view && counts.confirm > removed.confirm } };
+  return {
+    input,
+    expectedReceipt,
+    removed,
+    remaining: { view, confirm: view && counts.confirm > removed.confirm },
+  };
 }

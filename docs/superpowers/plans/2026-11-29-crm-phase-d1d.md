@@ -160,7 +160,7 @@ PR164已实核合并，从最新origin/main 0faa6309bcaba0962f7c3b283d8b5aa3cf03
 BASE 8d6c2cc86b836a01a81e1857a2ba9c700fb2484d；PR166已实核合并且包含7cd5b51，从最新main建立codex/crm-d1d-revocation-controls。延续已确认D3a设计及内联执行授权；本批不重开产品放行。CRM授予/解除关系、转换应用、咨询导航及D3b/D4仍后续。
 
 **Files:** 新建src/components/customer/revoke-input.ts、RevokeAccess.tsx、tests/customer-revoke-input.test.ts、tests/integration/customer-revoke-render.tsx、tests/helpers/customer-revoke-browser.ts；修改AccessManager.tsx、access-staff.ts、access-input.ts及guarded测试注册/夹具、交接文档。
-**Interfaces:** StaffAccessPage新增activeSources:{view:number;confirm:number}，同一现有三锁RC只读事务统计当前对象全部未撤销来源，不由当前分页推导，不增加来源ID披露。revocation(staffID,customerID,target,basis,{action,capability,sourceID,reason,acknowledged})返回{input,removed:{view,confirm},remaining:{view,confirm}}；仅当前页明确且未撤销来源可选，cap/source版本匹配当前槽。撤销整项能力与单来源分开，最后view同时撤销全部confirm来源，非最后view保留其他来源支持的能力，confirm撤销不动view。组件复用SubmitGrant通用命令桥及原键恢复；默认零选择/零确认，明确目标、来源、级联和剩余访问，摘要变化需重新确认，证据仅本机会话提示在提交前。确认成功清匹配提交，后来编辑保留；重新读取依据。parseAccessCommand预检意外发现递归int32界限包含expected版本，本批以测试保持版本安全整数、ID int32的既定契约。
+**Interfaces:** StaffAccessPage新增activeSources:{view:number;confirm:number}，同一现有三锁RC只读事务统计当前对象全部未撤销来源，不由当前分页推导，不增加来源ID披露。revocation(staffID,customerID,target,basis,{action,capability,sourceID,reason,acknowledged})返回{input,expectedReceipt:{changedCount,revisions},removed:{view,confirm},remaining:{view,confirm}}；仅当前页明确且未撤销来源可选，cap/source版本匹配当前槽。撤销整项能力与单来源分开，最后view同时撤销全部confirm来源，非最后view保留其他来源支持的能力，confirm撤销不动view。组件复用SubmitGrant通用命令桥及原键恢复；默认零选择/零确认，明确目标、来源、级联和剩余访问，摘要变化需重新确认，证据仅本机会话提示在提交前。确认成功清匹配提交，后来编辑保留；重新读取依据。parseAccessCommand预检意外发现递归int32界限包含expected版本，本批以测试保持版本安全整数、ID int32的既定契约。
 
 - [x] Step 1 RED：纯校验抓错来源/历史源/版本/未知动作/缺确认/跨页统计错误；PG两页/空页同activeSources、历史不计、0槽/大版本/只读指纹；SSR零选/无依据禁提交/咨询无confirm；浏览器缺表单、真实503原正文保存、模拟409/丢响应回放/级联/剩余访问/新版本重读及员工拒绝。
 - [x] Step 2 GREEN：最小模型、来源全量计数、撤销表单接现有桥与恢复，不改release；源分页保留，当前未显示的来源不能作为单来源提交。
@@ -168,6 +168,10 @@ BASE 8d6c2cc86b836a01a81e1857a2ba9c700fb2484d；PR166已实核合并且包含7cd
 - [ ] Step 4 交付：尽早面向main草稿PR，一页中文小结及交接/进度；一次fresh整分支复核、一轮重要修正RED→GREEN及完整绿套件；提交推送/fetch一致、提交后task-done与精确HEAD CI/订阅步骤实核。不合并、不部署、产品授权false。
 
 最终整批验证命令：node scripts/test-crm.mjs customer-access-http。提交feat(customer): add explicit source and capability revocation controls。
+
+复核后接口补充：AccessDraft可选expectedReceipt={changedCount,revisions:{view,confirm}}，仅新撤销保存，旧草稿格式/原回执规则兼容。beginAccessDraft第6参、engine.start第3参、SubmitGrant第4参传该冻结预期；它不进入POST正文。restore严格校验元数据，sameRecord比较元数据，200匹配精确数量和两槽版本才清理。每个显式输入编辑清ack，不能靠token往返复活确认。
+
+最终本地：check1025/1025、lint0/434、1129行长无例外；完整CRM/modules及10撤销+10授予+21恢复通过，42纯用例通过，业务/runner353。一次复核0严重/2重要/2轻微，两重要均RED→GREEN集中修正，无二次复核；轻微延期为咨询级联文案、混合范围聚合/隐私联合测试。最终提交/task-done/CI以PR167最终回执为准。
 
 ### Task D3a2d：显式独立授予与授权依据快照
 

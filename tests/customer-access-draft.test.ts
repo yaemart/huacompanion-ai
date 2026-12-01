@@ -255,3 +255,39 @@ test("safe revision values exceed record ID bounds without truncating receipts",
     false,
   );
 });
+
+test("review1 bound revocation metadata survives restore; malformed expectations fail without changing original POST", async () => {
+  const d = await import("../src/components/customer/access-draft.ts");
+  const revoke = {
+    action: "revoke-source",
+    expectedActorID: 2,
+    customerID: 4,
+    target,
+    capability: "view",
+    expected: { view: 7, confirm: 3 },
+    sourceID: 11,
+    reason: "Fictional reviewed cascade revocation",
+  };
+  const expectedReceipt = { changedCount: 5, revisions: { view: 8, confirm: 4 } };
+  const legacy = d.beginAccessDraft(2, 4, target, revoke, key);
+  const bound = d.beginAccessDraft(2, 4, target, revoke, key, expectedReceipt);
+  assert.deepEqual(
+    d.restoreAccessDraft(JSON.stringify(bound), 2, target)?.expectedReceipt,
+    expectedReceipt,
+  );
+  assert.equal(bound.body, legacy.body);
+  assert.ok(
+    d.restoreAccessDraft(JSON.stringify(legacy), 2, target),
+    "pre-upgrade cache remains readable with original body/key",
+  );
+  for (const bad of [
+    null,
+    { changedCount: 0, revisions: { view: 8, confirm: 4 } },
+    { changedCount: 5, revisions: { view: 7, confirm: 4 } },
+    { ...expectedReceipt, other: 1 },
+  ])
+    assert.equal(
+      d.restoreAccessDraft(JSON.stringify({ ...bound, expectedReceipt: bad }), 2, target),
+      undefined,
+    );
+});

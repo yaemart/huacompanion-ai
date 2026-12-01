@@ -546,3 +546,73 @@ test("review1 prepare reload preserves sole private original and refuses storage
   assert.equal(r.recovery.prepareReload(), false);
   assert.equal(r.storage.raw, newer);
 });
+
+test("review1 contradictory revoke receipt keeps the bound original through reload then exact replay", async () => {
+  const revoke = {
+    action: "revoke-source",
+    expectedActorID: 2,
+    customerID: 4,
+    target,
+    capability: "view",
+    expected: { view: 7, confirm: 3 },
+    sourceID: 11,
+    reason: "Fictional reviewed cascade revocation",
+  };
+  const expectedReceipt = { changedCount: 5, revisions: { view: 8, confirm: 4 } };
+  for (const bad of [
+    { customerID: 4, target, revisions: { view: 8, confirm: 3 }, changedCount: 1, replayed: false },
+    { customerID: 4, target, revisions: { view: 8, confirm: 4 }, changedCount: 2, replayed: false },
+  ]) {
+    const r = await rig(null);
+    await r.recovery.load(target);
+    r.transport(async (_u, init) => (init?.method === "POST" ? response(bad) : page()));
+    assert.equal(await r.recovery.start(4, revoke, expectedReceipt), false);
+    const saved = JSON.parse(r.storage.raw!);
+    assert.equal(saved.state, "unknown");
+    assert.deepEqual(saved.expectedReceipt, expectedReceipt);
+    assert.equal(r.recovery.snapshot().confirmation, 0);
+    const next = await rig(r.storage.raw);
+    await next.recovery.load(target);
+    next.transport(async (_u, init) =>
+      init?.method === "POST"
+        ? response({
+            customerID: 4,
+            target,
+            revisions: { view: 8, confirm: 4 },
+            changedCount: 5,
+            replayed: true,
+          })
+        : page(),
+    );
+    assert.equal(await next.recovery.retry(), true);
+    assert.equal(next.storage.raw, null);
+    assert.equal(next.calls.find((c) => c.method === "POST")?.body, saved.body);
+  }
+});
+test("review1 modified receipt expectation is a different cached record and cannot be cleared", async () => {
+  const revoke = {
+    action: "revoke-source",
+    expectedActorID: 2,
+    customerID: 4,
+    target,
+    capability: "view",
+    expected: { view: 7, confirm: 3 },
+    sourceID: 11,
+    reason: "Fictional reviewed cascade revocation",
+  };
+  const expectedReceipt = { changedCount: 5, revisions: { view: 8, confirm: 4 } };
+  const r = await rig(null);
+  await r.recovery.load(target);
+  const held = deferred<Response>();
+  r.transport(async (_u, init) => (init?.method === "POST" ? held.promise : page()));
+  const writing = r.recovery.start(4, revoke, expectedReceipt);
+  const changed = JSON.stringify({
+    ...JSON.parse(r.storage.raw!),
+    expectedReceipt: { ...expectedReceipt, changedCount: 2 },
+  });
+  r.storage.raw = changed;
+  held.resolve(response({ customerID: 4, target, ...expectedReceipt, replayed: true }));
+  await writing;
+  assert.equal(r.storage.raw, changed);
+  assert.equal(r.recovery.snapshot().confirmation, 0);
+});

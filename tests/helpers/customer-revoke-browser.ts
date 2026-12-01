@@ -72,6 +72,7 @@ export async function revokeBrowser(d: Parameters<typeof grantBrowser>[0]) {
         if(url==="/api/customer/access"&&["revoke-source","revoke-capability"].includes(input?.action)){
           window.__rPosts.push(init.body);
           if(window.__rMode==="conflict")return new Response("{}",{status:409});
+          if(window.__rMode==="bad200")return new Response(JSON.stringify({customerID:input.customerID,target:input.target,revisions:{view:26,confirm:1},changedCount:1,replayed:false}),{status:200});
           if(window.__rMode==="404")return {status:404,json:()=>new Promise(()=>{})};
           if(window.__rMode==="loss"){accept(init.body,input);throw Error("MOCK committed revoke response loss");}
           if(window.__rMode==="success")return new Response(JSON.stringify(accept(init.body,input)),{status:200});
@@ -216,6 +217,79 @@ export async function revokeBrowser(d: Parameters<typeof grantBrowser>[0]) {
       assert.deepEqual(JSON.parse((await record()).body).expected, { view: 3, confirm: 1 });
     },
   );
+  await verify(
+    "review1 MOCK contradictory200 survives reload and exact original-key replay",
+    async () => {
+      await setup("bad200");
+      await fill();
+      await acknowledge();
+      await click("提交撤销");
+      await until(async () => (await record())?.state === "unknown");
+      const saved = await record();
+      assert.deepEqual(saved.expectedReceipt, {
+        changedCount: 2,
+        revisions: { view: 26, confirm: 2 },
+      });
+      await send("Page.reload", { ignoreCache: true });
+      await until(
+        async () =>
+          (await evaluate("!!document.querySelector('textarea[aria-label=原授权请求]')")) === true,
+      );
+      assert.equal((await record()).body, saved.body);
+      await evaluate("window.__rMode='success'");
+      await click("按原请求重试");
+      await until(async () => (await record()) === null);
+      assert.deepEqual(await evaluate("window.__rPosts"), [saved.body]);
+    },
+  );
+  await verify("review2 selection or reason A-B-A never restores old acknowledgement", async () => {
+    for (const change of ["capability", "action", "source", "reason"]) {
+      await setup("real");
+      await fill();
+      await acknowledge();
+      if (change === "capability") {
+        await select("撤销能力", "confirm-quote");
+        await select("撤销能力", "view");
+        await select("撤销来源", String(await evaluate(field("撤销来源") + ".options[1].value")));
+      }
+      if (change === "action") {
+        await select("撤销方式", "revoke-capability");
+        await select("撤销方式", "revoke-source");
+        await select("撤销来源", String(await evaluate(field("撤销来源") + ".options[1].value")));
+      }
+      if (change === "source") {
+        const id = String(await value("撤销来源"));
+        await select("撤销来源", "");
+        await select("撤销来源", id);
+      }
+      if (change === "reason") {
+        await evaluate(field("撤销原因") + ".focus()");
+        await send("Input.insertText", { text: "x" });
+        await send("Input.dispatchKeyEvent", {
+          type: "keyDown",
+          key: "Backspace",
+          code: "Backspace",
+          windowsVirtualKeyCode: 8,
+        });
+        await send("Input.dispatchKeyEvent", {
+          type: "keyUp",
+          key: "Backspace",
+          code: "Backspace",
+          windowsVirtualKeyCode: 8,
+        });
+      }
+      assert.equal(
+        await evaluate("document.querySelector('input[name=revokeAcknowledged]').checked"),
+        false,
+      );
+      await evaluate(
+        field("撤销授权") + ".dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))",
+      );
+      assert.equal(await evaluate("window.__rPosts.length"), 0);
+      if (script) await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: script });
+      script = undefined;
+    }
+  });
   await verify("MOCK known409 keeps reason and exact retry clears matching fields", async () => {
     await setup("conflict");
     await fill("revoke-capability", "confirm-quote");

@@ -1,5 +1,5 @@
 import type { AccessTarget } from "../../lib/customer-access.ts";
-import { beginAccessDraft } from "./access-draft.ts";
+import { beginAccessDraft, type ExpectedAccessReceipt } from "./access-draft.ts";
 export type GrantBasis = {
   revisions: { view: number; confirm: number };
   capabilities: { view: boolean; confirm: boolean };
@@ -62,4 +62,5 @@ export type SubmitGrant = (
   customerID: number,
   input: Record<string, unknown>,
   started?: (key: string) => void,
+  expectedReceipt?: ExpectedAccessReceipt,
 ) => Promise<boolean>;
