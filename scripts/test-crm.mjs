@@ -131,6 +131,7 @@ try {
     if (mode === "test" || mode === "customer-access-http") {
       run(["--import", "tsx", "tests/integration/customer-access-ui-render.tsx"]);
       run(["--import", "tsx", "tests/integration/customer-cutover-ui-render.tsx"]);
+      run(["--import", "tsx", "tests/integration/customer-access-recovery-render.tsx"]);
     }
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);

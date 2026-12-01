@@ -239,6 +239,8 @@ export async function lookupHTTP(
   });
   const cutover = await cutoverFixture(p, admin, { id: admin.id, headers: new Headers(h) });
   const previewMutationCustomer = await businessCustomer(p, false);
+  const recoveryCustomer = await businessCustomer(p);
+  let recoveryBefore: Awaited<ReturnType<typeof databaseFingerprints>> | undefined;
   const previewTeam = await p.create({
     collection: "teams",
     data: { name: "Fictional preview operator team" },
@@ -303,6 +305,18 @@ export async function lookupHTTP(
         legacyEmail: old.account.email,
         inactiveEmail: inactiveBrowser.account.email,
         inquiryID: f.inquiry.id,
+        recovery: {
+          staffID: admin.id,
+          customerID: recoveryCustomer.account.id,
+          otherCaseID: cutover.serviceCase!.id,
+          checkpoint: async () => {
+            recoveryBefore = await databaseFingerprints(pool);
+          },
+          unchanged: async () => {
+            assert.ok(recoveryBefore);
+            assert.deepEqual(await databaseFingerprints(pool), recoveryBefore);
+          },
+        },
         cutover: {
           email: cutover.customer.email,
           mutationEmail: previewMutationCustomer.account.email,

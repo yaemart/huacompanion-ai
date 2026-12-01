@@ -1,5 +1,13 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## CRM D1d D3a2b 原键恢复与同父写入冻结（2026-12-01）
+
+[一页小结](crm-d1d-access-recovery-summary.md)。PR163已实核合并且包含最终c30913f；从最新origin/main `aa8263a00fbc4367efa519ef82f3ede04790af7d` 建立 `codex/crm-d1d-access-recovery`。父级持有原请求，pending刷新为unknown；当前原生身份/原目标GET成功前不显示缓存正文。换目标保留原键并冻结，返回原单可恢复；blur/pagehide/hidden及迟到JSON作废，401/403立即清资料并撤下旧父页面，须刷新登录。安全刷新只GET，存储清空时保留内存unknown后原键重验；错误回执不解冻，重复重试只有一个POST。
+
+业务面板inert且act/copy同步拒绝，恢复控件在外、只读导航保留；新请求先可靠存储pending再发送由纯单测验证，显式授予/撤销/CRM来源/apply表单尚未接入，D3a2/D3a整体未完成。实际产品POST仍503零写，成功/丢响应场景明确为模拟transport，不声称真实产品成功HTTP。源码及runner389≤400。
+
+本地check991/991、lint0/434、1118源码行长无例外；完整CRM（build154/真实HTTP/Chromium1440及390）与modules退出0，纯控制器10组GREEN、缺模块/SSR及401正文等待/缓存清空边界RED→GREEN。首次完整CRM因测试未等侧栏目录而空点击超时，受控目录GET延迟稳定复现后改等真实目标按钮，未放宽超时或改业务，最终全套通过。整分支独立复核和精确提交/两套CI/两订阅步骤将在本批PR最终回执实核；本地subscriptions未运行（缺.local/demo/state.json）。无依赖/环境变量/schema变更；其他任务文件保留，不合并、不部署，产品授权false。日志/截图/账本仅本机忽略归档，未上传。
+
 ## CRM D1d D3a2a 管理员转换预检与草稿契约（2026-12-01）
 
 [一页小结](crm-d1d-staff-controls-summary.md)，草稿[PR163](https://github.com/yaemart/huacompanion-ai/pull/163)。已实核PR162合并且包含最终433e84e；从最新origin/main `f183b019161a3123f291282c18dfee7561721f5c` 建立 `codex/crm-d1d-staff-controls`。SSR有效管理员显示预检，后台仍核验当前原生身份；运营无入口、直接HTTP403/no-store零写。列明旧/新及未来单范围、逐单确认、共享消息限制和阻断，应用始终禁用。401/403清资料，客户切换丢迟到读；旧关联写开始卸载预检/取消在途GET，结束须重读。

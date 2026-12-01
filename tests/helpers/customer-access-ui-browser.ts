@@ -20,6 +20,7 @@ export async function accessBrowser(
     inactiveEmail: string;
     inquiryID: number;
     move: () => Promise<number>;
+    recovery?: import("./customer-access-recovery-browser").RecoveryBrowserFixture;
     cutover?: {
       email: string;
       customerID: number;
@@ -131,6 +132,7 @@ export async function accessBrowser(
           ")?.click()",
       );
     await send("Page.enable");
+    await send("Page.bringToFront");
     await send("Network.enable");
     await send("Network.setExtraHTTPHeaders", { headers });
     await send("Emulation.setDeviceMetricsOverride", {
@@ -473,6 +475,23 @@ export async function accessBrowser(
             false,
           );
           assert.doesNotMatch(await text(), /预检列出旧关联/);
+        });
+      }
+      if (review.recovery) {
+        await (
+          await import("./customer-access-recovery-browser")
+        ).recoveryBrowser({
+          base,
+          caseID,
+          headers,
+          otherHeaders,
+          fixture: review.recovery,
+          send,
+          evaluate,
+          click,
+          until,
+          fresh,
+          verify,
         });
       }
       for (const verified of [false, true])

@@ -124,6 +124,25 @@ D3a1已合并为PR162；新BASE为f183b019161a3123f291282c18dfee7561721f5c。实
 
 整批最终验证命令：`node scripts/test-crm.mjs customer-access-http`；另需check及完整CRM/modules。提交`feat(customer): preview legacy cutover and validate access drafts`。产品开关false，无新页面/依赖/迁移；后续D3a2b须本批人工合并后从最新main继续。
 
+### Task D3a2b：原键恢复与同父写入冻结
+
+BASE aa8263a00fbc4367efa519ef82f3ede04790af7d（PR163已合并，包含c30913f），分支codex/crm-d1d-access-recovery。本批承接原Step4及其父级接线，显式授予/撤销/CRM来源/apply表单待本批合并后继续，不将D3a整体勾完成。
+
+**Files:** 新增src/components/customer/access-recovery.ts、useAccessRecovery.tsx；修改BusinessDesk和scripts/test-crm.mjs；新增tests/customer-access-recovery.test.ts、tests/integration/customer-access-recovery-render.tsx，扩展现有实际HTTP/Chromium夹具。既有access-draft原正文及严格回执契约复用，server release保持false。
+
+**Interfaces:** createAccessRecovery({staffID,storage,request,changed,expired})返回load(target?:AccessTarget)、hide()、refresh()、retry()、start(customerID,input)、dispose()及snapshot()。storage为同步getItem/setItem/removeItem，request为Fetch兼容transport（单测注入明确模拟）；snapshot为{locked:boolean,busy:boolean,draft?:AccessDraft,message:string}，仅原生范围重验成功且当前页/可见代次匹配时含draft。useAccessRecovery(staffID,target|undefined,onExpired)在BusinessDesk父级持有实例并提供locked及recovery面板；callback只在Client组件间传。新表单尚未消费start，本批实际恢复操作由已有会话记录触发。
+
+- [x] Step 1 写RED：新增纯控制器测试；原pending刷新unknown且body/key相同；成功/失权清存储；401/403锁住父级并清授权资料；首409editing、unknown遇409仍unknown；坏200回执仍unknown；重复retry仅一个POST；新操作setItem失败零POST。
+- [x] Step 2 运行RED：Node24.22.1执行node --experimental-strip-types --test tests/customer-access-recovery.test.ts，Expected缺模块失败。所有异步反例用可控promise，不用真实等待制造假竞态。
+- [x] Step 3 实现控制器：先可靠存储pending再POST，安全刷新仅GET且不改原正文/key；读取存储失败/坏记录阻断写入并隐藏正文。不同员工清记录；当前目标不符或无目标时保留记录并冻结，不静默丢失未知提交。blur/pagehide/hidden立即隐藏缓存正文并作废在途GET，包括json阶段；重新可见必须再次GET当前原生身份/原目标范围，401/403清理，其他失败不能当无草稿。dispose不复活旧状态，不覆盖较新记录；内存已有unknown而存储清空时仍原键重验，不当作无草稿放行。
+- [x] Step 4 接入父级：SSR/恢复未就绪及pending/unknown使业务面板inert，并在act/copy入口拒绝其他写；只读服务单导航保留，恢复面板在冻结区域之外。401/403父页面撤下旧业务/授权DOM，要求刷新原生登录。恢复原请求只以冻结body发送，证据提示仅本机会话暂存，安全刷新与重试分别明确。
+- [x] Step 5 实际验证：customer-access-http mode先SSR再生产build和实际HTTP；真实Chromium预填虚构sessionStorage，原生GET成功前无正文，离页清正文及迟到GET失效、换员工拒绝/清缓存、换服务单保留原键并冻结/回到原单可恢复、父业务零POST、实际503不产生写。模拟transport标明非产品成功HTTP，验证提交丢响应、刷新后同键重试/严格回执清理、401/403、storage错误。1440/390及键盘检查；目录GET受控延迟时须等实际目标导航按钮就绪，不把恢复GET完成当目录已到。
+- [ ] Step 6 交付：check、完整CRM/modules、一次fresh整分支复核及重要项一次修正RED→GREEN，中文小结/交接、提交推送草稿PR、fetch一致性及精确HEAD两套CI和两个订阅步骤实核。源码+runner增删≤400，不压缩绕预算；若实际格式化超限，按总计划继续拆分。
+
+整批最终验证命令：node scripts/test-crm.mjs customer-access-http；另需npm run check、npm run test:crm、npm run test:modules。提交feat(customer): recover original access requests and freeze sibling writes。无环境变量/依赖/schema变更，不合并、不部署，不开放产品授权。
+
+本地最终check991/991、lint0/434、1118源码行长无例外，完整CRM（build154/真实HTTP/浏览器）及modules退出0；源码/runner389。复核、最终推送及精确CI见本批PR回执。
+
 ### Task D3a2：转换预检、显式授权及未知提交恢复（D3a1合并后另开）
 
 以下为原D3a完整契约；D3a1已交付只读部分，其余待D3a2，不将整体勾选完成。
