@@ -13,6 +13,15 @@ const command = {
   evidence: "Fictional representative evidence",
 };
 const key = "11111111-1111-4111-8111-111111111111";
+const cutover = {
+  version: 1 as const,
+  customerID: 4,
+  baselineDigest: "a".repeat(64),
+  inquiryIDs: [7],
+  caseIDs: [8, 9],
+  importedViews: 3,
+  reviewCases: [9],
+};
 test("staff access draft freezes subject and original body across unknown outcomes", async () => {
   const d = await import("../src/components/customer/access-draft.ts");
   const draft = d.beginAccessDraft(2, 4, target, command, key);
@@ -71,7 +80,7 @@ test("cutover draft checks explicit confirmations, exact receipts and malformed 
     reason: "Fictional full cutover review",
     confirmations: [{ caseID: 8, evidence: "Fictional representative evidence" }],
   };
-  const draft = d.beginAccessDraft(2, 4, target, input, key);
+  const draft = d.beginAccessDraft(2, 4, target, input, key, undefined, cutover);
   const receipt = {
     customerID: 4,
     cutoverID: 10,
@@ -175,6 +184,8 @@ test("cutover receipt rejects impossible revision and coverage without clearing 
       confirmations: [{ caseID: 8, evidence: "Fictional explicit evidence" }],
     },
     key,
+    undefined,
+    cutover,
   );
   const receipt = {
     customerID: 4,

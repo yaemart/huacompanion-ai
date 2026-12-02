@@ -21,7 +21,7 @@ export function useAccessRecovery(
   const [writing, setWriting] = useState(false);
   const [state, setState] = useState<{ binding: string; value: RecoverySnapshot }>({
     binding: "",
-    value: { locked: true, busy: false, message: "正在核对授权恢复状态…" },
+    value: { canRetry: false, locked: true, busy: false, message: "正在核对授权恢复状态…" },
   });
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
@@ -176,7 +176,7 @@ export function useAccessRecovery(
             <p>请求含核验证据，仅在本机会话暂存。核对后仅按原正文和原键重试。</p>
             <textarea aria-label="原授权请求" readOnly rows={6} value={draft.body} />
             <button
-              disabled={current?.busy || parentBusy || writing}
+              disabled={!current?.canRetry || current?.busy || parentBusy || writing}
               onClick={() => {
                 if (!parentBusy && !lease.current) void engine.current?.retry();
               }}
