@@ -1,5 +1,8 @@
 # Render 受限试运行准备包（1.7 本地部分）
 
+> 2026-12-02首次部署已完成并保持维护503，实际资源与SHA见[部署小结](../../docs/render-first-deployment-summary.md)。
+> 既有资源不要重复创建，原Blueprint仍非本次实际配置；后续更新须先读小结待完成事项。
+
 > 2026-12-02：本轮以[受限测试与经营审核包](../../docs/planning/shanghai-first-orders/11-trial-operations-preparation.md)为准。
 > 本文件后文是历史方案，不直接执行其启用 worker、录入真实资料步骤；原 Blueprint 禁止直接创建。
 

@@ -1,3 +1,25 @@
+# Render测试站后续验收与自动备份A设计（2026-12-02）
+
+继续同一任务分支 `codex/render-first-deployment` 和草稿PR179，不叠加PR；不操作根目录其他CRM分支。
+门禁/管理员/退出/客户中心关闭及图片重启/同SHA部署已验证；人工副本108表/1图本机隔离恢复，
+用户完成恢复站登录等检查反馈“没有异常”；恢复站与PG已停止，云端health200、匿名admin401。
+R2私有Standard/APAC桶及首批三文件已上传下载校验一致；本机FileVault开启，David负责，保留14天。
+详见[自动备份A设计](superpowers/specs/2026-12-02-trial-automatic-backup-design.md)。
+用户已选A；维护时段、具体设计及执行授权以设计审核为准；尚无执行器/访问凭据/自动清理/Cron。
+Render Email/Only failure notifications已只读核对，未验证实收；没有修改运行源码或启用业务功能。
+原始备份/私钥/截图仅本机忽略目录，不入Git；设计分支最终检查和推送见progress及最终回执。
+
+## Render首次受限部署 2026-12-02
+
+[一页小结](render-first-deployment-summary.md)。用户已批准创建工作区及新增45.75 USD／月资源。
+工作区HuaCompanion，数据库5GB／PG15／1GB内存仅内网，Web2GB与1GB图片盘均已创建。
+实际部署ae8acc5244af3b10fae124a3e1a31d818ff05e37，已核对与合并main2e1eb22树一致；
+平台迁移Done、Ready和Live，URL https://hua-trial-web.onrender.com。
+仍维护503，health200，全部noindex；管理员初始化、后台开关收敛、门禁登录权限、持久化恢复未验收。
+用户已轮换数据库凭据，连接已更新，新秘密不记录。两worker未创建，不开放真实业务。
+本次文档分支codex/render-first-deployment基于origin/main2e1eb22，不操作其他任务工作区。
+具体费用、平台配置、异常及后续步骤见小结；本批check及远端SHA／PR以progress和最终交接实核。
+
 ## D3b2a 客户通知与完整报价只读展示（2026-12-02，本地验收通过）
 
 [一页小结](crm-d3b-quote-read-summary.md)、[实施计划](superpowers/plans/2026-12-02-crm-d3b-quote-read.md)、
