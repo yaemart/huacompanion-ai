@@ -16,6 +16,10 @@ check1099/1099、完整CRM／modules和重建专项均退出0，源码138；独�
 两轻微延期为通知所属目标标识、预约时间断言未限Case A日期；非中英新控件译文继续延期。
 最终提交／重建及CI仍以PR180实际回执为准，不能将036c479的测试直接当最终提交验证。
 
+b8dd622的push CRM CI暴露继承测试的headers早于unknown落定竞态；仅修测试等待，正文受控延迟验证pending再unknown。
+check1111/1111及重建HTTP专项通过，产品src／runner与已完成完整CRM／modules的b8dd622一致。
+最终新提交、重建和两套CI以PR180最终实际回执为准，不能将旧提交PR作业成功当作新提交验收。
+
 ## D3b1 客户只读门户与身份隔离（2026-12-02，本地最终验收通过）
 
 [一页小结](crm-d3b-portal-read-summary.md)、[执行计划](superpowers/plans/2026-12-02-crm-d3b-portal-read.md)、

@@ -1,3 +1,15 @@
+## D3b2a最终CI恢复就绪修正 2026-12-02
+
+b8dd622的push CI 46852720470／CRM作业143361297846实际失败于继承D3a2d用例：已观察真实503响应头，
+立即读取恢复槽仍为pending，测试却要求unknown。该提交PR CRM作业实际成功，不据此宣称两套CI通过。
+定位wrapper先记录headers，再由产品异步读取JSON并持久化unknown；测试原等待条件不能证明引擎已落定。
+仅tests调整：增加waitUnknownRecovery，明确等持久化unknown，保留原503／正文／键／重复提交／指纹断言。
+增加纯回归null→pending→unknown，先RED→GREEN；真实浏览器固定阻塞503正文，断言pending，再释放并等待unknown，避免只靠偶然时序。
+最新check1111/1111、lint0／434、1170文件行长通过；重建customer-access-http退出0，原失败用例实际通过。
+产品src／runner与b8dd622完全一致；相同产品源码的完整CRM与modules此前已退出0。最终新提交仍需task-done及精确两套CI实核，见PR180最终回执。
+不扩大超时、不重复点击、不弱化断言，无依赖／env／schema／开关／部署／真实服务／用户库／自动合并变化。
+日志截图.local/d3b2a*仅本机忽略归档未上传，本地subscriptions未运行。
+
 ## D3b2a独立复核修正 2026-12-02（本地最终回归通过）
 
 一次fresh复核固定5665a55..036c479：0严重／2重要／3轻微。执行方按实际影响将长合法文本溢出升为重要，

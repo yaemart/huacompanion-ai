@@ -52,3 +52,22 @@ test("portal submit waits for a remounted enabled control without dereferencing 
     assert.equal(ready({ querySelector: () => control }), false);
   assert.equal(ready({ querySelector: () => ({ disabled: false }) }), true);
 });
+test("grant checkpoint waits for persisted unknown after response headers arrive", async () => {
+  const { waitUnknownRecovery } = await import("./helpers/browser-readiness.ts");
+  let stage = 0,
+    samples = 0;
+  await waitUnknownRecovery({
+    record: async () => {
+      samples++;
+      return [null, { state: "pending" }, { state: "unknown" }][stage];
+    },
+    until: async (check) => {
+      assert.equal(await check(), false);
+      stage = 1;
+      assert.equal(await check(), false);
+      stage = 2;
+      assert.equal(await check(), true);
+    },
+  });
+  assert.equal(samples, 3);
+});
