@@ -266,3 +266,19 @@ jobs:
       - run: npm run test:crm
       - name: Verify additional core modules in a fresh isolated database
         run: npm run test:modules
+
+  trial-backup:
+    name: Trial backup isolated PG15 and runtime image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: docker build --target backup-test -t hua-backup-test .
+      - run: docker run --rm hua-backup-test
+      - run: docker build --target runtime -t hua-backup-runtime .
+      - name: Verify runtime tools and non-root user
+        run: >-
+          docker run --rm --entrypoint sh hua-backup-runtime -c
+          'pg_dump --version | grep " 15\." && test "$(id -u)" != 0 && node --version'

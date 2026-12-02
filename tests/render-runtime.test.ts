@@ -68,3 +68,10 @@ test("standby worker stays alive without DB access and stops cleanly", async () 
     child.kill("SIGKILL");
   }
 });
+
+test("backup supervision is opt-in and rejects invalid or incomplete enablement at preflight", () => {
+  assert.deepEqual(validateRenderTrial({ ...env, TRIAL_BACKUP_ENABLED: "false" }, "web"), []);
+  assert.ok(validateRenderTrial({ ...env, TRIAL_BACKUP_ENABLED: "maybe" }, "web").length);
+  assert.ok(validateRenderTrial({ ...env, TRIAL_BACKUP_ENABLED: "true" }, "web").length);
+  assert.ok(validateRenderTrial({ ...env, TRIAL_BACKUP_ENABLED: "true" }, "support").length);
+});

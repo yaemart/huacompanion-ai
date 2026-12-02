@@ -1,3 +1,15 @@
+## PR182文档冲突整合复验 2026-12-03
+
+fetch及原分支pull --ff-only后确认a7220eb已与远端一致、工作区干净；PR181实际merged44ad78dfb7b7c14ba7a4839ff65401aab027bcb1，包含3e0fd05。
+在同一codex/crm-d3b-confirm-recovery执行main合并，只有handoff.md／progress.md冲突。
+共同基线cd95f4f；双方各新增块和共同正文逐字保留，全部其他传入文件逐字等于origin/main；CRM核心与peer测试等于a7220eb。
+按Node24.22.1及main新锁文件npm ci退出0；npm run check实际退出0，1164/1164，lint0错误／440继承警告、类型／1191文件行长通过。
+合并树重建customer-access-http实际退出0，真实原生会话、范围、原文原键、受控peer读锁及数据库指纹检查通过；仅run-owned随机库清理。
+不为文档冲突新增业务测试，不改源码；本机未跑Docker备份集成或subscriptions，不能描述为本地通过。
+main新增备份容器CI作业；最终新合并提交的全部作业／订阅步骤仍须实核，旧a7220eb绿色不可沿用，回执见PR182。
+本次无额外env／schema／依赖定义变化；PR181既有默认关闭备份与S3依赖完整保留，不启用、不部署、不触及真实服务或用户库、不自动合并。
+原始日志.local/d3b2b1-conflict*仅本机忽略归档未上传。
+
 ## D3b2b1 CI退出测试就绪修正 2026-12-02
 
 1416cbc的pull_request CRM作业143476870129实际失败，run46885855142；不能描述该提交两套CI通过。
@@ -34,6 +46,43 @@ TDD：缺模块RED→GREEN15；可强制转换的非string键／state和dispose�
 369行最新完整npm run test:crm及npm run test:modules均实际退出0；新内核真实HTTP含原生身份＋目标两次GET，POST403／404／409、重载原文原键及全表指纹通过。已提交版本重建、fresh复核与精确SHA CI仍待实核。
 产品literal false、客户全局不改，无依赖／env／schema迁移；无部署／真实服务／用户库／自动合并。
 本地subscriptions缺.local/demo/state.json未运行；日志仅本机.local/d3b2b1*忽略归档未上传。
+
+## 2026-12-02：每日配套备份A实现（默认关闭，PR181）
+
+用户审核计划后接受Native内联执行；从已合并PR179的cd95f4f实施，同分支codex/trial-backup-core。
+实现Web所属实例的PG15/媒体冻结副本、稳定摘要、R2条件写入与逐字节读回、完整标记/索引、
+维护入口与回环Next监督、UTC20每日调度/有界中断补跑及独立只读26小时漏跑检查。
+新S3 SDK与运行镜像PG15客户端；.backup-ops从媒体清单/归档排除，旧Compose v1哈希保持兼容。
+无数据库schema迁移；原启动路径默认不变，新配置见deploy/render/backup.md，不创建云端凭据/Cron、不部署。
+
+验证（Node24.22.1）：生产Next构建退出0；最终npm run check退出0，1130/1130，lint0错误/440警告，
+类型/格式/源码行长通过。警告含既有434及本批刻意不携带秘密cause/测试替身等6项；未禁用检查。
+专项测试按TDD从缺模块/断言失败到GREEN；本机新随机PG15库/真实Next登录上传/签名S3兼容HTTP夹具，
+pg_dump→pg_restore后表/媒体摘要一致，损坏读回保留旧索引，未知连接拒绝，重启恢复访问，
+恢复readiness失败的独立子进程实际退出1；完整隔离集成最终退出0，资源均清理，未使用真实云凭据或用户库。
+
+一次独立末尾复核0严重/3重要/0轻微；一轮RED→GREEN修正：
+
+1. 恢复失败不再静默保留health200，触发监督器非零退出/平台重启；真实子进程回归通过。
+2. 中断同预约最多一次补跑，PG权威锁核实后协调复用PID诊断锁，防止跳过一整天；单元回归通过。
+3. 保留旧Compose v1哈希，非空真实PG表先实际RED后恢复GREEN，不让历史副本失去校验兼容性。
+   没有复核第二轮；本机Docker daemon未运行，新增CI作业验证Linux测试镜像、PG15集成及非root运行镜像，结果待实核。
+   本地日志/private/tmp/hua-backup-{final-check,integration-final,app-build,review-fixes-red,review-fixes-green,legacy-red}.log，未上传。
+
+实施裁定：每文件64MiB/临时空间预检256MiB，保护2GiB实例；代价是数据增长后可能拒绝备份，需审核升级。
+普通失败记录日志，独立检查按缺失/无效/26小时新鲜度报警，不承诺即时逐轮邮件；代价是通知有延迟。
+资源/密钥/报价/托管人工演练/邮件实收及用户合并均仍是上线前门槛；不称已上线每日自动备份。
+
+## 2026-12-02：PR179合并后的自动备份实施计划
+
+用户已确认A方案设计及维护时段；实核PR179 merged cd95f4f包含ba13555。
+从最新origin/main建立codex/trial-backup-core，既有隔离工作区内操作；根目录CRM分支不改。
+新增完整实施计划及一页小结，更新设计确认状态；写明默认关闭、五项任务和云端启用门槛。
+明确现有媒体盘内独立运维命名空间，清单/归档共同排除，不迁移挂载；临时包受限临时目录、限额及空间预检。
+Node24.22.1 npm run check退出0：1111/1111，lint0错误/434既有警告，类型/格式/行长通过。
+完成检查后仅收敛上述文档布局说明，并复核Prettier；源码未改，不新增相关集成测试。
+日志/private/tmp/hua-backup-plan-check.log仅本机未上传。无依赖/env/schema定义修改，无凭据/Cron/部署/自动合并。
+writing-plans要求用户审核实施计划和执行方式后再写运行代码；建议Native，末尾一次独立复核。
 
 ## 自动备份A设计合并基线复验 2026-12-02
 

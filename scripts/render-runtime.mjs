@@ -2,10 +2,21 @@ import { setInterval, clearInterval } from "node:timers";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { access, constants } from "node:fs/promises";
+import { backupConfig } from "./lib/trial-backup-config.mjs";
 
 /** Return names only: never log connection strings or credentials. */
 export function validateRenderTrial(env, role) {
   const errors = [];
+  if (env.TRIAL_BACKUP_ENABLED && !["true", "false"].includes(env.TRIAL_BACKUP_ENABLED))
+    errors.push("TRIAL_BACKUP_ENABLED");
+  if (env.TRIAL_BACKUP_ENABLED === "true") {
+    if (role !== "web") errors.push("TRIAL_BACKUP_ROLE");
+    try {
+      backupConfig(env);
+    } catch {
+      errors.push("TRIAL_BACKUP_CONFIGURATION");
+    }
+  }
   if (!["web", "support", "workflow"].includes(role)) errors.push("role");
   for (const [key, value] of Object.entries({
     APP_ENV: "trial",
@@ -81,16 +92,18 @@ async function main() {
   }
   if (role === "web") await access(".local/content-media", constants.W_OK);
   const args =
-    role === "web"
-      ? [
-          "node_modules/next/dist/bin/next",
-          "start",
-          "--hostname",
-          "0.0.0.0",
-          "--port",
-          process.env.PORT || "3000",
-        ]
-      : ["--import", "tsx", `scripts/${role === "support" ? "support" : "workflow"}-worker.ts`];
+    role === "web" && process.env.TRIAL_BACKUP_ENABLED === "true"
+      ? ["scripts/trial-backup-runtime.mjs"]
+      : role === "web"
+        ? [
+            "node_modules/next/dist/bin/next",
+            "start",
+            "--hostname",
+            "0.0.0.0",
+            "--port",
+            process.env.PORT || "3000",
+          ]
+        : ["--import", "tsx", `scripts/${role === "support" ? "support" : "workflow"}-worker.ts`];
   const child = spawn(process.execPath, args, { stdio: "inherit", env: process.env });
   for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => child.kill(signal));
   child.on("error", () => {

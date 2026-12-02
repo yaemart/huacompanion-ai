@@ -1,3 +1,14 @@
+# PR182 同步main并保留双方交接（2026-12-03）
+
+继续同一分支codex/crm-d3b-confirm-recovery及草稿PR182；未创建下一阶段分支。
+已核实PR181 merged44ad78d含3e0fd05，从原a7220eb整合最新origin/main44ad78d。
+仅handoff/progress新增记录冲突：双方新增块及共同正文逐字保留，其他传入文件与main完全一致。
+CRM源码及原键恢复／peer测试与a7220eb相同；不新增业务行为、不启用备份或产品功能。
+按新锁文件npm ci；Node24.22.1 check1164/1164、lint0错误／440继承警告、1191文件行长及类型通过。
+合并树重建customer-access-http退出0，仅本机guarded虚构库；最终合并提交CI以PR182新回执实核。
+main新增S3 SDK／默认关闭备份代码为PR181既有成果，本次无额外依赖／环境键／schema迁移。
+不部署、不访问真实服务／用户库、不自动合并；日志.local/d3b2b1-conflict*仅本机忽略归档未上传。
+
 # D3b2b1 严格报价确认与原键恢复内核（2026-12-02，本地修正验收通过）
 
 [一页小结](crm-d3b-confirm-recovery-summary.md)、[实施计划](superpowers/plans/2026-12-02-crm-d3b-confirm-recovery.md)、
@@ -15,6 +26,24 @@ PR180合并5b01150含0150ad1实核；从最新main cd95f4f建codex/crm-d3b-confi
 
 1416cbc的PR CRM CI失败于继承peer退出测试未等共享GET锁释放；仅tests增加原生锁就绪等待和受控共享锁回归。
 未扩大超时或重复点击，src／runner不变。精确新SHA的最终两套CI见PR182回执，不能沿用1416cbc结果。
+
+# 每日配套备份A源码实施（2026-12-02，默认关闭）
+
+用户接受实施计划并选择内联执行。分支codex/trial-backup-core，草稿PR181；源基线cd95f4f。
+[一页小结](trial-automatic-backup-summary.md)、[实施计划](superpowers/plans/2026-12-02-trial-automatic-backup.md)。
+本机虚构PG15/真实Next/签名S3夹具的配套恢复和损坏上传恢复已通过；最终check/复核/CI以progress最终回执为准。
+新增S3 SDK与运行镜像PG15客户端；无数据库schema迁移。仅显式TRIAL_BACKUP_ENABLED=true切换监督模式。
+媒体盘不迁移，.backup-ops受限运维子目录从媒体归档/清单排除。其他CRM工作区保持原状。
+没有部署、云凭据、Cron创建或自动调度启用；不得把本机测试当托管验收，合并由用户决定。
+
+# 每日配套备份实施计划准备（2026-12-02）
+
+PR179实际合并cd95f4f包含ba13555；用户确认A设计与维护时段。
+从最新origin/main创建codex/trial-backup-core，复用现有独立工作区，不触碰根目录CRM任务。
+[实施计划](superpowers/plans/2026-12-02-trial-automatic-backup.md)、[一页小结](trial-automatic-backup-summary.md)。
+本轮只完成计划，待用户审核计划与执行方法；后续同一PR继续源码，不需先合并纯计划。
+持久状态使用现有盘内独立运维子目录，媒体清单/归档共同排除；不迁移云端盘。
+无源码/依赖/env/schema定义修改；未创建凭据/Cron、未部署、不自动合并。
 
 # Render测试站后续验收与自动备份A设计（2026-12-02）
 
