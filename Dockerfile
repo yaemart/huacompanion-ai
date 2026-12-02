@@ -14,7 +14,20 @@ ENV NEXT_PUBLIC_FORM_MODE=${NEXT_PUBLIC_FORM_MODE} \
     PAYLOAD_SECRET=build-only-placeholder-never-use-at-runtime
 RUN npm run build
 
+# Isolated CI test target; never used as the deployed runtime image.
+FROM build AS backup-test
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-15 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /app/.local && chown -R node:node /app/.local
+ENV PG_BINDIR=/usr/lib/postgresql/15/bin
+ENV PATH=/usr/lib/postgresql/15/bin:$PATH
+USER node
+CMD ["node", "tests/integration/trial-backup.mjs"]
+
 FROM node:24.22.1-bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client-15 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
 COPY package.json package-lock.json ./

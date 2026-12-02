@@ -1,3 +1,21 @@
+# 每日配套备份A源码实施（2026-12-02，默认关闭）
+
+用户接受实施计划并选择内联执行。分支codex/trial-backup-core，草稿PR181；源基线cd95f4f。
+[一页小结](trial-automatic-backup-summary.md)、[实施计划](superpowers/plans/2026-12-02-trial-automatic-backup.md)。
+本机虚构PG15/真实Next/签名S3夹具的配套恢复和损坏上传恢复已通过；最终check/复核/CI以progress最终回执为准。
+新增S3 SDK与运行镜像PG15客户端；无数据库schema迁移。仅显式TRIAL_BACKUP_ENABLED=true切换监督模式。
+媒体盘不迁移，.backup-ops受限运维子目录从媒体归档/清单排除。其他CRM工作区保持原状。
+没有部署、云凭据、Cron创建或自动调度启用；不得把本机测试当托管验收，合并由用户决定。
+
+# 每日配套备份实施计划准备（2026-12-02）
+
+PR179实际合并cd95f4f包含ba13555；用户确认A设计与维护时段。
+从最新origin/main创建codex/trial-backup-core，复用现有独立工作区，不触碰根目录CRM任务。
+[实施计划](superpowers/plans/2026-12-02-trial-automatic-backup.md)、[一页小结](trial-automatic-backup-summary.md)。
+本轮只完成计划，待用户审核计划与执行方法；后续同一PR继续源码，不需先合并纯计划。
+持久状态使用现有盘内独立运维子目录，媒体清单/归档共同排除；不迁移云端盘。
+无源码/依赖/env/schema定义修改；未创建凭据/Cron、未部署、不自动合并。
+
 # Render测试站后续验收与自动备份A设计（2026-12-02）
 
 继续同一任务分支 `codex/render-first-deployment` 和草稿PR179，不叠加PR；不操作根目录其他CRM分支。

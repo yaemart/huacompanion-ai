@@ -31,6 +31,7 @@ try {
   async function scan(relative = "") {
     const entries = await readdir(path.join(root, relative), { withFileTypes: true });
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!relative && entry.name === ".backup-ops") continue;
       const filename = path.join(relative, entry.name);
       if (entry.isDirectory()) await scan(filename);
       else if (entry.isFile()) {
