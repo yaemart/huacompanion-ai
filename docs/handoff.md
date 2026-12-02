@@ -1,3 +1,14 @@
+## D3b1 客户只读门户与身份隔离（2026-12-02，实施验证中）
+
+[一页小结](crm-d3b-portal-read-summary.md)、[执行计划](superpowers/plans/2026-12-02-crm-d3b-portal-read.md)。
+PR177合并2e1eb22702d155df2ceee44fa640cbaf699a3dfc及ae8acc5包含关系已重新实核。
+从最新main建立codex/crm-d1d-scoped-portal，复用既有隔离worktree，原任务文件保留。
+原D3b按源码目标350／硬上限400拆两批：本批只读分页与身份隔离，D3b2完整报价／确认原键恢复。
+只读请求GET增加可选expectedCustomerID并核对原生会话；旧轨响应增加自身ID／track，其余字段保留。
+退出／换号后晚响应丢弃，资源独立分页，登录Cookie变更互斥；新轨绝不挂旧确认路径。
+测试在执行中，最终命令、SHA与CI以本批progress／PR实际核实为准，不预填通过。
+无依赖／env／schema迁移，开关保持关闭，无部署／真实服务／用户库／自动合并。
+
 ## PR177文档冲突及CI就绪修正（2026-12-02）
 
 已同步main58d35fe并保留D3a2j与测试账户／预算确认记录，四份文档无丢失。

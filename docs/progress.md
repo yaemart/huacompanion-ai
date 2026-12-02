@@ -1,3 +1,14 @@
+## D3b1只读门户与客户绑定 2026-12-02（验证中）
+
+实际fetch及GitHub确认PR177合并2e1eb22包含ae8acc5，独立新分支codex/crm-d1d-scoped-portal。
+协议新模块缺失RED→GREEN；登录互斥跨epoch新增RED→GREEN。真实HTTP预期客户200／403／400通过。
+真实门户首轮未出现服务单，定位customerCopy每渲染新数组导致effect循环，memo后新门户场景通过。
+旧轨精确响应断言因增加customerID／track而RED，仅补这两个已设计字段，未删原白名单或越权断言。
+首次TS暴露publicQuote返回unknown字段、错误类构造签名不符，修正类型和现有CrmError后check1077/1077通过，
+lint0错误434既有警告；最终全部回归和新提交CI尚待核实。新轨完整报价详情／确认恢复为D3b2，D4仍需单独放行。
+原始日志与截图仅.local/d3b*忽略归档未上传。本地subscriptions未运行。
+产品开关false，无部署／真实服务／用户库，无依赖／环境变量／schema迁移。
+
 ## PR177 CI测试就绪修正 2026-12-02
 
 文档冲突已在8b8a346解决，四份main文档及双方交接完整保留，GitHub确认无冲突。

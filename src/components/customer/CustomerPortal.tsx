@@ -1,11 +1,13 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/locales";
 import { customerCopy, customerStatus, customerNotificationCopy } from "@/lib/customer-copy";
+import ScopedPortal from "./ScopedPortal";
+import { portalEpoch, portalAuthLease } from "./portal-session";
 import { quoteTimeLabel } from "@/lib/quote-time";
 import type { QuoteLineView } from "@/lib/quote-lines";
 export default function CustomerPortal({ locale }: { locale: Locale }) {
-  const t = customerCopy(locale),
+  const t = useMemo(() => customerCopy(locale), [locale]),
     nt = customerNotificationCopy[locale];
   const [data, setData] = useState<any>(null),
     [business, setBusiness] = useState<any>({ cases: [] }),
@@ -15,21 +17,77 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [agree, setAgree] = useState<Record<string, boolean>>({});
-  const refresh = useCallback(async () => {
-    const r = await fetch("/api/customer", { cache: "no-store" });
-    if (!r.ok) throw Error();
-    const d = await r.json();
-    setData(d);
-    if (d.email) {
-      const b = await fetch("/api/business/customer", { cache: "no-store" });
-      if (!b.ok) throw Error();
-      setBusiness(await b.json());
-    } else setBusiness({ cases: [] });
+  const epoch = useRef(portalEpoch());
+  const authPending = useRef(portalAuthLease());
+  const clear = useCallback(() => {
+    setData(null);
+    setBusiness({ cases: [] });
+    setAgree({});
+    setBusy(authPending.current.pending());
   }, []);
+  const expired = useCallback(() => {
+    epoch.current.invalidate();
+    clear();
+    setEmail("");
+    setToken("");
+    setHandle("");
+    setMessage(t[9]);
+  }, [clear, t]);
+  const refresh = useCallback(async () => {
+    const stamp = epoch.current.begin();
+    clear();
+    try {
+      const r = await fetch("/api/customer", { cache: "no-store" });
+      if (!epoch.current.current(stamp)) return;
+      if (!r.ok) {
+        expired();
+        throw Error();
+      }
+      const d = await r.json();
+      if (!epoch.current.current(stamp)) return;
+      setData(d);
+      if (d.email && d.track !== "v1") {
+        const b = await fetch("/api/business/customer?expectedCustomerID=" + d.customerID, {
+          cache: "no-store",
+        });
+        if (!epoch.current.current(stamp)) return;
+        if (!b.ok) {
+          expired();
+          throw Error();
+        }
+        const value = await b.json();
+        if (epoch.current.current(stamp)) setBusiness(value);
+      } else setBusiness({ cases: [] });
+    } catch {
+      if (epoch.current.current(stamp)) expired();
+    }
+  }, [clear, expired]);
   useEffect(() => {
-    refresh().catch(() => setMessage(t[9]));
-  }, [refresh, t]);
+    refresh().catch(() => {});
+    const hide = () => {
+      epoch.current.invalidate();
+      clear();
+    };
+    const show = () => {
+      if (!document.hidden) void refresh().catch(() => {});
+    };
+    const visibility = () => (document.hidden ? hide() : show());
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("blur", hide);
+    window.addEventListener("focus", show);
+    window.addEventListener("pagehide", hide);
+    return () => {
+      hide();
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("blur", hide);
+      window.removeEventListener("focus", show);
+      window.removeEventListener("pagehide", hide);
+    };
+  }, [refresh, clear]);
   async function action(action: string) {
+    if (!authPending.current.acquire()) return;
+    const stamp = epoch.current.begin();
+    if (action !== "request") clear();
     setBusy(true);
     setMessage("");
     try {
@@ -39,6 +97,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
         body: JSON.stringify({ action, email, token, handle, locale }),
       });
       const d = await r.json();
+      if (!epoch.current.current(stamp)) return;
       if (!r.ok) throw Error();
       if (action === "request") {
         setHandle(d.handle);
@@ -46,15 +105,18 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
       } else {
         setToken("");
         setHandle("");
+        if (action === "logout") setEmail("");
         await refresh();
       }
     } catch {
-      setMessage(t[9]);
+      if (epoch.current.current(stamp)) setMessage(t[9]);
     } finally {
+      authPending.current.release();
       setBusy(false);
     }
   }
   async function confirm(q: any) {
+    const stamp = epoch.current.begin();
     if (!agree[q.id]) {
       setMessage(t[27]);
       return;
@@ -66,16 +128,18 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "confirm", quote: q.id, key: crypto.randomUUID() }),
       });
+      if (!epoch.current.current(stamp)) return;
       if (!r.ok) throw Error();
       setMessage(t[28]);
       await refresh();
     } catch {
-      setMessage(t[9]);
+      if (epoch.current.current(stamp)) setMessage(t[9]);
     } finally {
-      setBusy(false);
+      if (epoch.current.current(stamp)) setBusy(false);
     }
   }
   async function markRead(id: number) {
+    const stamp = epoch.current.begin();
     setBusy(true);
     try {
       const r = await fetch("/api/customer", {
@@ -83,12 +147,13 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "read-notification", id }),
       });
+      if (!epoch.current.current(stamp)) return;
       if (!r.ok) throw Error();
       await refresh();
     } catch {
-      setMessage(t[9]);
+      if (epoch.current.current(stamp)) setMessage(t[9]);
     } finally {
-      setBusy(false);
+      if (epoch.current.current(stamp)) setBusy(false);
     }
   }
   const status = (value: string) => customerStatus[locale][value] || value;
@@ -156,7 +221,22 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
           )}
         </>
       )}
-      {data?.email && (
+      {data?.email && data.track === "v1" && (
+        <>
+          <p>{data.email}</p>
+          <button disabled={busy} onClick={() => action("logout")}>
+            {t[6]}
+          </button>
+          <button onClick={() => void refresh().catch(() => {})}>{t[17]}</button>
+          <ScopedPortal
+            key={data.customerID}
+            locale={locale}
+            customerID={data.customerID}
+            onExpired={expired}
+          />
+        </>
+      )}
+      {data?.email && data.track !== "v1" && (
         <>
           <p>{data.email}</p>
           <button disabled={busy} onClick={() => action("logout")}>

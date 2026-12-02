@@ -473,6 +473,8 @@ async function readLegacyCustomer(
     }
   }
   return {
+    customerID: customer.id,
+    track: "legacy" as const,
     email: customer.email,
     inquiries,
     conversations,
