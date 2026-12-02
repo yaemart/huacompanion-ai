@@ -71,3 +71,35 @@ test("grant checkpoint waits for persisted unknown after response headers arrive
   });
   assert.equal(samples, 3);
 });
+test("peer logout waits for native shared read locks and clicks exactly once", async () => {
+  const { clickPortalAuth } = await import("./helpers/browser-readiness.ts");
+  let held = true,
+    clicks = 0,
+    samples = 0;
+  await clickPortalAuth(
+    {
+      evaluate: async (source: string) => {
+        samples++;
+        return new Function("navigator", "return " + source)({
+          locks: {
+            query: async () => ({ held: held ? [{ mode: "shared" }] : [], pending: [] }),
+          },
+        });
+      },
+      until: async (check: () => Promise<boolean>) => {
+        assert.equal(await check(), false);
+        assert.equal(clicks, 0);
+        held = false;
+        assert.equal(await check(), true);
+      },
+      click: async (label: string) => {
+        assert.equal(held, false, "logout cannot be clicked while a native read lock is held");
+        assert.equal(label, "Sign out");
+        clicks++;
+      },
+    },
+    "Sign out",
+  );
+  assert.equal(samples, 2);
+  assert.equal(clicks, 1);
+});

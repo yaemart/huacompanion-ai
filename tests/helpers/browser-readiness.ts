@@ -49,3 +49,18 @@ export async function waitUnknownRecovery(d: {
     return !!value && typeof value === "object" && "state" in value && value.state === "unknown";
   });
 }
+export async function clickPortalAuth(
+  d: {
+    until: (check: () => Promise<boolean>) => Promise<void>;
+    evaluate: (source: string) => Promise<unknown>;
+    click: (label: string) => Promise<unknown>;
+  },
+  label: string,
+) {
+  await d.until(
+    async () =>
+      (await d.evaluate("navigator.locks.query().then(q=>!q.held.length&&!q.pending.length)")) ===
+      true,
+  );
+  await d.click(label);
+}
