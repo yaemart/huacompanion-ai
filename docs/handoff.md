@@ -1,3 +1,16 @@
+# D3b2b1 严格报价确认与原键恢复内核（2026-12-02）
+
+[一页小结](crm-d3b-confirm-recovery-summary.md)、[实施计划](superpowers/plans/2026-12-02-crm-d3b-confirm-recovery.md)、
+[草稿PR182](https://github.com/yaemart/huacompanion-ai/pull/182)。
+PR180合并5b01150含0150ad1已实核；从最新main cd95f4f建codex/crm-d3b-confirm-recovery，亦保留PR179全部Render交接。
+本批只交协议／持久化与恢复内核369行，不接新写按钮；D3b2b2再接UI、父会话、409重新同意和旧轨。
+复用严格五字段POST，原生身份＋原目标可见核验，原正文原键、完整槽CAS、unknown单调和迟到代次隔离。
+404撤目标但留原键；401／403清自身匹配槽，foreign／坏槽不自动替换；冗余binding不作为权限依据。
+完整D3b／D4未完成，模拟成功不代替真实放行；产品literal false，无部署／真实服务／用户库／自动合并。
+check1133/1133、lint0／434、1175文件行长，完整CRM及modules实际退出0；已提交版本重建和一次fresh复核／最终SHA CI待实核。
+无依赖／环境变量／schema迁移，最终回执见progress及PR182。
+日志仅本机.local/d3b2b1*未上传，本地subscriptions未运行；不操作下方记录的Render／备份资源。
+
 # Render测试站后续验收与自动备份A设计（2026-12-02）
 
 继续同一任务分支 `codex/render-first-deployment` 和草稿PR179，不叠加PR；不操作根目录其他CRM分支。

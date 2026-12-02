@@ -251,6 +251,9 @@ D3b1见[只读与身份隔离计划](2026-12-02-crm-d3b-portal-read.md)：咨询
 GET客户绑定与会话隔离。末尾安全修正后，新轨通知／报价展示也移到D3b2，
 后者连同确认版本、原键恢复、旧轨兼容按实际草稿继续细分，合并前不得堆叠下一PR。
 D3b2a按[通知与完整报价只读计划](2026-12-02-crm-d3b-quote-read.md)继续；确认恢复为D3b2b。完整D3b仍不勾完成。
+D3b2b继续按400行拆分：[D3b2b1严格确认与恢复内核](2026-12-02-crm-d3b-confirm-recovery.md)
+仅协议／持久化／身份及目标核验；D3b2b2再接新轨UI、父会话及409重新同意、旧轨适配。
+内核不挂新写按钮，不能据此认定完整D3b或D4已完成。
 
 **Files:** Create `src/components/customer/ScopedPortal.tsx`、`quote-confirm-draft.ts`、`tests/customer-confirm-draft.test.ts`、`tests/integration/customer-access-http.ts`；
 Modify `src/components/customer/CustomerPortal.tsx`、`src/lib/customer-copy.ts`、`scripts/test-crm.mjs`。

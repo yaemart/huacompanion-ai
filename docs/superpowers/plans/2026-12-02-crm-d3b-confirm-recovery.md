@@ -19,7 +19,7 @@
 
 - 写前必须持久化并核对读回；存储故障、损坏缓存或其他客户的槽均闭门，不能静默新建意图。
 - 原键、原文、报价与版本严格绑定；pending重载按unknown恢复，unknown不能因后来409降成可替换意图。
-- 每次发送先复核原生客户身份，再由POST服务端重查权限／版本；身份拒绝不等待正文，清本实例原槽并通知失效。
+- 每次发送先复核原生客户身份及原目标可见范围，再由POST服务端重查权限／版本；身份拒绝不等待正文，清本实例原槽并通知失效。
 - 成功回执逐case／quote核对，重复回执字段严格；对不上或丢响应仍unknown，不能清原键。
 - hide／dispose／槽替换／A-B-A及跨实例晚响应不得擦除新槽或调用当前页失效；404撤目标但留原键，409留原文。
 
@@ -28,14 +28,18 @@
 **Files:** Create src/components/customer/quote-confirm-draft.ts、quote-confirm-recovery.ts；Tests tests/customer-confirm-draft.test.ts、customer-confirm-recovery.test.ts、helpers/customer-confirm-client-http.ts，注册既有crm-http。
 Docs: 本批小结、handoff、progress、原计划对应关系。
 
-**Interfaces:** QuoteConfirmTarget={customerID,caseID,quoteID,expectedQuoteUpdatedAt}；QuoteConfirmDraft=target+key/body/state(pending|unknown|conflict)。
+**Interfaces:** QuoteConfirmTarget={customerID,caseID,quoteID,expectedQuoteUpdatedAt}；QuoteConfirmDraft=target+key/body/binding/state(pending|unknown|conflict)。
 quoteConfirmDraft(target,key)严格生成五字段body；restoreQuoteConfirmDraft(raw)限长／字段／元数据绑定；quoteConfirmReceipt(value,draft)核对case与quote、可选duplicate:true。
 quoteConfirmationRecovery({customerID,storage,request,changed?,expired?,unavailable?})提供snapshot/check/start/retry/hide/show/dispose。
-start(target,consent:true)仅空槽可创建一次UUID；check仅原生身份读取，retry始终原文POST。任何已有槽都不自动替换，409新意图另由后续UI重核设计。
-缓存仅标识符，不含费用／条款／联系方式；snapshot正文仅当前身份核验后可见。foreign或坏槽不自动删除；后续会话接线负责退出／换号清理，dispose(true)仅清自身匹配槽，不误删后来记录。
+start(target,consent:true)仅空槽可创建一次UUID；check读取原生身份并沿现有报价分页核实原目标可见，retry始终原文POST。任何已有槽都不自动替换，409新意图另由后续UI重核设计。
+缓存仅标识符，不含费用／条款／联系方式；snapshot正文仅当前身份及原目标核验后可见。foreign或坏槽不自动删除；后续会话接线负责退出／换号清理，dispose(true)仅清自身匹配槽，不误删后来记录。
 
-- [ ] **Step1 RED:** 生成／恢复／回执严格字段，金额无关元数据、客户／目标／版本／键错配拒绝；401／404／409／503、丢响应、重载／并发／晚回执／storage错误各有真实状态断言。Expected缺模块／行为失败。
-- [ ] **Step2 GREEN:** 最小协议和内核，CAS比较完整槽，状态／代次及独立在途锁，unknown单调；所有POST前重新身份复核，成功不依赖当前新版本覆盖原请求。Expected node --experimental-strip-types --test tests/customer-confirm-draft.test.ts tests/customer-confirm-recovery.test.ts 全通过。
-- [ ] **Step3 HTTP:** 真实随机库原生会话、expectedID403／无确认权404／版本409，原正文原键与DB指纹，继承原接口／开关503测试；不新增真实成功场景。Expected guarded customer-access-http退出0。
+- [x] **Step1 RED:** 生成／恢复／回执严格字段，金额无关元数据、客户／目标／版本／键错配拒绝；401／404／409／503、丢响应、重载／并发／晚回执／storage错误各有真实状态断言。Expected缺模块／行为失败。
+- [x] **Step2 GREEN:** 最小协议和内核，CAS比较完整槽，状态／代次及独立在途锁，unknown单调；所有POST前重新身份复核，成功不依赖当前新版本覆盖原请求。Expected node --experimental-strip-types --test tests/customer-confirm-draft.test.ts tests/customer-confirm-recovery.test.ts 全通过。
+- [x] **Step3 HTTP:** 真实随机库原生会话、expectedID403／无确认权404／版本409，原正文原键与DB指纹，继承原接口／开关503测试；不新增真实成功场景。Expected guarded customer-access-http退出0。
 - [ ] **Step4 交付:** check、完整CRM／modules、源码行宽及400预算；中文记录、提交推送及尽早草稿PR；一次fresh复核，重要单轮RED→GREEN，轻微延期。Expected全部实际退出0。
 - [ ] **Step5 最终验收:** 已提交SHA task-done重建customer-access-http，fetch核对远端；实核该SHA两套CI与订阅步骤，PR最终回执，不自动合并。
+
+binding是标识符冗余绑定，仅检查缓存单字段损坏，不是授权签名。所有授权仍由服务端决定。
+
+目标核验分页不使用当前报价版本改写原请求；身份读取、分页读取及最终发布前均核对代次与完整槽。

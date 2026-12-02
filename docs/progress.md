@@ -1,3 +1,16 @@
+## D3b2b1 严格报价确认与恢复核心 2026-12-02
+
+基线实核：PR180 merged5b01150含0150ad1；fetch最新main cd95f4f还含PR179文档，现有worktree初始干净，保留双方记录。
+新分支codex/crm-d3b-confirm-recovery／草稿PR182；Node24.22.1，baseline check1111/1111。
+按400行拆分D3b2b1内核／D3b2b2接线，本批src369，无runner改动。纯协议与状态机，不挂UI或开放写入口。
+TDD：缺模块RED→GREEN15；可强制转换的非string键／state和dispose迟到通知RED→GREEN19；
+原生身份有效但原目标撤权仍可POST1次的反例RED→GREEN；scope await后hide/show露正文RED→GREEN。
+补分页与错误页元数据反例，当前新增22条；真实新内核HTTP只验证拒绝及零写，不冒充D4成功。
+完整check首次受沙箱127.0.0.1 EPERM阻断；同套允许本机端口重跑退出0：1133/1133、lint0错误／434既有警告、类型与1175文件行长通过。
+369行最新完整npm run test:crm及npm run test:modules均实际退出0；新内核真实HTTP含原生身份＋目标两次GET，POST403／404／409、重载原文原键及全表指纹通过。已提交版本重建、fresh复核与精确SHA CI仍待实核。
+产品literal false、客户全局不改，无依赖／env／schema迁移；无部署／真实服务／用户库／自动合并。
+本地subscriptions缺.local/demo/state.json未运行；日志仅本机.local/d3b2b1*忽略归档未上传。
+
 ## 自动备份A设计合并基线复验 2026-12-02
 
 将最新origin/main整合至同一PR179分支；handoff/progress双边新增记录均完整保留。
