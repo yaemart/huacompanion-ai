@@ -8,6 +8,7 @@ export type QuoteConfirmDraft = QuoteConfirmTarget & {
   key: string;
   body: string;
   binding: string;
+  revision: number;
   state: "pending" | "unknown" | "conflict";
 };
 export const quoteConfirmStorageKey = "hua-customer-quote-confirm:v1";
@@ -54,6 +55,7 @@ export function quoteConfirmDraft(target: QuoteConfirmTarget, key: string): Quot
     key,
     body: body({ ...target, key }),
     binding: binding({ ...target, key }),
+    revision: 0,
     state: "pending",
   };
 }
@@ -62,8 +64,11 @@ export function restoreQuoteConfirmDraft(raw: string | null): QuoteConfirmDraft 
     if (!raw || raw.length > 2048) return;
     const d: unknown = JSON.parse(raw);
     if (
-      !fields(d, [...targetFields, "key", "body", "binding", "state"]) ||
+      !fields(d, [...targetFields, "key", "body", "binding", "revision", "state"]) ||
       !validTarget(d) ||
+      typeof d.revision !== "number" ||
+      !Number.isSafeInteger(d.revision) ||
+      d.revision < 0 ||
       typeof d.state !== "string" ||
       !["pending", "unknown", "conflict"].includes(d.state)
     )
@@ -78,7 +83,11 @@ export function restoreQuoteConfirmDraft(raw: string | null): QuoteConfirmDraft 
       d.key as string,
     );
     if (d.body !== expected.body || d.binding !== expected.binding) return;
-    return { ...expected, state: d.state === "conflict" ? "conflict" : "unknown" };
+    return {
+      ...expected,
+      revision: d.revision as number,
+      state: d.state === "conflict" ? "conflict" : "unknown",
+    };
   } catch {
     return;
   }

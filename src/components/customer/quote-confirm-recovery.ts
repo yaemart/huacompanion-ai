@@ -43,6 +43,8 @@ export function quoteConfirmationRecovery(o: {
   function write(d: QuoteConfirmDraft) {
     try {
       if (!matches()) return false;
+      d = { ...d, revision: (saved?.revision ?? -1) + 1 };
+      if (!Number.isSafeInteger(d.revision)) return fail();
       const next = JSON.stringify(d);
       o.storage.setItem(quoteConfirmStorageKey, next);
       if (o.storage.getItem(quoteConfirmStorageKey) !== next) return fail();
@@ -127,8 +129,7 @@ export function quoteConfirmationRecovery(o: {
         !Number.isSafeInteger(d.totalDocs) ||
         d.totalDocs < 0 ||
         d.hasMore !== page * 100 < d.totalDocs ||
-        d.docs.length > 100 ||
-        (d.hasMore && !d.docs.length)
+        d.docs.length !== Math.min(100, Math.max(0, d.totalDocs - (page - 1) * 100))
       )
         return false;
       if (d.docs.some((q) => q && typeof q === "object" && q.id === original.quoteID)) return true;
@@ -151,10 +152,9 @@ export function quoteConfirmationRecovery(o: {
     if (r.status !== 200) return false;
     const d: unknown = await r.json();
     if (!current(stamp) || !matches()) return false;
-    if (!d || typeof d !== "object" || !("authenticated" in d) || d.authenticated !== true) {
-      expire();
-      return false;
-    }
+    if (!d || typeof d !== "object" || !("authenticated" in d)) return false;
+    if (d.authenticated === false) expire();
+    if (d.authenticated !== true) return false;
     if (
       !("customerID" in d) ||
       d.customerID !== o.customerID ||
@@ -183,6 +183,8 @@ export function quoteConfirmationRecovery(o: {
   }
   async function retry() {
     if (dead || !visible || busy || blocked || !saved || !matches()) return false;
+    verified = false;
+    if (!write(saved)) return false;
     busy = true;
     const stamp = ++generation,
       original = saved;
@@ -236,6 +238,7 @@ export function quoteConfirmationRecovery(o: {
     )
       return false;
     try {
+      verified = false;
       if (!write(quoteConfirmDraft(target, crypto.randomUUID()))) return false;
     } catch {
       return false;
@@ -265,12 +268,19 @@ export function quoteConfirmationRecovery(o: {
       if (clear && !blocked) remove();
       dead = true;
     },
-    snapshot: () => ({
-      busy,
-      blocked,
-      locked: blocked || raw !== null,
-      draft: verified && visible && !dead && saved ? Object.freeze({ ...saved }) : undefined,
-      state: saved?.state ?? "idle",
-    }),
+    snapshot: () => {
+      let owned = false;
+      try {
+        owned = !blocked && o.storage.getItem(quoteConfirmStorageKey) === raw;
+      } catch {}
+      return {
+        busy,
+        blocked,
+        locked: blocked || raw !== null,
+        draft:
+          owned && verified && visible && !dead && saved ? Object.freeze({ ...saved }) : undefined,
+        state: saved?.state ?? "idle",
+      };
+    },
   };
 }

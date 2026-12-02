@@ -334,7 +334,10 @@ test("target verification paginates without replacing original version and rejec
     const page = Number(new URL(url, "https://test.invalid").searchParams.get("page"));
     pages.push(page);
     return Response.json({
-      docs: page === 1 ? [{ id: 1 }] : [{ id: 12, updatedAt: "newer" }],
+      docs:
+        page === 1
+          ? Array.from({ length: 100 }, (_, i) => ({ id: 100 + i }))
+          : [{ id: 12, updatedAt: "newer" }],
       page,
       totalDocs: 101,
       hasMore: page === 1,
@@ -351,4 +354,129 @@ test("target verification paginates without replacing original version and rejec
   );
   await b.check();
   assert.equal(b.snapshot().draft, undefined);
+});
+
+for (const status of [401, 409])
+  test(`a later same-key retry owns the slot before earlier ${status} settles`, async () => {
+    const replies: ((r: Response) => void)[] = [];
+    const ready: (() => void)[] = [];
+    const first = new Promise<void>((r) => ready.push(r));
+    const second = new Promise<void>((r) => ready.push(r));
+    const h = await harness(
+      () =>
+        new Promise<Response>((resolve) => {
+          replies.push(resolve);
+          ready[replies.length - 1]();
+        }),
+    );
+    const a = h.make(),
+      one = a.start(t, true);
+    await first;
+    const b = h.make(),
+      two = b.retry();
+    await second;
+    const newest = h.slots.get(h.quoteConfirmStorageKey);
+    replies[0](new Response("{}", { status }));
+    await one;
+    assert.equal(h.slots.get(h.quoteConfirmStorageKey), newest);
+    assert.equal(h.notices().expired, 0);
+    replies[1](Response.json({ case: 8, quote: 12, duplicate: true }));
+    assert.equal(await two, true);
+    assert.equal(h.slots.size, 0);
+  });
+for (const value of [null, {}, { authenticated: "false" }, { authenticated: 0 }])
+  test(`malformed native200 preserves original intent: ${JSON.stringify(value)}`, async () => {
+    const h = await harness();
+    const original = JSON.stringify(h.quoteConfirmDraft(t, key));
+    h.slots.set(h.quoteConfirmStorageKey, original);
+    const a = h.make(4, async () => Response.json(value));
+    await a.retry();
+    const retained = h.slots.get(h.quoteConfirmStorageKey);
+    assert.ok(retained);
+    assert.equal(JSON.parse(retained).body, JSON.parse(original).body);
+    assert.equal(JSON.parse(retained).key, key);
+    assert.equal(h.notices().expired, 0);
+    assert.equal(a.snapshot().draft, undefined);
+  });
+test("empty identity check cannot lend verification to a new unverified target", async () => {
+  const h = await harness();
+  const m = await import("../src/components/customer/quote-confirm-recovery.ts");
+  const observed: unknown[] = [];
+  const a = m.quoteConfirmationRecovery({
+    customerID: 4,
+    storage: h.storage,
+    request: async (url) =>
+      url.startsWith("/api/business/customer?") ? new Response("{}", { status: 404 }) : native(),
+    changed: () => observed.push(a.snapshot().draft),
+  });
+  await a.check();
+  await a.start(t, true);
+  assert.ok(observed.every((d) => d === undefined));
+});
+test("snapshot immediately masks a verified draft after external slot replacement", async () => {
+  const h = await harness(),
+    a = h.make();
+  await a.start(t, true);
+  await a.check();
+  assert.ok(a.snapshot().draft);
+  h.slots.set(
+    h.quoteConfirmStorageKey,
+    JSON.stringify(h.quoteConfirmDraft({ ...t, customerID: 7 }, key)),
+  );
+  assert.equal(a.snapshot().draft, undefined);
+});
+for (const docs of [[{ id: 12 }], []])
+  test(`contradictory scope counts are read failure and never target revocation (${docs.length})`, async () => {
+    const h = await harness();
+    h.slots.set(h.quoteConfirmStorageKey, JSON.stringify(h.quoteConfirmDraft(t, key)));
+    const a = h.make(4, async (url) =>
+      url.startsWith("/api/business/customer?")
+        ? Response.json({ docs, page: 1, totalDocs: docs.length ? 0 : 1, hasMore: false })
+        : native(),
+    );
+    await a.check();
+    assert.equal(a.snapshot().draft, undefined);
+    assert.equal(h.notices().unavailable, 0);
+    assert.ok(h.slots.get(h.quoteConfirmStorageKey));
+  });
+test("retry acquires ownership before native identity resolves and revision overflow blocks POST", async () => {
+  let enter!: () => void, settleOld!: (r: Response) => void;
+  const ready = new Promise<void>((r) => (enter = r));
+  const h = await harness(() => {
+    enter();
+    return new Promise<Response>((r) => (settleOld = r));
+  });
+  const a = h.make(),
+    old = a.start(t, true);
+  await ready;
+  let identity!: (r: Response) => void;
+  const b = h.make(4, async (url, init) =>
+    init?.method === "POST"
+      ? new Response("{}", { status: 503 })
+      : url.startsWith("/api/business/customer?")
+        ? Response.json({ docs: [{ id: 12 }], page: 1, totalDocs: 1, hasMore: false })
+        : new Promise<Response>((r) => (identity = r)),
+  );
+  const newer = b.retry(),
+    raw = h.slots.get(h.quoteConfirmStorageKey);
+  settleOld(new Response("{}", { status: 401 }));
+  await old;
+  assert.equal(h.slots.get(h.quoteConfirmStorageKey), raw);
+  assert.equal(h.notices().expired, 0);
+  identity(native());
+  await newer;
+  const d = JSON.parse(h.slots.get(h.quoteConfirmStorageKey)!);
+  h.slots.set(
+    h.quoteConfirmStorageKey,
+    JSON.stringify({ ...d, revision: Number.MAX_SAFE_INTEGER }),
+  );
+  let requests = 0;
+  const c = h.make(4, async () => {
+    requests++;
+    return native();
+  });
+  await c.retry();
+  assert.equal(requests, 0);
+  assert.equal(c.snapshot().blocked, true);
+  assert.equal(JSON.parse(h.slots.get(h.quoteConfirmStorageKey)!).body, d.body);
 });

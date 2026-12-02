@@ -1,15 +1,17 @@
-# D3b2b1 严格报价确认与原键恢复内核（2026-12-02）
+# D3b2b1 严格报价确认与原键恢复内核（2026-12-02，本地修正验收通过）
 
 [一页小结](crm-d3b-confirm-recovery-summary.md)、[实施计划](superpowers/plans/2026-12-02-crm-d3b-confirm-recovery.md)、
 [草稿PR182](https://github.com/yaemart/huacompanion-ai/pull/182)。
-PR180合并5b01150含0150ad1已实核；从最新main cd95f4f建codex/crm-d3b-confirm-recovery，亦保留PR179全部Render交接。
-本批只交协议／持久化与恢复内核369行，不接新写按钮；D3b2b2再接UI、父会话、409重新同意和旧轨。
-复用严格五字段POST，原生身份＋原目标可见核验，原正文原键、完整槽CAS、unknown单调和迟到代次隔离。
-404撤目标但留原键；401／403清自身匹配槽，foreign／坏槽不自动替换；冗余binding不作为权限依据。
-完整D3b／D4未完成，模拟成功不代替真实放行；产品literal false，无部署／真实服务／用户库／自动合并。
-check1133/1133、lint0／434、1175文件行长，完整CRM及modules实际退出0；已提交版本重建和一次fresh复核／最终SHA CI待实核。
-无依赖／环境变量／schema迁移，最终回执见progress及PR182。
-日志仅本机.local/d3b2b1*未上传，本地subscriptions未运行；不操作下方记录的Render／备份资源。
+PR180合并5b01150含0150ad1实核；从最新main cd95f4f建codex/crm-d3b-confirm-recovery，保留PR179全部交接。
+本批只交协议／持久化与恢复内核388行，不接新写按钮；D3b2b2接UI、父会话、409重新同意和旧轨。
+复用严格五字段POST；原生身份＋原目标核验、原正文原键、revision尝试所有权、完整槽与异步代次隔离。
+404撤目标留原键；401／403清自身匹配槽，native200异常仅掩藏；foreign／坏槽不自动替换。
+一次fresh复核0严重／4重要／2轻微，四重要单轮10个反例RED→GREEN；核心33／check1144、完整CRM及modules退出0。
+类型、1175文件行长通过，lint0错误／434既有警告。5e32b5e提交后重建专项通过；最终新提交重建与CI以PR182实际回执为准。
+两轻微延期：hide后悬挂transport等待或重载、静默存储读回不符缺专用测试（代码已有守卫）。
+完整D3b／D4未完成；成功模拟不替代真实放行。产品literal false，无部署／真实服务／用户库／自动合并。
+无依赖／环境变量／schema迁移。日志仅本机.local/d3b2b1*未上传，本地subscriptions缺state未运行。
+不操作下方记录的Render／备份资源；已有旧轨行为不变，新内核此前未挂载，无线上旧缓存迁移。
 
 # Render测试站后续验收与自动备份A设计（2026-12-02）
 
