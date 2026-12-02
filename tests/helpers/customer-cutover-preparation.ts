@@ -71,8 +71,12 @@ export async function cutoverPreparation(
             if(window.__cutMode==='404'||window.__cutMode==='503')return new Response('{}',{status:Number(window.__cutMode)});
             const d=await r.clone().json();
             if(window.__cutMode==='malformed')d.cases=[];
+            if(window.__cutMode==='bad-enum'){d.links[0].messageState=['available'];d.links[0].conversationID=null;}
+            if(window.__cutMode==='bad-message'){d.links[0].messageState='available';
+              d.links.push({...d.links[0],legacyLinkID:2147483647,messageState:'unavailable'});}
+            if(window.__cutMode==='bad-date')d.asOf='2026-02-30T00:00:00.000Z';
             if(window.__cutMode==='blocked'){d.blocked=[{code:'capacity',referenceID:null}];d.links=[];d.cases=[];d.reviewCases=[];}
-            if(window.__cutMode==='malformed'||window.__cutMode==='blocked')return new Response(JSON.stringify(d),{status:200});
+            if(['malformed','blocked','bad-enum','bad-message','bad-date'].includes(window.__cutMode))return new Response(JSON.stringify(d),{status:200});
           }return r;
         };})()`,
       });
@@ -194,7 +198,15 @@ export async function cutoverPreparation(
             (await evaluate("document.querySelector('[data-cutover-case]').checked")) === true,
         );
       });
-      for (const mode of ["malformed", "blocked", "404", "503"])
+      for (const mode of [
+        "malformed",
+        "blocked",
+        "404",
+        "503",
+        "bad-enum",
+        "bad-message",
+        "bad-date",
+      ])
         await group("MOCK " + mode + " removes complete preparation", async () => {
           await preview();
           await evaluate(`window.__cutMode=${JSON.stringify(mode)}`);

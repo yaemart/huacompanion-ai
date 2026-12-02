@@ -31,6 +31,7 @@ export function parseCutoverPreview(
     !digest(value.baselineDigest) ||
     typeof value.asOf !== "string" ||
     !Number.isFinite(Date.parse(value.asOf)) ||
+    new Date(value.asOf).toISOString() !== value.asOf ||
     !Array.isArray(value.links) ||
     value.links.length > 100 ||
     !ids(value.cases) ||
@@ -54,16 +55,15 @@ export function parseCutoverPreview(
       !digest(l.sourceDigest) ||
       !ids(l.caseIDs) ||
       (l.conversationID !== null && !id(l.conversationID)) ||
-      !["available", "unavailable"].includes(String(l.messageState)) ||
+      (l.messageState !== "available" && l.messageState !== "unavailable") ||
       (l.messageState === "available" && l.conversationID === null)
     )
       return;
   for (const b of value.blocked)
     if (
       !fields(b, ["code", "referenceID"]) ||
-      !["inactive-account", "invalid-source", "capacity", "track-conflict"].includes(
-        String(b.code),
-      ) ||
+      typeof b.code !== "string" ||
+      !["inactive-account", "invalid-source", "capacity", "track-conflict"].includes(b.code) ||
       (b.referenceID !== null && !id(b.referenceID))
     )
       return;
@@ -76,8 +76,20 @@ export function parseCutoverPreview(
   )
     return;
   const inquiries = new Map<number, number[]>(),
-    cases = new Map<number, number>();
+    cases = new Map<number, number>(),
+    messages = new Map<string, string>(),
+    readable = new Map<number, number>();
   for (const l of p.links) {
+    if (l.conversationID !== null) {
+      const pair = l.conversationID + ":" + l.inquiryID;
+      if (messages.has(pair) && messages.get(pair) !== l.messageState) return;
+      messages.set(pair, l.messageState);
+      if (l.messageState === "available") {
+        if (readable.has(l.conversationID) && readable.get(l.conversationID) !== l.inquiryID)
+          return;
+        readable.set(l.conversationID, l.inquiryID);
+      }
+    }
     const prior = inquiries.get(l.inquiryID);
     if (prior && !same(prior, l.caseIDs)) return;
     inquiries.set(l.inquiryID, l.caseIDs);

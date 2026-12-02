@@ -93,3 +93,53 @@ test("cutover blocked preview has no partial coverage and validates block shape"
   ])
     assert.equal(parseCutoverPreview({ ...p, blocked }, 4), undefined);
 });
+test("review1 rejects array enums without string coercion", () => {
+  const p = preview();
+  assert.equal(
+    parseCutoverPreview({ ...p, links: [{ ...p.links[0], messageState: ["available"] }] }, 4),
+    undefined,
+  );
+  assert.equal(
+    parseCutoverPreview(
+      {
+        ...p,
+        links: [],
+        cases: [],
+        reviewCases: [],
+        blocked: [{ code: ["capacity"], referenceID: null }],
+      },
+      4,
+    ),
+    undefined,
+  );
+});
+test("review2 conversation readability agrees per inquiry and has only one readable inquiry", () => {
+  const p = preview();
+  const a = { ...p.links[0], conversationID: 20, messageState: "available" };
+  const b = { ...a, legacyLinkID: 2, messageState: "unavailable" };
+  assert.equal(parseCutoverPreview({ ...p, links: [a, b] }, 4), undefined);
+  const other = { ...a, legacyLinkID: 2, inquiryID: 9, caseIDs: [] };
+  assert.equal(parseCutoverPreview({ ...p, links: [a, other] }, 4), undefined);
+  assert.ok(
+    parseCutoverPreview({ ...p, links: [a, { ...other, messageState: "unavailable" }] }, 4),
+  );
+  assert.ok(
+    parseCutoverPreview(
+      {
+        ...p,
+        links: [
+          { ...a, messageState: "unavailable" },
+          { ...other, messageState: "unavailable" },
+        ],
+      },
+      4,
+    ),
+  );
+  assert.ok(parseCutoverPreview({ ...p, links: [a, { ...a, legacyLinkID: 2 }] }, 4));
+});
+test("review3 rejects impossible or noncanonical preview dates and accepts leap day", () => {
+  const p = preview();
+  for (const asOf of ["2026-02-30T00:00:00.000Z", "2026-02-29T00:00:00.000Z", "1", "12/02/2026"])
+    assert.equal(parseCutoverPreview({ ...p, asOf }, 4), undefined, asOf);
+  assert.ok(parseCutoverPreview({ ...p, asOf: "2028-02-29T00:00:00.000Z" }, 4));
+});
