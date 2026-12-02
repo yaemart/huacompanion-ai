@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/locales";
 import { customerCopy, customerStatus, customerNotificationCopy } from "@/lib/customer-copy";
 import ScopedPortal from "./ScopedPortal";
-import { portalEpoch, portalAuthLease } from "./portal-session";
+import { portalEpoch } from "./portal-session";
 import { quoteTimeLabel } from "@/lib/quote-time";
 import type { QuoteLineView } from "@/lib/quote-lines";
 export default function CustomerPortal({ locale }: { locale: Locale }) {
@@ -18,12 +18,13 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
     [busy, setBusy] = useState(false),
     [agree, setAgree] = useState<Record<string, boolean>>({});
   const epoch = useRef(portalEpoch());
-  const authPending = useRef(portalAuthLease());
+  const visible = useRef(true);
+  const authPending = useRef(false);
   const clear = useCallback(() => {
     setData(null);
     setBusiness({ cases: [] });
     setAgree({});
-    setBusy(authPending.current.pending());
+    setBusy(authPending.current);
   }, []);
   const expired = useCallback(() => {
     epoch.current.invalidate();
@@ -36,48 +37,61 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
   const refresh = useCallback(async () => {
     const stamp = epoch.current.begin();
     clear();
+    if (authPending.current || !visible.current) return;
     try {
-      const r = await fetch("/api/customer", { cache: "no-store" });
-      if (!epoch.current.current(stamp)) return;
-      if (!r.ok) {
-        expired();
-        throw Error();
-      }
-      const d = await r.json();
-      if (!epoch.current.current(stamp)) return;
-      setData(d);
-      if (d.email && d.track !== "v1") {
-        const b = await fetch("/api/business/customer?expectedCustomerID=" + d.customerID, {
-          cache: "no-store",
-        });
-        if (!epoch.current.current(stamp)) return;
-        if (!b.ok) {
-          expired();
-          throw Error();
-        }
-        const value = await b.json();
-        if (epoch.current.current(stamp)) setBusiness(value);
-      } else setBusiness({ cases: [] });
+      await navigator.locks.request(
+        "hua-customer-auth",
+        { mode: "shared", ifAvailable: true },
+        async (lock) => {
+          if (!lock || !epoch.current.current(stamp) || !visible.current) return;
+          const r = await fetch("/api/customer", { cache: "no-store" });
+          if (!epoch.current.current(stamp)) return;
+          if (!r.ok) throw Error();
+          const d = await r.json();
+          if (!epoch.current.current(stamp)) return;
+          setData(d);
+          if (d.email && d.track !== "v1") {
+            const b = await fetch("/api/business/customer?expectedCustomerID=" + d.customerID, {
+              cache: "no-store",
+            });
+            if (!epoch.current.current(stamp)) return;
+            if (!b.ok) throw Error();
+            const value = await b.json();
+            if (epoch.current.current(stamp)) setBusiness(value);
+          }
+        },
+      );
     } catch {
       if (epoch.current.current(stamp)) expired();
     }
   }, [clear, expired]);
   useEffect(() => {
+    visible.current = true;
     refresh().catch(() => {});
     const hide = () => {
+      visible.current = false;
       epoch.current.invalidate();
       clear();
     };
     const show = () => {
-      if (!document.hidden) void refresh().catch(() => {});
+      visible.current = !document.hidden;
+      if (visible.current) void refresh().catch(() => {});
     };
     const visibility = () => (document.hidden ? hide() : show());
+    const changed = (e: StorageEvent) => {
+      if (e.key !== "hua-customer-auth") return;
+      epoch.current.invalidate();
+      clear();
+      if (visible.current) show();
+    };
+    window.addEventListener("storage", changed);
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("blur", hide);
     window.addEventListener("focus", show);
     window.addEventListener("pagehide", hide);
     return () => {
       hide();
+      window.removeEventListener("storage", changed);
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("blur", hide);
       window.removeEventListener("focus", show);
@@ -85,34 +99,48 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
     };
   }, [refresh, clear]);
   async function action(action: string) {
-    if (!authPending.current.acquire()) return;
+    if (authPending.current) return;
+    authPending.current = true;
     const stamp = epoch.current.begin();
     if (action !== "request") clear();
     setBusy(true);
     setMessage("");
     try {
-      const r = await fetch("/api/customer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, email, token, handle, locale }),
+      await navigator.locks.request("hua-customer-auth", { ifAvailable: true }, async (lock) => {
+        if (!lock || !epoch.current.current(stamp)) throw Error();
+        localStorage.setItem("hua-customer-auth", crypto.randomUUID());
+        const r = await fetch("/api/customer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, email, token, handle, locale }),
+        });
+        const d = await r.json();
+        if (!epoch.current.current(stamp)) return;
+        if (!r.ok) throw Error();
+        if (action === "request") {
+          setHandle(d.handle);
+          setMessage(t[8]);
+        } else {
+          setToken("");
+          setHandle("");
+        }
       });
-      const d = await r.json();
-      if (!epoch.current.current(stamp)) return;
-      if (!r.ok) throw Error();
-      if (action === "request") {
-        setHandle(d.handle);
-        setMessage(t[8]);
-      } else {
+    } catch {
+      if (epoch.current.current(stamp)) {
+        setMessage(t[9]);
+      }
+    } finally {
+      authPending.current = false;
+      setBusy(false);
+      if (action === "logout") {
+        setEmail("");
         setToken("");
         setHandle("");
-        if (action === "logout") setEmail("");
-        await refresh();
       }
-    } catch {
-      if (epoch.current.current(stamp)) setMessage(t[9]);
-    } finally {
-      authPending.current.release();
-      setBusy(false);
+      try {
+        localStorage.setItem("hua-customer-auth", crypto.randomUUID());
+      } catch {}
+      if (action !== "request" && visible.current) await refresh();
     }
   }
   async function confirm(q: any) {
@@ -129,6 +157,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
         body: JSON.stringify({ action: "confirm", quote: q.id, key: crypto.randomUUID() }),
       });
       if (!epoch.current.current(stamp)) return;
+      if (r.status === 401 || r.status === 403) return expired();
       if (!r.ok) throw Error();
       setMessage(t[28]);
       await refresh();
@@ -148,6 +177,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
         body: JSON.stringify({ action: "read-notification", id }),
       });
       if (!epoch.current.current(stamp)) return;
+      if (r.status === 401 || r.status === 403) return expired();
       if (!r.ok) throw Error();
       await refresh();
     } catch {
@@ -173,6 +203,11 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
       <p role="status" aria-live="polite">
         {message}
       </p>
+      {!data && (
+        <button disabled={busy} onClick={() => void refresh()}>
+          {t[17]}
+        </button>
+      )}
       {data && !data.email && (
         <>
           {!data.available ? (

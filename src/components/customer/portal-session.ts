@@ -8,17 +8,3 @@ export function portalEpoch() {
     current: (token: number) => token === generation,
   };
 }
-export function portalAuthLease() {
-  let pending = false;
-  return {
-    pending: () => pending,
-    acquire: () => {
-      if (pending) return false;
-      pending = true;
-      return true;
-    },
-    release: () => {
-      pending = false;
-    },
-  };
-}

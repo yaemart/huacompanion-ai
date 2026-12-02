@@ -13,16 +13,3 @@ test("portal epochs fence old account results and A-B-A responses", async () => 
   e.invalidate();
   assert.equal(e.current(a2), false);
 });
-test("auth mutation lease survives epoch invalidation until original response settles", async () => {
-  const { portalAuthLease, portalEpoch } =
-    await import("../src/components/customer/portal-session.ts");
-  const lease = portalAuthLease(),
-    epoch = portalEpoch();
-  assert.equal(lease.acquire(), true);
-  epoch.invalidate();
-  epoch.begin();
-  assert.equal(lease.acquire(), false);
-  lease.release();
-  assert.equal(lease.pending(), false);
-  assert.equal(lease.acquire(), true);
-});

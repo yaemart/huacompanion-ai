@@ -12,7 +12,7 @@
 - 基线2e1eb22702d155df2ceee44fa640cbaf699a3dfc，PR177已实核合并，包含ae8acc5。
 - 分支codex/crm-d1d-scoped-portal，复用当前隔离worktree；业务源码／runner目标350、硬上限400，超限再拆，不压缩或删守卫。
 - release literal false、客户中心全局开关不改，无真实服务／部署／用户库／自动合并。
-- 本批只读门户；D3b2接报价确认版本／原键／409／未知结果恢复，D4真实成功与放行单独确认。
+- 本批只读咨询／服务单／共享消息；新轨通知／报价展示及确认版本／原键／409／未知结果恢复均归D3b2，实际再按400行顺序细分，D4真实成功与放行单独确认。
 - 增加GET可选expectedCustomerID，服务端严格解析并与本请求原生客户会话比较，旧无参数接口保留。
 
 ## Review Focus
@@ -29,11 +29,25 @@
 Create src/lib/customer-request.ts；Modify customer及business/customer GET route，legacy summary补customerID／track。
 Tests: tests/customer-portal-session.test.ts、tests/customer-request.test.ts；SSR和真实HTTP／Chromium在既有guarded customer-access-http中注册。
 
-**Interfaces:** portalEpoch()提供begin/invalidate/current(token)；ScopedPortal({locale,customerID,onExpired})只读；
+**Interfaces:** portalEpoch()提供begin/invalidate/current(token)；同源Web Locks串行认证写入、共享身份读取，storage仅发布随机失效信号（不含客户资料）；ScopedPortal({locale,customerID,onExpired})只读；
 resource GET带expectedCustomerID，资源参数在会话核对后删除并交既有服务校验；不改变资源投影字段。
 
-- [ ] Step1 RED：严格预期客户解析／错身份403、epoch丢弃旧响应，读取失败／独立分页／查看者无确认，旧轨保留。Expected新行为失败。
-- [ ] Step2 GREEN：最小实现绑定与门户；资源页no-store、AbortController／scope标记，退出先清资料作废请求，新轨不挂旧报价确认。
-- [ ] Step3 实际guarded HTTP：真实401／403／404、同源拒绝、私表／开关503继承；客户换号及迟到响应、独立分页、1440／390／键盘，DB指纹；Expected零额外业务写。
-- [ ] Step4 check、完整CRM／modules、中文小结／handoff／progress；提交推送草稿PR。一次fresh末尾复核，重要项单轮RED→GREEN，轻微延期。
+- [x] Step1 RED：严格预期客户解析／错身份403、epoch丢弃旧响应，读取失败／独立分页／查看者无确认，旧轨保留。Expected新行为失败。
+- [x] Step2 GREEN：最小实现绑定与门户；资源页no-store、AbortController／scope标记，退出先清资料作废请求，新轨不挂旧报价确认。
+- [x] Step3 实际guarded HTTP：真实401／403／404、同源拒绝、私表／开关503继承；客户换号及迟到响应、独立分页、1440／390／键盘，DB指纹；Expected零额外业务写。
+- [x] Step4 check、完整CRM／modules、中文小结／handoff／progress；提交推送草稿PR。一次fresh末尾复核，重要项单轮RED→GREEN，轻微延期。
 - Step5 提交后重建专项与精确SHA两套CI实际核实，最终回执放PR；不引用历史CI或模拟成功为放行。
+
+## 末尾复核后的范围裁量
+
+一次fresh复核发现1严重、5重要、3轻微。严重与重要在单轮修正中逐项RED→GREEN；不再派第二轮审查。
+同源Cookie的认证写入须跨页面互斥；认证在途禁止发布身份，落定后可见页面重读，隐藏页面等恢复可见。
+404保守撤下整个业务视图，401／403也清理旧轨写入口资料；错误有刷新／验证码重试入口。
+正常咨询状态补中英文标签，空阶段不显示失败。新增状态导致的copy基线仅更新customer哈希。
+安全修正草稿453>400，再收敛为咨询／服务单／消息，移出新轨通知和报价展示，不删安全守卫。
+最终产品源码增删400；ScopedPortal仅在现有client boundary内部引用，去掉重复入口声明符合本地Next指南。
+依赖Web Locks及localStorage；不支持／无法协调时认证不发POST，资料读取保守失败并留刷新入口，D4须核验目标浏览器。
+轻微延期：新轨预约时间、五种其他语言控件译文、消息详情所属目标标题；后续门户批次补齐。
+
+修正后实际验收：check1086/1086、完整CRM及modules退出0；customer-access-http重建专项退出0，源码400。
+最终提交后重建及精确SHA的push／pull_request两套CI仍须在PR实际核实，不能引用前提交结果。
