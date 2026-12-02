@@ -70,10 +70,10 @@ export function createAccessRecovery(options: {
       return false;
     }
   }
-  function hide() {
+  function hide(preserveTarget = false) {
     refreshPending = false;
     ready = false;
-    visible = false;
+    visible = preserveTarget === true;
     verified = false;
     generation++;
     controller?.abort();

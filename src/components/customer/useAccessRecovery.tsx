@@ -127,8 +127,9 @@ export function useAccessRecovery(
   const unavailable = useCallback(() => {
     if (owner.current !== staffID || loaded.current !== binding) return;
     blocked.current.add(binding);
-    engine.current?.hide();
-  }, [staffID, binding]);
+    const original = engine.current?.snapshot().originalTarget;
+    engine.current?.hide(!!original && (original.kind !== kind || original.id !== id));
+  }, [staffID, binding, kind, id]);
   return {
     busy: writing || parentBusy || current?.busy === true,
     originalTarget: hidden ? undefined : current?.originalTarget,
@@ -137,6 +138,10 @@ export function useAccessRecovery(
     denyStaff,
     targetUnavailable,
     unavailable,
+    reload: () => {
+      if (denied.current || parentBusy || lease.current || engine.current?.snapshot().busy) return;
+      if (engine.current?.prepareReload()) window.location.reload();
+    },
     locked,
     deny,
     canWrite,

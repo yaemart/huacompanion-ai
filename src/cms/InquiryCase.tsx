@@ -105,9 +105,7 @@ function CaseEditor({
     <>
       {id && !dirty && !busy && (
         <p>
-          <a href={`/business-center?inquiryID=${id}`} target="_blank" rel="noopener noreferrer">
-            打开咨询授权（新标签页）
-          </a>
+          <a href={`/business-center?inquiryID=${id}`}>打开咨询授权</a>
         </p>
       )}
       <IntakeCasePanel

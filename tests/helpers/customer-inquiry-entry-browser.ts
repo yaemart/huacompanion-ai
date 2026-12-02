@@ -121,6 +121,21 @@ export async function inquiryEntryBrowser(
       );
       await click("提交独立授权");
     }
+    await (
+      await import("./customer-inquiry-entry-review")
+    ).inquiryEntryReview(
+      { send, evaluate, until, click },
+      {
+        p,
+        admin,
+        operator,
+        base,
+        headers: headers.op,
+        inquiry,
+        customerID: native.account.id,
+        email: native.account.email,
+      },
+    );
     await scenario(
       "no service case, minimal context, legacy read-only, mobile and keyboard",
       async () => {

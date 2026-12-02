@@ -24,6 +24,10 @@ export default function InquiryAccessDesk({
   const target = { kind: "inquiry" as const, id: inquiryID };
   const recovery = useAccessRecovery(staffID, target, expire);
   const { denyStaff, unavailable } = recovery;
+  const recheckLookup = useCallback(() => {
+    setContext(undefined);
+    setRefresh((n) => n + 1);
+  }, []);
   useEffect(() => {
     let request: AbortController | undefined,
       generation = 0,
@@ -112,7 +116,13 @@ export default function InquiryAccessDesk({
           {!visibleContext && !error && !recovery.targetUnavailable && (
             <p role="status">正在核对咨询范围…</p>
           )}
-          <button disabled={recovery.busy} onClick={() => setRefresh((n) => n + 1)}>
+          <button
+            disabled={recovery.busy}
+            onClick={() => {
+              if (recovery.targetUnavailable) recovery.reload();
+              else setRefresh((n) => n + 1);
+            }}
+          >
             重新核对咨询
           </button>
           {original && (
@@ -146,6 +156,7 @@ export default function InquiryAccessDesk({
                       beginWrite={recovery.acquire}
                       onGrant={recovery.start}
                       onUnavailable={unavailable}
+                      onLookupUnavailable={recheckLookup}
                       confirmation={recovery.confirmation}
                       confirmedKey={recovery.confirmedKey}
                     />

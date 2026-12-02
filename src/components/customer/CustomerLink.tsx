@@ -17,6 +17,7 @@ export default function CustomerLink({
   confirmation,
   confirmedKey,
   standalone = false,
+  onLookupUnavailable,
 }: {
   inquiryID: string | number;
   target: AccessTarget;
@@ -29,6 +30,7 @@ export default function CustomerLink({
   confirmation?: number;
   confirmedKey?: string;
   standalone?: boolean;
+  onLookupUnavailable?: () => void;
 }) {
   const [email, setEmail] = useState(""),
     [account, setAccount] = useState<Verified>(),
@@ -86,6 +88,10 @@ export default function CustomerLink({
       if (controller.signal.aborted) return;
       if (r.status === 401 || r.status === 403) {
         denied();
+        return;
+      }
+      if (standalone && r.status === 404) {
+        (onLookupUnavailable ?? onUnavailable)();
         return;
       }
       if (!r.ok) throw Error("无法核验该客户或业务范围");
