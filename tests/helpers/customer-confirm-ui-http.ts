@@ -110,11 +110,12 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
             window.__out=true;return Response.json({ok:true});
           }
           if(u==='/api/customer'&&!init.method&&window.__out)return Response.json({available:true,authenticated:false});
+          if(u.startsWith('/api/customer?expectedCustomerID=')&&window.__badIdentity)return Response.json({available:true,authenticated:false,email:'contradiction',customerID:1,track:'v1'});
           return native(url,init);
         };
       })()`,
       });
-      const text = async () => String(await evaluate("document.body.innerText"));
+      const text = async () => String(await evaluate("document.body?.innerText ?? ''"));
       const slot = async () =>
         (await evaluate("sessionStorage.getItem('hua-customer-quote-confirm:v1')")) as
           string | null;
@@ -377,10 +378,39 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
       }
       await start(0, "503");
       await unknown();
+      const malformedOriginal = JSON.parse((await slot())!);
+      const malformedCount = (await posts()).length;
+      await evaluate("window.__badIdentity=true");
+      await click("Retry original confirmation");
+      await until(async () => !(await text()).includes(a.account.email));
+      const malformedRetained = JSON.parse((await slot())!);
+      assert.equal(malformedRetained.body, malformedOriginal.body);
+      assert.equal(malformedRetained.key, malformedOriginal.key);
+      assert.equal((await posts()).length, malformedCount);
+      await evaluate("window.__badIdentity=false");
+      await click("Refresh");
+      await until(async () => (await text()).includes(a.account.email));
+      await unknown();
+      await evaluate(
+        "window.__remove=Storage.prototype.removeItem;Storage.prototype.removeItem=function(k){if(k!=='hua-customer-quote-confirm:v1')window.__remove.call(this,k)}",
+      );
       await clickPortalAuth(d, "Sign out");
-      await until(async () => (await evaluate("!!document.querySelector('form')")) === true);
-      assert.equal(await slot(), null);
+      await until(
+        async () =>
+          (await evaluate(
+            "window.__out&&document.querySelector('button[type=submit]')?.disabled===false",
+          )) === true,
+      );
+      assert.equal(await slot(), "blocked");
+      await evaluate(
+        "window.__out=false;window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'))",
+      );
+      await until(async () => (await text()).includes("Unable to complete."));
       assert.doesNotMatch(await text(), /UI Case|UI Quote/);
+      await evaluate("Storage.prototype.removeItem=window.__remove");
+      await click("Refresh");
+      await until(async () => (await text()).includes(a.account.email));
+      assert.equal(await slot(), null);
       await send("Page.navigate", { url: base + "/en/account" });
       await start(0, "503");
       await unknown();
@@ -399,9 +429,24 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
       before = await databaseFingerprints(pool);
       const oldCount = (await posts()).length;
       await click("Retry original confirmation");
-      await until(async () => !(await text()).includes(a.account.email));
+      await until(async () => (await text()).includes("Recovery unavailable. Contact our team."));
       assert.equal(JSON.parse((await slot())!).body, inaccessible.body);
       assert.equal((await posts()).length, oldCount);
+      for (let i = 0; i < 2; i++) {
+        await click("Refresh");
+        await until(async () => (await text()).includes("Recovery unavailable. Contact our team."));
+        assert.ok((await text()).includes(a.account.email));
+        assert.ok((await text()).includes("Sign out"));
+        await choose(1);
+        await until(async () => (await text()).includes("UI Quote 1"));
+        assert.doesNotMatch(await text(), /UI Quote 0/);
+        assert.equal(
+          await evaluate("[...document.querySelectorAll('fieldset')].every(f=>f.disabled)"),
+          true,
+        );
+        assert.equal(JSON.parse((await slot())!).body, inaccessible.body);
+        assert.equal((await posts()).length, oldCount);
+      }
       // Current scope404 leaves original key; native account change removes foreign recovery.
       await headers(b.token);
       await click("Refresh");

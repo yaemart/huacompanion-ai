@@ -101,15 +101,31 @@ export function quoteConfirmReceipt(value: unknown, d: QuoteConfirmDraft): boole
   );
 }
 
+export function quoteAnonymous(d: unknown): boolean {
+  return (
+    fields(d, ["authenticated", "available"]) &&
+    d.authenticated === false &&
+    typeof d.available === "boolean"
+  );
+}
+let cleanupFailed = false;
 export function retainQuoteCustomer(
   customerID: number | undefined,
-  storage?: Pick<Storage, "getItem" | "removeItem">,
+  storage?: Pick<Storage, "getItem" | "removeItem"> & Partial<Pick<Storage, "setItem">>,
 ) {
   try {
     const s = storage ?? window.sessionStorage,
       raw = s.getItem(quoteConfirmStorageKey);
     const d = restoreQuoteConfirmDraft(raw);
-    if (d && d.customerID !== customerID && s.getItem(quoteConfirmStorageKey) === raw)
+    if (raw !== null && (cleanupFailed || (d && d.customerID !== customerID))) {
+      if (s.getItem(quoteConfirmStorageKey) !== raw) return false;
       s.removeItem(quoteConfirmStorageKey);
-  } catch {}
+      cleanupFailed = s.getItem(quoteConfirmStorageKey) !== null;
+      if (cleanupFailed) s.setItem?.(quoteConfirmStorageKey, "blocked");
+    } else if (raw === null) cleanupFailed = false;
+    return !cleanupFailed;
+  } catch {
+    cleanupFailed = true;
+    return false;
+  }
 }

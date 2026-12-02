@@ -521,3 +521,74 @@ test("silent storage readback mismatch blocks before any transport call", async 
   assert.equal(a.snapshot().draft, undefined);
   assert.equal(requests, 0);
 });
+for (const data of [
+  { authenticated: false, available: true, email: "A", customerID: 4, track: "v1" },
+  { authenticated: false },
+  { authenticated: false, available: 1 },
+])
+  test(`contradictory anonymous recovery200 never clears original key: ${JSON.stringify(data)}`, async () => {
+    const h = await harness();
+    const original = h.quoteConfirmDraft(t, key);
+    h.slots.set(h.quoteConfirmStorageKey, JSON.stringify(original));
+    const a = h.make(4, async () => Response.json(data));
+    await a.retry();
+    assert.ok(h.slots.get(h.quoteConfirmStorageKey));
+    assert.equal(JSON.parse(h.slots.get(h.quoteConfirmStorageKey)!).body, original.body);
+    assert.equal(h.notices().expired, 0);
+    assert.equal(a.snapshot().draft, undefined);
+  });
+for (const phase of ["identity", "scope", "post"])
+  for (const status of [401, 403, 404])
+    test(`current ${phase}${status} withdraws despite unreadable storage`, async () => {
+      const h = await harness();
+      let broken = false,
+        settle!: (r: Response) => void,
+        entered!: () => void;
+      const ready = new Promise<void>((r) => (entered = r));
+      const get = h.storage.getItem;
+      h.storage.getItem = (k) => {
+        if (broken) throw Error("MOCK denied read");
+        return get(k);
+      };
+      const a = h.make(4, async (url, init) => {
+        const at =
+          init?.method === "POST"
+            ? "post"
+            : url.startsWith("/api/business/customer?")
+              ? "scope"
+              : "identity";
+        if (at === phase) {
+          entered();
+          return new Promise<Response>((r) => (settle = r));
+        }
+        return at === "scope"
+          ? Response.json({ docs: [{ id: 12 }], page: 1, totalDocs: 1, hasMore: false })
+          : native();
+      });
+      const pending = a.start(t, true);
+      await ready;
+      broken = true;
+      settle(new Response("{}", { status }));
+      await pending;
+      assert.equal(h.notices().expired, status === 404 ? 0 : 1);
+      assert.equal(h.notices().unavailable, status === 404 ? 1 : 0);
+      assert.equal(a.snapshot().draft, undefined);
+      assert.ok(h.slots.get(h.quoteConfirmStorageKey));
+    });
+test("valid anonymous200 withdraws even when storage becomes unreadable in flight", async () => {
+  const h = await harness();
+  let broken = false;
+  const get = h.storage.getItem;
+  h.storage.getItem = (k) => {
+    if (broken) throw Error("MOCK read denied");
+    return get(k);
+  };
+  const a = h.make(4, async () => {
+    broken = true;
+    return Response.json({ available: true, authenticated: false });
+  });
+  await a.start(t, true);
+  assert.equal(h.notices().expired, 1);
+  assert.equal(a.snapshot().draft, undefined);
+  assert.ok(h.slots.get(h.quoteConfirmStorageKey));
+});

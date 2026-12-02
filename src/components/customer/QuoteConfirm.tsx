@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/locales";
 import { customerCopy } from "../../lib/customer-copy";
-import { canConfirmQuote, quoteAmounts, quoteCurrencies } from "../../lib/business";
+import { validateQuote } from "../../lib/business";
 import { quoteConfirmationRecovery } from "./quote-confirm-recovery.ts";
 import { quoteConfirmDraft, type QuoteConfirmTarget } from "./quote-confirm-draft.ts";
 import type { AccessCaseView, AccessQuoteView } from "../../server/customer/business-projection";
@@ -11,11 +11,13 @@ export function quoteConfirmable(customerID: number, c: AccessCaseView, q: Acces
       c.capabilities.view !== true ||
       c.capabilities.confirmQuote !== true ||
       q.id !== c.latestQuote ||
-      !canConfirmQuote(q, c.latestQuote) ||
-      !quoteCurrencies.some((code) => code === q.currency) ||
-      quoteAmounts(q.lines).totalMinor !== q.totalMinor
+      q.status !== "sent" ||
+      c.stage !== "awaiting-confirmation" ||
+      !Number.isSafeInteger(q.revision) ||
+      Number(q.revision) < 1
     )
       return;
+    if (validateQuote(q).totalMinor !== q.totalMinor) return;
     const target = {
       customerID,
       caseID: c.id,
@@ -35,18 +37,22 @@ export function useQuoteConfirmation(
   reload: () => void,
 ) {
   const engine = useRef<Engine | undefined>(undefined),
-    ready = useRef(false);
+    ready = useRef(false),
+    missing = useRef(false);
   const [state, setState] = useState<ReturnType<Engine["snapshot"]>>(),
     [success, setSuccess] = useState(false);
   const verify = useCallback(async () => {
     const current = engine.current;
     if (!current) return;
+    missing.current = false;
     const good = await current.check();
     if (engine.current === current) {
       ready.current = good;
       setState(current.snapshot());
+      if (!good && current.snapshot().locked && !current.snapshot().blocked && !missing.current)
+        onExpired(503);
     }
-  }, []);
+  }, [onExpired]);
   useEffect(() => {
     ready.current = false;
     const abort = new AbortController();
@@ -62,7 +68,11 @@ export function useQuoteConfirmation(
         if (engine.current === current) setState(current.snapshot());
       },
       expired: () => onExpired(401),
-      unavailable: () => onExpired(404),
+      unavailable: () => {
+        missing.current = true;
+        ready.current = false;
+        reload();
+      },
     });
     engine.current = current;
     void verify();
@@ -71,23 +81,23 @@ export function useQuoteConfirmation(
       if (engine.current === current) engine.current = undefined;
       abort.abort();
     };
-  }, [customerID, onExpired, verify]);
+  }, [customerID, onExpired, reload, verify]);
   const run = async (work: (current: Engine) => Promise<boolean>) => {
     const current = engine.current;
-    if (!current || !ready.current) return;
+    if (!current || !ready.current || current.snapshot().busy) return;
     setSuccess(false);
-    if (await work(current)) {
-      if (engine.current === current) {
-        setSuccess(true);
-        reload();
-      }
-    }
+    const done = await work(current);
+    if (engine.current !== current) return;
+    const value = current.snapshot();
+    if (done) {
+      setSuccess(true);
+      reload();
+    } else if (value.locked && !value.draft && !value.blocked && !missing.current) onExpired(503);
   };
   return {
     locked: !state || !ready.current || state.locked || state.busy,
-    start: (target: QuoteConfirmTarget, consent: boolean) => {
-      if (!engine.current?.snapshot().locked) void run((c) => c.start(target, consent));
-    },
+    start: (target: QuoteConfirmTarget, consent: boolean) =>
+      void run((c) => c.start(target, consent)),
     panel: (locale: Locale) => {
       const zh = locale === "zh",
         t = customerCopy(locale),
@@ -100,7 +110,7 @@ export function useQuoteConfirmation(
           aria-busy={state?.busy ?? true}
         >
           <p role="status">
-            {state?.blocked
+            {state?.blocked || missing.current
               ? zh
                 ? "恢复记录不可用，请联系工作人员。"
                 : "Recovery unavailable. Contact our team."

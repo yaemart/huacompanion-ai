@@ -2,7 +2,7 @@
 
 基线：fetch后最新main c2fff48d25b89ef480bd124d90742194beed5a71，GitHub实核PR182 merged且含0bec9a3；初始工作区干净。
 复用既有linked worktree、Node24.22.1、锁定依赖，baseline check1164/1164；新分支codex/crm-d3b-confirm-ui及草稿PR183。
-业务增删313行，无runner改动。复用严格五字段、原键、revision所有权，UI只挂新轨，旧轨三字段和历史保持。
+业务初次增删313行，独立复核修正后400行，无runner改动。复用严格五字段、原键、revision所有权，UI只挂新轨，旧轨三字段和历史保持。
 TDD：缺新UI／清理／review接口6RED；view=false confirm=true反例RED；父异常200三反例RED；同ID新会话key反例RED；
 损坏缓存救济提示RED；peer随机信号误清unknown反例RED；修后当前check1180/1180退出0，lint0／440继承警告、类型／1195文件行宽通过。
 静默setItem读回不符用例验证已有代码0transport，未伪称新增生产修正。匿名夹具补actual authenticated:false，新轨补true，合法旧轨仍兼容无该字段。
@@ -14,6 +14,18 @@ TDD：缺新UI／清理／review接口6RED；view=false confirm=true反例RED；
 新轨真实业务成功未运行：所有UI确认POST默认模拟503，200／丢响应为模拟，真实HTTP只拒绝及零写；D4仍独立放行。
 400行门槛下旧轨原键契约适配独立D3b2c，不允许strict对legacy降级；随机auth信号先撤正文再原生核验清理，代价与理由见小结。
 无依赖／env／schema迁移、开关变化、部署、真实服务、用户库或自动合并操作。原始日志截图.local/d3b2b2*仅本机忽略归档未上传，本地subscriptions缺state未运行。
+
+### D3b2b2一次独立复核及单轮修正
+
+0严重／4重要／2轻微，四重要均接受。先观察33反例失败及原目标404回调失败；合法匿名200／存储不可读反例另实核RED。修后针对80/80、父旧轨22/22通过。
+原目标404不再过期整个账号门户，撤旧详情重读授权资源，原键继续保留且新确认冻结；同账号反复刷新、其他服务读取与退出可用需浏览器回归。
+原生匿名必须只有available:boolean和authenticated:false；矛盾或残缺200保键撤资料，旧轨省略authenticated仍兼容。
+复用validateQuote严格日历／文本／金额，再核对总计、修订号、阶段；空报价行不崩门户。报价历史展示约束不改。
+原生401/403/404即使存储读失败仍撤资料；已知槽变化或旧代次仍隔离。静默清键失败读回核验并写无正文blocked标记，清理未核实前禁止恢复业务资料。
+新check1215/1215实际退出0，lint0／440、类型及1195行宽通过。首次沙箱check备份测试本机监听EPERM，重跑许可后验证；随后旧门户harness缺sessionStorage导致5失败，补真实浏览器存储行为后全绿，无放宽产品守卫。
+新增浏览器就绪测试曾两次失败：首次退出未结束即点禁用Refresh，第二次等待匿名页不存在的Refresh；改为完成退出后用既有blur/focus核验，未扩大超时。旧dc242d3的pull_request CI46981283006另因导航期body为null失败，按既有helper空值等待修正；旧CI不视为最终通过。最新重建customer-access-http实际退出0，包括同账号404连续刷新、其他服务只读、矛盾200保原正文原键及静默清理隔离。
+业务400行（目标350、硬限400），复用校验及精确字段判断减重复，无压缩语句或检查豁免。修正后完整npm run test:crm及npm run test:modules均实际退出0；提交后重建和最终SHA CI以PR183最终回执为准。
+轻微延期及全部裁量见一页小结；不再派第二轮复核，重要问题以RED→GREEN和全套检查验收。
 
 ## PR182文档冲突整合复验 2026-12-03
 

@@ -115,3 +115,58 @@ test("random peer authentication signal preserves original intent until native i
   await portalTick();
   assert.equal(h.slots.size, 0);
 });
+for (const contradictory of [
+  { available: true, authenticated: false, email: "Customer1", customerID: 1, track: "v1" },
+  { authenticated: false },
+  { available: "false", authenticated: false },
+  { available: true, authenticated: false, email: "Customer1", customerID: 1, track: "legacy" },
+])
+  test(`contradictory anonymous parent200 preserves intent: ${JSON.stringify(contradictory)}`, async () => {
+    const h = setup();
+    let bad = false;
+    globalThis.fetch = async () =>
+      Response.json(
+        bad
+          ? contradictory
+          : { authenticated: true, email: "Customer1", customerID: 1, track: "v1" },
+      );
+    h.start();
+    await portalTick();
+    h.slots.set(quoteConfirmStorageKey, seed());
+    bad = true;
+    h.listeners.focus();
+    await portalTick();
+    assert.equal(h.slots.get(quoteConfirmStorageKey), seed());
+    assert.equal(h.find("button", "Sign out"), undefined);
+  });
+test("silent logout cleanup failure cannot restore an old draft on same-account sign-in", async () => {
+  const h = setup();
+  let signedIn = true;
+  const storage = window.sessionStorage;
+  Object.defineProperty(storage, "removeItem", { configurable: true, value: () => {} });
+  globalThis.fetch = async (_url, init) =>
+    init?.method === "POST"
+      ? ((signedIn = false), Response.json({ ok: true }))
+      : Response.json(
+          signedIn
+            ? { authenticated: true, email: "Customer1", customerID: 1, track: "v1" }
+            : { authenticated: false, available: true },
+        );
+  h.start();
+  await portalTick();
+  h.slots.set(quoteConfirmStorageKey, seed());
+  await h.find("button", "Sign out").props.onClick();
+  await portalTick();
+  signedIn = true;
+  h.listeners.focus();
+  await portalTick();
+  assert.equal(h.find("button", "Sign out"), undefined);
+  Object.defineProperty(storage, "removeItem", {
+    configurable: true,
+    value: (k: string) => h.slots.delete(k),
+  });
+  h.listeners.focus();
+  await portalTick();
+  assert.ok(h.find("button", "Sign out"));
+  assert.equal(h.slots.size, 0);
+});

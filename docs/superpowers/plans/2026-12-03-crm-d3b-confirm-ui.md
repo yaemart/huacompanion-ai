@@ -40,11 +40,16 @@
 - [x] **Step2 GREEN:** 实现最小控制器和条目UI，父scope绑定；失败仍保原键，选择新版触发服务单／报价重新读取并取消旧勾选。Expected 针对性纯测及SSR实际退出0。
 - [x] **Step3 HTTP与浏览器:** 随机虚构PG库、原生GET和实际拒绝／全表指纹；MOCK503／200严格回执／丢响应重载／409新同意／unknown409／换客户／404撤目标。桌面1440、390及原生键盘操作；所有确认POST默认拦为模拟503，禁止意外真实成功。
       Expected 重建node scripts/test-crm.mjs customer-access-http退出0，每个模拟分支明确标注且正文原键实际断言。
-- [ ] **Step4 完整交付:** check、完整test:crm／test:modules、源码400预算；中文小结／handoff／progress、提交推送、尽早草稿PR。一次fresh末尾复核，重要问题单轮RED→GREEN并全绿，轻微登记延期。Expected 各命令实际退出0。
-- [ ] **Step5 提交后:** task-done针对已提交SHA重建HTTP，fetch确认远端，实核该SHA的push／pull_request全部CI（含备份镜像和订阅），保持草稿，不合并。Expected 精确SHA全部成功，不沿用旧CI。
+- [x] **Step4 完整交付:** check、完整test:crm／test:modules、源码400预算；中文小结／handoff／progress、提交推送、尽早草稿PR。一次fresh末尾复核，重要问题单轮RED→GREEN并全绿，轻微登记延期。Expected 各命令实际退出0。
+- **Step5 提交后（执行回执见PR183）:** task-done针对已提交SHA重建HTTP，fetch确认远端，实核该SHA的push／pull_request全部CI（含备份镜像和订阅），保持草稿，不合并。Expected 精确SHA全部成功，不沿用旧CI。
 
 原D3b2b2中的旧轨适配按400门槛拆至D3b2c：当前旧轨缺少版本公开字段且严格五字段服务明确拒绝legacy；完整恢复需要独立服务契约评审，不能用v1降级或客户端假版本绕过。
 
 父会话采用portalStamp组成子树key，阻断同ID新会话复用旧hook；native200异常保留键，合法旧轨仍兼容无authenticated字段。
 随机peer auth信号先撤正文，等原生身份后清理，避免仅请求验证码就丢unknown；本页logout/verify、明确匿名或换号清有效草稿。
 补已有静默存储读回不符0POST测试；挂载请求使用AbortController，卸载先冻结unknown，再取消网络。
+
+## 本地最终验收记录（2026-12-03）
+
+一次fresh复核0严重／4重要／2轻微；四重要均单轮RED→GREEN，修正后check1215/1215、lint0／440、1195文件行宽及类型通过，完整CRM／modules均实际退出0，业务增删400行，无runner修改或豁免。原目标404保原键、冻结新确认并允许其他授权资源读取和退出；匿名200精确判定，异常保键；报价复用严格文本／日历／金额校验并核对总计／修订／阶段；清理失败会话隔离，当前身份拒绝不受存储故障吞掉。
+两项轻微延期和全部裁量见一页小结。原始测试日志／截图仅本机忽略归档，未上传；本地subscriptions缺state未运行。提交后task-done及精确SHA两套CI回执写PR183，避免为回填CI再创建循环验证提交。

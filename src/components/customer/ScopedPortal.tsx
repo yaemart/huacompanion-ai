@@ -104,6 +104,7 @@ export default function ScopedPortal({
     [selected, setSelected] = useState<AccessCaseView>(),
     [revision, setRevision] = useState(0);
   const reload = useCallback(() => {
+    setInquiry(undefined);
     setSelected(undefined);
     setRevision((v) => v + 1);
   }, []);
@@ -113,6 +114,7 @@ export default function ScopedPortal({
     <>
       {confirmation.panel(locale)}
       <Resource<AccessInquiryView>
+        key={"inquiries:" + revision}
         url="/api/customer?resource=inquiries"
         zh={zh}
         customerID={customerID}
@@ -183,22 +185,27 @@ export default function ScopedPortal({
           customerID={customerID}
           title={t[12] + " · " + selected.title + " · #" + selected.id}
           onExpired={onExpired}
-          render={(q) => (
-            <>
-              <QuoteRead quote={q} locale={locale} />
-              <QuoteConfirm
-                key={String(q.id) + ":" + q.updatedAt}
-                customerID={customerID}
-                serviceCase={selected}
-                quote={q}
-                locale={locale}
-                control={confirmation}
-              />
-            </>
-          )}
+          render={(q) =>
+            q && typeof q === "object" ? (
+              <>
+                <QuoteRead quote={q} locale={locale} />
+                <QuoteConfirm
+                  key={String(q.id) + ":" + q.updatedAt}
+                  customerID={customerID}
+                  serviceCase={selected}
+                  quote={q}
+                  locale={locale}
+                  control={confirmation}
+                />
+              </>
+            ) : (
+              <p role="alert">{t[9]}</p>
+            )
+          }
         />
       )}
       <Resource<AccessNoticeView>
+        key={"notices:" + revision}
         url="/api/customer?resource=notifications"
         zh={zh}
         customerID={customerID}

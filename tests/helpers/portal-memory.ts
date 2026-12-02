@@ -45,6 +45,7 @@ export function portalMemory() {
   };
   const jsx = (type: any, props: any, key?: string) => ({ type, props, key });
   const session = load("src/components/customer/portal-session.ts", nativeRequire);
+  const slots = new Map<string, string>();
   const copy = load("src/lib/customer-copy.ts", nativeRequire);
   const request = (id: string) =>
     id.includes("QuoteConfirm")
@@ -74,6 +75,11 @@ export function portalMemory() {
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: {
+      sessionStorage: {
+        getItem: (key: string) => slots.get(key) ?? null,
+        setItem: (key: string, value: string) => slots.set(key, value),
+        removeItem: (key: string) => slots.delete(key),
+      },
       addEventListener(k: string, f: () => void) {
         listeners[k] = f;
       },

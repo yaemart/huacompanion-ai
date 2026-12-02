@@ -16,12 +16,23 @@ const quote = {
   id: 12,
   status: "sent",
   updatedAt: target.expectedQuoteUpdatedAt,
-  expiresAt: "2099-01-01T00:00:00.000Z",
+  expiresAt: new Date(Date.now() + 86400000).toISOString(),
+  title: "Arrival help",
+  scope: "Two hours",
+  included: "Accompaniment",
+  excluded: "Approval result",
+  terms: "Agreed cancellation",
+  revision: 1,
   currency: "CNY",
   totalMinor: 100,
   lines: [{ label: "Help", quantity: 1, unitMinor: 100 }],
 };
-const serviceCase = { id: 8, latestQuote: 12, capabilities: { view: true, confirmQuote: true } };
+const serviceCase = {
+  stage: "awaiting-confirmation",
+  id: 8,
+  latestQuote: 12,
+  capabilities: { view: true, confirmQuote: true },
+};
 const fromComponent = createRequire(
   new URL("../src/components/customer/QuoteConfirm.tsx", import.meta.url),
 );
@@ -144,4 +155,98 @@ test("blocked recovery gives a contact remedy even before identity verification 
   assert.match(html, /button disabled=""/);
   assert.match(html, /Recovery unavailable. Contact our team./);
   assert.doesNotMatch(html, /Checking prior confirmation/);
+});
+for (const patch of [
+  { expiresAt: "2099-02-30T00:00:00.000Z" },
+  { revision: null },
+  { revision: 0 },
+  { revision: "1" },
+  { revision: 1.5 },
+  ...["title", "scope", "included", "excluded", "terms"].map((k) => ({ [k]: null })),
+  { terms: " " },
+])
+  test(`unreadable quote cannot request agreement: ${JSON.stringify(patch)}`, () => {
+    assert.equal(load().quoteConfirmable(4, serviceCase, { ...quote, ...patch }), undefined);
+  });
+for (const stage of ["paused", "accepted", "completed"])
+  test(`case stage ${stage} cannot offer confirmation`, () => {
+    assert.equal(load().quoteConfirmable(4, { ...serviceCase, stage }, quote), undefined);
+  });
+test("a null published quote row is a read error, not a portal crash", () => {
+  let state = 0;
+  const react = {
+    useState: () => [state++ === 1 ? { ...serviceCase, title: "Known case" } : undefined, () => {}],
+    useCallback: (f: unknown) => f,
+    useEffect() {},
+  };
+  const mod = loadPortalModule("src/components/customer/ScopedPortal.tsx", (id) =>
+    id === "react"
+      ? react
+      : id === "./QuoteConfirm"
+        ? { useQuoteConfirmation: () => ({ panel: () => null }), QuoteConfirm: () => null }
+        : id === "./QuoteRead"
+          ? { default: () => null }
+          : fromComponent(id.startsWith(".") && !id.endsWith(".ts") ? id + ".ts" : id),
+  );
+  const tree = mod.default({ customerID: 4, locale: "en", onExpired() {} });
+  const quotes = tree.props.children.find((n: { props?: { url?: string } }) =>
+    n?.props?.url?.includes("resource=quotes"),
+  );
+  const html = renderToStaticMarkup(quotes.props.render(null));
+  assert.match(html, /role="alert"/);
+  assert.doesNotMatch(html, /<(button|input)/);
+});
+test("failed explicit cleanup remains quarantined for the same customer until clear is verified", () => {
+  const m = protocol as typeof protocol & {
+    retainQuoteCustomer: (id: number | undefined, s: Storage) => boolean;
+  };
+  let raw: string | null = JSON.stringify(protocol.quoteConfirmDraft(target, key));
+  const s = {
+    getItem: () => raw,
+    removeItem() {},
+    setItem: (_k: string, v: string) => {
+      raw = v;
+    },
+  } as unknown as Storage;
+  assert.equal(m.retainQuoteCustomer(undefined, s), false);
+  assert.equal(m.retainQuoteCustomer(4, s), false);
+  raw = null;
+  assert.equal(m.retainQuoteCustomer(4, s), true);
+});
+test("missing original target refreshes scoped reads without expiring the signed-in parent", async () => {
+  let expired = 0,
+    reloads = 0;
+  const react = {
+    useRef: (value: unknown) => ({ current: value }),
+    useState: () => [undefined, () => {}],
+    useCallback: (f: unknown) => f,
+    useEffect: (f: () => unknown) => {
+      f();
+    },
+  };
+  const mod = loadPortalModule("src/components/customer/QuoteConfirm.tsx", (id) =>
+    id === "react"
+      ? react
+      : id.includes("quote-confirm-recovery")
+        ? {
+            quoteConfirmationRecovery: (o: { unavailable: (id: number) => void }) => ({
+              check: async () => {
+                o.unavailable(8);
+                return false;
+              },
+              snapshot: () => ({ locked: true, busy: false, blocked: false, state: "unknown" }),
+              dispose() {},
+            }),
+          }
+        : fromComponent(id.startsWith(".") && !id.endsWith(".ts") ? id + ".ts" : id),
+  );
+  mod.useQuoteConfirmation(
+    4,
+    () => expired++,
+    () => reloads++,
+  );
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(expired, 0);
+  assert.equal(reloads, 1);
 });

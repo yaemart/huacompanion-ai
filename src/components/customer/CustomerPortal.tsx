@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/locales";
 import { customerCopy, customerStatus, customerNotificationCopy } from "@/lib/customer-copy";
 import ScopedPortal from "./ScopedPortal";
-import { retainQuoteCustomer } from "./quote-confirm-draft.ts";
+import { quoteAnonymous, retainQuoteCustomer } from "./quote-confirm-draft.ts";
 import { portalEpoch } from "./portal-session";
 import { quoteTimeLabel } from "@/lib/quote-time";
 import type { QuoteLineView } from "@/lib/quote-lines";
@@ -60,10 +60,11 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
           if (!r.ok) throw Error();
           const d = await r.json();
           if (!epoch.current.current(stamp)) return;
-          const anonymous = d?.authenticated === false;
+          const anonymous = quoteAnonymous(d);
           if (
             !anonymous &&
             (!d ||
+              (d.authenticated !== undefined && d.authenticated !== true) ||
               !Number.isSafeInteger(d.customerID) ||
               d.customerID < 1 ||
               d.customerID > 2147483647 ||
@@ -72,7 +73,11 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
               (d.track !== "legacy" && !(d.track === "v1" && d.authenticated === true)))
           )
             throw Error();
-          retainQuoteCustomer(!anonymous && d.track === "v1" ? d.customerID : undefined);
+          if (
+            !retainQuoteCustomer(!anonymous && d.track === "v1" ? d.customerID : undefined) &&
+            !anonymous
+          )
+            throw Error();
           setData(
             anonymous
               ? { available: d.available, authenticated: false, portalStamp: stamp }

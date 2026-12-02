@@ -1,5 +1,6 @@
 import {
   quoteConfirmDraft,
+  quoteAnonymous,
   restoreQuoteConfirmDraft,
   quoteConfirmReceipt,
   quoteConfirmStorageKey,
@@ -92,6 +93,19 @@ export function quoteConfirmationRecovery(o: {
       o.unavailable?.(d.caseID);
     } catch {}
   }
+  function refused(status: number) {
+    if (![401, 403, 404].includes(status)) return false;
+    try {
+      if (o.storage.getItem(quoteConfirmStorageKey) !== raw) {
+        fail();
+        return true;
+      }
+    } catch {}
+    if (status === 404) {
+      if (saved) unavailable(saved);
+    } else expire();
+    return true;
+  }
   async function scope(stamp: number, original: QuoteConfirmDraft) {
     for (let page = 1; ; page++) {
       const r = await o.request(
@@ -103,15 +117,7 @@ export function quoteConfirmationRecovery(o: {
           page,
         { cache: "no-store" },
       );
-      if (!current(stamp) || !matches()) return false;
-      if (r.status === 401 || r.status === 403) {
-        expire();
-        return false;
-      }
-      if (r.status === 404) {
-        unavailable(original);
-        return false;
-      }
+      if (!current(stamp) || refused(r.status) || !matches()) return false;
       if (r.status !== 200) return false;
       const d: unknown = await r.json();
       if (!current(stamp) || !matches()) return false;
@@ -144,16 +150,15 @@ export function quoteConfirmationRecovery(o: {
     const r = await o.request("/api/customer?expectedCustomerID=" + o.customerID, {
       cache: "no-store",
     });
-    if (!current(stamp) || !matches()) return false;
-    if (r.status === 401 || r.status === 403) {
-      expire();
-      return false;
-    }
+    if (!current(stamp) || refused(r.status)) return false;
     if (r.status !== 200) return false;
     const d: unknown = await r.json();
-    if (!current(stamp) || !matches()) return false;
-    if (!d || typeof d !== "object" || !("authenticated" in d)) return false;
-    if (d.authenticated === false) expire();
+    if (!current(stamp)) return false;
+    if (quoteAnonymous(d)) {
+      refused(401);
+      return false;
+    }
+    if (!matches() || !d || typeof d !== "object" || !("authenticated" in d)) return false;
     if (d.authenticated !== true) return false;
     if (
       !("customerID" in d) ||
@@ -198,15 +203,7 @@ export function quoteConfirmationRecovery(o: {
         headers: { "Content-Type": "application/json" },
         body: original.body,
       });
-      if (!current(stamp) || !matches()) return false;
-      if (r.status === 401 || r.status === 403) {
-        expire();
-        return false;
-      }
-      if (r.status === 404) {
-        unavailable(original);
-        return false;
-      }
+      if (!current(stamp) || refused(r.status) || !matches()) return false;
       if (r.status === 200) {
         const result: unknown = await r.json();
         if (!current(stamp) || !matches()) return false;
