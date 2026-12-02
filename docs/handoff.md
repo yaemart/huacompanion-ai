@@ -1,3 +1,10 @@
+# 当前交接索引
+
+- [PR183冲突整合与并行协作](handoffs/pr183-conflict-sync.md)：本轮公共索引整合分支，验证与最终CI见独立交接及PR183。
+- [D3b2b2中文小结](crm-d3b-confirm-ui-summary.md)、[PR184备份验收小结](trial-backup-hosted-acceptance-summary.md)。
+
+以下历史记录原文保留；新任务按AGENTS和多电脑规范使用独立交接，公共索引串行更新。
+
 # D3b2b2 客户确认UI与父会话隔离（2026-12-03）
 
 [一页小结](crm-d3b-confirm-ui-summary.md)、[实施计划](superpowers/plans/2026-12-03-crm-d3b-confirm-ui.md)、[草稿PR183](https://github.com/yaemart/huacompanion-ai/pull/183)。
@@ -10,6 +17,20 @@ PR182实核merged c2fff48含0bec9a3，从最新origin/main建立codex/crm-d3b-co
 旧轨格式和显示回归保留，旧轨原键契约适配D3b2c；完整D3b／D4不视为已完成。模拟成功不能替代真实成功验收。
 无依赖／env／schema迁移；产品literal false，不部署／真实服务／用户库／自动合并，不触碰Render及备份资源。
 截图日志.local/d3b2b2*仅本机未上传，本地subscriptions缺state未运行；最终提交及CI以PR183实际回执为准。
+
+# 首次R2配套备份与隔离恢复（2026-12-03）
+
+[一页中文验收小结](trial-backup-hosted-acceptance-summary.md)。用户批准部署44ad78d及首次人工备份/隔离恢复；每日关闭、不建Cron。
+Render最终dep-dc89muifngtc73crs2pg已Live44ad78dfb7b7c14ba7a4839ff65401aab027bcb1，health200/匿名admin401/noindex。
+监督模式enabled=true；RUN_ON_START=false、SCHEDULE_ENABLED=false，最终同SHA重部署落实，不以Save only冒充运行配置已更新。
+R2单桶执行/只读凭据已创建，30天至2027-01-02；仅执行器由用户配置到Web，检查器未注入服务。密钥未入聊天/Git/截图，公开访问Disabled。
+auto/20261202T221258842Z-8071271ffd6d0fba06bff1f652110660完整批次下载哈希一致；全新本机PG15恢复108表/1图摘要相同。
+恢复副本临时账户的8组HTTP通过（登录、范围、图片、双语、停用、退出等），原管理员口令未使用；本机Web/Next/PG已停止。
+首次基础部署有长启动等待及502，最终自恢复Live；维护503未从外部采到，不冒充故障注入/告警已通过。
+每日至今关闭，Cron/告警实收/云端故障恢复验收未完成；不自动清理。David负责新副本至少保留至2026-12-17。
+记录分支codex/trial-backup-hosted-acceptance从main c2fff48创建，仅三份docs；PR182的新增CRM代码未随本次发布。
+已发布源码仍44ad78d；Render历史绑定分支Auto-Deploy Off，后续必须指定已审核SHA，禁止误点最新分支部署。
+本机私有备份/恢复/测试凭据/原始日志仅忽略归档；记录分支check/提交/PR以progress最终回执为准。
 
 # PR182 同步main并保留双方交接（2026-12-03）
 

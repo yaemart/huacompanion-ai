@@ -1,3 +1,9 @@
+## 当前进度索引
+
+- [PR183冲突整合与并行协作](handoffs/pr183-conflict-sync.md)：双方记录保留，源码不变；本轮check1215/1215与重建HTTP退出0，最终SHA CI见独立交接和PR183。
+
+以下历史记录原文保留；新详细结果写各任务独立交接，公共索引由整合者串行更新。
+
 ## D3b2b2 严格确认UI与原键恢复接线 2026-12-03
 
 基线：fetch后最新main c2fff48d25b89ef480bd124d90742194beed5a71，GitHub实核PR182 merged且含0bec9a3；初始工作区干净。
@@ -26,6 +32,36 @@ TDD：缺新UI／清理／review接口6RED；view=false confirm=true反例RED；
 新增浏览器就绪测试曾两次失败：首次退出未结束即点禁用Refresh，第二次等待匿名页不存在的Refresh；改为完成退出后用既有blur/focus核验，未扩大超时。旧dc242d3的pull_request CI46981283006另因导航期body为null失败，按既有helper空值等待修正；旧CI不视为最终通过。最新重建customer-access-http实际退出0，包括同账号404连续刷新、其他服务只读、矛盾200保原正文原键及静默清理隔离。
 业务400行（目标350、硬限400），复用校验及精确字段判断减重复，无压缩语句或检查豁免。修正后完整npm run test:crm及npm run test:modules均实际退出0；提交后重建和最终SHA CI以PR183最终回执为准。
 轻微延期及全部裁量见一页小结；不再派第二轮复核，重要问题以RED→GREEN和全套检查验收。
+
+## 首次R2配套备份与隔离恢复验收 2026-12-03
+
+PR181实际合并44ad78dfb7b7c14ba7a4839ff65401aab027bcb1，含3e0fd05；该合并SHA的push CI run46968123470四项作业已实际全部success。
+用户分别批准两套单桶R2凭据30天、固定44ad部署与首次人工备份/隔离恢复；未授权每日启用或创建Cron，本轮两项均未做。
+Cloudflare Account tokens hua-trial-backup-executor（Object Read & Write）与hua-trial-backup-checker（Object Read only）均Active至2027-01-02，仅huacompanion-trial-backups。
+由用户填写执行器Access Key ID/Secret Access Key并Save only；未输出实际秘密，只核对配置键与非敏感值。创建页一次性秘密不归档。
+
+三次固定SHA部署：基础dep-dc89870m7kps73dh5u6g、单次触发dep-dc89f89ksfps7391cdog、去掉触发dep-dc89muifngtc73crs2pg，均44ad78d且实际Live。
+基础部署预迁移Done，Next Ready东京07:08:56、Live07:09:00；长启动等待期间外部502，取消前最后探测已恢复200，故未取消/回退。
+未发现应用报错根因，不把平台状态页Operational当作个体实例无异常；构建占位127.0.0.1:1拒连日志之后构建实际退出0。
+端口10000、原启动/预迁移命令不变，Auto-Deploy Off，绑定分支仍历史任务分支；不部署其最新提交，也不发布当前main新增PR182代码。
+最终active监督模式，RUN_ON_START=false、SCHEDULE_ENABLED=false；[Render重启复用旧配置](https://render.com/docs/deploys#restarting-a-service)，故用第三次同SHA部署落实关闭启动触发，而非仅Save only。
+保留原trial门禁、无真实intake/mail/AI/worker；无schema或挂载变更、未创建新资源。最终外部health200/admin401，noindex/no-store均实际核实。
+
+批次auto/20261202T221258842Z-8071271ffd6d0fba06bff1f652110660：database.dump604144B、media.tar.gz44743B、inventory.json12161B，complete及latest均存在；桶Public Access Disabled。
+下载五个对象，先核对来源44ad全SHA、latest→complete SHA、三个正文的大小/SHA；本机只读文件适配复用checkLatestBackup验证完整性及26小时新鲜度，非实际Cron。
+清单捕获4003ms、全周期6835ms。外部15分钟762采样：743组200/401、17组502/502、2组200/502；未直接采到维护503。
+源码恢复流程先恢复Next再发布，成功标记有读回校验；本轮不得据日志/health单独推定完整故障验收。R2故障/未知连接/进程中断/恢复失败未在云端注入。
+本机PG15新随机集群仅127.0.0.1、SCRAM密码与0700目录，pg_restore无owner/ACL；与清单108表/1图全部规范化摘要一致。完整新建/恢复/摘要命令约0.81秒，不含下载及后续HTTP，不作为托管RTO。
+首次空集群因macOS locale报postmaster multithreaded而停止，保留失败空目标/日志；固定LC_ALL=C的新集群重跑退出0。
+之后仅恢复副本创建临时管理员/编辑，真实Next+同一网关8组HTTP退出0：健康/门禁、登录、自身范围/原管理员隐藏、客户中心false、私有图片字节、中英、停用、退出。
+原管理员口令未使用，线上无此测试账户；本机Next3159/内部10001/独立PG均停止，PID文件不存在。下载工具事件等待超时，改按钮下载+文件落盘验证，无重复备份。
+全部备份/恢复/临时凭据/原始日志在.local忽略目录，目录0700/文件0600；不提交截图或原始报告，未上传。David负责至少14天至2026-12-17，不自动删除。
+
+本次记录分支codex/trial-backup-hosted-acceptance基于最新origin/main c2fff48，仅改三份docs；部署SHA始终44ad78d，不能混同。
+基线npm test首次因沙箱EPERM拒绝回环listen而退出1，按所需权限重跑退出0、1164/1164。最终npm run check实际退出0、1164/1164、lint0错误/440继承警告；类型、Prettier及1191源码文件行长通过。
+新一页小结Prettier通过、git diff --check通过；仅docs变更，不重复未受影响的本机完整CRM/订阅/Docker。实际云端配套恢复与8组本机HTTP为本轮独立操作证据。
+本机验收归档为.local/hosted-backup-20261203-PxwsYm（含receipt、受限下载及恢复副本、原始日志）；check原始日志/private/tmp/hua-hosted-acceptance-check.log未上传。
+最终提交/推送/文档PR及其CI由交接实核；该记录PR不再部署、不自动合并，也不把其head当作线上SHA。
 
 ## PR182文档冲突整合复验 2026-12-03
 
