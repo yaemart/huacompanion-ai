@@ -14,11 +14,19 @@ release literal false、转换disabled；真实503零写，成功和丢响应模
 源码及runner400行；无依赖／环境变量／schema迁移变化，不部署／用户库／真实服务／自动合并。
 原始日志和截图仅.local/d3a2j本机忽略归档未上传；既有两轻微延期不混入本批。
 
+## 测试账户信息确认 2026-12-02
+
+[一页小结](trial-operations-preparation-summary.md)。PR174已合并，main1961abc包含e0242df；
+从该main建立codex/trial-account-confirmation，仅更新准备文档。
+用户确认现有公司Render账户、100 USD／月含备份恢复总预算、首位管理员David Gao。
+工作区、管理员登录邮箱、维护邀请、账单／告警／恢复负责人仍待提供，不创建资源。
+检查结果见progress；无环境变量、数据库或迁移变化，不部署、不自动合并。
+
 # 受限测试与经营准备交接 2026-12-02
 
 [一页小结](trial-operations-preparation-summary.md)，[审核包](planning/shanghai-first-orders/11-trial-operations-preparation.md)。
 独立分支 codex/trial-operations-preparation，基于 origin/main cf8d3e48e1f8f5509ee9f5e89972774423363026。
-仅新增文档和入口，不修改旧 Blueprint，不创建资源；账户、预算、主体、人员与价格待定。
+仅新增文档和入口，不修改旧 Blueprint，不创建资源；已确认现有公司 Render 账户、100 USD／月含备份恢复总预算、首位管理员 David Gao；其余主体、人员与价格待定。
 建议首轮不创建 worker，尚未获预算审批；旧 README 启用 worker 和真实资料步骤不适用本轮。
 检查与交接结果见 progress；最终 SHA、推送和 PR 以最终消息实核为准。
 无依赖／环境变量／迁移／数据库变化，不部署，不自动合并。
