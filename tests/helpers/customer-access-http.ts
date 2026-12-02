@@ -74,7 +74,15 @@ export async function customerAccessHTTP(
   for (const target of impact.targets)
     assert.deepEqual(
       Object.keys(target).sort(),
-      ["kind", "id", "changedCount", "viewRemains", "confirmRemains", "confirmCascades"].sort(),
+      [
+        "kind",
+        "id",
+        "changedCount",
+        "viewRemains",
+        "confirmRemains",
+        "confirmCascades",
+        "revisions",
+      ].sort(),
     );
   assert.equal(impact.legacyLinkID, f.links[0].id);
   assert.equal(impact.changedCount, 2);

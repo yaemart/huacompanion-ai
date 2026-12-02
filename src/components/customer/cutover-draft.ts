@@ -120,8 +120,9 @@ export function cutoverRetry(
 }
 
 export async function cutoverIntegrity(d: AccessDraft): Promise<string> {
+  const original = [d.staffID, d.customerID, d.target, d.operationKey, d.body, d.cutover];
   const bytes = new TextEncoder().encode(
-    JSON.stringify([d.staffID, d.customerID, d.target, d.operationKey, d.body, d.cutover]),
+    JSON.stringify(d.imported ? [...original, d.imported] : original),
   );
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, "0")).join("");

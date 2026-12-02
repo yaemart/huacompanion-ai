@@ -1,3 +1,4 @@
+import { parseImportedPreview, type ImportedPreview } from "./imported-revoke.ts";
 import { parseCutoverPreview } from "./cutover-preview.ts";
 import {
   cutoverIntegrity,
@@ -44,6 +45,7 @@ export function createAccessRecovery(options: {
     retryAllowed = false,
     preparing = false;
   let currentCutover: ReturnType<typeof parseCutoverPreview>;
+  let currentImported: ImportedPreview | undefined;
   let generation = 0,
     controller: AbortController | undefined,
     message = "";
@@ -94,6 +96,7 @@ export function createAccessRecovery(options: {
     verified = false;
     retryAllowed = false;
     currentCutover = undefined;
+    currentImported = undefined;
     generation++;
     controller?.abort();
     emit();
@@ -110,6 +113,7 @@ export function createAccessRecovery(options: {
       (!state || current?.state === original.state) &&
       current?.cutoverSeal === original.cutoverSeal &&
       JSON.stringify(current?.cutover) === JSON.stringify(original.cutover) &&
+      JSON.stringify(current?.imported) === JSON.stringify(original.imported) &&
       JSON.stringify(current?.expectedReceipt) === JSON.stringify(original.expectedReceipt) &&
       current?.operationKey === original.operationKey &&
       current?.body === original.body
@@ -188,7 +192,7 @@ export function createAccessRecovery(options: {
     }
     try {
       if (
-        original.cutover &&
+        (original.cutover || original.imported) &&
         (!original.cutoverSeal || original.cutoverSeal !== (await cutoverIntegrity(original)))
       )
         throw Error("cutover integrity unavailable");
@@ -209,6 +213,30 @@ export function createAccessRecovery(options: {
       if (!value || typeof value !== "object" || !("docs" in value) || !Array.isArray(value.docs))
         throw Error("invalid scope response");
       retryAllowed = true;
+      if (original.imported) {
+        const q = new URLSearchParams({
+          resource: "imported-link-preview",
+          customerID: String(original.customerID),
+          legacyLinkID: String(original.imported.legacyLinkID),
+          expectedActorID: String(staffID),
+        });
+        const r = await request("/api/customer/access?" + q, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (stamp !== generation || dead || !visible) return;
+        if (r.status === 401 || r.status === 403) return forbidden(original);
+        if (!r.ok) throw Error("group scope unavailable");
+        const p = parseImportedPreview(await r.json(), original.customerID);
+        if (stamp !== generation || dead || !visible) return;
+        if (!p || p.legacyLinkID !== original.imported.legacyLinkID)
+          throw Error("invalid group scope");
+        currentImported = p;
+        retryAllowed =
+          p.expectedDigest === original.imported.expectedDigest
+            ? JSON.stringify(p) === JSON.stringify(original.imported)
+            : original.state === "unknown";
+      }
       if (body.action === "apply-cutover") {
         const previewQuery = new URLSearchParams({
           resource: "cutover-preview",
@@ -270,7 +298,7 @@ export function createAccessRecovery(options: {
       return;
     const original = saved;
     try {
-      if (!sameRecord(original, !original.cutover, true)) {
+      if (!sameRecord(original, !(original.cutover || original.imported), true)) {
         fail("本机会话记录已变化，请刷新后核对。");
         return;
       }
@@ -305,7 +333,7 @@ export function createAccessRecovery(options: {
         return;
       }
       if (saved?.operationKey !== original.operationKey || saved.body !== original.body) return;
-      if (!sameRecord(original, !original.cutover)) {
+      if (!sameRecord(original, !(original.cutover || original.imported))) {
         fail("本机会话记录已变化，请刷新后核对。");
         return;
       }
@@ -342,8 +370,16 @@ export function createAccessRecovery(options: {
     input: Record<string, unknown>,
     expectedReceipt?: ExpectedAccessReceipt,
     cutover?: CutoverSnapshot,
+    imported?: ImportedPreview,
   ) {
     if (input.action === "apply-cutover" && !cutover) return false;
+    if (
+      imported &&
+      saved?.imported &&
+      imported.customerID === saved.customerID &&
+      JSON.stringify(imported) !== JSON.stringify(currentImported)
+    )
+      return false;
     if (
       !ready ||
       busy ||
@@ -376,9 +412,13 @@ export function createAccessRecovery(options: {
           saved.operationKey,
           expectedReceipt,
           cutover,
+          imported,
         ).body === saved.body
       ) {
-        if (JSON.stringify(cutover) !== JSON.stringify(saved.cutover))
+        if (
+          JSON.stringify(cutover) !== JSON.stringify(saved.cutover) ||
+          JSON.stringify(imported) !== JSON.stringify(saved.imported)
+        )
           throw Error("原覆盖快照不符");
         verified = true;
         retryAllowed = true;
@@ -392,8 +432,9 @@ export function createAccessRecovery(options: {
         crypto.randomUUID(),
         expectedReceipt,
         cutover,
+        imported,
       );
-      if (next.cutover) {
+      if (next.cutover || next.imported) {
         const prior = saved,
           stamp = generation;
         preparing = true;

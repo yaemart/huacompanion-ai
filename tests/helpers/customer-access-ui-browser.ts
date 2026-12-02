@@ -1,3 +1,4 @@
+import { debuggerPort, verifyReadyAccount } from "./browser-readiness.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtempSync, existsSync, readFileSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -65,8 +66,12 @@ export async function accessBrowser(
   }
   try {
     child.on("error", () => {});
-    await until(async () => existsSync(join(dir, "DevToolsActivePort")));
-    const port = readFileSync(join(dir, "DevToolsActivePort"), "utf8").split("\n")[0];
+    let port: number | undefined;
+    await until(async () => {
+      if (!existsSync(join(dir, "DevToolsActivePort"))) return false;
+      port = debuggerPort(readFileSync(join(dir, "DevToolsActivePort"), "utf8"));
+      return port !== undefined;
+    });
     const target = await (
       await fetch("http://127.0.0.1:" + port + "/json/new?about:blank", { method: "PUT" })
     ).json();
@@ -273,16 +278,7 @@ export async function accessBrowser(
         await send("Input.insertText", { text: value });
       }
       async function verifyAccount(value: string, marker: string) {
-        await input(value);
-        await click("核验客户");
-        await until(
-          async () =>
-            String(await text()).includes(marker) &&
-            (marker === "无法核验" ||
-              (await evaluate(
-                "Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='更换客户')",
-              )) === true),
-        );
+        await verifyReadyAccount({ until, evaluate, input, click, text }, value, marker);
       }
       if (recovery)
         await (

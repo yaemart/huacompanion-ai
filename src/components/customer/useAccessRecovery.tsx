@@ -148,10 +148,10 @@ export function useAccessRecovery(
     acquire,
     confirmation: current?.confirmation ?? 0,
     confirmedKey: current?.confirmedKey,
-    start: (async (customerID, input, started, expectedReceipt) => {
+    start: (async (customerID, input, started, expectedReceipt, imported) => {
       if (!canWrite()) return false;
       const current = engine.current!;
-      const result = current.start(customerID, input, expectedReceipt);
+      const result = current.start(customerID, input, expectedReceipt, undefined, imported);
       const key = current.snapshot().draft?.operationKey;
       if (key) started?.(key);
       return result;

@@ -1,3 +1,4 @@
+import { validImportedDraft, importedReceipt, type ImportedPreview } from "./imported-revoke.ts";
 import { validCutoverSnapshot, type CutoverSnapshot } from "./cutover-draft.ts";
 import {
   parseGrantCommand,
@@ -9,6 +10,7 @@ export type ExpectedAccessReceipt = {
   revisions: { view: number; confirm: number };
 };
 export type AccessDraft = {
+  imported?: ImportedPreview;
   cutover?: CutoverSnapshot;
   cutoverSeal?: string;
   expectedReceipt?: ExpectedAccessReceipt;
@@ -37,6 +39,8 @@ function validBody(b: Record<string, unknown>, d: AccessDraft): boolean {
     b.operationKey !== d.operationKey
   )
     return false;
+  if (b.action === "revoke-imported-link")
+    return validImportedDraft(d, b) && validAccessEvidence(b.reason);
   if (b.action === "apply-cutover")
     return (
       fields(b, [
@@ -78,6 +82,7 @@ export function beginAccessDraft(
   operationKey: string,
   expectedReceipt?: ExpectedAccessReceipt,
   cutover?: CutoverSnapshot,
+  imported?: ImportedPreview,
 ): AccessDraft {
   const d: AccessDraft = {
     staffID,
@@ -86,6 +91,7 @@ export function beginAccessDraft(
     operationKey,
     body: JSON.stringify({ ...input, operationKey }),
     state: "pending",
+    ...(imported === undefined ? {} : { imported: structuredClone(imported) }),
     ...(cutover === undefined ? {} : { cutover: structuredClone(cutover) }),
     ...(expectedReceipt === undefined ? {} : { expectedReceipt: structuredClone(expectedReceipt) }),
   };
@@ -108,6 +114,7 @@ export function restoreAccessDraft(
         "operationKey",
         "body",
         "state",
+        ...(Object.hasOwn(d, "imported") ? ["imported"] : []),
         ...(Object.hasOwn(d, "cutoverSeal") ? ["cutoverSeal"] : []),
         ...(Object.hasOwn(d, "cutover") ? ["cutover"] : []),
         ...(Object.hasOwn(d, "expectedReceipt") ? ["expectedReceipt"] : []),
@@ -130,6 +137,7 @@ export function restoreAccessDraft(
       return;
     const b = JSON.parse(d.body);
     if (!b || typeof b !== "object" || Array.isArray(b) || !validBody(b, d)) return;
+    if (Object.hasOwn(d, "imported") && b.action !== "revoke-imported-link") return;
     if (
       Object.hasOwn(d, "cutover") &&
       (b.action !== "apply-cutover" || !validCutoverSnapshot(d.cutover, b))
@@ -137,7 +145,9 @@ export function restoreAccessDraft(
       return;
     if (
       Object.hasOwn(d, "cutoverSeal") &&
-      (!d.cutover || typeof d.cutoverSeal !== "string" || !/^[0-9a-f]{64}$/.test(d.cutoverSeal))
+      (!(d.cutover || d.imported) ||
+        typeof d.cutoverSeal !== "string" ||
+        !/^[0-9a-f]{64}$/.test(d.cutoverSeal))
     )
       return;
     if (Object.hasOwn(d, "expectedReceipt")) {
@@ -181,6 +191,7 @@ export function settleAccessDraft(
 }
 export function validAccessReceipt(d: AccessDraft, value: unknown): boolean {
   const b = JSON.parse(d.body);
+  if (b.action === "revoke-imported-link") return importedReceipt(d, value);
   if (b.action === "apply-cutover") {
     if (
       !fields(value, [

@@ -1,3 +1,29 @@
+## PR177文档冲突及CI就绪修正（2026-12-02）
+
+已同步main58d35fe并保留D3a2j与测试账户／预算确认记录，四份文档无丢失。
+云端随后暴露继承测试的账户核验就绪等待、Chromium端口文件半写入两问题，见progress。
+只修测试辅助程序：严格等待有效端口，输入框脱离inert／disabled及按钮可用再核验；
+原超时、权限断言与原键断言不变，无自动重复点击。产品src及runner未变。
+新增2回归RED→GREEN，完整check1074/1074、重建customer-access-http退出0。
+最终推送SHA与对应两套CI以[PR177](https://github.com/yaemart/huacompanion-ai/pull/177)最新回执实核。
+保持草稿，不开关、不部署、不操作用户库、不自动合并。
+
+# D3a2j整组导入来源撤销（2026-12-02，本地修正后验证完成）
+
+[一页小结](crm-d1d-imported-group-revoke-summary.md)、[本批设计](superpowers/specs/2026-12-02-crm-d1d-imported-group-revoke-design.md)、
+[实施计划](superpowers/plans/2026-12-02-crm-d1d-imported-group-revoke.md)。
+实际GitHub核实PR175 merged14af99dd146e6904ddc8232313990c8adbbd3390，包含f38c539；
+从最新origin/main新建codex/crm-d1d-imported-group-revoke，复用当前干净独立worktree，无并行文件覆盖。
+当前页有效导入来源→整组完整预览→默认零确认→原恢复槽；数组回执逐客户／目标／数量／版本核对。
+unknown保持原正文原键，旧digest不能覆盖已知漂移；恢复先核页面锚点再核整组，缓存摘要非权限签名。
+release literal false、转换disabled；真实503零写，成功和丢响应模拟不能代替D4。D3b/D4仍后续。
+本批check1072/1072、完整CRM及modules修正后均退出0，源码及runner400行。
+唯一复核0严重／4重要／2轻微，重要项一轮RED→GREEN，协议12/12；两轻微为editing漂移提示、摘要暂存措辞。
+来源404沿父unavailable撤下已有正文并保键，可能暂撤有效页面，须刷新重核。早期CI两处就绪竞态已修正，见progress。
+最终提交后重建与精确CI以[PR177](https://github.com/yaemart/huacompanion-ai/pull/177)实际回执为准，不预填通过。
+源码及runner400行；无依赖／环境变量／schema迁移变化，不部署／用户库／真实服务／自动合并。
+原始日志和截图仅.local/d3a2j本机忽略归档未上传；既有两轻微延期不混入本批。
+
 ## 测试账户信息确认 2026-12-02
 
 [一页小结](trial-operations-preparation-summary.md)。PR174已合并，main1961abc包含e0242df；

@@ -1,3 +1,4 @@
+import type { ImportedPreview } from "./imported-revoke.ts";
 import type { AccessTarget } from "../../lib/customer-access.ts";
 import { beginAccessDraft, type ExpectedAccessReceipt } from "./access-draft.ts";
 export type GrantBasis = {
@@ -63,4 +64,5 @@ export type SubmitGrant = (
   input: Record<string, unknown>,
   started?: (key: string) => void,
   expectedReceipt?: ExpectedAccessReceipt,
+  imported?: ImportedPreview,
 ) => Promise<boolean>;

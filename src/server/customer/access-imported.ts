@@ -112,6 +112,10 @@ async function snapshot(p: Payload, covered: Awaited<ReturnType<typeof scope>>, 
         viewRemains,
         confirmRemains: confirmations.some((s) => !removed.has(s.id)),
         confirmCascades,
+        revisions: {
+          view: (view?.revision ?? 0) + (views.some((s) => removed.has(s.id)) ? 1 : 0),
+          confirm: (confirm?.revision ?? 0) + (confirmCascades ? 1 : 0),
+        },
       };
     })
     .filter((target) => target.changedCount > 0);

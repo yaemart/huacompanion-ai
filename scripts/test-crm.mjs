@@ -134,6 +134,7 @@ try {
       run(["--import", "tsx", "tests/integration/customer-access-recovery-render.tsx"]);
       run(["--import", "tsx", "tests/integration/customer-independent-grant-render.tsx"]);
       run(["--import", "tsx", "tests/integration/customer-revoke-render.tsx"]);
+      run(["--import", "tsx", "tests/integration/customer-imported-revoke-render.tsx"]);
       run(["--import", "tsx", "tests/integration/customer-crm-grant-render.tsx"]);
       run(["--import", "tsx", "tests/integration/customer-inquiry-entry-render.tsx"]);
     }
