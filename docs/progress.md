@@ -1,3 +1,52 @@
+## PR182文档冲突整合复验 2026-12-03
+
+fetch及原分支pull --ff-only后确认a7220eb已与远端一致、工作区干净；PR181实际merged44ad78dfb7b7c14ba7a4839ff65401aab027bcb1，包含3e0fd05。
+在同一codex/crm-d3b-confirm-recovery执行main合并，只有handoff.md／progress.md冲突。
+共同基线cd95f4f；双方各新增块和共同正文逐字保留，全部其他传入文件逐字等于origin/main；CRM核心与peer测试等于a7220eb。
+按Node24.22.1及main新锁文件npm ci退出0；npm run check实际退出0，1164/1164，lint0错误／440继承警告、类型／1191文件行长通过。
+合并树重建customer-access-http实际退出0，真实原生会话、范围、原文原键、受控peer读锁及数据库指纹检查通过；仅run-owned随机库清理。
+不为文档冲突新增业务测试，不改源码；本机未跑Docker备份集成或subscriptions，不能描述为本地通过。
+main新增备份容器CI作业；最终新合并提交的全部作业／订阅步骤仍须实核，旧a7220eb绿色不可沿用，回执见PR182。
+本次无额外env／schema／依赖定义变化；PR181既有默认关闭备份与S3依赖完整保留，不启用、不部署、不触及真实服务或用户库、不自动合并。
+原始日志.local/d3b2b1-conflict*仅本机忽略归档未上传。
+
+## D3b2b1 CI退出测试就绪修正 2026-12-02
+
+1416cbc的pull_request CRM作业143476870129实际失败，run46885855142；不能描述该提交两套CI通过。
+失败位于继承customer-portal-peer-browser.ts退出后等待表单：两个页面先显示身份，但共享GET读锁可能尚未释放，
+直接点击退出的排他ifAvailable拿不到锁，产品保守拒绝本次认证写入，Cookie未清；测试随后等匿名表单超时。
+仅修测试：点击前等原生Web Locks无held/pending，保留30秒超时及全部权限／身份断言，不自动重试点击。
+新增纯回归持共享锁提前点击RED→GREEN；真实浏览器显式持有peer共享锁，验证0次退出POST，释放后仅点击一次并完成原身份／退出断言。
+最新check1145/1145退出0、lint0／434、类型／1175文件行长通过；重建customer-access-http退出0，原失败用例及新内核拒绝零写实际通过。
+业务src／runner与已通过完整CRM／modules的1416cbc完全一致，本地不重复未受影响数据库全套；最终提交仍重建专项及精确两套CI实核。
+裁量：保留产品现有锁占用时保守拒绝策略，修正测试就绪；代价增加测试夹具，产品短暂拒绝的体验优化未纳入本批。
+无依赖／env／schema／开关／部署／真实服务／用户库／自动合并变化；日志.local/d3b2b1*仅本机未上传，本地订阅未运行。
+
+## D3b2b1 独立复核单轮修正 2026-12-02
+
+固定cd95f4f..5e32b5e的一次fresh复核：0严重／4重要／2轻微；复核者独立纯测22/22。
+四重要按实际影响接受，先新增10反例RED（全部失败）：旧401/409先回而新同键仍在途、native200四种异常误清、
+空槽核验沿用／槽替换后快照泄露、分页数量两种矛盾。修后33核心测试及check1144/1144退出0；lint0／434、类型／1175行宽通过。
+revision在retry开始（身份GET前）及每次写槽递增，保留原body/key，溢出闭门；补旧401在新身份GET尚未完成时的所有权断言。
+明确false／401／403仍清自身槽，异常200只掩藏；start撤旧核验，snapshot读当前完整槽；分页按100/页校验预期行数。
+源码388（硬限400），无runner／UI新写入；修后完整CRM／modules均实际退出0。5e32b5e提交后重建专项通过，最终新提交重建及精确两套CI以PR182实际回执为准，不预填通过。
+轻微延期：悬挂transport hide后busy需等结束或重载；存储静默读回不符专用用例缺失（守卫已有）。
+复核外D3b2b2／D4不视为已交付；CI由执行者另核，本地订阅缺state未运行。操作边界和环境/迁移均无变化。
+裁量补记：不交D3b2b2 UI／父会话／409／旧轨（代价无新入口）；D4真实成功仍独立（代价未作真实产品验收）；部署／真实服务／用户库不操作、根执行者核CI（代价本机订阅缺state未验）。
+
+## D3b2b1 严格报价确认与恢复核心 2026-12-02
+
+基线实核：PR180 merged5b01150含0150ad1；fetch最新main cd95f4f还含PR179文档，现有worktree初始干净，保留双方记录。
+新分支codex/crm-d3b-confirm-recovery／草稿PR182；Node24.22.1，baseline check1111/1111。
+按400行拆分D3b2b1内核／D3b2b2接线，本批src369，无runner改动。纯协议与状态机，不挂UI或开放写入口。
+TDD：缺模块RED→GREEN15；可强制转换的非string键／state和dispose迟到通知RED→GREEN19；
+原生身份有效但原目标撤权仍可POST1次的反例RED→GREEN；scope await后hide/show露正文RED→GREEN。
+补分页与错误页元数据反例，当前新增22条；真实新内核HTTP只验证拒绝及零写，不冒充D4成功。
+完整check首次受沙箱127.0.0.1 EPERM阻断；同套允许本机端口重跑退出0：1133/1133、lint0错误／434既有警告、类型与1175文件行长通过。
+369行最新完整npm run test:crm及npm run test:modules均实际退出0；新内核真实HTTP含原生身份＋目标两次GET，POST403／404／409、重载原文原键及全表指纹通过。已提交版本重建、fresh复核与精确SHA CI仍待实核。
+产品literal false、客户全局不改，无依赖／env／schema迁移；无部署／真实服务／用户库／自动合并。
+本地subscriptions缺.local/demo/state.json未运行；日志仅本机.local/d3b2b1*忽略归档未上传。
+
 ## 2026-12-02：每日配套备份A实现（默认关闭，PR181）
 
 用户审核计划后接受Native内联执行；从已合并PR179的cd95f4f实施，同分支codex/trial-backup-core。

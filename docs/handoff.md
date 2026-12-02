@@ -1,3 +1,32 @@
+# PR182 同步main并保留双方交接（2026-12-03）
+
+继续同一分支codex/crm-d3b-confirm-recovery及草稿PR182；未创建下一阶段分支。
+已核实PR181 merged44ad78d含3e0fd05，从原a7220eb整合最新origin/main44ad78d。
+仅handoff/progress新增记录冲突：双方新增块及共同正文逐字保留，其他传入文件与main完全一致。
+CRM源码及原键恢复／peer测试与a7220eb相同；不新增业务行为、不启用备份或产品功能。
+按新锁文件npm ci；Node24.22.1 check1164/1164、lint0错误／440继承警告、1191文件行长及类型通过。
+合并树重建customer-access-http退出0，仅本机guarded虚构库；最终合并提交CI以PR182新回执实核。
+main新增S3 SDK／默认关闭备份代码为PR181既有成果，本次无额外依赖／环境键／schema迁移。
+不部署、不访问真实服务／用户库、不自动合并；日志.local/d3b2b1-conflict*仅本机忽略归档未上传。
+
+# D3b2b1 严格报价确认与原键恢复内核（2026-12-02，本地修正验收通过）
+
+[一页小结](crm-d3b-confirm-recovery-summary.md)、[实施计划](superpowers/plans/2026-12-02-crm-d3b-confirm-recovery.md)、
+[草稿PR182](https://github.com/yaemart/huacompanion-ai/pull/182)。
+PR180合并5b01150含0150ad1实核；从最新main cd95f4f建codex/crm-d3b-confirm-recovery，保留PR179全部交接。
+本批只交协议／持久化与恢复内核388行，不接新写按钮；D3b2b2接UI、父会话、409重新同意和旧轨。
+复用严格五字段POST；原生身份＋原目标核验、原正文原键、revision尝试所有权、完整槽与异步代次隔离。
+404撤目标留原键；401／403清自身匹配槽，native200异常仅掩藏；foreign／坏槽不自动替换。
+一次fresh复核0严重／4重要／2轻微，四重要单轮10个反例RED→GREEN；核心33／check1144、完整CRM及modules退出0；后续测试就绪修正后check1145及重建HTTP退出0。
+类型、1175文件行长通过，lint0错误／434既有警告。5e32b5e提交后重建专项通过；最终新提交重建与CI以PR182实际回执为准。
+两轻微延期：hide后悬挂transport等待或重载、静默存储读回不符缺专用测试（代码已有守卫）。
+完整D3b／D4未完成；成功模拟不替代真实放行。产品literal false，无部署／真实服务／用户库／自动合并。
+无依赖／环境变量／schema迁移。日志仅本机.local/d3b2b1*未上传，本地subscriptions缺state未运行。
+不操作下方记录的Render／备份资源；已有旧轨行为不变，新内核此前未挂载，无线上旧缓存迁移。
+
+1416cbc的PR CRM CI失败于继承peer退出测试未等共享GET锁释放；仅tests增加原生锁就绪等待和受控共享锁回归。
+未扩大超时或重复点击，src／runner不变。精确新SHA的最终两套CI见PR182回执，不能沿用1416cbc结果。
+
 # 每日配套备份A源码实施（2026-12-02，默认关闭）
 
 用户接受实施计划并选择内联执行。分支codex/trial-backup-core，草稿PR181；源基线cd95f4f。

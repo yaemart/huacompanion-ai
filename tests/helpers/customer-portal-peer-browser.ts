@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { clickPortalAuth } from "./browser-readiness";
 import { entryBrowserDriver, type EntryBrowser } from "./inquiry-entry-browser-driver";
 export async function portalPeerBrowser(
   base: string,
@@ -11,7 +12,7 @@ export async function portalPeerBrowser(
       await d.send("Emulation.setFocusEmulationEnabled", { enabled: true });
       await d.send("Page.addScriptToEvaluateOnNewDocument", {
         source: `(()=>{
-        const native=fetch.bind(window); window.__verifyPosts=0;
+        const native=fetch.bind(window); window.__verifyPosts=0; window.__logoutPosts=0;
         window.fetch=async (url,init={})=>{
           if(url==='/api/customer'&&init.method==='POST') {
             const body=JSON.parse(init.body);
@@ -20,7 +21,7 @@ export async function portalPeerBrowser(
               const complete=()=>{document.cookie='hua-customer=${identity.token}; path=/; SameSite=Strict';return Response.json({ok:true});};
               return ${hold} ? new Promise(resolve=>window.__releaseAuth=()=>resolve(complete())) : complete();
             }
-            if(body.action==='logout'){document.cookie='hua-customer=; path=/; max-age=0';return Response.json({ok:true});}
+            if(body.action==='logout'){window.__logoutPosts++;document.cookie='hua-customer=; path=/; max-age=0';return Response.json({ok:true});}
           }
           const r=await native(url,init);
           if(url==='/api/customer'&&!init.method) return Response.json({...await r.json(),available:true});
@@ -91,7 +92,28 @@ export async function portalPeerBrowser(
         false,
       );
     }
-    await first.click("Sign out");
+    // Hold a real native peer read lock: logout must wait, never click and retry.
+    await second.evaluate(
+      "void navigator.locks.request('hua-customer-auth',{mode:'shared'},()=>new Promise(resolve=>{window.__peerReadHeld=true;window.__releaseRead=resolve}))",
+    );
+    await second.until(async () => (await second.evaluate("window.__peerReadHeld")) === true);
+    let waitedForRead = false;
+    const logout = clickPortalAuth(
+      {
+        ...first,
+        evaluate: async (source) => {
+          const value = await first.evaluate(source);
+          if (value === false) waitedForRead = true;
+          return value;
+        },
+      },
+      "Sign out",
+    );
+    await second.until(async () => waitedForRead);
+    assert.equal(await first.evaluate("window.__logoutPosts"), 0);
+    await second.evaluate("window.__releaseRead()");
+    await logout;
+    await first.until(async () => (await first.evaluate("window.__logoutPosts")) === 1);
     for (const d of [first, second]) {
       await d.evaluate("window.dispatchEvent(new Event('focus'))");
       await d.until(async () => (await d.evaluate("!!document.querySelector('form')")) === true);
