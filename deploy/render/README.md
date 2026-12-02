@@ -1,3 +1,6 @@
+> 每日配套备份A源码实施见[实施小结](../../docs/trial-automatic-backup-summary.md)。
+> 当前仍默认关闭；不要仅因代码合并就开启调度。R2凭据、Cron、托管手动演练、告警实收仍需单独落实。
+
 # Render 受限试运行准备包（1.7 本地部分）
 
 > 2026-12-02首次部署已完成并保持维护503，实际资源与SHA见[部署小结](../../docs/render-first-deployment-summary.md)。

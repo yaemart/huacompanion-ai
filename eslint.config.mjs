@@ -29,6 +29,7 @@ export default defineConfig([
         Request: "readonly",
         Response: "readonly",
         AbortController: "readonly",
+        AbortSignal: "readonly",
         setTimeout: "readonly",
         clearTimeout: "readonly",
         window: "readonly",
