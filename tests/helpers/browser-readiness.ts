@@ -38,3 +38,5 @@ export async function verifyReadyAccount(
         )) === true),
   );
 }
+export const portalSubmitReady =
+  "document.querySelector('button[type=submit]')?.disabled === false";

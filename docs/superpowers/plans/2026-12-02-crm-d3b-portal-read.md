@@ -51,3 +51,5 @@ resource GET带expectedCustomerID，资源参数在会话核对后删除并交�
 
 修正后实际验收：check1086/1086、完整CRM及modules退出0；customer-access-http重建专项退出0，源码400。
 最终提交后重建及精确SHA的push／pull_request两套CI仍须在PR实际核实，不能引用前提交结果。
+
+CI就绪修正仅tests：等待表单重挂时null不抛错，新增RED→GREEN，check1087/1087及重建专项退出0。产品src／runner与58bfd45一致。

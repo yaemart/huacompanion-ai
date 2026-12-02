@@ -1,3 +1,4 @@
+import { portalSubmitReady } from "./browser-readiness";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -184,10 +185,7 @@ export async function scopedPortalHTTP(p: Payload, admin: Staff, base: string) {
       assert.equal(await evaluate("!!document.querySelector('form')"), false);
       assert.equal(await evaluate("window.__authVerify"), 1);
       await evaluate("window.__releaseAuth()");
-      await until(
-        async () =>
-          (await evaluate("document.querySelector('button[type=submit]').disabled")) === false,
-      );
+      await until(async () => (await evaluate(portalSubmitReady)) === true);
     });
     await portalPeerBrowser(
       base,

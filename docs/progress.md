@@ -1,3 +1,13 @@
+## D3b1最终CI控件就绪修正 2026-12-02
+
+58bfd45的PR CI 46837764890之CRM作业实际失败：登录响应释放后，表单尚未重挂，测试直接读取null.disabled。
+同一提交push CI之CRM作业实际成功；不能据此称两套CI通过，也不采用盲重跑。
+仅修tests辅助等待：控件不存在或禁用均继续等，启用才通过；不扩大超时、不重复点击、不弱化权限断言。
+新增控件null／禁用／启用纯回归，旧表达式真实RED→GREEN。check1087/1087，lint0／434、1167文件行长通过，
+重建customer-access-http退出0。产品src及runner与58bfd45完全相同，该产品版本本地完整CRM／modules已退出0。
+最终新提交仍须提交后task-done与精确SHA两套CI核实（含订阅步骤），最终结果以PR178回执为准。
+无依赖／env／schema／开关变化，无部署／真实服务／用户库／自动合并；日志.local/d3b*仅本机未上传。
+
 ## D3b1只读门户与客户绑定 2026-12-02（本地最终验收通过）
 
 实际fetch及GitHub确认PR177合并2e1eb22包含ae8acc5，从最新main创建codex/crm-d1d-scoped-portal，草稿PR178。
