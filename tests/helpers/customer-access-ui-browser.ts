@@ -444,7 +444,7 @@ export async function accessBrowser(
             );
             assert.equal(
               await evaluate(
-                "document.querySelectorAll('[aria-label=管理员转换预检] input[type=checkbox]').length",
+                "document.querySelectorAll('[aria-label=管理员转换预检] input[type=checkbox]:checked').length",
               ),
               0,
             );

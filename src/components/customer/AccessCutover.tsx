@@ -1,16 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { CutoverPreview } from "../../server/customer/access-types";
+import { parseCutoverPreview, cutoverViewCount } from "./cutover-preview";
+import { validAccessEvidence } from "../../lib/customer-access";
 const labels = {
   "inactive-account": "账户未启用或未验证",
   "invalid-source": "历史来源不完整或无效",
   capacity: "超出预检容量，须先人工处理",
   "track-conflict": "账户轨道已变化",
 };
-const id = (v: unknown): v is number =>
-  typeof v === "number" && Number.isSafeInteger(v) && v > 0 && v <= 2147483647;
-const ids = (v: unknown): v is number[] =>
-  Array.isArray(v) && v.every(id) && new Set(v).size === v.length;
 export default function AccessCutover({
   customerID,
   staffID,
@@ -20,16 +18,41 @@ export default function AccessCutover({
   staffID: number;
   onExpired: () => void;
 }) {
-  const [data, setData] = useState<CutoverPreview>(),
+  const binding = staffID + ":" + customerID;
+  const [loaded, setLoaded] = useState<{ binding: string; preview: CutoverPreview }>(),
+    [reason, setReason] = useState(""),
+    [selected, setSelected] = useState<Record<number, string>>({}),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
+  const data = loaded?.binding === binding ? loaded.preview : undefined;
+  useEffect(() => {
+    const clear = () => {
+      request.current?.abort();
+      setLoaded(undefined);
+      setReason("");
+      setSelected({});
+      setError("");
+      setBusy(false);
+    };
+    clear();
+    window.addEventListener("blur", clear);
+    window.addEventListener("pagehide", clear);
+    document.addEventListener("visibilitychange", clear);
+    return () => {
+      request.current?.abort();
+      window.removeEventListener("blur", clear);
+      window.removeEventListener("pagehide", clear);
+      document.removeEventListener("visibilitychange", clear);
+    };
+  }, [binding]);
   async function preview() {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
-    setData(undefined);
+    setLoaded(undefined);
+    setReason("");
+    setSelected({});
     setError("");
     setBusy(true);
     try {
@@ -48,41 +71,18 @@ export default function AccessCutover({
         return;
       }
       if (!r.ok) throw Error("转换预检暂不可用，请重新核验");
-      const d = await r.json();
-      if (
-        d.customerID !== customerID ||
-        d.expectedTrack !== "legacy" ||
-        !Array.isArray(d.links) ||
-        !Array.isArray(d.cases) ||
-        !Array.isArray(d.reviewCases) ||
-        !Array.isArray(d.blocked) ||
-        typeof d.baselineDigest !== "string" ||
-        !/^[0-9a-f]{64}$/.test(d.baselineDigest) ||
-        !ids(d.cases) ||
-        !ids(d.reviewCases) ||
-        !d.links.every(
-          (link: CutoverPreview["links"][number]) =>
-            link &&
-            id(link.legacyLinkID) &&
-            id(link.inquiryID) &&
-            ids(link.caseIDs) &&
-            ["available", "unavailable"].includes(link.messageState),
-        ) ||
-        !d.blocked.every(
-          (block: CutoverPreview["blocked"][number]) =>
-            block &&
-            Object.hasOwn(labels, block.code) &&
-            (block.referenceID === null || id(block.referenceID)),
-        )
-      )
-        throw Error("转换预检资料无效");
-      if (!controller.signal.aborted) setData(d);
+      const d = parseCutoverPreview(await r.json(), customerID);
+      if (!d) throw Error("转换预检资料无效");
+      if (!controller.signal.aborted) setLoaded({ binding, preview: d });
     } catch {
       if (!controller.signal.aborted) setError("转换预检暂不可用，请重新核验");
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
   }
+  const chosen = data?.cases.filter((id) => Object.hasOwn(selected, id)) ?? [];
+  const complete =
+    validAccessEvidence(reason) && chosen.every((id) => validAccessEvidence(selected[id]));
   return (
     <section aria-label="管理员转换预检" aria-busy={busy}>
       <h3>旧授权转换预检</h3>
@@ -124,6 +124,66 @@ export default function AccessCutover({
               </li>
             ))}
           </ul>
+          {!data.blocked.length && (
+            <fieldset>
+              <legend>转换准备（仅本页内存）</legend>
+              <label>
+                转换准备原因
+                <textarea
+                  aria-label="转换准备原因"
+                  value={reason}
+                  maxLength={4000}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </label>
+              {data.cases.map((id) => (
+                <div key={id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      data-cutover-case={id}
+                      checked={Object.hasOwn(selected, id)}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setSelected((current) => {
+                          const next = { ...current };
+                          if (checked) next[id] = "";
+                          else delete next[id];
+                          return next;
+                        });
+                      }}
+                    />
+                    服务单 #{id}：准备报价确认意向
+                  </label>
+                  {Object.hasOwn(selected, id) && (
+                    <label>
+                      服务单 #{id} 核验证据
+                      <textarea
+                        aria-label="服务单确认准备证据"
+                        value={selected[id]}
+                        maxLength={4000}
+                        onChange={(e) => setSelected({ ...selected, [id]: e.target.value })}
+                      />
+                    </label>
+                  )}
+                </div>
+              ))}
+              <p>原因与已选服务单证据各需10至2000字；不填写证件原件或其他敏感材料。</p>
+              <p>
+                固定查看目标：{cutoverViewCount(data)}；明确确认意向：{chosen.length}； 其余待核：
+                {data.cases.length - chosen.length}。
+              </p>
+              <p>
+                确认意向服务单：{chosen.join("、") || "无"}； 待核服务单：
+                {data.cases.filter((id) => !chosen.includes(id)).join("、") || "无"}。
+              </p>
+              <p>预检时间：{data.asOf}。</p>
+              <p role="status">{complete ? "准备材料已齐备，尚未提交。" : "准备材料尚未齐备。"}</p>
+              <p>
+                本次仅准备；确认意向不等于已获确认权限；未执行转换。重新预检或离开页面会清空准备材料。
+              </p>
+            </fieldset>
+          )}
           <p>本次预检不会授予报价确认，也不会执行转换。</p>
         </>
       )}
