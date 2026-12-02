@@ -1,3 +1,14 @@
+# 独立演练桶兼容（2026-12-03）
+
+[一页小结](trial-drill-bucket-summary.md)、[设计](superpowers/specs/2026-12-03-trial-drill-bucket-design.md)、[计划](superpowers/plans/2026-12-03-trial-drill-bucket.md)。
+PR184实际合并895a64ed1635c602c18a3a38ec3c7a6d36b34944，含fce1354；从最新main创建codex/trial-drill-bucket，复用独立工作区，不动根目录CRM分支。
+用户批准B、24小时／一次性10 USD，先兼容再建临时副本；每日关闭、不建Cron，尚无临时资源或新增费用。
+可选TRIAL_BACKUP_DRILL_ID严格16位小写hex；演练桶名须精确匹配，调度显式false，执行器／检查器共同拒绝原桶及错配。
+默认原桶规则及原SHA／HTTPS／worker／检查器秘密隔离不变；新键不是平台权限边界，仍须仅限演练桶的新凭据。
+RED→GREEN、备份专项25项、重建及本机PG15／真实Next／签名S3配套恢复集成退出0；整体check、复核、提交及CI以progress最终回执为准。
+无依赖／schema或原站配置变更；尚未部署，原站仍44ad78d。源码合并、实际新SHA核对后再建资源、配独立秘密及做云端恢复／邮件实收。
+原始日志仅本机忽略归档未上传，不能用本机集成当云端验收；预算窗口从首个收费资源创建起。
+
 # 首次R2配套备份与隔离恢复（2026-12-03）
 
 [一页中文验收小结](trial-backup-hosted-acceptance-summary.md)。用户批准部署44ad78d及首次人工备份/隔离恢复；每日关闭、不建Cron。

@@ -16,6 +16,8 @@ import { checkLatestBackup } from "../../scripts/lib/trial-backup-check.mjs";
 
 // No supplied database URLs, existing clusters or remote object stores are used.
 const root = fileURLToPath(new URL("../..", import.meta.url));
+const drillID = "0123456789abcdef";
+const drillBucket = "huacompanion-trial-drill-" + drillID;
 const bin = process.env.PG_BINDIR || "/opt/homebrew/opt/postgresql@15/bin";
 const socketDirectory = await mkdtemp(path.join(os.tmpdir(), "hua-backup-pg-"));
 const work = await mkdtemp(path.join(root, ".local/backup-integration-"));
@@ -42,6 +44,7 @@ let cluster = false;
 const objects = new Map();
 let corrupt = false;
 let signed = 0;
+let wrongBucket = 0;
 const s3 = http.createServer(async (req, res) => {
   if (!req.headers.authorization?.startsWith("AWS4-HMAC-SHA256")) {
     res.writeHead(403);
@@ -49,6 +52,14 @@ const s3 = http.createServer(async (req, res) => {
     return;
   }
   signed++;
+  if (
+    decodeURIComponent(new URL(req.url, "http://fixture").pathname.split("/")[1]) !== drillBucket
+  ) {
+    wrongBucket++;
+    res.writeHead(403);
+    res.end();
+    return;
+  }
   const key = decodeURIComponent(
     new URL(req.url, "http://fixture").pathname.split("/").slice(2).join("/"),
   );
@@ -105,7 +116,8 @@ const env = {
   TRIAL_BACKUP_SOURCE_SHA: sourceSHA,
   RENDER_GIT_COMMIT: sourceSHA,
   TRIAL_BACKUP_R2_ENDPOINT: "https://" + "b".repeat(32) + ".r2.cloudflarestorage.com",
-  TRIAL_BACKUP_BUCKET: "huacompanion-trial-backups",
+  TRIAL_BACKUP_BUCKET: drillBucket,
+  TRIAL_BACKUP_DRILL_ID: drillID,
   TRIAL_BACKUP_R2_ACCESS_KEY_ID: "fixture",
   TRIAL_BACKUP_R2_SECRET_ACCESS_KEY: "fixture",
   TRIAL_BACKUP_SCHEDULE_ENABLED: "false",
@@ -116,7 +128,7 @@ const env = {
 const originalCwd = process.cwd();
 const fixtureConfig = {
   endpoint: `http://127.0.0.1:${s3Port}`,
-  bucket: "huacompanion-trial-backups",
+  bucket: drillBucket,
   accessKeyId: "fixture",
   secretAccessKey: "fixture",
 };
@@ -161,7 +173,10 @@ try {
     await symlink(path.join(root, name), path.join(work, name));
   await mkdir(path.join(work, ".local/content-media"), { recursive: true, mode: 0o700 });
   process.chdir(work);
-  app = await main(env, { createStore: () => backupStore(fixtureConfig), bindHost: "127.0.0.1" });
+  app = await main(env, {
+    createStore: (config) => backupStore({ ...config, endpoint: fixtureConfig.endpoint }),
+    bindHost: "127.0.0.1",
+  });
   const headers = {
     authorization: "Basic " + Buffer.from("trial:" + env.TRIAL_ACCESS_PASSWORD).toString("base64"),
     origin: env.APP_URL,
@@ -272,7 +287,10 @@ try {
   }
   await app.stop();
   // A fresh instance can reopen persisted state and serve after the previous maintenance window.
-  app = await main(env, { createStore: () => backupStore(fixtureConfig), bindHost: "127.0.0.1" });
+  app = await main(env, {
+    createStore: (config) => backupStore({ ...config, endpoint: fixtureConfig.endpoint }),
+    bindHost: "127.0.0.1",
+  });
   assert.equal((await fetch(base + "/admin")).status, 401);
   await app.stop();
   app = undefined;
@@ -281,7 +299,7 @@ try {
     import { nextSupervisor } from ${JSON.stringify(path.join(root, "scripts/lib/trial-backup-gateway.mjs"))};
     import { backupStore } from ${JSON.stringify(path.join(root, "scripts/lib/trial-backup-store.mjs"))};
     const app = await main(process.env, { bindHost: '127.0.0.1',
-      createStore: () => backupStore(${JSON.stringify(fixtureConfig)}),
+      createStore: config => backupStore({ ...config, endpoint: ${JSON.stringify(fixtureConfig.endpoint)} }),
       createNext: options => { const real=nextSupervisor(options); let starts=0;
         return { ...real, start: async () => { if(starts++) throw Error('test readiness failure'); return real.start(); } }; } });
     await app.runOnce();`;
@@ -298,6 +316,7 @@ try {
   }
   assert.equal(fatalExit, 1, "resume readiness failure exits supervisor nonzero");
   assert.ok(signed > 10);
+  assert.equal(wrongBucket, 0);
   console.log(
     "PASS isolated PG15 paired restore, signed local S3 roundtrip, real Next login/media, corrupt-upload recovery",
   );

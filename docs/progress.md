@@ -1,3 +1,23 @@
+## 独立演练桶兼容 2026-12-03
+
+用户批准B临时隔离副本、24小时窗口及一次性10 USD预算，要求先解决桶兼容；每日继续关闭，不创建Cron。资源计时未开始，本轮不部署或创建收费资源。
+实核PR184 merged895a64ed1635c602c18a3a38ec3c7a6d36b34944含fce1354；从最新origin/main创建codex/trial-drill-bucket，根目录CRM工作区不操作。
+已读当前Next环境变量指南；沿用已有独立工作区和锁定依赖，Node24.22.1。基线npm test退出0，1164/1164。
+
+新TRIAL_BACKUP_DRILL_ID仅运维可选，严格16位小写hex；演练桶必须huacompanion-trial-drill-加相同ID，调度显式false。
+未设ID仍仅原桶；空／畸形／非字符串、错配、原桶和未禁调度均在外部操作前拒绝，执行器与只读检查器共用规则，错误不打印值。
+原SHA、HTTPS endpoint、worker关闭及检查器无Web秘密约束不变，无依赖、schema、业务权限或原站env变更。
+先补配置测试实际3项RED（合法演练不被接受、坏ID未拒绝、演练ID仍允许原桶）；最小实现后6/6 GREEN。
+增加真实SDK签名回环请求断言，PUT正文／latest、GET和HEAD全部演练桶；只读实例无写接口。备份专项25/25退出0。
+本地APP_ENV=build、假连接127.0.0.1:1与构建占位secret重建退出0；没有连接真实数据库或R2。
+PG15集成使用全新本机集群、虚构数据及真实Next，S3仅回环；createStore只覆盖endpoint，桶来自真实校验结果，任何原桶请求会被拒绝并记录为失败。
+重建后npm run test:trial:backup:integration退出0：配套恢复、登录／媒体、上传损坏保留索引、未知连接、重启及恢复失败退出1。
+这不是云端恢复／邮件实收；尚无独立检查任务，不声称漏跑告警已上线。
+整体check、一次最终独立复核及实际提交／推送／CI结果待本块后续回执；不自动合并。
+首次完整npm run check退出0：1171/1171，lint0错误／440继承警告，类型／格式及1192源码文件行长通过。
+另补畸形ID匹配同样畸形桶的严格校验断言（含末尾换行／回车／Unicode换行），新测试7/7退出0，未扩大实现。
+原始日志/private/tmp/hua-drill-{baseline,red,unit,build,types,integration}.log仅本机，未上传；备份及凭据不入Git。
+
 ## 首次R2配套备份与隔离恢复验收 2026-12-03
 
 PR181实际合并44ad78dfb7b7c14ba7a4839ff65401aab027bcb1，含3e0fd05；该合并SHA的push CI run46968123470四项作业已实际全部success。
