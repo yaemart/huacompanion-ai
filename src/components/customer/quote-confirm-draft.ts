@@ -100,3 +100,16 @@ export function quoteConfirmReceipt(value: unknown, d: QuoteConfirmDraft): boole
     value.quote === d.quoteID
   );
 }
+
+export function retainQuoteCustomer(
+  customerID: number | undefined,
+  storage?: Pick<Storage, "getItem" | "removeItem">,
+) {
+  try {
+    const s = storage ?? window.sessionStorage,
+      raw = s.getItem(quoteConfirmStorageKey);
+    const d = restoreQuoteConfirmDraft(raw);
+    if (d && d.customerID !== customerID && s.getItem(quoteConfirmStorageKey) === raw)
+      s.removeItem(quoteConfirmStorageKey);
+  } catch {}
+}

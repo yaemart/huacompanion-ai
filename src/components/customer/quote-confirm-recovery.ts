@@ -256,6 +256,14 @@ export function quoteConfirmationRecovery(o: {
     start,
     retry,
     check,
+    reviewConflict: () => {
+      if (dead || !visible || busy || !verified || saved?.state !== "conflict" || !matches())
+        return false;
+      if (!remove()) return false;
+      verified = false;
+      emit();
+      return true;
+    },
     hide,
     show: () => {
       if (!dead) {

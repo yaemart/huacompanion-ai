@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Locale } from "../../lib/locales";
 import { customerCopy, customerStatus, customerNotificationCopy } from "../../lib/customer-copy";
 import QuoteRead from "./QuoteRead";
+import { QuoteConfirm, useQuoteConfirmation } from "./QuoteConfirm";
 import { quoteTimeLabel } from "../../lib/quote-time";
 import type { AccessNoticeView } from "../../server/customer/access-notifications";
 import type { AccessQuoteView } from "../../server/customer/business-projection";
@@ -21,7 +22,7 @@ function Resource<T>({
   customerID: number;
   title: string;
   render: (item: T) => ReactNode;
-  onExpired: () => void;
+  onExpired: (status?: number) => void;
 }) {
   const [page, setPage] = useState(1),
     [data, setData] = useState<{ scope: string; value: Page<T> }>(),
@@ -40,7 +41,7 @@ function Resource<T>({
         );
         if (c.signal.aborted) return;
         if ([401, 403, 404].includes(r.status)) {
-          onExpired();
+          onExpired(r.status);
           return;
         }
         if (!r.ok) throw Error();
@@ -95,15 +96,22 @@ export default function ScopedPortal({
 }: {
   locale: Locale;
   customerID: number;
-  onExpired: () => void;
+  onExpired: (status?: number) => void;
 }) {
   const t = customerCopy(locale),
     zh = locale === "zh";
   const [inquiry, setInquiry] = useState<Pick<AccessInquiryView, "id" | "reference">>(),
-    [selected, setSelected] = useState<Pick<AccessCaseView, "id" | "title">>();
+    [selected, setSelected] = useState<AccessCaseView>(),
+    [revision, setRevision] = useState(0);
+  const reload = useCallback(() => {
+    setSelected(undefined);
+    setRevision((v) => v + 1);
+  }, []);
+  const confirmation = useQuoteConfirmation(customerID, onExpired, reload);
   const status = (v: string) => customerStatus[locale][v] || customerStatus.en[v] || v;
   return (
     <>
+      {confirmation.panel(locale)}
       <Resource<AccessInquiryView>
         url="/api/customer?resource=inquiries"
         zh={zh}
@@ -139,6 +147,7 @@ export default function ScopedPortal({
         />
       )}
       <Resource<AccessCaseView>
+        key={revision}
         url="/api/business/customer?resource=cases"
         zh={zh}
         customerID={customerID}
@@ -156,15 +165,13 @@ export default function ScopedPortal({
             <p>
               {c.capabilities.confirmQuote
                 ? zh
-                  ? "如需确认报价，请联系工作人员。"
-                  : "Contact our team to confirm your quote."
+                  ? "请核对报价，并明确同意后确认。"
+                  : "Review the quote and explicitly agree before confirming."
                 : zh
                   ? "仅可查看；报价确认需要单独授权。"
                   : "View only; quote confirmation requires separate permission."}
             </p>
-            <button onClick={() => setSelected({ id: c.id, title: c.title })}>
-              {zh ? "查看报价" : "View quotes"}
-            </button>
+            <button onClick={() => setSelected(c)}>{zh ? "查看报价" : "View quotes"}</button>
           </article>
         )}
       />
@@ -176,7 +183,19 @@ export default function ScopedPortal({
           customerID={customerID}
           title={t[12] + " · " + selected.title + " · #" + selected.id}
           onExpired={onExpired}
-          render={(q) => <QuoteRead quote={q} locale={locale} />}
+          render={(q) => (
+            <>
+              <QuoteRead quote={q} locale={locale} />
+              <QuoteConfirm
+                key={String(q.id) + ":" + q.updatedAt}
+                customerID={customerID}
+                serviceCase={selected}
+                quote={q}
+                locale={locale}
+                control={confirmation}
+              />
+            </>
+          )}
         />
       )}
       <Resource<AccessNoticeView>

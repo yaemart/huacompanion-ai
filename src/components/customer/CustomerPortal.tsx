@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/locales";
 import { customerCopy, customerStatus, customerNotificationCopy } from "@/lib/customer-copy";
 import ScopedPortal from "./ScopedPortal";
+import { retainQuoteCustomer } from "./quote-confirm-draft.ts";
 import { portalEpoch } from "./portal-session";
 import { quoteTimeLabel } from "@/lib/quote-time";
 import type { QuoteLineView } from "@/lib/quote-lines";
@@ -26,14 +27,23 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
     setAgree({});
     setBusy(authPending.current);
   }, []);
-  const expired = useCallback(() => {
-    epoch.current.invalidate();
-    clear();
-    setEmail("");
-    setToken("");
-    setHandle("");
-    setMessage(t[9]);
-  }, [clear, t]);
+  const expired = useCallback(
+    (expected?: number, status?: number) => {
+      if (expected !== undefined && !epoch.current.current(expected)) return;
+      if (status === 401 || status === 403) retainQuoteCustomer(undefined);
+      epoch.current.invalidate();
+      clear();
+      setEmail("");
+      setToken("");
+      setHandle("");
+      setMessage(t[9]);
+    },
+    [clear, t],
+  );
+  const scopedExpired = useCallback(
+    (status?: number) => expired(data?.portalStamp, status),
+    [data?.portalStamp, expired],
+  );
   const refresh = useCallback(async () => {
     const stamp = epoch.current.begin();
     clear();
@@ -46,10 +56,28 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
           if (!lock || !epoch.current.current(stamp) || !visible.current) return;
           const r = await fetch("/api/customer", { cache: "no-store" });
           if (!epoch.current.current(stamp)) return;
+          if ([401, 403].includes(r.status)) return expired(stamp, r.status);
           if (!r.ok) throw Error();
           const d = await r.json();
           if (!epoch.current.current(stamp)) return;
-          setData(d);
+          const anonymous = d?.authenticated === false;
+          if (
+            !anonymous &&
+            (!d ||
+              !Number.isSafeInteger(d.customerID) ||
+              d.customerID < 1 ||
+              d.customerID > 2147483647 ||
+              typeof d.email !== "string" ||
+              !d.email ||
+              (d.track !== "legacy" && !(d.track === "v1" && d.authenticated === true)))
+          )
+            throw Error();
+          retainQuoteCustomer(!anonymous && d.track === "v1" ? d.customerID : undefined);
+          setData(
+            anonymous
+              ? { available: d.available, authenticated: false, portalStamp: stamp }
+              : { ...d, portalStamp: stamp },
+          );
           if (d.email && d.track !== "v1") {
             const b = await fetch("/api/business/customer?expectedCustomerID=" + d.customerID, {
               cache: "no-store",
@@ -102,7 +130,10 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
     if (authPending.current) return;
     authPending.current = true;
     const stamp = epoch.current.begin();
-    if (action !== "request") clear();
+    if (action !== "request") {
+      retainQuoteCustomer(undefined);
+      clear();
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -157,7 +188,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
         body: JSON.stringify({ action: "confirm", quote: q.id, key: crypto.randomUUID() }),
       });
       if (!epoch.current.current(stamp)) return;
-      if (r.status === 401 || r.status === 403) return expired();
+      if (r.status === 401 || r.status === 403) return expired(stamp, r.status);
       if (!r.ok) throw Error();
       setMessage(t[28]);
       await refresh();
@@ -177,7 +208,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
         body: JSON.stringify({ action: "read-notification", id }),
       });
       if (!epoch.current.current(stamp)) return;
-      if (r.status === 401 || r.status === 403) return expired();
+      if (r.status === 401 || r.status === 403) return expired(stamp, r.status);
       if (!r.ok) throw Error();
       await refresh();
     } catch {
@@ -264,10 +295,10 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
           </button>
           <button onClick={() => void refresh().catch(() => {})}>{t[17]}</button>
           <ScopedPortal
-            key={data.customerID}
+            key={String(data.customerID) + ":" + data.portalStamp}
             locale={locale}
             customerID={data.customerID}
-            onExpired={expired}
+            onExpired={scopedExpired}
           />
         </>
       )}

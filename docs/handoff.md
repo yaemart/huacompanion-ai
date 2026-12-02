@@ -1,3 +1,16 @@
+# D3b2b2 客户确认UI与父会话隔离（2026-12-03）
+
+[一页小结](crm-d3b-confirm-ui-summary.md)、[实施计划](superpowers/plans/2026-12-03-crm-d3b-confirm-ui.md)、[草稿PR183](https://github.com/yaemart/huacompanion-ai/pull/183)。
+PR182实核merged c2fff48含0bec9a3，从最新origin/main建立codex/crm-d3b-confirm-ui，保留其他任务记录。
+本批新轨明确同意／原键恢复／known409重新读取；unknown不得清键，父portalStamp隔离A→B→A和迟到拒绝。
+原生身份或目标核验前不显示恢复正文；退出／验证／换号清有效草稿，异常200／404／网络失败留键撤正文。
+随机auth信号只先撤正文，待原生身份决定清理；本页logout清键。损坏／写入失败闭门，UI卸载取消网络。
+当前业务313行，check1180/1180、lint0／440、1195文件行宽／类型、modules及完整CRM退出0；追加26条报价分页的重建HTTP也退出0。
+1440／390及原生Space/Enter通过，390截图已核对控件完整可见；一次fresh复核、提交重建及精确CI待实际核验。
+旧轨格式和显示回归保留，旧轨原键契约适配D3b2c；完整D3b／D4不视为已完成。模拟成功不能替代真实成功验收。
+无依赖／env／schema迁移；产品literal false，不部署／真实服务／用户库／自动合并，不触碰Render及备份资源。
+截图日志.local/d3b2b2*仅本机未上传，本地subscriptions缺state未运行；最终提交及CI以PR183实际回执为准。
+
 # PR182 同步main并保留双方交接（2026-12-03）
 
 继续同一分支codex/crm-d3b-confirm-recovery及草稿PR182；未创建下一阶段分支。

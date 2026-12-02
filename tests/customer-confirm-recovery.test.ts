@@ -480,3 +480,44 @@ test("retry acquires ownership before native identity resolves and revision over
   assert.equal(c.snapshot().blocked, true);
   assert.equal(JSON.parse(h.slots.get(h.quoteConfirmStorageKey)!).body, d.body);
 });
+test("only verified fresh conflict can be explicitly abandoned for a new review", async () => {
+  const h = await harness(async () => new Response("{}", { status: 409 }));
+  const a = h.make() as ReturnType<typeof h.make> & { reviewConflict(): boolean };
+  await a.start(t, true);
+  assert.equal(a.snapshot().state, "conflict");
+  assert.equal(a.reviewConflict(), true);
+  assert.equal(a.snapshot().draft, undefined);
+  assert.equal(h.slots.size, 0);
+  assert.equal(a.reviewConflict(), false);
+});
+test("unknown and replaced slots cannot be abandoned by a conflict review", async () => {
+  const h = await harness(),
+    a = h.make() as ReturnType<typeof h.make> & { reviewConflict(): boolean };
+  await a.start(t, true);
+  await a.check();
+  const original = h.slots.get(h.quoteConfirmStorageKey);
+  assert.equal(a.reviewConflict(), false);
+  assert.equal(h.slots.get(h.quoteConfirmStorageKey), original);
+  const other = JSON.stringify(h.quoteConfirmDraft({ ...t, customerID: 7 }, key));
+  h.slots.set(h.quoteConfirmStorageKey, other);
+  assert.equal(a.reviewConflict(), false);
+  assert.equal(h.slots.get(h.quoteConfirmStorageKey), other);
+});
+test("silent storage readback mismatch blocks before any transport call", async () => {
+  const { quoteConfirmationRecovery } =
+    await import("../src/components/customer/quote-confirm-recovery.ts");
+  let requests = 0;
+  const a = quoteConfirmationRecovery({
+    customerID: 4,
+    storage: { getItem: () => null, setItem() {}, removeItem() {} },
+    request: async () => {
+      requests++;
+      return native();
+    },
+  });
+  await a.start(t, true);
+  assert.equal(a.snapshot().blocked, true);
+  assert.equal(a.snapshot().locked, true);
+  assert.equal(a.snapshot().draft, undefined);
+  assert.equal(requests, 0);
+});

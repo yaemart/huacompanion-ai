@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Locale } from "../../lib/locales";
+import { customerCopy } from "../../lib/customer-copy";
+import { canConfirmQuote, quoteAmounts, quoteCurrencies } from "../../lib/business";
+import { quoteConfirmationRecovery } from "./quote-confirm-recovery.ts";
+import { quoteConfirmDraft, type QuoteConfirmTarget } from "./quote-confirm-draft.ts";
+import type { AccessCaseView, AccessQuoteView } from "../../server/customer/business-projection";
+export function quoteConfirmable(customerID: number, c: AccessCaseView, q: AccessQuoteView) {
+  try {
+    if (
+      c.capabilities.view !== true ||
+      c.capabilities.confirmQuote !== true ||
+      q.id !== c.latestQuote ||
+      !canConfirmQuote(q, c.latestQuote) ||
+      !quoteCurrencies.some((code) => code === q.currency) ||
+      quoteAmounts(q.lines).totalMinor !== q.totalMinor
+    )
+      return;
+    const target = {
+      customerID,
+      caseID: c.id,
+      quoteID: q.id as number,
+      expectedQuoteUpdatedAt: q.updatedAt,
+    };
+    quoteConfirmDraft(target, "00000000-0000-4000-8000-000000000000");
+    return target;
+  } catch {
+    return;
+  }
+}
+type Engine = ReturnType<typeof quoteConfirmationRecovery>;
+export function useQuoteConfirmation(
+  customerID: number,
+  onExpired: (status?: number) => void,
+  reload: () => void,
+) {
+  const engine = useRef<Engine | undefined>(undefined),
+    ready = useRef(false);
+  const [state, setState] = useState<ReturnType<Engine["snapshot"]>>(),
+    [success, setSuccess] = useState(false);
+  const verify = useCallback(async () => {
+    const current = engine.current;
+    if (!current) return;
+    const good = await current.check();
+    if (engine.current === current) {
+      ready.current = good;
+      setState(current.snapshot());
+    }
+  }, []);
+  useEffect(() => {
+    ready.current = false;
+    const abort = new AbortController();
+    const current = quoteConfirmationRecovery({
+      customerID,
+      storage: {
+        getItem: (k) => window.sessionStorage.getItem(k),
+        setItem: (k, v) => window.sessionStorage.setItem(k, v),
+        removeItem: (k) => window.sessionStorage.removeItem(k),
+      },
+      request: (url, init) => fetch(url, { ...init, signal: abort.signal }),
+      changed: () => {
+        if (engine.current === current) setState(current.snapshot());
+      },
+      expired: () => onExpired(401),
+      unavailable: () => onExpired(404),
+    });
+    engine.current = current;
+    void verify();
+    return () => {
+      current.dispose();
+      if (engine.current === current) engine.current = undefined;
+      abort.abort();
+    };
+  }, [customerID, onExpired, verify]);
+  const run = async (work: (current: Engine) => Promise<boolean>) => {
+    const current = engine.current;
+    if (!current || !ready.current) return;
+    setSuccess(false);
+    if (await work(current)) {
+      if (engine.current === current) {
+        setSuccess(true);
+        reload();
+      }
+    }
+  };
+  return {
+    locked: !state || !ready.current || state.locked || state.busy,
+    start: (target: QuoteConfirmTarget, consent: boolean) => {
+      if (!engine.current?.snapshot().locked) void run((c) => c.start(target, consent));
+    },
+    panel: (locale: Locale) => {
+      const zh = locale === "zh",
+        t = customerCopy(locale),
+        d = state?.draft;
+      if (state && ready.current && !state.locked)
+        return success ? <p role="status">{t[28]}</p> : null;
+      return (
+        <section
+          aria-label={zh ? "报价确认恢复" : "Quote confirmation recovery"}
+          aria-busy={state?.busy ?? true}
+        >
+          <p role="status">
+            {state?.blocked
+              ? zh
+                ? "恢复记录不可用，请联系工作人员。"
+                : "Recovery unavailable. Contact our team."
+              : !ready.current
+                ? zh
+                  ? "正在核对先前确认，请稍候或重新核验。"
+                  : "Checking prior confirmation. Please wait or check again."
+                : state?.state === "conflict"
+                  ? zh
+                    ? "报价已变化，需要重新核对。"
+                    : "The quote changed. Review it again."
+                  : zh
+                    ? "确认结果未知，请重试原提交。"
+                    : "Confirmation result unknown. Retry the original submission."}
+          </p>
+          {d && (
+            <p>
+              {zh ? "原服务单／报价" : "Original service / quote"}: #{d.caseID} / #{d.quoteID}
+            </p>
+          )}
+          {d ? (
+            <button disabled={state?.busy} onClick={() => void run((c) => c.retry())}>
+              {zh ? "重试原提交" : "Retry original confirmation"}
+            </button>
+          ) : (
+            <button disabled={!state || state.busy || state.blocked} onClick={() => void verify()}>
+              {zh ? "重新核验" : "Check again"}
+            </button>
+          )}
+          {d?.state === "conflict" && (
+            <button
+              disabled={state?.busy}
+              onClick={() => {
+                if (engine.current?.reviewConflict()) {
+                  ready.current = false;
+                  reload();
+                  void verify();
+                }
+              }}
+            >
+              {zh ? "核对新版报价" : "Review updated quote"}
+            </button>
+          )}
+        </section>
+      );
+    },
+  };
+}
+export function QuoteConfirm({
+  customerID,
+  serviceCase,
+  quote,
+  locale,
+  control,
+}: {
+  customerID: number;
+  serviceCase: AccessCaseView;
+  quote: AccessQuoteView;
+  locale: Locale;
+  control: Pick<ReturnType<typeof useQuoteConfirmation>, "locked" | "start">;
+}) {
+  const [agree, setAgree] = useState(false),
+    t = customerCopy(locale);
+  const target = quoteConfirmable(customerID, serviceCase, quote);
+  if (!target) return null;
+  return (
+    <fieldset disabled={control.locked}>
+      <label>
+        <input
+          type="checkbox"
+          checked={agree}
+          onChange={(e) => {
+            if (!control.locked) setAgree(e.target.checked);
+          }}
+        />
+        {t[26]}
+      </label>
+      <button
+        disabled={control.locked || !agree}
+        onClick={() => {
+          const current = quoteConfirmable(customerID, serviceCase, quote);
+          if (!control.locked && agree && current) control.start(current, true);
+        }}
+      >
+        {t[13]}
+      </button>
+    </fieldset>
+  );
+}

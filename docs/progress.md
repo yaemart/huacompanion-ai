@@ -1,3 +1,20 @@
+## D3b2b2 严格确认UI与原键恢复接线 2026-12-03
+
+基线：fetch后最新main c2fff48d25b89ef480bd124d90742194beed5a71，GitHub实核PR182 merged且含0bec9a3；初始工作区干净。
+复用既有linked worktree、Node24.22.1、锁定依赖，baseline check1164/1164；新分支codex/crm-d3b-confirm-ui及草稿PR183。
+业务增删313行，无runner改动。复用严格五字段、原键、revision所有权，UI只挂新轨，旧轨三字段和历史保持。
+TDD：缺新UI／清理／review接口6RED；view=false confirm=true反例RED；父异常200三反例RED；同ID新会话key反例RED；
+损坏缓存救济提示RED；peer随机信号误清unknown反例RED；修后当前check1180/1180退出0，lint0／440继承警告、类型／1195文件行宽通过。
+静默setItem读回不符用例验证已有代码0transport，未伪称新增生产修正。匿名夹具补actual authenticated:false，新轨补true，合法旧轨仍兼容无该字段。
+前轮HTTP第一次因用已存在unknown误当重试完成、未等待新POST导致测试读取空数组；补新POST计数及按钮落定等待，无超时扩大或重复点击。
+第二轮重建HTTP实际退出0，新增原生拒绝403/404/409及UI模拟丢响应／重载／fresh409重新同意／unknown409不降级／晚403/200 A-B-A／MOCK退出／legacy三字段均通过。
+随后新增缓存损坏／写入失败及原生Enter、同会话key等边界；modules和完整CRM均实际退出0。
+追加26条报价分页场景（历史无入口、切页清勾选）后重建HTTP再退出0，业务源码未改；check1180/1180／lint0-440／类型／1195行长通过。
+实际1440/390布局和Space/Enter通过，截图改为instant滚动并断言控件完整入视口后捕获，390人工图像核对无横向溢出；末尾fresh复核与精确SHA CI仍待实核。
+新轨真实业务成功未运行：所有UI确认POST默认模拟503，200／丢响应为模拟，真实HTTP只拒绝及零写；D4仍独立放行。
+400行门槛下旧轨原键契约适配独立D3b2c，不允许strict对legacy降级；随机auth信号先撤正文再原生核验清理，代价与理由见小结。
+无依赖／env／schema迁移、开关变化、部署、真实服务、用户库或自动合并操作。原始日志截图.local/d3b2b2*仅本机忽略归档未上传，本地subscriptions缺state未运行。
+
 ## PR182文档冲突整合复验 2026-12-03
 
 fetch及原分支pull --ff-only后确认a7220eb已与远端一致、工作区干净；PR181实际merged44ad78dfb7b7c14ba7a4839ff65401aab027bcb1，包含3e0fd05。

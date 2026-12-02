@@ -36,11 +36,15 @@
 - useQuoteConfirmation(customerID,onExpired,reload)管理一个引擎、恢复面板及start；QuoteConfirm按本条目版本持有同意状态，卸载后不继承。引擎挂载后先check，SSR初始冻结。
 - 父原生身份响应附加仅前端portalStamp，子失效回调核对epoch；401／403清有效缓存，404／网络失败留原键并撤正文，退出／验证／换号清理独立于组件卸载。
 
-- [ ] **Step1 RED:** 纯测试钉住权限／金额／版本／到期和强制转换ID拒绝；SSR冻结；conflict可显式放弃、unknown不可、槽替换不可；会话清理不删除新写入槽。Expected 新函数缺失或行为断言失败。
-- [ ] **Step2 GREEN:** 实现最小控制器和条目UI，父scope绑定；失败仍保原键，选择新版触发服务单／报价重新读取并取消旧勾选。Expected 针对性纯测及SSR实际退出0。
-- [ ] **Step3 HTTP与浏览器:** 随机虚构PG库、原生GET和实际拒绝／全表指纹；MOCK503／200严格回执／丢响应重载／409新同意／unknown409／换客户／404撤目标。桌面1440、390及原生键盘操作；所有确认POST默认拦为模拟503，禁止意外真实成功。
-  Expected 重建node scripts/test-crm.mjs customer-access-http退出0，每个模拟分支明确标注且正文原键实际断言。
+- [x] **Step1 RED:** 纯测试钉住权限／金额／版本／到期和强制转换ID拒绝；SSR冻结；conflict可显式放弃、unknown不可、槽替换不可；会话清理不删除新写入槽。Expected 新函数缺失或行为断言失败。
+- [x] **Step2 GREEN:** 实现最小控制器和条目UI，父scope绑定；失败仍保原键，选择新版触发服务单／报价重新读取并取消旧勾选。Expected 针对性纯测及SSR实际退出0。
+- [x] **Step3 HTTP与浏览器:** 随机虚构PG库、原生GET和实际拒绝／全表指纹；MOCK503／200严格回执／丢响应重载／409新同意／unknown409／换客户／404撤目标。桌面1440、390及原生键盘操作；所有确认POST默认拦为模拟503，禁止意外真实成功。
+      Expected 重建node scripts/test-crm.mjs customer-access-http退出0，每个模拟分支明确标注且正文原键实际断言。
 - [ ] **Step4 完整交付:** check、完整test:crm／test:modules、源码400预算；中文小结／handoff／progress、提交推送、尽早草稿PR。一次fresh末尾复核，重要问题单轮RED→GREEN并全绿，轻微登记延期。Expected 各命令实际退出0。
 - [ ] **Step5 提交后:** task-done针对已提交SHA重建HTTP，fetch确认远端，实核该SHA的push／pull_request全部CI（含备份镜像和订阅），保持草稿，不合并。Expected 精确SHA全部成功，不沿用旧CI。
 
 原D3b2b2中的旧轨适配按400门槛拆至D3b2c：当前旧轨缺少版本公开字段且严格五字段服务明确拒绝legacy；完整恢复需要独立服务契约评审，不能用v1降级或客户端假版本绕过。
+
+父会话采用portalStamp组成子树key，阻断同ID新会话复用旧hook；native200异常保留键，合法旧轨仍兼容无authenticated字段。
+随机peer auth信号先撤正文，等原生身份后清理，避免仅请求验证码就丢unknown；本页logout/verify、明确匿名或换号清有效草稿。
+补已有静默存储读回不符0POST测试；挂载请求使用AbortController，卸载先冻结unknown，再取消网络。
