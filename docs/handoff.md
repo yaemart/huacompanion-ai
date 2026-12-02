@@ -1,5 +1,24 @@
 # 当前开发交接
 
+## D3a2i转换准备接续（2026-12-02，具体拆批设计待确认）
+
+[下一批短设计](superpowers/specs/2026-12-02-crm-d1d-cutover-preparation-design.md)。
+重新status／branch／fetch，PR172实际merged，最新main为
+49d9a9d4b184b434a92cb4d6a082a546ef5e1cdf，包含最终源47e7d9c。
+原工作区干净，从最新origin/main建立codex/crm-d1d-cutover-preparation。
+
+建议D3a2i分i1严格只读预检＋逐单内存准备、i2持久快照／精确回执／原键提交桥。
+i1不产生operationKey，不读写原恢复槽、不发转换POST；应用仍disabled，release仍false。
+实际代码显示转换恢复目前仅检查预检customerID，回执仅数量边界；不能冒称已精确绑定覆盖。
+该缺口归i2，i1不改原协议。D3a2j／D3b／D4继续后置，D4单独放行。
+
+已做一次builder-check，无关键规划问题；此次只增加设计及交接，未改业务代码。
+Node24.22.1完整check1033/1033，lint0错误／434既有警告，1144源码行长／类型通过。
+未跑CRM／modules／subscriptions／build／浏览器；文档CI结果须对应本任务最终头核实，未预填通过。
+本地日志.local/d3a2i-design-check.log未上传。无依赖／环境变量／schema迁移，
+不部署、不调用真实服务、不操作用户库、不自动合并。
+待用户确认这份具体拆批设计后，在同一任务分支编写执行计划并内联实施，不另建权限体系。
+
 ## CRM D1d D3a2h 咨询独立普通入口（2026-12-02，一轮复核修正及本地绿，云端结果见PR最终回执）
 
 [一页小结](crm-d1d-inquiry-entry-summary.md)，[草稿PR172](https://github.com/yaemart/huacompanion-ai/pull/172)。
