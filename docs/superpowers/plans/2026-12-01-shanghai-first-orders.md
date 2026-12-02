@@ -4,6 +4,9 @@
 > 后续执行者：按阶段取得设计批准后，使用 superpowers:executing-plans 逐项执行；
 > 如用户另选子代理方式，再使用 superpowers:subagent-driven-development。本文仅供评审，不开始实施。
 
+2026-12-02进展：PR171已合并；D3a2h独立咨询入口本批实现，完整P1仍未结束，
+转换准备／D3b／D4继续后批，详见[小结](../../crm-d1d-inquiry-entry-summary.md)。
+
 **目标：** 让首批上海订单在明确责任、可撤销授权与可核对经营账下完整交付。
 
 **架构：** 复用现有咨询、CRM、customer授权、版本报价、服务单、工作流及报表。

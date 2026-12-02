@@ -102,17 +102,24 @@ function CaseEditor({
     }
   }
   return (
-    <IntakeCasePanel
-      title={title}
-      caseID={caseID}
-      busy={busy}
-      dirty={dirty}
-      phase={phase}
-      message={message}
-      failed={failed}
-      onTitle={setTitle}
-      onCreate={() => void create()}
-      onRetry={() => setReload((n) => n + 1)}
-    />
+    <>
+      {id && !dirty && !busy && (
+        <p>
+          <a href={`/business-center?inquiryID=${id}`}>打开咨询授权</a>
+        </p>
+      )}
+      <IntakeCasePanel
+        title={title}
+        caseID={caseID}
+        busy={busy}
+        dirty={dirty}
+        phase={phase}
+        message={message}
+        failed={failed}
+        onTitle={setTitle}
+        onCreate={() => void create()}
+        onRetry={() => setReload((n) => n + 1)}
+      />
+    </>
   );
 }

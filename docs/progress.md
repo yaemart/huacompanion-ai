@@ -1,5 +1,38 @@
 # 本地模拟活动暂停与恢复（2026-11-21）
 
+## 2026-12-02 D3a2h 独立咨询授权入口（一轮复核修正及本地回归完成）
+
+基线origin/main 99728e428345c7d5e4971f78f953b24ce6131ca1包含PR171源a684309；
+原工作区干净，从最新main建立codex/crm-d1d-inquiry-entry。用户确认内联实施。
+已增加严格inquiry-context只读接口、现有业务页独立咨询模式、CMS已保存咨询链接，
+复用当前鉴权／CustomerLink／恢复内核；旧轨只读、新轨仅咨询view，release仍false、转换禁用。
+
+初始验证：真实HTTP新增接口400≠200及旧轨SSR误露宽授权按钮先RED；修正夹具admin req后
+观察预期RED。最小实现后，真实转交发生在核验成功与来源读取之间，来源404但父编号仍可见再RED，
+按targetUnavailable撤下整个父上下文后GREEN。测试等待修正：POST发送不等于响应完成；
+ARIA标签不作可见正文断言；在途重试未结束时原导航应被阻止，完成后才检查导航。
+Node24.22.1完整check1033/1033、lint0错误／434既有警告、1144文件行长／类型通过。
+完整customer-access-http（154页build／真实HTTP／Chromium）及追加测试后的guarded http均退出0；
+新增12组浏览器，含1440／390／原生Enter、503原body/key、重载、存储失败、其他目标unknown、
+明确模拟200／409／丢响应、迟到读／lookup隔离、原生403、关闭门槛、晚建服务单不扩权、真实转交404。
+READ ONLY／READ COMMITTED、跨团队、同团队失权、实际读错503、锁等待scope／logout均有真实PG检查。
+
+完整CRM及modules已退出0，补充精确CRM来源与单来源撤销后新增19组浏览器（含5组末尾复核回归）均通过；
+业务源码及runner增删292≤400。唯一复核及一轮重要修正已完成；最终代码check1033/1033、完整CRM／modules与重建专项均退出0。
+首次非提权check因loopback EPERM失败，提权重跑通过；不掩盖该环境失败。
+提交后task-done与精确最终HEAD的push／pull_request CI逐项回执记录于PR172；
+本段仅记录上述已执行本地结果，不将早期提交CI归给最终头。
+只复用已核实PG15/55443专用隔离基础设施，经.local/crm忽略软链核对目录与crm_owner及其他测试连接0，
+运行器仅创建／删除自己的随机虚构库，不操作用户库、不停止已有集群。
+唯一末尾复核0 Critical／5 Important／1 Minor，重要项一轮RED→GREEN：CMS同页保留恢复槽、
+lookup404先撤父资料再重核（账号不存在可干净重试）、失权后原键安全重载、失权B保留最小A导航、
+锁等待夹具先200再真实转交／logout。轻微项延期：逐个503指纹及无草稿显式POST计数。
+边界裁定：不加跨标签全局互斥；普通CMS同页修正，同会话恢复与服务端原子鉴权保留。
+D4真实成功／转换应用／整组导入来源界面后置，当前仍不具备首单营业能力。
+
+无新依赖／环境变量／schema迁移。
+日志／截图仅.local/d3a2h*，未上传；未调用真实服务、未部署，本地subscriptions未运行。
+
 ## 2026-12-02 上海已确认方案接续与下一批范围（仅文档）
 
 - 重新status／branch／fetch；原工作区干净，origin/main 6e96f85c36e43e559f83247f0c941c0bb735d5f4，

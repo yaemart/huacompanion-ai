@@ -157,3 +157,23 @@ export async function resolveAccessCustomer(
     };
   });
 }
+
+export async function readStaffInquiryContext(
+  p: Payload,
+  actor: StaffAccessActor,
+  inquiryID: number,
+) {
+  if (!Number.isSafeInteger(inquiryID) || inquiryID < 1 || inquiryID > 2147483647)
+    throw new CrmError("编号无效", 400);
+  return accessTransaction(p, "read", async (req) => {
+    const target = { kind: "inquiry" as const, id: inquiryID };
+    const { reference } = await requireAccessTarget(
+      p,
+      await currentAccessStaff(p, actor, req),
+      target,
+      req,
+    );
+    const settings = await p.findGlobal({ slug: "customer-settings", req });
+    return { target, reference, features: { customerCenter: settings.enabled === true } };
+  });
+}

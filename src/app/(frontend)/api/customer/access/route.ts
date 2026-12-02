@@ -13,7 +13,11 @@ import {
   previewImportedSource,
   revokeImportedAccess,
 } from "@/server/customer/access-imported";
-import { readStaffAccess, resolveAccessCustomer } from "@/server/customer/access-staff";
+import {
+  readStaffInquiryContext,
+  readStaffAccess,
+  resolveAccessCustomer,
+} from "@/server/customer/access-staff";
 export const runtime = "nodejs";
 const response = (data: unknown) =>
   Response.json(data, { headers: { "Cache-Control": "no-store" } });
@@ -33,6 +37,16 @@ export async function GET(req: Request) {
       actor = await authenticateAccessStaff(p, req.headers);
     const query = new URL(req.url).searchParams,
       resource = query.get("resource");
+    if (resource === "inquiry-context") {
+      const fields = ["resource", "inquiryID", "expectedActorID"];
+      if (
+        [...query.keys()].length !== fields.length ||
+        fields.some((key) => query.getAll(key).length !== 1)
+      )
+        throw new CrmError("查询格式无效", 400);
+      if (id(query.get("expectedActorID")) !== actor.id) throw new CrmError("发起身份已变化", 403);
+      return response(await readStaffInquiryContext(p, actor, id(query.get("inquiryID"))));
+    }
     const names =
       resource === "grants"
         ? ["targetKind", "targetID", "page", "limit"]
