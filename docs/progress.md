@@ -1,3 +1,14 @@
+## 2026-12-02 测试账户与预算确认
+
+用户确认已有公司持有Render账户、100 USD／月总预算（含备份恢复）、首位管理员David Gao。
+PR174已合并，核对main1961abc包含e0242df，从最新main建立codex/trial-account-confirmation。
+只更新审核包、小结和交接；工作区、管理员邮箱及其他责任人待定，未创建资源或授权收费。
+Node24.22.1完整npm run check重跑退出0，1040/1040通过；lint0错误／434既有警告，类型及1147文件行长通过。
+首次临时目录运行989/1040通过，51项因调度路径祖先/private/tmp可写而拒绝；未修改安全规则，
+将工作树移至项目忽略目录.local/trial-account-confirmation后完整通过。
+仅文档，无相关集成测试；没有运行托管验收，未声明新提交云端CI通过。
+日志仅/tmp/huacompanion-trial-confirmation-check*.log未上传；无依赖、环境变量、数据库或迁移变化。
+
 # 2026-12-02 受限测试与经营准备审核包
 
 - 独立分支 codex/trial-operations-preparation，基线 cf8d3e48e1f8f5509ee9f5e89972774423363026。
