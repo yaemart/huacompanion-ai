@@ -223,6 +223,7 @@ try {
       await import("../helpers/customer-imported-revoke-http")
     ).importedRevokeHTTP(p, admin, base, { admin: adminHeaders, op: opHeaders });
     await (await import("../helpers/customer-scoped-portal-http")).scopedPortalHTTP(p, admin, base);
+    await (await import("../helpers/customer-quote-read-http")).quoteReadHTTP(p, admin, base);
     await (
       await import("../helpers/customer-cutover-recovery-http")
     ).cutoverRecoveryHTTP(p, admin, base, { admin: adminHeaders, op: opHeaders });

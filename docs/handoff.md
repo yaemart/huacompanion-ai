@@ -1,3 +1,25 @@
+## D3b2a 客户通知与完整报价只读展示（2026-12-02，本地验收通过）
+
+[一页小结](crm-d3b-quote-read-summary.md)、[实施计划](superpowers/plans/2026-12-02-crm-d3b-quote-read.md)、
+[草稿PR180](https://github.com/yaemart/huacompanion-ai/pull/180)。
+PR178已实核合并5665a55包含5efd53b，从最新origin/main建立codex/crm-d3b-quote-read，保留既有任务。
+本批通知与完整已发报价只读、独立分页、责任方／金额／条款／披露，复用D3b1身份隔离与原生绑定；无新写入口。
+前批预约时间及详情所属目标标识已补；非中英新控件译文继续延期。
+check1099/1099、完整CRM／modules和重建专项均退出0，源码138；独立复核和最终SHA CI仍待实核，见progress及PR180。
+确认版本／原键／unknown／409与旧轨恢复留D3b2b，D4单独放行，完整D3b未完成。
+产品开关关闭，无部署／真实服务／用户库／自动合并；无依赖／env／schema迁移，本地subscriptions未运行。
+日志截图.local/d3b2a*仅本机忽略归档未上传。
+
+一次fresh复核0严重／2重要／3轻微；长合法文本溢出按实际影响升为重要，共3项单轮回归修正。
+报价读写共用原币种／金额约束，核对合计，不显示异常币种的假0或空明细正常价格；历史零元与过期仍可读。
+长文本宽度实际RED后加换行。check1110/1110及modules通过，完整CRM修正后也退出0，源码177。
+两轻微延期为通知所属目标标识、预约时间断言未限Case A日期；非中英新控件译文继续延期。
+最终提交／重建及CI仍以PR180实际回执为准，不能将036c479的测试直接当最终提交验证。
+
+b8dd622的push CRM CI暴露继承测试的headers早于unknown落定竞态；仅修测试等待，正文受控延迟验证pending再unknown。
+check1111/1111及重建HTTP专项通过，产品src／runner与已完成完整CRM／modules的b8dd622一致。
+最终新提交、重建和两套CI以PR180最终实际回执为准，不能将旧提交PR作业成功当作新提交验收。
+
 ## D3b1 客户只读门户与身份隔离（2026-12-02，本地最终验收通过）
 
 [一页小结](crm-d3b-portal-read-summary.md)、[执行计划](superpowers/plans/2026-12-02-crm-d3b-portal-read.md)、

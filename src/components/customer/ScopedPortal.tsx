@@ -1,6 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Locale } from "../../lib/locales";
-import { customerCopy, customerStatus } from "../../lib/customer-copy";
+import { customerCopy, customerStatus, customerNotificationCopy } from "../../lib/customer-copy";
+import QuoteRead from "./QuoteRead";
+import { quoteTimeLabel } from "../../lib/quote-time";
+import type { AccessNoticeView } from "../../server/customer/access-notifications";
+import type { AccessQuoteView } from "../../server/customer/business-projection";
 import type { AccessCaseView } from "../../server/customer/business-projection";
 import type { AccessInquiryView, AccessMessageView } from "../../server/customer/access-types";
 type Page<T> = { docs: T[]; page: number; totalDocs: number; hasMore: boolean };
@@ -95,7 +99,8 @@ export default function ScopedPortal({
 }) {
   const t = customerCopy(locale),
     zh = locale === "zh";
-  const [inquiry, setInquiry] = useState<number>();
+  const [inquiry, setInquiry] = useState<Pick<AccessInquiryView, "id" | "reference">>(),
+    [selected, setSelected] = useState<Pick<AccessCaseView, "id" | "title">>();
   const status = (v: string) => customerStatus[locale][v] || customerStatus.en[v] || v;
   return (
     <>
@@ -111,7 +116,9 @@ export default function ScopedPortal({
               {q.reference} · {status(q.status)} {q.stage && `· ${status(q.stage)}`}
             </p>
             {q.messageState === "available" ? (
-              <button onClick={() => setInquiry(q.id)}>{t[16]}</button>
+              <button onClick={() => setInquiry({ id: q.id, reference: q.reference })}>
+                {t[16]}
+              </button>
             ) : (
               <p>
                 {zh ? "暂无可展示会话，请联系工作人员。" : "No conversation; contact our team."}
@@ -122,11 +129,11 @@ export default function ScopedPortal({
       />
       {inquiry && (
         <Resource<AccessMessageView>
-          key={"messages:" + inquiry}
-          url={"/api/customer?resource=messages&inquiryID=" + inquiry}
+          key={"messages:" + inquiry.id}
+          url={"/api/customer?resource=messages&inquiryID=" + inquiry.id}
           zh={zh}
           customerID={customerID}
-          title={t[16]}
+          title={t[16] + " · " + inquiry.reference}
           onExpired={onExpired}
           render={(m) => <p>{m.text}</p>}
         />
@@ -145,6 +152,7 @@ export default function ScopedPortal({
             <p>{status(c.stage)}</p>
             <p>{c.customerSummary}</p>
             <p>{c.publicArrangement}</p>
+            {c.scheduledAt && <p>{quoteTimeLabel(c.scheduledAt, locale)}</p>}
             <p>
               {c.capabilities.confirmQuote
                 ? zh
@@ -154,7 +162,39 @@ export default function ScopedPortal({
                   ? "仅可查看；报价确认需要单独授权。"
                   : "View only; quote confirmation requires separate permission."}
             </p>
+            <button onClick={() => setSelected({ id: c.id, title: c.title })}>
+              {zh ? "查看报价" : "View quotes"}
+            </button>
           </article>
+        )}
+      />
+      {selected && (
+        <Resource<AccessQuoteView>
+          key={"quotes:" + selected.id}
+          url={"/api/business/customer?resource=quotes&caseID=" + selected.id}
+          zh={zh}
+          customerID={customerID}
+          title={t[12] + " · " + selected.title + " · #" + selected.id}
+          onExpired={onExpired}
+          render={(q) => <QuoteRead quote={q} locale={locale} />}
+        />
+      )}
+      <Resource<AccessNoticeView>
+        url="/api/customer?resource=notifications"
+        zh={zh}
+        customerID={customerID}
+        title={customerNotificationCopy[locale][0]}
+        onExpired={onExpired}
+        render={(n) => (
+          <p>
+            {
+              customerNotificationCopy[locale][
+                n.type === "quote-sent" ? 3 : n.type === "quote-confirmed" ? 4 : 5
+              ]
+            }{" "}
+            · {quoteTimeLabel(n.createdAt, locale)}{" "}
+            {n.readAt ? "" : customerNotificationCopy[locale][1]}
+          </p>
         )}
       />
     </>

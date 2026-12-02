@@ -1,3 +1,4 @@
+import { waitUnknownRecovery } from "./browser-readiness";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { accessRecoveryKey } from "../../src/components/customer/access-recovery";
@@ -75,7 +76,10 @@ export async function grantBrowser(d: {
      if(window.__grantMode==="hold")return new Promise(resolve=>{
       window.__releaseGrant=()=>resolve(new Response(JSON.stringify(receipt),{status:200}));
      });
-     const response=await native(...args);window.__grantStatuses.push(response.status);return response;
+     const response=await native(...args);window.__grantStatuses.push(response.status);
+     if(window.__grantHoldJSON)return {status:response.status,ok:response.ok,json:async()=>{
+      await new Promise(resolve=>window.__releaseGrantJSON=resolve);return response.json();}};
+     return response;
     }
     if(url.startsWith("/api/customer/access?")&&new URL(url,location.origin).searchParams.get("resource")==="grants"){
      window.__grantScopeReads.push(url);
@@ -124,6 +128,7 @@ export async function grantBrowser(d: {
     "real503 saves exact explicit body; reload and duplicate retry preserve key",
     async () => {
       await setup("real");
+      await evaluate("window.__grantHoldJSON=true");
       await fill();
       for (const width of [1440, 390]) {
         await send("Emulation.setDeviceMetricsOverride", {
@@ -159,6 +164,16 @@ export async function grantBrowser(d: {
           windowsVirtualKeyCode: 13,
         });
       await until(async () => (await evaluate("window.__grantStatuses.includes(503)")) === true);
+      await until(
+        async () => (await evaluate("typeof window.__releaseGrantJSON==='function'")) === true,
+      );
+      assert.equal(
+        (await record()).state,
+        "pending",
+        "503 headers alone cannot settle the recovery record",
+      );
+      await evaluate("window.__grantHoldJSON=false;window.__releaseGrantJSON()");
+      await waitUnknownRecovery({ until, record });
       const draft = await record(),
         body = draft.body,
         input = JSON.parse(body);
@@ -178,6 +193,7 @@ export async function grantBrowser(d: {
       await click("按原请求重试");
       await click("按原请求重试");
       await until(async () => (await evaluate("window.__grantStatuses.includes(503)")) === true);
+      await waitUnknownRecovery({ until, record });
       assert.deepEqual(await evaluate("window.__grantPosts"), [body]);
     },
   );
