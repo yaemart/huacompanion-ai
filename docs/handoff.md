@@ -9,6 +9,32 @@
 
 # 当前开发交接
 
+## D3a2i2转换快照与原键恢复（2026-12-02，本地完整验证，最终回执见本批PR）
+
+[一页小结](crm-d1d-cutover-recovery-summary.md)，[已批准设计](superpowers/specs/2026-12-02-crm-d1d-cutover-recovery-design.md)，
+[执行计划](superpowers/plans/2026-12-02-crm-d1d-cutover-recovery.md)。
+实际fetch／GitHub核实PR173 merged，main cf8d3e48e1f8f5509ee9f5e89972774423363026包含b7327de。
+用户批准独立工作区，native创建crm-cutover-recovery；原主目录分支占用故实施分支
+codex/crm-d1d-cutover-recovery-impl，原并行文件保留，仅迁移本批设计并校验字节。
+
+已增加cutover可选紧凑元数据、精确回执、页面锚点＋完整预检双核、canRetry与只读恢复分离。
+旧无快照只读保留；unknown原正文／原键不换基线；track-conflict仅核权后重放，不能新建意图。
+已知冲突新意图须显式新预检；同正文不同覆盖拒绝旧键复用。原48,000字符／16KiB不放宽。
+原grant/revoke兼容，元数据变化受sameRecord保护；应用disabled、release false，真实503零写。
+
+新20单元及原相关59项通过；修正后9组浏览器均通过。完整check1060/1060、lint0错误／434既有警告、1150文件行长／类型通过。
+一轮重要修正后完整CRM及modules均退出0，业务源码增删337≤400。提交后重建专项、唯一末尾复核及精确SHA两套CI
+以本批PR最终实际回执为准，不预填云端通过。
+唯一末尾复核0严重／5重要／2轻微，重要项同轮RED→GREEN：状态CAS、当前预检、SHA256一致性、
+同账户track-conflict、回调外验收。故意500外层断言实败后已去注入。
+两轻微延期：账户预检404连带撤页面、旧只读重试说明措辞。SHA不是权限证明，服务端仍权威。
+初始类型收窄及一处测试长行失败已修正，原弱回执正例增加快照，旧只读另验。
+收尾同步已合并PR174的main1961abc，仅5份文档；双方交接保留，未改业务代码。
+合并后check／最终HEAD重建专项及两套CI见[PR175](https://github.com/yaemart/huacompanion-ai/pull/175)实际回执。
+无产品依赖／环境变量／schema迁移；独立npm ci，无.env或用户数据复制；
+仅专用PG15随机库，日志／截图本机忽略归档未上传。本地subscriptions未跑。
+不部署、不调用真实服务、不操作用户库、不自动合并。后续D3a2j／D3b／D4不混入。
+
 ## D3a2i1转换准备（2026-12-02，用户已确认内联实施）
 
 [一页小结](crm-d1d-cutover-preparation-summary.md)，[具体设计](superpowers/specs/2026-12-02-crm-d1d-cutover-preparation-design.md)，

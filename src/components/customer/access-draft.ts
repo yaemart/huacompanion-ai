@@ -1,3 +1,4 @@
+import { validCutoverSnapshot, type CutoverSnapshot } from "./cutover-draft.ts";
 import {
   parseGrantCommand,
   validAccessEvidence,
@@ -8,6 +9,8 @@ export type ExpectedAccessReceipt = {
   revisions: { view: number; confirm: number };
 };
 export type AccessDraft = {
+  cutover?: CutoverSnapshot;
+  cutoverSeal?: string;
   expectedReceipt?: ExpectedAccessReceipt;
   staffID: number;
   customerID: number;
@@ -74,6 +77,7 @@ export function beginAccessDraft(
   input: Record<string, unknown>,
   operationKey: string,
   expectedReceipt?: ExpectedAccessReceipt,
+  cutover?: CutoverSnapshot,
 ): AccessDraft {
   const d: AccessDraft = {
     staffID,
@@ -82,6 +86,7 @@ export function beginAccessDraft(
     operationKey,
     body: JSON.stringify({ ...input, operationKey }),
     state: "pending",
+    ...(cutover === undefined ? {} : { cutover: structuredClone(cutover) }),
     ...(expectedReceipt === undefined ? {} : { expectedReceipt: structuredClone(expectedReceipt) }),
   };
   if (!restoreAccessDraft(JSON.stringify(d), staffID, t)) throw Error("授权草稿无效");
@@ -103,6 +108,8 @@ export function restoreAccessDraft(
         "operationKey",
         "body",
         "state",
+        ...(Object.hasOwn(d, "cutoverSeal") ? ["cutoverSeal"] : []),
+        ...(Object.hasOwn(d, "cutover") ? ["cutover"] : []),
         ...(Object.hasOwn(d, "expectedReceipt") ? ["expectedReceipt"] : []),
       ]) ||
       !integer(d.staffID) ||
@@ -123,6 +130,16 @@ export function restoreAccessDraft(
       return;
     const b = JSON.parse(d.body);
     if (!b || typeof b !== "object" || Array.isArray(b) || !validBody(b, d)) return;
+    if (
+      Object.hasOwn(d, "cutover") &&
+      (b.action !== "apply-cutover" || !validCutoverSnapshot(d.cutover, b))
+    )
+      return;
+    if (
+      Object.hasOwn(d, "cutoverSeal") &&
+      (!d.cutover || typeof d.cutoverSeal !== "string" || !/^[0-9a-f]{64}$/.test(d.cutoverSeal))
+    )
+      return;
     if (Object.hasOwn(d, "expectedReceipt")) {
       const e = d.expectedReceipt,
         legacy = { ...d };
@@ -178,24 +195,18 @@ export function validAccessReceipt(d: AccessDraft, value: unknown): boolean {
     )
       return false;
     return (
+      !!d.cutover &&
+      validCutoverSnapshot(d.cutover, b) &&
       value.customerID === d.customerID &&
       integer(value.cutoverID) &&
       value.revision === 1 &&
-      integer(value.importedViews, 0) &&
-      integer(value.confirmedCases, 0) &&
+      value.importedViews === d.cutover.importedViews &&
       value.confirmedCases === b.confirmations.length &&
       typeof value.replayed === "boolean" &&
       Array.isArray(value.reviewCases) &&
-      value.confirmedCases + value.reviewCases.length <= 200 &&
-      value.importedViews >=
-        value.confirmedCases +
-          value.reviewCases.length +
-          (value.confirmedCases + value.reviewCases.length > 0 ? 1 : 0) &&
-      value.importedViews <= value.confirmedCases + value.reviewCases.length + 100 &&
-      value.reviewCases.every(
-        (v) => integer(v) && !b.confirmations.some((c: { caseID: number }) => c.caseID === v),
-      ) &&
-      new Set(value.reviewCases).size === value.reviewCases.length
+      value.reviewCases.length === d.cutover.reviewCases.length &&
+      new Set(value.reviewCases).size === value.reviewCases.length &&
+      value.reviewCases.every((v) => integer(v) && d.cutover!.reviewCases.includes(v))
     );
   }
   if (

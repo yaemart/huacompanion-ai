@@ -220,6 +220,9 @@ try {
       editorHeaders = await login(editor.email),
       managerHeaders = await login(manager.email);
     await (
+      await import("../helpers/customer-cutover-recovery-http")
+    ).cutoverRecoveryHTTP(p, admin, base, { admin: adminHeaders, op: opHeaders });
+    await (
       await import("../helpers/customer-cutover-preparation")
     ).cutoverPreparation(p, admin, base, { admin: adminHeaders, op: opHeaders }, operator.id);
     await (
