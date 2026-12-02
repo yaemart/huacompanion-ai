@@ -39,5 +39,5 @@
 - [x] **Step 2: 最小实现**：backupConfig对显式ID推导唯一允许桶，演练模式强制显式false；运行新测试预期全部通过。
 - [x] **Step 3: 签名路径与集成**：本机HTTP夹具断言PUT／GET／HEAD均访问演练桶、包含签名、只读store不提供写方法；PG15集成改用演练配置并拒绝任何原桶请求。
 - [x] **Step 4: 验证**：npm run test:trial:backup、npm run test:trial:backup:integration、npm run check均退出0；相关原始日志仅本机忽略归档。Docker镜像由已有CI专项实核，不冒称本机已运行Docker。
-- [ ] **Step 5: 交接提交**：记录实际结果、设计和环境键，提交并推送codex/trial-drill-bucket，建立面向main草稿PR；核对HEAD与远端一致。
-- [ ] **Step 6: 一次独立复核**：按影响分级；重要问题单轮RED→GREEN修正，轻微项明确延期；最终SHA的CI以实际结果为准。用户合并后再创建临时隔离副本。
+- [x] **Step 5: 交接提交**：记录实际结果、设计和环境键，提交并推送codex/trial-drill-bucket，建立面向main草稿PR；核对HEAD与远端一致。
+- [x] **Step 6: 一次独立复核**：按影响分级；重要问题单轮RED→GREEN修正，轻微项明确延期；最终SHA的CI以实际结果为准。用户合并后再创建临时隔离副本。
