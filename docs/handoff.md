@@ -1,3 +1,14 @@
+## Render首次受限部署 2026-12-02
+
+[一页小结](render-first-deployment-summary.md)。用户已批准创建工作区及新增45.75 USD／月资源。
+工作区HuaCompanion，数据库5GB／PG15／1GB内存仅内网，Web2GB与1GB图片盘均已创建。
+实际部署ae8acc5244af3b10fae124a3e1a31d818ff05e37，已核对与合并main2e1eb22树一致；
+平台迁移Done、Ready和Live，URL https://hua-trial-web.onrender.com。
+仍维护503，health200，全部noindex；管理员初始化、后台开关收敛、门禁登录权限、持久化恢复未验收。
+用户已轮换数据库凭据，连接已更新，新秘密不记录。两worker未创建，不开放真实业务。
+本次文档分支codex/render-first-deployment基于origin/main2e1eb22，不操作其他任务工作区。
+具体费用、平台配置、异常及后续步骤见小结；本批check及远端SHA／PR以progress和最终交接实核。
+
 ## PR177文档冲突及CI就绪修正（2026-12-02）
 
 已同步main58d35fe并保留D3a2j与测试账户／预算确认记录，四份文档无丢失。

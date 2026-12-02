@@ -1,3 +1,14 @@
+## 2026-12-02 Render首次受限部署
+
+[部署小结](render-first-deployment-summary.md)。用户批准后创建Pro工作区及独立PG15、Web2GB和图片盘1GB，固定预计70.75 USD／月，剩余29.25仅预算预留。
+实际部署ae8acc5244af3b10fae124a3e1a31d818ff05e37，fetch后实核与批准main2e1eb22树无差异；平台构建、上传、空库migrate Done、Ready及Live已核实。
+真实无凭据HTTP：health200，首页／admin／api/users/me均503，四者noindex,nofollow；保持TRIAL_MAINTENANCE=true。未称门禁401、后台登录、权限、图片重启或备份恢复已验收。
+旧数据库凭据工具回显事故由用户手动轮换及撤旧，随后核实新Default／内网主机／库名匹配。未将任何秘密存Git、截图或原始报告；页面连接复制缓存问题已纠正。自动审批曾因粘贴目标不明确拒绝，重新核对明确字段后以新连接匹配布尔值验证。
+本批仅部署交接文档，无应用源码／依赖／新环境键／schema定义修改；真实空库运行现有迁移，未导入本机资料，两worker不创建。
+Node24.22.1完整npm run check退出0，1074/1074通过，lint0错误／434既有警告，类型及1157文件行长通过；纯文档无本批新增相关集成测试。
+本地检查日志仅/tmp/huacompanion-render-first-deployment-check.log，未上传。最终文档SHA的CI另核，不把已部署源码CI当作文档HEAD CI。
+管理员bootstrap及trial:configure待执行；后台功能仍须核对。告警、配套备份及隔离恢复待准备，正式业务不开放。
+
 ## PR177 CI测试就绪修正 2026-12-02
 
 文档冲突已在8b8a346解决，四份main文档及双方交接完整保留，GitHub确认无冲突。
