@@ -14,6 +14,12 @@ export async function quoteReadHTTP(p: Payload, admin: Staff, base: string) {
   const f = await businessCase(p, admin, 26),
     g = await businessCase(p, admin),
     hidden = await businessCase(p, admin);
+  for (const q of f.quotes)
+    await p.update({
+      collection: "service-quotes",
+      id: q.id,
+      data: { lines: [{ label: "Public fee", quantity: 1, unitMinor: 10000 }] },
+    });
   const view = await businessGrant(p, admin, a.account.id, "service-case", f.c.id);
   await businessGrant(p, admin, a.account.id, "service-case", g.c.id);
   await businessGrant(p, admin, a.account.id, "service-case", g.c.id, "confirm-quote");
@@ -28,13 +34,20 @@ export async function quoteReadHTTP(p: Payload, admin: Staff, base: string) {
     },
   });
   await p.update({ collection: "service-cases", id: g.c.id, data: { title: "Read Case B" } });
-  await p.update({ collection: "service-quotes", id: g.quote.id, data: { title: "Read Quote B" } });
+  await p.update({
+    collection: "service-quotes",
+    id: g.quote.id,
+    data: {
+      title: "Read Quote B",
+      lines: [{ label: "Public fee B", quantity: 1, unitMinor: 10000 }],
+    },
+  });
   await p.update({
     collection: "service-quotes",
     id: f.quotes[0].id,
     data: {
-      title: "Read Quote A",
-      scope: "Public detailed scope",
+      title: "Read Quote A " + "x".repeat(187),
+      scope: "Public detailed scope " + "x".repeat(250),
       lineFormat: 2,
       totalMinor: 12550,
       lines: [

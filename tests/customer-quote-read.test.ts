@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { publicQuote } from "../src/lib/business.ts";
 import { createRequire } from "node:module";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -26,7 +27,9 @@ const render = (value: object, locale = "en") => {
       ? request("../src/lib/customer-copy.ts")
       : id.includes("quote-time")
         ? request("../src/lib/quote-time.ts")
-        : request(id),
+        : id.includes("/business")
+          ? request("../src/lib/business.ts")
+          : request(id),
   ).default;
   return renderToStaticMarkup(createElement(C, { quote: value, locale }));
 };
@@ -101,3 +104,48 @@ for (const patch of [
     assert.match(html, /role="alert"/);
     assert.doesNotMatch(html, /NaN|125.50/);
   });
+
+for (const currency of ["JPY", "ZZZ"])
+  test(`projected quote refuses unsupported currency ${currency} before rounding`, () => {
+    const html = render(
+      publicQuote({
+        ...quote(),
+        currency,
+        totalMinor: 1,
+        lines: [{ label: "Fee", quantity: 1, unitMinor: 1 }],
+      }),
+    );
+    assert.match(html, /role="alert"/);
+    assert.doesNotMatch(html, /Total:/);
+  });
+for (const patch of [
+  { totalMinor: 0, lines: [{ label: "Fee", quantity: 1, unitMinor: 1 }] },
+  { totalMinor: 100, lines: [] },
+  { totalMinor: 100, lines: [{ label: "Fee", quantity: 1, unitMinor: null }] },
+  { totalMinor: 150, lines: [{ label: "Fee", quantity: 1.5, unitMinor: 100 }] },
+  { totalMinor: 10001, lines: [{ label: "Fee", quantity: 10001, unitMinor: 1 }] },
+  { totalMinor: 100000001, lines: [{ label: "Fee", quantity: 1, unitMinor: 100000001 }] },
+  { totalMinor: 1000010000, lines: [{ label: "Fee", quantity: 10000, unitMinor: 100001 }] },
+  {
+    totalMinor: 31,
+    lines: Array.from({ length: 31 }, () => ({ label: "Fee", quantity: 1, unitMinor: 1 })),
+  },
+])
+  test(`projected inconsistent or unsupported quote fee structure cannot show a normal total ${JSON.stringify(patch)}`, () => {
+    const html = render(publicQuote({ ...quote(), ...patch }));
+    assert.match(html, /role="alert"/);
+    assert.doesNotMatch(html, /Total:/);
+  });
+test("a legitimate zero-price nonempty quote and expired historical document remain readable", () => {
+  const html = render(
+    publicQuote({
+      ...quote(),
+      expiresAt: "2020-01-01T12:00:00Z",
+      totalMinor: 0,
+      lines: [{ label: "Free help", quantity: 1, unitMinor: 0 }],
+    }),
+  );
+  assert.match(html, /Free help/);
+  assert.match(html, /0.00/);
+  assert.doesNotMatch(html, /role="alert"/);
+});

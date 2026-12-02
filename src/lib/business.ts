@@ -33,25 +33,11 @@ function bounded(v: unknown, label: string, max = 4000) {
   if (v.length > max) throw new StaffFormError(`「${label}」最多 ${max} 字，请缩短后再保存。`);
   return v.trim();
 }
-export function validateQuote(value: unknown, now = Date.now()) {
-  if (!value || typeof value !== "object")
-    throw new StaffFormError("请打开报价草稿，填写报价内容后再保存。");
-  const input = value as Record<string, unknown>;
-  const title = bounded(input.title, "方案名称", 200);
-  const scope = bounded(input.scope, "服务范围");
-  const included = bounded(input.included, "包含项目");
-  const excluded = bounded(input.excluded, "不包含项目");
-  const terms = bounded(input.terms, "变更与取消规则");
-  const currency = (["CNY", "USD", "EUR", "GBP", "AED"] as const).find(
-    (code) => code === input.currency,
-  );
-  if (!currency) throw new StaffFormError("请从「币种」中选择报价使用的货币。");
-  const end = quoteTime(input.expiresAt);
-  if (!Number.isFinite(end) || end <= now || end > now + 366 * 86400000)
-    throw new StaffFormError("请将「有效期（北京时间）」选在当前时间以后、一年以内。");
-  if (!Array.isArray(input.lines) || !input.lines.length || input.lines.length > 30)
+export const quoteCurrencies = ["CNY", "USD", "EUR", "GBP", "AED"] as const;
+export function quoteAmounts(value: unknown) {
+  if (!Array.isArray(value) || !value.length || value.length > 30)
     throw new StaffFormError("请保留 1 至 30 项费用，再保存报价。");
-  const lines = input.lines.map((line: unknown, index) => {
+  const lines = value.map((line: unknown, index) => {
     const item = `第 ${index + 1} 项费用`;
     if (!line || typeof line !== "object")
       throw new StaffFormError(`请重新填写${item}的名称、数量和单价。`);
@@ -78,6 +64,23 @@ export function validateQuote(value: unknown, now = Date.now()) {
   const totalMinor = lines.reduce((n, l) => n + l.quantity * l.unitMinor, 0);
   if (!Number.isSafeInteger(totalMinor) || totalMinor > 1000000000)
     throw new StaffFormError("报价总额最多为 10,000,000，请检查费用项的数量和单价。");
+  return { lines, totalMinor };
+}
+export function validateQuote(value: unknown, now = Date.now()) {
+  if (!value || typeof value !== "object")
+    throw new StaffFormError("请打开报价草稿，填写报价内容后再保存。");
+  const input = value as Record<string, unknown>;
+  const title = bounded(input.title, "方案名称", 200);
+  const scope = bounded(input.scope, "服务范围");
+  const included = bounded(input.included, "包含项目");
+  const excluded = bounded(input.excluded, "不包含项目");
+  const terms = bounded(input.terms, "变更与取消规则");
+  const currency = quoteCurrencies.find((code) => code === input.currency);
+  if (!currency) throw new StaffFormError("请从「币种」中选择报价使用的货币。");
+  const end = quoteTime(input.expiresAt);
+  if (!Number.isFinite(end) || end <= now || end > now + 366 * 86400000)
+    throw new StaffFormError("请将「有效期（北京时间）」选在当前时间以后、一年以内。");
+  const { lines, totalMinor } = quoteAmounts(input.lines);
   return {
     title,
     scope,

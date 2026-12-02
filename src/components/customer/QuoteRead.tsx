@@ -1,5 +1,6 @@
 import type { Locale } from "../../lib/locales";
 import { customerCopy, customerStatus } from "../../lib/customer-copy";
+import { quoteAmounts, quoteCurrencies } from "../../lib/business";
 import { quoteTimeLabel } from "../../lib/quote-time";
 import type { AccessQuoteView } from "../../server/customer/business-projection";
 export default function QuoteRead({
@@ -12,28 +13,27 @@ export default function QuoteRead({
   const t = customerCopy(locale),
     zh = locale === "zh";
   const text = (value: unknown) => (typeof value === "string" ? value : "");
-  const minor = (value: unknown) =>
-    typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-  if (
-    !/^[A-Z]{3}$/.test(text(q.currency)) ||
-    !minor(q.totalMinor) ||
-    !Array.isArray(q.lines) ||
-    q.lines.some(
-      (l) =>
-        !l ||
-        typeof l !== "object" ||
-        !minor(l.unitMinor) ||
-        !Number.isFinite(l.quantity) ||
-        l.quantity <= 0,
+  try {
+    if (
+      !quoteCurrencies.some((code) => code === q.currency) ||
+      quoteAmounts(q.lines).totalMinor !== q.totalMinor
     )
-  )
-    return <p role="alert">{t[9]}</p>;
+      throw Error();
+  } catch {
+    return (
+      <p role="alert">
+        {zh
+          ? "报价金额暂无法核实，请联系工作人员。"
+          : "Quote amounts could not be verified. Contact our team."}
+      </p>
+    );
+  }
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: text(q.currency) });
   const amount = (value: unknown) => money.format((value as number) / 100);
   const status =
     customerStatus[locale][text(q.status)] || customerStatus.en[text(q.status)] || t[9];
   return (
-    <article>
+    <article style={{ overflowWrap: "anywhere" }}>
       <h3>
         {text(q.title)} · {t[24]} {typeof q.revision === "number" ? q.revision : "—"} · {status}
       </h3>
