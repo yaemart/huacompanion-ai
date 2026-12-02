@@ -20,7 +20,8 @@ READ ONLY／READ COMMITTED、跨团队、同团队失权、实际读错503、锁
 完整CRM及modules已退出0，补充精确CRM来源与单来源撤销后新增19组浏览器（含5组末尾复核回归）均通过；
 业务源码及runner增删292≤400。唯一复核及一轮重要修正已完成；最终代码check1033/1033、完整CRM／modules与重建专项均退出0。
 首次非提权check因loopback EPERM失败，提权重跑通过；不掩盖该环境失败。
-提交后task-done及精确最终HEAD CI仍待完成，不预填通过。
+提交后task-done与精确最终HEAD的push／pull_request CI逐项回执记录于PR172；
+本段仅记录上述已执行本地结果，不将早期提交CI归给最终头。
 只复用已核实PG15/55443专用隔离基础设施，经.local/crm忽略软链核对目录与crm_owner及其他测试连接0，
 运行器仅创建／删除自己的随机虚构库，不操作用户库、不停止已有集群。
 唯一末尾复核0 Critical／5 Important／1 Minor，重要项一轮RED→GREEN：CMS同页保留恢复槽、

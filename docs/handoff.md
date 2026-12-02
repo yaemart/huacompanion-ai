@@ -1,6 +1,6 @@
 # 当前开发交接
 
-## CRM D1d D3a2h 咨询独立普通入口（2026-12-02，一轮复核修正及本地绿，最终CI待核）
+## CRM D1d D3a2h 咨询独立普通入口（2026-12-02，一轮复核修正及本地绿，云端结果见PR最终回执）
 
 [一页小结](crm-d1d-inquiry-entry-summary.md)，[草稿PR172](https://github.com/yaemart/huacompanion-ai/pull/172)。
 PR171合并及a684309包含关系已实核，从origin/main 99728e428345c7d5e4971f78f953b24ce6131ca1
@@ -16,7 +16,7 @@ PR171合并及a684309包含关系已实核，从origin/main 99728e428345c7d5e497
 关闭门槛、晚建服务单、跨目标unknown、存储、迟到读、真实负责人变化、原生403／404；
 READ ONLY/RC、真实锁等待scope/logout、跨团队、实际读错503已验。业务/runner292≤400。
 预期RED及夹具／响应等待失败见progress；唯一末尾复核及一轮修正完成，最终代码完整check／CRM／modules／重建专项均退出0；
-提交后task-done、最终精确SHA／CI仍待实核，
+提交后task-done及最终精确SHA两套CI以PR172最终回执为准；
 不使用初始4e634fc的结果冒充最终头。
 
 唯一末尾复核0 Critical／5 Important／1 Minor，重要项一轮RED→GREEN：CMS同页保留恢复槽、

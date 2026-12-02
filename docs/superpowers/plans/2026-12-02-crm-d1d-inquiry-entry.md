@@ -109,11 +109,14 @@
 - [x] UI模拟200／409／丢响应明确标记；真实写逐请求503且全库零写。
       严格匹配回执、异步乱序、后来文本编辑保留继续沿现有契约。
 - [x] 1440／390及原生键盘、当前URL重载，文案与实际保留报价行为一致。
-- [ ] `npm run check`、`npm run test:crm`、`npm run test:modules`及
-      `node scripts/test-crm.mjs customer-access-http`最终提交后专项；数据库测试仅隔离随机库。
+- [x] `npm run check`、`npm run test:crm`、`npm run test:modules`及重建
+      `node scripts/test-crm.mjs customer-access-http`已退出0；数据库测试仅隔离随机库。
       subscriptions若仍缺demo state明确本地未跑，不能借CI或旧结果冒称本地通过。
-- [ ] 一次fresh整分支复核及一轮重要修正；提交推送、fetch比较任务远端完整SHA，
-      实核对应push／pull_request两套CI和订阅步骤，中文小结／handoff／progress记录结果。
+- [x] 一次fresh整分支复核及一轮重要修正；0 Critical／5 Important已先RED后GREEN，
+      1 Minor测试粒度建议延期，完整回归通过。中文小结／handoff／progress已记录。
+
+最终提交后专项、推送fetch一致性、精确SHA的push／pull_request两套CI及订阅步骤，
+逐项实际核实后写入PR172最终回执，不在此文档预填云端通过。
 
 产出：员工可在没有服务单的有权咨询上操作新轨授权界面及原键恢复，但产品写仍关闭；
 不是已可真实授权、不是D3a整体完成，不形成首单营业能力。
