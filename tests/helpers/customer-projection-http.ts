@@ -152,6 +152,8 @@ export async function customerProjectionHTTP(p: Payload, admin: Staff, base: str
   const old = await get("", { cookie: `hua-customer=${legacy.token}` });
   assert.deepEqual(await old.json(), {
     available: false,
+    customerID: legacy.account.id,
+    track: "legacy",
     email: legacy.account.email,
     inquiries: [],
     conversations: [],

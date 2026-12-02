@@ -38,3 +38,14 @@ export async function verifyReadyAccount(
         )) === true),
   );
 }
+export const portalSubmitReady =
+  "document.querySelector('button[type=submit]')?.disabled === false";
+export async function waitUnknownRecovery(d: {
+  until: (check: () => Promise<boolean>) => Promise<void>;
+  record: () => Promise<unknown>;
+}) {
+  await d.until(async () => {
+    const value = await d.record();
+    return !!value && typeof value === "object" && "state" in value && value.state === "unknown";
+  });
+}

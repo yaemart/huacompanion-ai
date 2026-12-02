@@ -20,6 +20,49 @@ Render Email/Only failure notifications已只读核对，未验证实收；没�
 本次文档分支codex/render-first-deployment基于origin/main2e1eb22，不操作其他任务工作区。
 具体费用、平台配置、异常及后续步骤见小结；本批check及远端SHA／PR以progress和最终交接实核。
 
+## D3b2a 客户通知与完整报价只读展示（2026-12-02，本地验收通过）
+
+[一页小结](crm-d3b-quote-read-summary.md)、[实施计划](superpowers/plans/2026-12-02-crm-d3b-quote-read.md)、
+[草稿PR180](https://github.com/yaemart/huacompanion-ai/pull/180)。
+PR178已实核合并5665a55包含5efd53b，从最新origin/main建立codex/crm-d3b-quote-read，保留既有任务。
+本批通知与完整已发报价只读、独立分页、责任方／金额／条款／披露，复用D3b1身份隔离与原生绑定；无新写入口。
+前批预约时间及详情所属目标标识已补；非中英新控件译文继续延期。
+check1099/1099、完整CRM／modules和重建专项均退出0，源码138；独立复核和最终SHA CI仍待实核，见progress及PR180。
+确认版本／原键／unknown／409与旧轨恢复留D3b2b，D4单独放行，完整D3b未完成。
+产品开关关闭，无部署／真实服务／用户库／自动合并；无依赖／env／schema迁移，本地subscriptions未运行。
+日志截图.local/d3b2a*仅本机忽略归档未上传。
+
+一次fresh复核0严重／2重要／3轻微；长合法文本溢出按实际影响升为重要，共3项单轮回归修正。
+报价读写共用原币种／金额约束，核对合计，不显示异常币种的假0或空明细正常价格；历史零元与过期仍可读。
+长文本宽度实际RED后加换行。check1110/1110及modules通过，完整CRM修正后也退出0，源码177。
+两轻微延期为通知所属目标标识、预约时间断言未限Case A日期；非中英新控件译文继续延期。
+最终提交／重建及CI仍以PR180实际回执为准，不能将036c479的测试直接当最终提交验证。
+
+b8dd622的push CRM CI暴露继承测试的headers早于unknown落定竞态；仅修测试等待，正文受控延迟验证pending再unknown。
+check1111/1111及重建HTTP专项通过，产品src／runner与已完成完整CRM／modules的b8dd622一致。
+最终新提交、重建和两套CI以PR180最终实际回执为准，不能将旧提交PR作业成功当作新提交验收。
+
+## D3b1 客户只读门户与身份隔离（2026-12-02，本地最终验收通过）
+
+[一页小结](crm-d3b-portal-read-summary.md)、[执行计划](superpowers/plans/2026-12-02-crm-d3b-portal-read.md)、
+[草稿PR178](https://github.com/yaemart/huacompanion-ai/pull/178)。
+PR177合并2e1eb22702d155df2ceee44fa640cbaf699a3dfc及ae8acc5包含关系已实核；
+从最新main建立codex/crm-d1d-scoped-portal，复用既有独立worktree，原任务成果保留。
+本批咨询／服务单／消息只读分页、GET预期客户绑定、会话代次与同源认证锁。
+一次独立复核1严重／5重要逐项回归修正；源码400。新轨通知及报价展示移D3b2，
+连同完整报价／确认原键／未知结果／409／旧轨兼容按400行顺序细分，完整D3b未完成。
+认证在途不发布身份；Web Locks跨页串行Cookie操作，storage只随机失效信号；不支持时保守拒绝认证写入。
+401／403（含旧轨写）与资源404撤下缓存资料并提供重核入口；错误验证码保留重试。
+轻微延期：新轨预约时间、非中英控件翻译、消息详情所属咨询标题。
+check1086/1086（lint0／434既有警告、1167文件行长）、modules及重建customer-access-http退出0，完整CRM修正后也退出0。
+两个真实浏览器页面使用模拟认证Cookie写入＋原生GET核对身份；不能替代D4真实核验／确认成功验收。
+最终提交及对应两套CI以PR178实际核实回执为准，本地subscriptions未运行，不预填当前CI成功。
+无依赖／env／schema迁移；开关关闭，无部署／真实服务／用户库／自动合并；日志截图.local/d3b*仅本机未上传。
+
+58bfd45的PR CRM CI暴露测试null控件等待错误，仅修测试辅助并补RED→GREEN；
+最新check1087/1087、重建专项通过，产品源码与已完成完整CRM／modules的58bfd45一致。
+该提交push CRM CI实际成功，PR CRM失败，均不能当新最终提交的CI结果；精确新SHA仍以PR178最终实核为准。
+
 ## PR177文档冲突及CI就绪修正（2026-12-02）
 
 已同步main58d35fe并保留D3a2j与测试账户／预算确认记录，四份文档无丢失。

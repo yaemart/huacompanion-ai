@@ -1,11 +1,13 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/locales";
 import { customerCopy, customerStatus, customerNotificationCopy } from "@/lib/customer-copy";
+import ScopedPortal from "./ScopedPortal";
+import { portalEpoch } from "./portal-session";
 import { quoteTimeLabel } from "@/lib/quote-time";
 import type { QuoteLineView } from "@/lib/quote-lines";
 export default function CustomerPortal({ locale }: { locale: Locale }) {
-  const t = customerCopy(locale),
+  const t = useMemo(() => customerCopy(locale), [locale]),
     nt = customerNotificationCopy[locale];
   const [data, setData] = useState<any>(null),
     [business, setBusiness] = useState<any>({ cases: [] }),
@@ -15,46 +17,134 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [agree, setAgree] = useState<Record<string, boolean>>({});
-  const refresh = useCallback(async () => {
-    const r = await fetch("/api/customer", { cache: "no-store" });
-    if (!r.ok) throw Error();
-    const d = await r.json();
-    setData(d);
-    if (d.email) {
-      const b = await fetch("/api/business/customer", { cache: "no-store" });
-      if (!b.ok) throw Error();
-      setBusiness(await b.json());
-    } else setBusiness({ cases: [] });
+  const epoch = useRef(portalEpoch());
+  const visible = useRef(true);
+  const authPending = useRef(false);
+  const clear = useCallback(() => {
+    setData(null);
+    setBusiness({ cases: [] });
+    setAgree({});
+    setBusy(authPending.current);
   }, []);
+  const expired = useCallback(() => {
+    epoch.current.invalidate();
+    clear();
+    setEmail("");
+    setToken("");
+    setHandle("");
+    setMessage(t[9]);
+  }, [clear, t]);
+  const refresh = useCallback(async () => {
+    const stamp = epoch.current.begin();
+    clear();
+    if (authPending.current || !visible.current) return;
+    try {
+      await navigator.locks.request(
+        "hua-customer-auth",
+        { mode: "shared", ifAvailable: true },
+        async (lock) => {
+          if (!lock || !epoch.current.current(stamp) || !visible.current) return;
+          const r = await fetch("/api/customer", { cache: "no-store" });
+          if (!epoch.current.current(stamp)) return;
+          if (!r.ok) throw Error();
+          const d = await r.json();
+          if (!epoch.current.current(stamp)) return;
+          setData(d);
+          if (d.email && d.track !== "v1") {
+            const b = await fetch("/api/business/customer?expectedCustomerID=" + d.customerID, {
+              cache: "no-store",
+            });
+            if (!epoch.current.current(stamp)) return;
+            if (!b.ok) throw Error();
+            const value = await b.json();
+            if (epoch.current.current(stamp)) setBusiness(value);
+          }
+        },
+      );
+    } catch {
+      if (epoch.current.current(stamp)) expired();
+    }
+  }, [clear, expired]);
   useEffect(() => {
-    refresh().catch(() => setMessage(t[9]));
-  }, [refresh, t]);
+    visible.current = true;
+    refresh().catch(() => {});
+    const hide = () => {
+      visible.current = false;
+      epoch.current.invalidate();
+      clear();
+    };
+    const show = () => {
+      visible.current = !document.hidden;
+      if (visible.current) void refresh().catch(() => {});
+    };
+    const visibility = () => (document.hidden ? hide() : show());
+    const changed = (e: StorageEvent) => {
+      if (e.key !== "hua-customer-auth") return;
+      epoch.current.invalidate();
+      clear();
+      if (visible.current) show();
+    };
+    window.addEventListener("storage", changed);
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("blur", hide);
+    window.addEventListener("focus", show);
+    window.addEventListener("pagehide", hide);
+    return () => {
+      hide();
+      window.removeEventListener("storage", changed);
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("blur", hide);
+      window.removeEventListener("focus", show);
+      window.removeEventListener("pagehide", hide);
+    };
+  }, [refresh, clear]);
   async function action(action: string) {
+    if (authPending.current) return;
+    authPending.current = true;
+    const stamp = epoch.current.begin();
+    if (action !== "request") clear();
     setBusy(true);
     setMessage("");
     try {
-      const r = await fetch("/api/customer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, email, token, handle, locale }),
+      await navigator.locks.request("hua-customer-auth", { ifAvailable: true }, async (lock) => {
+        if (!lock || !epoch.current.current(stamp)) throw Error();
+        localStorage.setItem("hua-customer-auth", crypto.randomUUID());
+        const r = await fetch("/api/customer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, email, token, handle, locale }),
+        });
+        const d = await r.json();
+        if (!epoch.current.current(stamp)) return;
+        if (!r.ok) throw Error();
+        if (action === "request") {
+          setHandle(d.handle);
+          setMessage(t[8]);
+        } else {
+          setToken("");
+          setHandle("");
+        }
       });
-      const d = await r.json();
-      if (!r.ok) throw Error();
-      if (action === "request") {
-        setHandle(d.handle);
-        setMessage(t[8]);
-      } else {
+    } catch {
+      if (epoch.current.current(stamp)) {
+        setMessage(t[9]);
+      }
+    } finally {
+      authPending.current = false;
+      setBusy(false);
+      if (action === "logout") {
+        setEmail("");
         setToken("");
         setHandle("");
-        await refresh();
       }
-    } catch {
-      setMessage(t[9]);
-    } finally {
-      setBusy(false);
+      try {
+        localStorage.setItem("hua-customer-auth", crypto.randomUUID());
+      } catch {}
+      if (action !== "request" && visible.current) await refresh();
     }
   }
   async function confirm(q: any) {
+    const stamp = epoch.current.begin();
     if (!agree[q.id]) {
       setMessage(t[27]);
       return;
@@ -66,16 +156,19 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "confirm", quote: q.id, key: crypto.randomUUID() }),
       });
+      if (!epoch.current.current(stamp)) return;
+      if (r.status === 401 || r.status === 403) return expired();
       if (!r.ok) throw Error();
       setMessage(t[28]);
       await refresh();
     } catch {
-      setMessage(t[9]);
+      if (epoch.current.current(stamp)) setMessage(t[9]);
     } finally {
-      setBusy(false);
+      if (epoch.current.current(stamp)) setBusy(false);
     }
   }
   async function markRead(id: number) {
+    const stamp = epoch.current.begin();
     setBusy(true);
     try {
       const r = await fetch("/api/customer", {
@@ -83,12 +176,14 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "read-notification", id }),
       });
+      if (!epoch.current.current(stamp)) return;
+      if (r.status === 401 || r.status === 403) return expired();
       if (!r.ok) throw Error();
       await refresh();
     } catch {
-      setMessage(t[9]);
+      if (epoch.current.current(stamp)) setMessage(t[9]);
     } finally {
-      setBusy(false);
+      if (epoch.current.current(stamp)) setBusy(false);
     }
   }
   const status = (value: string) => customerStatus[locale][value] || value;
@@ -108,6 +203,11 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
       <p role="status" aria-live="polite">
         {message}
       </p>
+      {!data && (
+        <button disabled={busy} onClick={() => void refresh()}>
+          {t[17]}
+        </button>
+      )}
       {data && !data.email && (
         <>
           {!data.available ? (
@@ -156,7 +256,22 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
           )}
         </>
       )}
-      {data?.email && (
+      {data?.email && data.track === "v1" && (
+        <>
+          <p>{data.email}</p>
+          <button disabled={busy} onClick={() => action("logout")}>
+            {t[6]}
+          </button>
+          <button onClick={() => void refresh().catch(() => {})}>{t[17]}</button>
+          <ScopedPortal
+            key={data.customerID}
+            locale={locale}
+            customerID={data.customerID}
+            onExpired={expired}
+          />
+        </>
+      )}
+      {data?.email && data.track !== "v1" && (
         <>
           <p>{data.email}</p>
           <button disabled={busy} onClick={() => action("logout")}>

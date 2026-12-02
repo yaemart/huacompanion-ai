@@ -1,3 +1,4 @@
+import { bindCustomerQuery } from "@/lib/customer-request";
 import { ContentError } from "@/server/content/service";
 import { customerBusinessError } from "@/server/customer/business-projection";
 import { NextResponse } from "next/server";
@@ -20,13 +21,14 @@ export async function GET(req: Request) {
     const p = await supportPayload();
     const available = await customerAvailable(p);
     try {
+      const customer = await customerSession(p, req.headers);
       return NextResponse.json(
         {
           available,
           ...(await customerRead(
             p,
-            await customerSession(p, req.headers),
-            new URL(req.url).searchParams,
+            customer,
+            bindCustomerQuery(new URL(req.url).searchParams, customer.id),
           )),
         },
         { headers },

@@ -246,6 +246,12 @@ Modify `src/components/customer/CustomerLink.tsx`、`src/app/(frontend)/business
 
 ### Task D3b：客户能力、分页及确认恢复（独立PR，预算350）
 
+D3b按400行业务源码硬门槛顺序拆分，完整契约不勾完成。
+D3b1见[只读与身份隔离计划](2026-12-02-crm-d3b-portal-read.md)：咨询／服务单／共享消息，
+GET客户绑定与会话隔离。末尾安全修正后，新轨通知／报价展示也移到D3b2，
+后者连同确认版本、原键恢复、旧轨兼容按实际草稿继续细分，合并前不得堆叠下一PR。
+D3b2a按[通知与完整报价只读计划](2026-12-02-crm-d3b-quote-read.md)继续；确认恢复为D3b2b。完整D3b仍不勾完成。
+
 **Files:** Create `src/components/customer/ScopedPortal.tsx`、`quote-confirm-draft.ts`、`tests/customer-confirm-draft.test.ts`、`tests/integration/customer-access-http.ts`；
 Modify `src/components/customer/CustomerPortal.tsx`、`src/lib/customer-copy.ts`、`scripts/test-crm.mjs`。
 

@@ -1,3 +1,4 @@
+import { bindCustomerQuery } from "@/lib/customer-request";
 import { customerBusinessError } from "@/server/customer/business-projection";
 import { supportPayload } from "@/server/support/auth";
 import { customerSession } from "@/server/customer/service";
@@ -8,9 +9,12 @@ export async function GET(req: Request) {
   try {
     const p = await supportPayload();
     const c = await customerSession(p, req.headers);
-    return Response.json(await customerBusinessRead(p, c, new URL(req.url).searchParams), {
-      headers: { "Cache-Control": "no-store" },
-    });
+    return Response.json(
+      await customerBusinessRead(p, c, bindCustomerQuery(new URL(req.url).searchParams, c.id)),
+      {
+        headers: { "Cache-Control": "no-store" },
+      },
+    );
   } catch (e) {
     return failure(customerBusinessError(e));
   }
