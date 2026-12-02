@@ -7,7 +7,7 @@ import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { cutoverFixture } from "./customer-cutover-fixture";
 import { databaseFingerprints } from "./database-fingerprints";
 import { entryBrowserDriver } from "./inquiry-entry-browser-driver";
-import { buildCutoverIntent } from "../../src/components/customer/cutover-draft";
+import { buildCutoverIntent, cutoverIntegrity } from "../../src/components/customer/cutover-draft";
 import { beginAccessDraft } from "../../src/components/customer/access-draft";
 import {
   accessRecoveryKey,
@@ -37,6 +37,7 @@ export async function cutoverRecoveryHTTP(
     undefined,
     i.cutover,
   );
+  d.cutoverSeal = await cutoverIntegrity(d);
   const original = await p.findGlobal({ slug: "customer-settings" });
   const pool = (p.db as unknown as PostgresAdapter).pool;
   try {
@@ -44,6 +45,7 @@ export async function cutoverRecoveryHTTP(
     const before = await databaseFingerprints(pool);
     let raw: string | null = null;
     const posts: string[] = [];
+    const observations: { status: number; fingerprint: unknown; slot: string | null }[] = [];
     const engine = createAccessRecovery({
       staffID: admin.id,
       storage: {
@@ -58,14 +60,18 @@ export async function cutoverRecoveryHTTP(
       changed: () => {},
       expired: () => {},
       request: async (url, init) => {
+        const slot = raw;
         const r = await fetch(base + url, {
           ...init,
           headers: { ...headers.admin, origin: base, "Content-Type": "application/json" },
         });
         if (init?.method === "POST") {
           posts.push(String(init.body));
-          assert.equal(r.status, 503);
-          assert.deepEqual(await databaseFingerprints(pool), before);
+          observations.push({
+            status: r.status,
+            fingerprint: await databaseFingerprints(pool),
+            slot,
+          });
         }
         return r;
       },
@@ -79,8 +85,25 @@ export async function cutoverRecoveryHTTP(
     await engine.retry();
     assert.equal(posts.length, 2);
     assert.equal(posts[0], posts[1]);
+    assert.equal(observations.length, 2);
+    for (const observation of observations) {
+      assert.equal(observation.status, 503);
+      assert.deepEqual(observation.fingerprint, before);
+      const atSend = JSON.parse(observation.slot!);
+      assert.equal(atSend.state, "pending");
+      assert.deepEqual(atSend.cutover, i.cutover);
+      assert.equal(atSend.cutoverSeal, await cutoverIntegrity(atSend));
+    }
     assert.equal(JSON.parse(raw!).operationKey, saved.operationKey);
     engine.dispose();
+    const missingAnchor = await fetch(
+      base +
+        `/api/customer/access?resource=grants&customerID=${f.customer.id}&targetKind=inquiry&targetID=2147483647&expectedActorID=${admin.id}`,
+      { headers: headers.admin },
+    );
+    assert.equal(missingAnchor.status, 404);
+    assert.equal(missingAnchor.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await databaseFingerprints(pool), before);
     await entryBrowserDriver(async ({ send, evaluate, until, click }) => {
       const key = JSON.stringify(accessRecoveryKey),
         text = async () => String(await evaluate("document.body.innerText"));
@@ -105,8 +128,9 @@ export async function cutoverRecoveryHTTP(
         if(window.__cutReplayMode==='success'||window.__cutReplayMode==='track')return new Response(JSON.stringify(${JSON.stringify(receipt)}),{status:200});
       }}
       if(u.includes('cutover-preview')){
-       if(window.__cutReplayMode==='track')return new Response(JSON.stringify({...${JSON.stringify(f.preview)},
-         links:[],cases:[],reviewCases:[],baselineDigest:'c'.repeat(64),blocked:[{code:'track-conflict',referenceID:${f.customer.id}}]}),{status:200});
+       if(['track','wrong-track'].includes(window.__cutReplayMode))return new Response(JSON.stringify({...${JSON.stringify(f.preview)},
+         links:[],cases:[],reviewCases:[],baselineDigest:'c'.repeat(64),
+         blocked:[{code:'track-conflict',referenceID:window.__cutReplayMode==='wrong-track'?${f.customer.id}+1000:${f.customer.id}}]}),{status:200});
        if(window.__cutReplayMode==='hold')return new Promise(resolve=>{window.__cutReplayRelease=()=>resolve(r);});
       }return r;
     };})()`,
@@ -153,7 +177,23 @@ export async function cutoverRecoveryHTTP(
       }
       await group("actual503 original body/key/metadata survives retry and reload", async () => {
         await body();
-        await click("按原请求重试");
+        await evaluate(
+          "[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='按原请求重试').focus()",
+        );
+        assert.equal(await evaluate("document.activeElement?.textContent.trim()"), "按原请求重试");
+        await send("Input.dispatchKeyEvent", {
+          type: "keyDown",
+          key: "Enter",
+          code: "Enter",
+          windowsVirtualKeyCode: 13,
+          text: "\r",
+        });
+        await send("Input.dispatchKeyEvent", {
+          type: "keyUp",
+          key: "Enter",
+          code: "Enter",
+          windowsVirtualKeyCode: 13,
+        });
         await until(async () => (await text()).includes("操作未获确认"));
         assert.equal((await record()).body, d.body);
         assert.equal((await record()).operationKey, d.operationKey);
@@ -188,9 +228,29 @@ export async function cutoverRecoveryHTTP(
           );
         }
       });
+      await group("review3 corrupt original inquiry ID remains closed across reload", async () => {
+        const corrupt = structuredClone(d);
+        corrupt.cutover!.inquiryIDs = [f.inquiry.id + 1000];
+        const raw = JSON.stringify({ ...corrupt, state: "unknown" });
+        await open(raw);
+        await until(async () => (await text()).includes("原操作身份与范围暂不可核验"));
+        assert.equal(await evaluate("!!document.querySelector('[aria-label=原授权请求]')"), false);
+        assert.equal(await evaluate(`sessionStorage.getItem(${key})`), raw);
+        assert.equal(await evaluate("window.__cutReplayPosts.length"), 0);
+      });
+      await group("review4 wrong-account track conflict cannot enable retry", async () => {
+        await body();
+        await evaluate("window.__cutReplayMode='wrong-track'");
+        await click("安全刷新");
+        await until(async () => (await text()).includes("原操作身份与范围暂不可核验"));
+        assert.equal(await evaluate("!!document.querySelector('[aria-label=原授权请求]')"), false);
+        assert.equal((await record()).operationKey, d.operationKey);
+        assert.equal(await evaluate("window.__cutReplayPosts.length"), 0);
+      });
       await group("legacy snapshot absent is readonly with disabled native retry", async () => {
         const legacy = { ...d };
         delete legacy.cutover;
+        delete legacy.cutoverSeal;
         await open(JSON.stringify({ ...legacy, state: "unknown" }));
         await body();
         assert.match(await text(), /缺少原覆盖快照/);
@@ -245,17 +305,21 @@ export async function cutoverRecoveryHTTP(
         assert.deepEqual(await evaluate("window.__cutReplayPosts"), [d.body, d.body]);
       });
       await group("actual anchor404 hides body and retains exact original record", async () => {
-        const missing = 2147483647,
-          raw = JSON.stringify({
-            ...d,
-            target: { kind: "inquiry", id: missing },
-            state: "unknown",
-          });
+        const missing = 2147483647;
+        const missingDraft = {
+          ...d,
+          target: { kind: "inquiry" as const, id: missing },
+          state: "unknown" as const,
+        };
+        missingDraft.cutoverSeal = await cutoverIntegrity(missingDraft);
+        const raw = JSON.stringify(missingDraft);
         await open(raw, missing);
         await until(
           async () =>
             (await evaluate(
-              "window.__cutReplayStatuses.some(x=>x.u.includes('resource=grants')&&x.status===404)",
+              `window.__cutReplayStatuses.some(x => x.status === 404 && (
+                (x.u.includes('resource=grants') && x.u.includes('targetID=2147483647')) ||
+                (x.u.includes('resource=inquiry-context') && x.u.includes('inquiryID=2147483647'))))`,
             )) === true,
         );
         assert.equal(await evaluate("!!document.querySelector('[aria-label=原授权请求]')"), false);

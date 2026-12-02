@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCutoverIntent } from "../src/components/customer/cutover-draft.ts";
+import { buildCutoverIntent, cutoverIntegrity } from "../src/components/customer/cutover-draft.ts";
 import {
   beginAccessDraft,
   restoreAccessDraft,
@@ -32,10 +32,12 @@ const intent = () =>
   buildCutoverIntent(2, 4, preview(), "Fictional full conversion review", [
     { caseID: 10, evidence: "Fictional representative evidence" },
   ]);
-const draft = () => {
+const fixtureDraft = (() => {
   const i = intent();
   return beginAccessDraft(2, 4, target, i.input, key, undefined, i.cutover);
-};
+})();
+fixtureDraft.cutoverSeal = await cutoverIntegrity(fixtureDraft);
+const draft = () => structuredClone(fixtureDraft);
 const receipt = {
   customerID: 4,
   cutoverID: 2,
@@ -142,6 +144,7 @@ test("cutover metadata cannot silently downgrade or outgrow the original slot", 
 test("old cutover remains readable but cannot retry or accept a weak receipt", async () => {
   const d = draft();
   delete d.cutover;
+  delete d.cutoverSeal;
   const raw = JSON.stringify({ ...d, state: "unknown" });
   const x = rig(raw);
   assert.ok(restoreAccessDraft(raw, 2, target));
@@ -221,15 +224,17 @@ test("cutover bridge persists before sending and failed storage sends nothing", 
   const x = rig();
   x.storage.raw = null;
   await x.r.load(target);
+  let atSend: string | null = null;
   x.post(async () => {
-    const saved = JSON.parse(x.storage.raw!);
-    assert.equal(saved.state, "pending");
-    assert.deepEqual(saved.cutover, intent().cutover);
+    atSend = x.storage.raw;
     return response({}, 503);
   });
   await x.r.startCutover(4, preview(), "Fictional full conversion review", [
     { caseID: 10, evidence: "Fictional representative evidence" },
   ]);
+  assert.equal(JSON.parse(atSend!).state, "pending");
+  assert.deepEqual(JSON.parse(atSend!).cutover, intent().cutover);
+  assert.equal(JSON.parse(atSend!).cutoverSeal, await cutoverIntegrity(JSON.parse(atSend!)));
   assert.equal(x.calls.filter((c) => c.body).length, 1);
   const y = rig();
   y.storage.raw = null;
@@ -243,6 +248,7 @@ test("cutover bridge persists before sending and failed storage sends nothing", 
 test("legacy editing cutover cannot be replaced by the new bridge", async () => {
   const d = draft();
   delete d.cutover;
+  delete d.cutoverSeal;
   const x = rig(JSON.stringify({ ...d, state: "editing" }));
   await x.r.load(target);
   await x.r.startCutover(4, preview(), "Fictional new reason", []);
@@ -308,4 +314,136 @@ test("valid large conversion is rejected before exceeding original body limit", 
   );
   assert.throws(() => beginAccessDraft(2, 4, target, i.input, key, undefined, i.cutover));
   assert.equal(restoreAccessDraft(" ".repeat(48001), 2, target), undefined);
+});
+test("review1 stale instance cannot downgrade unknown or overwrite it on reload", async () => {
+  const a = rig(JSON.stringify({ ...draft(), state: "editing" })),
+    b = rig(JSON.stringify({ ...draft(), state: "editing" }));
+  b.storage.getItem = () => a.storage.raw;
+  b.storage.setItem = (_k, v) => {
+    a.storage.raw = v;
+  };
+  b.storage.removeItem = () => {
+    a.storage.raw = null;
+  };
+  await a.r.load(target);
+  await b.r.load(target);
+  a.post(async () => response({}, 503));
+  await a.r.retry();
+  const unknown = a.storage.raw;
+  b.post(async () => response({}, 409));
+  await b.r.retry();
+  assert.equal(b.calls.filter((c) => c.body).length, 0);
+  assert.equal(a.storage.raw, unknown);
+  assert.equal(b.r.prepareReload(), false);
+  assert.equal(a.storage.raw, unknown);
+});
+test("review1 late409 cannot downgrade a newer unknown state", async () => {
+  const x = rig(JSON.stringify({ ...draft(), state: "editing" }));
+  await x.r.load(target);
+  x.post(async () => {
+    x.storage.raw = JSON.stringify({ ...draft(), state: "unknown" });
+    return response({}, 409);
+  });
+  await x.r.retry();
+  assert.equal(JSON.parse(x.storage.raw!).state, "unknown");
+  assert.equal(x.r.snapshot().locked, true);
+});
+test("review2 current blocked preview cannot be replaced with a stale unblocked one", async () => {
+  const x = rig(JSON.stringify({ ...draft(), state: "editing" }));
+  x.preview({
+    ...preview(),
+    links: [],
+    cases: [],
+    reviewCases: [],
+    blocked: [{ code: "track-conflict", referenceID: 4 }],
+  });
+  await x.r.load(target);
+  await x.r.startCutover(4, preview(), "Fictional changed reason", []);
+  assert.equal(x.calls.filter((c) => c.body).length, 0);
+  assert.equal(JSON.parse(x.storage.raw!).operationKey, key);
+  const fresh = { ...preview(), baselineDigest: "c".repeat(64) };
+  x.preview(fresh);
+  await x.r.refresh();
+  await x.r.startCutover(4, fresh, "Fictional changed reason", []);
+  assert.equal(x.calls.filter((c) => c.body).length, 1);
+});
+test("review3 single valid ID corruption before reload cannot clear the original key", async () => {
+  const d = draft();
+  d.cutover!.inquiryIDs = [9];
+  const raw = JSON.stringify({ ...d, state: "unknown" }),
+    x = rig(raw);
+  x.preview({
+    ...preview(),
+    links: [],
+    cases: [],
+    reviewCases: [],
+    blocked: [{ code: "track-conflict", referenceID: 4 }],
+  });
+  await x.r.load(target);
+  await x.r.retry();
+  assert.equal(x.r.snapshot().draft, undefined);
+  assert.equal(x.calls.filter((c) => c.body).length, 0);
+  assert.equal(x.storage.raw, raw);
+  assert.equal(x.r.snapshot().confirmation, 0);
+});
+test("review4 wrong-account and null track conflict references fail closed", async () => {
+  for (const referenceID of [7, null]) {
+    const x = rig();
+    x.preview({
+      ...preview(),
+      links: [],
+      cases: [],
+      reviewCases: [],
+      blocked: [{ code: "track-conflict", referenceID }],
+    });
+    await x.r.load(target);
+    assert.equal(x.r.snapshot().draft, undefined);
+    await x.r.retry();
+    assert.equal(x.calls.filter((c) => c.body).length, 0);
+    assert.equal(JSON.parse(x.storage.raw!).operationKey, key);
+  }
+});
+test("review3 integrity preparation is exclusive and loses authority after blur", async () => {
+  const x = rig();
+  x.storage.raw = null;
+  await x.r.load(target);
+  const pending = x.r.startCutover(4, preview(), "Fictional reason", []);
+  assert.equal(x.r.snapshot().busy, true);
+  assert.equal(x.r.prepareReload(), false);
+  const second = x.r.startCutover(4, preview(), "Fictional second reason", []);
+  x.r.hide();
+  await Promise.all([pending, second]);
+  assert.equal(x.calls.filter((c) => c.body).length, 0);
+  assert.equal(x.storage.raw, null);
+  await x.r.refresh();
+  assert.equal(x.r.snapshot().busy, false);
+  assert.equal(x.r.snapshot().locked, false);
+});
+test("review3 missing or modified integrity never downgrades into legacy recovery", async () => {
+  for (const seal of [undefined, "c".repeat(64)]) {
+    const d = draft();
+    if (seal) d.cutoverSeal = seal;
+    else delete d.cutoverSeal;
+    const raw = JSON.stringify({ ...d, state: "unknown" }),
+      x = rig(raw);
+    await x.r.load(target);
+    await x.r.retry();
+    assert.equal(x.calls.filter((c) => c.body).length, 0);
+    assert.equal(x.r.snapshot().draft, undefined);
+    assert.equal(x.storage.raw, raw);
+  }
+});
+test("review1 malformed later state is preserved instead of converted back to editing", async () => {
+  for (const state of [null, "", 0]) {
+    const x = rig(JSON.stringify({ ...draft(), state: "editing" }));
+    await x.r.load(target);
+    const raw = JSON.stringify({ ...draft(), state });
+    x.post(async () => {
+      x.storage.raw = raw;
+      return response({}, 409);
+    });
+    await x.r.retry();
+    assert.equal(x.storage.raw, raw);
+    assert.equal(x.r.snapshot().locked, true);
+  }
 });

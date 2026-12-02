@@ -1,4 +1,10 @@
-import { buildCutoverIntent, cutoverRetry, type CutoverSnapshot } from "./cutover-draft.ts";
+import { parseCutoverPreview } from "./cutover-preview.ts";
+import {
+  cutoverIntegrity,
+  buildCutoverIntent,
+  cutoverRetry,
+  type CutoverSnapshot,
+} from "./cutover-draft.ts";
 import type { AccessTarget } from "../../lib/customer-access.ts";
 import {
   beginAccessDraft,
@@ -35,7 +41,9 @@ export function createAccessRecovery(options: {
     busy = false,
     dead = false,
     denied = false,
-    retryAllowed = false;
+    retryAllowed = false,
+    preparing = false;
+  let currentCutover: ReturnType<typeof parseCutoverPreview>;
   let generation = 0,
     controller: AbortController | undefined,
     message = "";
@@ -47,12 +55,14 @@ export function createAccessRecovery(options: {
   }
   function snapshot(): RecoverySnapshot {
     return {
-      canRetry: ready && verified && retryAllowed && visible && !busy && !dead && !denied,
+      canRetry:
+        ready && verified && retryAllowed && visible && !busy && !preparing && !dead && !denied,
       confirmation,
       confirmedKey,
       originalTarget: visible && !dead && !denied && saved ? { ...saved.target } : undefined,
-      locked: !ready || busy || (!!saved && (saved.state !== "editing" || readonlyLegacy())),
-      busy,
+      locked:
+        !ready || busy || preparing || (!!saved && (saved.state !== "editing" || readonlyLegacy())),
+      busy: busy || preparing,
       draft: visible && verified && !dead ? saved : undefined,
       message,
     };
@@ -83,6 +93,7 @@ export function createAccessRecovery(options: {
     visible = preserveTarget === true;
     verified = false;
     retryAllowed = false;
+    currentCutover = undefined;
     generation++;
     controller?.abort();
     emit();
@@ -97,6 +108,7 @@ export function createAccessRecovery(options: {
       current?.target?.kind === original.target.kind &&
       current?.target?.id === original.target.id &&
       (!state || current?.state === original.state) &&
+      current?.cutoverSeal === original.cutoverSeal &&
       JSON.stringify(current?.cutover) === JSON.stringify(original.cutover) &&
       JSON.stringify(current?.expectedReceipt) === JSON.stringify(original.expectedReceipt) &&
       current?.operationKey === original.operationKey &&
@@ -175,6 +187,12 @@ export function createAccessRecovery(options: {
       query.set("targetID", String(original.target.id));
     }
     try {
+      if (
+        original.cutover &&
+        (!original.cutoverSeal || original.cutoverSeal !== (await cutoverIntegrity(original)))
+      )
+        throw Error("cutover integrity unavailable");
+      if (stamp !== generation || dead || !visible) return;
       const r = await request("/api/customer/access?" + query, {
         cache: "no-store",
         signal: controller.signal,
@@ -208,14 +226,16 @@ export function createAccessRecovery(options: {
         }
         if (preview.status === 404) options.unavailable?.(original.target);
         if (!preview.ok) throw Error("cutover scope unavailable");
+        const current = parseCutoverPreview(await preview.json(), original.customerID);
         const allowed = cutoverRetry(
-          await preview.json(),
+          current,
           original.customerID,
           original.cutover,
           original.state,
         );
         if (stamp !== generation || dead || !visible) return;
         if (allowed === undefined) throw Error("invalid cutover scope response");
+        currentCutover = current;
         retryAllowed = allowed;
         if (!original.cutover) message = "缺少原覆盖快照，须人工核对；仅可查看原请求。";
         else if (!allowed) message = "原转换暂不可重试，请重新预检或人工核对。";
@@ -236,11 +256,21 @@ export function createAccessRecovery(options: {
     }
   }
   async function send() {
-    if (!ready || !verified || !retryAllowed || !visible || busy || dead || denied || !saved)
+    if (
+      !ready ||
+      !verified ||
+      !retryAllowed ||
+      !visible ||
+      busy ||
+      preparing ||
+      dead ||
+      denied ||
+      !saved
+    )
       return;
     const original = saved;
     try {
-      if (!sameRecord(original, true)) {
+      if (!sameRecord(original, !original.cutover, true)) {
         fail("本机会话记录已变化，请刷新后核对。");
         return;
       }
@@ -275,11 +305,19 @@ export function createAccessRecovery(options: {
         return;
       }
       if (saved?.operationKey !== original.operationKey || saved.body !== original.body) return;
-      if (!sameRecord(original, true)) {
+      if (!sameRecord(original, !original.cutover)) {
         fail("本机会话记录已变化，请刷新后核对。");
         return;
       }
-      const next = settleAccessDraft(original, status, receipt);
+      const stored = storage.getItem(accessRecoveryKey);
+      const storedState = stored === null ? undefined : JSON.parse(stored).state;
+      if (stored !== null && storedState !== "pending" && storedState !== "unknown") {
+        fail("原请求状态已变化，请重新核对。");
+        return;
+      }
+      const basis =
+        storedState === "unknown" ? { ...original, state: "unknown" as const } : original;
+      const next = settleAccessDraft(basis, status, receipt);
       if (persist(next)) {
         message = next
           ? "操作未获确认；请保留原请求核对或重试。"
@@ -309,11 +347,18 @@ export function createAccessRecovery(options: {
     if (
       !ready ||
       busy ||
+      preparing ||
       dead ||
       denied ||
       !visible ||
       !target ||
       (saved && (saved.state !== "editing" || readonlyLegacy()))
+    )
+      return false;
+    if (
+      input.action === "apply-cutover" &&
+      saved &&
+      cutoverRetry(currentCutover, customerID, cutover, "editing") !== true
     )
       return false;
     try {
@@ -348,6 +393,30 @@ export function createAccessRecovery(options: {
         expectedReceipt,
         cutover,
       );
+      if (next.cutover) {
+        const prior = saved,
+          stamp = generation;
+        preparing = true;
+        emit();
+        try {
+          next.cutoverSeal = await cutoverIntegrity(next);
+        } finally {
+          preparing = false;
+        }
+        if (
+          stamp !== generation ||
+          dead ||
+          denied ||
+          !visible ||
+          saved !== prior ||
+          (prior ? !sameRecord(prior, false, true) : storage.getItem(accessRecoveryKey) !== null)
+        ) {
+          fail("原请求或页面已变化，请重新核对。");
+          return false;
+        }
+      }
+      if (!restoreAccessDraft(JSON.stringify(next), staffID, target))
+        throw Error("原请求超出存储范围");
       if (!persist(next)) return false;
       verified = true;
       retryAllowed = true;
@@ -361,7 +430,8 @@ export function createAccessRecovery(options: {
     snapshot,
     prepareReload: () => {
       try {
-        return !saved || (sameRecord(saved, true) && persist(saved));
+        if (busy || preparing) return false;
+        return !saved || (sameRecord(saved, true, true) && persist(saved));
       } catch {
         return false;
       }

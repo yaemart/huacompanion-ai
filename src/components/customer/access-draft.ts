@@ -10,6 +10,7 @@ export type ExpectedAccessReceipt = {
 };
 export type AccessDraft = {
   cutover?: CutoverSnapshot;
+  cutoverSeal?: string;
   expectedReceipt?: ExpectedAccessReceipt;
   staffID: number;
   customerID: number;
@@ -107,6 +108,7 @@ export function restoreAccessDraft(
         "operationKey",
         "body",
         "state",
+        ...(Object.hasOwn(d, "cutoverSeal") ? ["cutoverSeal"] : []),
         ...(Object.hasOwn(d, "cutover") ? ["cutover"] : []),
         ...(Object.hasOwn(d, "expectedReceipt") ? ["expectedReceipt"] : []),
       ]) ||
@@ -131,6 +133,11 @@ export function restoreAccessDraft(
     if (
       Object.hasOwn(d, "cutover") &&
       (b.action !== "apply-cutover" || !validCutoverSnapshot(d.cutover, b))
+    )
+      return;
+    if (
+      Object.hasOwn(d, "cutoverSeal") &&
+      (!d.cutover || typeof d.cutoverSeal !== "string" || !/^[0-9a-f]{64}$/.test(d.cutoverSeal))
     )
       return;
     if (Object.hasOwn(d, "expectedReceipt")) {
