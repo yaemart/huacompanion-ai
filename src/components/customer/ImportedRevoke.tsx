@@ -1,9 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { AccessTarget } from "../../lib/customer-access";
 import { validAccessEvidence } from "../../lib/customer-access";
-import type { StaffAccessPage } from "../../server/customer/access-staff";
-import type { SubmitGrant } from "./grant-input";
+import type RevokeAccess from "./RevokeAccess";
 import { parseImportedPreview, type ImportedPreview } from "./imported-revoke";
 export default function ImportedRevoke({
   staffID,
@@ -12,13 +10,10 @@ export default function ImportedRevoke({
   basis,
   onGrant,
   onExpired,
-}: {
-  staffID: number;
-  customerID: number;
-  target: AccessTarget;
-  basis?: StaffAccessPage;
-  onGrant: SubmitGrant;
+  onUnavailable,
+}: Omit<Parameters<typeof RevokeAccess>[0], "confirmation" | "confirmedKey"> & {
   onExpired: () => void;
+  onUnavailable: () => void;
 }) {
   const [source, setSource] = useState(""),
     [reason, setReason] = useState(""),
@@ -73,6 +68,7 @@ export default function ImportedRevoke({
       const r = await fetch("/api/customer/access?" + q, { cache: "no-store", signal: c.signal });
       if (c.signal.aborted) return;
       if (r.status === 401 || r.status === 403) return onExpired();
+      if (r.status === 404) onUnavailable();
       if (!r.ok) throw Error();
       const p = parseImportedPreview(await r.json(), customerID);
       if (!p || !p.targets.some((t) => t.kind === target.kind && t.id === target.id)) throw Error();
@@ -110,10 +106,7 @@ export default function ImportedRevoke({
           if (!c.signal.aborted) {
             setAck("");
             setData(undefined);
-            if (ok) {
-              setSource("");
-              setReason("");
-            } else setError("整组撤销尚未确认，请保留原请求并核对恢复状态。");
+            if (!ok) setError("整组撤销尚未确认，请保留原请求并核对恢复状态。");
           }
         } finally {
           if (!c.signal.aborted) setBusy(false);

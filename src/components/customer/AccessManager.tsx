@@ -125,6 +125,7 @@ export default function AccessManager({
         basis={value}
         onGrant={onGrant}
         onExpired={onExpired}
+        onUnavailable={onUnavailable}
       />
       <IndependentGrant
         key={[staffID, customerID, target.kind, target.id].join(":")}

@@ -1,4 +1,4 @@
-# D3a2j整组导入来源撤销（2026-12-02，内联实施中）
+# D3a2j整组导入来源撤销（2026-12-02，本地修正后验证完成）
 
 [一页小结](crm-d1d-imported-group-revoke-summary.md)、[本批设计](superpowers/specs/2026-12-02-crm-d1d-imported-group-revoke-design.md)、
 [实施计划](superpowers/plans/2026-12-02-crm-d1d-imported-group-revoke.md)。
@@ -7,7 +7,10 @@
 当前页有效导入来源→整组完整预览→默认零确认→原恢复槽；数组回执逐客户／目标／数量／版本核对。
 unknown保持原正文原键，旧digest不能覆盖已知漂移；恢复先核页面锚点再核整组，缓存摘要非权限签名。
 release literal false、转换disabled；真实503零写，成功和丢响应模拟不能代替D4。D3b/D4仍后续。
-本批check1068/1068、完整CRM及modules退出0；唯一末尾复核／最终重建与精确CI以[PR177](https://github.com/yaemart/huacompanion-ai/pull/177)实际回执为准，不预填通过。
+本批check1072/1072、完整CRM及modules修正后均退出0，源码及runner400行。
+唯一复核0严重／4重要／2轻微，重要项一轮RED→GREEN，协议12/12；两轻微为editing漂移提示、摘要暂存措辞。
+来源404沿父unavailable撤下已有正文并保键，可能暂撤有效页面，须刷新重核。早期CI两处就绪竞态已修正，见progress。
+最终提交后重建与精确CI以[PR177](https://github.com/yaemart/huacompanion-ai/pull/177)实际回执为准，不预填通过。
 源码及runner400行；无依赖／环境变量／schema迁移变化，不部署／用户库／真实服务／自动合并。
 原始日志和截图仅.local/d3a2j本机忽略归档未上传；既有两轻微延期不混入本批。
 

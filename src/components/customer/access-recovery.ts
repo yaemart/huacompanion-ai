@@ -45,6 +45,7 @@ export function createAccessRecovery(options: {
     retryAllowed = false,
     preparing = false;
   let currentCutover: ReturnType<typeof parseCutoverPreview>;
+  let currentImported: ImportedPreview | undefined;
   let generation = 0,
     controller: AbortController | undefined,
     message = "";
@@ -95,6 +96,7 @@ export function createAccessRecovery(options: {
     verified = false;
     retryAllowed = false;
     currentCutover = undefined;
+    currentImported = undefined;
     generation++;
     controller?.abort();
     emit();
@@ -229,6 +231,7 @@ export function createAccessRecovery(options: {
         if (stamp !== generation || dead || !visible) return;
         if (!p || p.legacyLinkID !== original.imported.legacyLinkID)
           throw Error("invalid group scope");
+        currentImported = p;
         retryAllowed =
           p.expectedDigest === original.imported.expectedDigest
             ? JSON.stringify(p) === JSON.stringify(original.imported)
@@ -373,8 +376,8 @@ export function createAccessRecovery(options: {
     if (
       imported &&
       saved?.imported &&
-      !retryAllowed &&
-      imported.expectedDigest === saved.imported.expectedDigest
+      imported.customerID === saved.customerID &&
+      JSON.stringify(imported) !== JSON.stringify(currentImported)
     )
       return false;
     if (

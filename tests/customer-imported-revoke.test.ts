@@ -220,6 +220,10 @@ test("imported stale result preserves later slot and hide discards late scope", 
   const x = await rig();
   await x.r.load(target);
   let release!: () => void;
+  let entered!: () => void;
+  const sending = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
   const y = createAccessRecovery({
     staffID: 2,
     storage: x.s,
@@ -229,6 +233,7 @@ test("imported stale result preserves later slot and hide discards late scope", 
       if (init?.method === "POST")
         await new Promise<void>((r) => {
           release = r;
+          entered();
         });
       return new Response(
         JSON.stringify(
@@ -243,7 +248,7 @@ test("imported stale result preserves later slot and hide discards late scope", 
   });
   await y.load(target);
   const waiting = y.retry();
-  await new Promise((r) => setTimeout(r, 0));
+  await sending;
   const newer = JSON.stringify({
     ...JSON.parse(x.s.raw!),
     operationKey: "22222222-2222-4222-8222-222222222222",
@@ -255,6 +260,10 @@ test("imported stale result preserves later slot and hide discards late scope", 
   assert.equal(y.snapshot().draft, undefined);
   const z = await rig();
   let finish!: (v: Response) => void;
+  let scopeEntered!: () => void;
+  const scopeReady = new Promise<void>((resolve) => {
+    scopeEntered = resolve;
+  });
   const hidden = createAccessRecovery({
     staffID: 2,
     storage: z.s,
@@ -263,10 +272,11 @@ test("imported stale result preserves later slot and hide discards late scope", 
     request: async () =>
       new Promise<Response>((r) => {
         finish = r;
+        scopeEntered();
       }),
   });
   const loading = hidden.load(target);
-  await new Promise((r) => setTimeout(r, 0));
+  await scopeReady;
   hidden.hide();
   finish(new Response(JSON.stringify({ docs: [] })));
   await loading;
@@ -285,4 +295,64 @@ test("editing imported intent cannot override a known changed preview with the o
     preview(),
   );
   assert.equal(x.calls.filter((c) => c.body).length, 0);
+});
+test("review1 current C preview rejects stale B and preserves original A key", async () => {
+  const x = await rig("editing");
+  x.preview({ ...preview(), expectedDigest: "c".repeat(64) });
+  await x.r.load(target);
+  await x.r.start(4, { ...input(), expectedDigest: "b".repeat(64) }, undefined, undefined, {
+    ...preview(),
+    expectedDigest: "b".repeat(64),
+  });
+  assert.equal(x.calls.filter((c) => c.body).length, 0);
+  assert.equal(JSON.parse(x.s.raw!).operationKey, key);
+  assert.equal(JSON.parse(x.s.raw!).body, x.d.body);
+});
+test("review3 rejects array kinds, multiple inquiries and missing cascade disclosure", async () => {
+  const { parseImportedPreview } = await import("../src/components/customer/imported-revoke.ts");
+  for (const p of [
+    { ...preview(), targets: preview().targets.map((t) => ({ ...t, kind: [t.kind] })) },
+    { ...preview(), targets: preview().targets.map((t) => ({ ...t, confirmCascades: false })) },
+    {
+      ...preview(),
+      changedCount: 2,
+      targets: [preview().targets[0], { ...preview().targets[0], id: 9 }],
+    },
+  ])
+    assert.equal(parseImportedPreview(p, 4), undefined);
+});
+test("review1 preserves ordinary editing-to-group replacement compatibility", async () => {
+  const x = await rig();
+  const grant = beginAccessDraft(
+    2,
+    4,
+    target,
+    {
+      action: "grant",
+      expectedActorID: 2,
+      customerID: 4,
+      target,
+      capability: "view",
+      expected: { view: 0, confirm: 0 },
+      origin: { kind: "independent" },
+      reason: "Fictional reviewed reason",
+      evidence: "Fictional verified evidence",
+    },
+    key,
+  );
+  x.s.raw = JSON.stringify({ ...grant, state: "editing" });
+  await x.r.load(target);
+  await x.r.start(4, input(), undefined, undefined, preview());
+  assert.equal(x.calls.filter((c) => c.body).length, 1);
+});
+test("review1 allows fresh different-customer intent after a known rejected group", async () => {
+  const x = await rig("editing");
+  await x.r.load(target);
+  await x.r.start(5, { ...input(), customerID: 5, legacyLinkID: 9 }, undefined, undefined, {
+    ...preview(),
+    customerID: 5,
+    legacyLinkID: 9,
+  });
+  assert.equal(x.calls.filter((c) => c.body).length, 1);
+  assert.equal(JSON.parse(String(x.calls.at(-1)?.body)).customerID, 5);
 });

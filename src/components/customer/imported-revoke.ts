@@ -50,14 +50,15 @@ export function parseImportedPreview(
         "confirmCascades",
         "revisions",
       ]) ||
-      !["inquiry", "service-case"].includes(String(t.kind)) ||
+      (t.kind !== "inquiry" && t.kind !== "service-case") ||
       !id(t.id) ||
       !count(t.changedCount, 1) ||
       ![t.viewRemains, t.confirmRemains, t.confirmCascades].every((v) => typeof v === "boolean") ||
       !fields(t.revisions, ["view", "confirm"]) ||
       !count(t.revisions.view, 1) ||
       !count(t.revisions.confirm) ||
-      (t.confirmRemains && !t.viewRemains) ||
+      (t.confirmRemains && (!t.viewRemains || t.revisions.confirm < 1)) ||
+      t.changedCount > 1 !== t.confirmCascades ||
       (t.confirmCascades &&
         (t.viewRemains || t.confirmRemains || t.changedCount < 2 || t.revisions.confirm < 1)) ||
       (t.kind === "inquiry" && (t.confirmCascades || t.confirmRemains || t.revisions.confirm !== 0))
@@ -68,7 +69,9 @@ export function parseImportedPreview(
     seen.add(key);
     total += t.changedCount;
   }
-  return total === raw.changedCount ? (raw as ImportedPreview) : undefined;
+  return total === raw.changedCount && raw.targets.filter((t) => t.kind === "inquiry").length <= 1
+    ? (raw as ImportedPreview)
+    : undefined;
 }
 export function validImportedDraft(d: AccessDraft, b: Record<string, unknown>) {
   const p = parseImportedPreview(d.imported, d.customerID);

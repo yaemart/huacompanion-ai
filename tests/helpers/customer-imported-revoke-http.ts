@@ -79,12 +79,14 @@ export async function importedRevokeHTTP(
       await send("Network.setExtraHTTPHeaders", { headers: headers.admin });
       await send("Page.addScriptToEvaluateOnNewDocument", {
         source: `(()=>{
-       const native=fetch.bind(window);window.__groupPosts=[];window.__groupStatus=[];
+       const native=fetch.bind(window);window.__groupPosts=[];window.__groupStatus=[];window.__groupScopes=[];window.__groupLoss=0;
        window.fetch=async(...args)=>{const u=String(args[0]),init=args[1]||{};
-        const body=init.body?JSON.parse(init.body):{};const r=await native(...args);
+        const body=init.body?JSON.parse(init.body):{};
+        if(u.includes('sourceID=')&&window.__groupMode==='scope404')args[0]=u.replace(/sourceID=[0-9]+/,'sourceID=2147483647');
+        const r=await native(...args);if(u.includes('sourceID='))window.__groupScopes.push(r.status);
         if(body.action==='revoke-imported-link'){
          window.__groupPosts.push(init.body);window.__groupStatus.push(r.status);
-         if(window.__groupMode==='loss')throw Error('MOCK response loss');
+         if(window.__groupMode==='loss'){window.__groupLoss++;throw Error('MOCK response loss');}
          if(['wrong','success'].includes(window.__groupMode)){
           const p=${JSON.stringify(preview)};
           const receipts=p.targets.map(t=>({customerID:p.customerID,target:{kind:t.kind,id:t.id},
@@ -98,8 +100,15 @@ export async function importedRevokeHTTP(
         return r;
        };})()`,
       });
-      const text = async () => String(await evaluate("document.body.innerText"));
+      const text = async () => String(await evaluate("document.body?.innerText ?? ''"));
       const form = "document.querySelector('[aria-label=整组导入来源撤销]')";
+      const readyRetry = () =>
+        until(
+          async () =>
+            (await evaluate(
+              "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='按原请求重试'&&!b.disabled)",
+            )) === true,
+        );
       const field = async (label: string, value: string) =>
         evaluate(`(()=>{const el=document.querySelector('[aria-label="${label}"]');
         const proto=el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLSelectElement.prototype;
@@ -182,31 +191,72 @@ export async function importedRevokeHTTP(
         });
         writeFileSync(`.local/d3a2j/group-${width}.png`, Buffer.from(shot.data!, "base64"));
       }
+      await evaluate("window.__groupMode='loss'");
       await evaluate(
         `${form}.querySelector('button[type=submit]').click();${form}.querySelector('button[type=submit]').click()`,
       );
       await until(async () => (await evaluate("window.__groupStatus.length")) === 1);
       assert.deepEqual(await evaluate("window.__groupStatus"), [503]);
+      assert.equal(await evaluate("window.__groupLoss"), 1);
+      await until(
+        async () =>
+          (await evaluate(
+            "JSON.parse(sessionStorage.getItem('hua.customer.access-draft')||'null')?.state",
+          )) === "unknown",
+      );
       const raw = String(await evaluate("sessionStorage.getItem('hua.customer.access-draft')"));
       const d = JSON.parse(raw);
       assert.equal(d.state, "unknown");
       assert.deepEqual(d.imported, preview);
       assert.equal(JSON.parse(d.body).legacyLinkID, preview.legacyLinkID);
       assert.deepEqual(await databaseFingerprints(pool), before);
+      const editing = JSON.stringify({ ...d, state: "editing" });
+      await evaluate(
+        `sessionStorage.setItem('hua.customer.access-draft',${JSON.stringify(editing)})`,
+      );
       await send("Page.reload");
       await until(
         async () =>
           (await evaluate("document.querySelector('[aria-label=原授权请求]')?.value")) === d.body,
       );
+      await evaluate(`(()=>{const el=document.querySelector('input[type=email]');
+       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(f.customer.email)});
+       el.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+      await click("核验客户");
+      await until(
+        async () => Number(await evaluate(`${form}?.querySelector('select')?.options.length`)) > 1,
+      );
+      await field("整组导入来源", source);
+      await evaluate("window.__groupMode='scope404'");
+      await click("读取整组撤销影响");
+      await until(async () => (await evaluate("window.__groupScopes.includes(404)")) === true);
+      await until(
+        async () =>
+          (await evaluate("!!document.querySelector('[aria-label=原授权请求]')")) === false,
+      );
+      const preserved = JSON.parse(
+        String(await evaluate("sessionStorage.getItem('hua.customer.access-draft')")),
+      );
+      assert.equal(preserved.operationKey, d.operationKey);
+      assert.equal(preserved.body, d.body);
+      await evaluate(`sessionStorage.setItem('hua.customer.access-draft',${JSON.stringify(raw)})`);
+      await send("Page.reload");
+      await until(
+        async () =>
+          (await evaluate("document.querySelector('[aria-label=原授权请求]')?.value")) === d.body,
+      );
+      await readyRetry();
       await click("按原请求重试");
       await until(async () => (await evaluate("window.__groupStatus.length")) === 1);
       assert.deepEqual(await evaluate("window.__groupStatus"), [503]);
       assert.equal(await evaluate("window.__groupPosts[0]"), d.body);
       await evaluate("window.__groupMode='wrong'");
+      await readyRetry();
       await click("按原请求重试");
       await until(async () => (await evaluate("window.__groupPosts.length")) === 2);
       assert.ok(await evaluate("sessionStorage.getItem('hua.customer.access-draft')"));
       await evaluate("window.__groupMode='success'");
+      await readyRetry();
       await click("按原请求重试");
       await until(
         async () =>

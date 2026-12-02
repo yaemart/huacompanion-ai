@@ -9,6 +9,7 @@ const html = renderToStaticMarkup(
     target={{ kind: "inquiry", id: 8 }}
     basis={{ docs: [{ sourceID: 3, kind: "legacy-import", revokedAt: null }] } as never}
     onExpired={() => {}}
+    onUnavailable={() => {}}
     onGrant={async () => false}
   />,
 );
