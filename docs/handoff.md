@@ -1,3 +1,24 @@
+## D3b1 客户只读门户与身份隔离（2026-12-02，本地最终验收通过）
+
+[一页小结](crm-d3b-portal-read-summary.md)、[执行计划](superpowers/plans/2026-12-02-crm-d3b-portal-read.md)、
+[草稿PR178](https://github.com/yaemart/huacompanion-ai/pull/178)。
+PR177合并2e1eb22702d155df2ceee44fa640cbaf699a3dfc及ae8acc5包含关系已实核；
+从最新main建立codex/crm-d1d-scoped-portal，复用既有独立worktree，原任务成果保留。
+本批咨询／服务单／消息只读分页、GET预期客户绑定、会话代次与同源认证锁。
+一次独立复核1严重／5重要逐项回归修正；源码400。新轨通知及报价展示移D3b2，
+连同完整报价／确认原键／未知结果／409／旧轨兼容按400行顺序细分，完整D3b未完成。
+认证在途不发布身份；Web Locks跨页串行Cookie操作，storage只随机失效信号；不支持时保守拒绝认证写入。
+401／403（含旧轨写）与资源404撤下缓存资料并提供重核入口；错误验证码保留重试。
+轻微延期：新轨预约时间、非中英控件翻译、消息详情所属咨询标题。
+check1086/1086（lint0／434既有警告、1167文件行长）、modules及重建customer-access-http退出0，完整CRM修正后也退出0。
+两个真实浏览器页面使用模拟认证Cookie写入＋原生GET核对身份；不能替代D4真实核验／确认成功验收。
+最终提交及对应两套CI以PR178实际核实回执为准，本地subscriptions未运行，不预填当前CI成功。
+无依赖／env／schema迁移；开关关闭，无部署／真实服务／用户库／自动合并；日志截图.local/d3b*仅本机未上传。
+
+58bfd45的PR CRM CI暴露测试null控件等待错误，仅修测试辅助并补RED→GREEN；
+最新check1087/1087、重建专项通过，产品源码与已完成完整CRM／modules的58bfd45一致。
+该提交push CRM CI实际成功，PR CRM失败，均不能当新最终提交的CI结果；精确新SHA仍以PR178最终实核为准。
+
 ## PR177文档冲突及CI就绪修正（2026-12-02）
 
 已同步main58d35fe并保留D3a2j与测试账户／预算确认记录，四份文档无丢失。

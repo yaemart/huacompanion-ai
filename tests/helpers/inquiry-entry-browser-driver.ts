@@ -5,13 +5,14 @@ import { mkdtempSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 type Result = { result?: { value?: unknown }; exceptionDetails?: unknown; data?: string };
+export type EntryBrowser = {
+  send: (method: string, params?: Record<string, unknown>) => Promise<Result>;
+  evaluate: (source: string) => Promise<unknown>;
+  until: (check: () => Promise<boolean>) => Promise<void>;
+  click: (label: string) => Promise<void>;
+};
 export async function entryBrowserDriver(
-  run: (d: {
-    send: (method: string, params?: Record<string, unknown>) => Promise<Result>;
-    evaluate: (source: string) => Promise<unknown>;
-    until: (check: () => Promise<boolean>) => Promise<void>;
-    click: (label: string) => Promise<void>;
-  }) => Promise<void>,
+  run: (d: EntryBrowser & { openPeer?: () => Promise<EntryBrowser> }) => Promise<void>,
 ) {
   const dir = mkdtempSync(join(tmpdir(), "hua-inquiry-entry-"));
   const executable =
@@ -70,36 +71,55 @@ export async function entryBrowserDriver(
       if (message.error) pending.reject(Error(message.error.message));
       else pending.resolve(message.result);
     });
-    const send = (method: string, params: Record<string, unknown> = {}) =>
+    const send = (method: string, params: Record<string, unknown> = {}, sessionId?: string) =>
       new Promise<Result>((resolve, reject) => {
         const key = ++id;
         requests.set(key, { resolve, reject });
-        socket!.send(JSON.stringify({ id: key, method, params }));
+        socket!.send(JSON.stringify({ id: key, method, params, sessionId }));
       });
-    const evaluate = async (expression: string) => {
-      const r = await send("Runtime.evaluate", {
-        expression,
-        returnByValue: true,
-        awaitPromise: true,
-      });
-      assert.ok(!r.exceptionDetails, "browser evaluation: " + JSON.stringify(r.exceptionDetails));
-      return r.result?.value;
+    const client = (send: EntryBrowser["send"]): EntryBrowser => {
+      const evaluate = async (expression: string) => {
+        const r = await send("Runtime.evaluate", {
+          expression,
+          returnByValue: true,
+          awaitPromise: true,
+        });
+        assert.ok(!r.exceptionDetails, "browser evaluation: " + JSON.stringify(r.exceptionDetails));
+        return r.result?.value;
+      };
+      const click = async (label: string) => {
+        assert.equal(
+          await evaluate(
+            `(()=>{const b=[...document.querySelectorAll('button,a')].find(x=>x.textContent.trim()===${JSON.stringify(label)});
+          if(!b||b.disabled||b.closest('[inert]'))return false;b.click();return true;})()`,
+          ),
+          true,
+          "enabled control " + label,
+        );
+      };
+      return { send, evaluate, until, click };
     };
     await send("Page.enable");
     await send("Runtime.enable");
     await send("Network.enable");
     await send("Page.bringToFront");
-    const click = async (label: string) => {
-      assert.equal(
-        await evaluate(
-          `(()=>{const b=[...document.querySelectorAll('button,a')].find(x=>x.textContent.trim()===${JSON.stringify(label)});
-          if(!b||b.disabled||b.closest('[inert]'))return false;b.click();return true;})()`,
-        ),
-        true,
-        "enabled control " + label,
-      );
-    };
-    await run({ send, evaluate, until, click });
+    await run({
+      ...client(send),
+      openPeer: async () => {
+        const target = (await send("Target.createTarget", { url: "about:blank" })) as unknown as {
+          targetId: string;
+        };
+        const attached = (await send("Target.attachToTarget", {
+          targetId: target.targetId,
+          flatten: true,
+        })) as unknown as { sessionId: string };
+        const scoped = (method: string, params?: Record<string, unknown>) =>
+          send(method, params, attached.sessionId);
+        for (const method of ["Page.enable", "Runtime.enable", "Network.enable"])
+          await scoped(method);
+        return client(scoped);
+      },
+    });
   } finally {
     socket?.close();
     const stopped = new Promise<void>((resolve) => child.once("exit", () => resolve()));

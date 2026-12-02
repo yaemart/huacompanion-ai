@@ -45,3 +45,10 @@ test("account verification waits for interactive input and enabled submit withou
   );
   assert.ok(calls.includes("wait2"));
 });
+test("portal submit waits for a remounted enabled control without dereferencing null", async () => {
+  const { portalSubmitReady } = await import("./helpers/browser-readiness.ts");
+  const ready = new Function("document", "return " + portalSubmitReady);
+  for (const control of [null, { disabled: true }])
+    assert.equal(ready({ querySelector: () => control }), false);
+  assert.equal(ready({ querySelector: () => ({ disabled: false }) }), true);
+});

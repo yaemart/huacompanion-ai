@@ -233,6 +233,13 @@ export const customerCopy = (locale: Locale) => Object.values(customerMessages[l
 export const customerStatus: Record<Locale, Record<string, string>> = {
   zh: {
     new: "新咨询",
+    "needs-info": "待补充",
+    processing: "处理中",
+    quoted: "已报价",
+    won: "已成交",
+    contacting: "联系客户",
+    confirming: "与服务方确认",
+    proposal: "方案待确认",
     contacted: "已联系",
     qualified: "已核验",
     closed: "已关闭",
@@ -257,6 +264,13 @@ export const customerStatus: Record<Locale, Record<string, string>> = {
   },
   en: {
     new: "New",
+    "needs-info": "Needs information",
+    processing: "Processing",
+    quoted: "Quoted",
+    won: "Booked",
+    contacting: "Contacting you",
+    confirming: "Checking with the provider",
+    proposal: "Proposal awaiting confirmation",
     contacted: "Contacted",
     qualified: "Verified",
     closed: "Closed",
