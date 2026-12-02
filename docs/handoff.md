@@ -1,5 +1,31 @@
 # 当前开发交接
 
+## D3a2i1转换准备（2026-12-02，用户已确认内联实施）
+
+[一页小结](crm-d1d-cutover-preparation-summary.md)，[具体设计](superpowers/specs/2026-12-02-crm-d1d-cutover-preparation-design.md)，
+[执行计划](superpowers/plans/2026-12-02-crm-d1d-cutover-preparation.md)，
+[草稿PR173](https://github.com/yaemart/huacompanion-ai/pull/173)。
+重新status／branch／fetch／ff-only核对同一任务分支codex/crm-d1d-cutover-preparation，
+main49d9a9d包含PR172最终源47e7d9c，无其他未提交文件。
+
+已补严格完整预检、默认零选中的逐单确认意向／证据／原因和本地只读摘要。
+复用管理员入口／权限／父恢复冻结，重读即清空，失焦／隐藏／离页清空并作废响应，换客／换身份隔离。
+准备只在组件内存，不生成key、不读写原恢复槽、不发转换POST；应用disabled、release literal false。
+新增解析器4组先RED后GREEN；真实旧界面缺少输入RED后实现，修正后13组浏览器及继承回归均通过。
+过程失败：初始夹具同咨询两单触发现有唯一约束，改为两咨询各一单；aria标签误作正文断言已修正；
+旧测试要求预检无复选框，与已确认准备设计冲突，改为零选中，保留禁用应用／指纹／零写检查。
+
+当前Node24.22.1完整check1040/1040，lint0错误／434既有警告，1147行长／类型通过。
+完整CRM及modules均退出0，业务源码增删237≤400。
+唯一末尾复核0严重／3重要／1轻微；三项重要已RED→GREEN，修正后完整CRM／modules均退出0。
+拒绝数组枚举、同会话矛盾消息／多个可读咨询、无效日历日期（ISO往返）；
+保留一个可读／其余不可读及全部不可读的合法共享会话。轻微延期：多单证据读屏名称重复。
+最终提交后专项与精确CI回执见PR173，不引用早期头冒称最终通过。
+本地subscriptions未跑；日志／截图仅.local/d3a2i*未上传；1440／390已本机目视核对。
+无依赖／环境变量／schema迁移，不部署、不调用真实服务、不操作用户库、不自动合并。
+D3a2i2仍需精确覆盖快照、回执及原键提交桥；现有恢复只核预检customerID及回执数量边界，
+本批不改其协议，不冒称已安全就绪。D3a2j／D3b／D4继续后置，D4须单独放行。
+
 ## CRM D1d D3a2h 咨询独立普通入口（2026-12-02，一轮复核修正及本地绿，云端结果见PR最终回执）
 
 [一页小结](crm-d1d-inquiry-entry-summary.md)，[草稿PR172](https://github.com/yaemart/huacompanion-ai/pull/172)。
