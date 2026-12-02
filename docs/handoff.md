@@ -1,3 +1,13 @@
+## PR177文档冲突及CI就绪修正（2026-12-02）
+
+已同步main58d35fe并保留D3a2j与测试账户／预算确认记录，四份文档无丢失。
+云端随后暴露继承测试的账户核验就绪等待、Chromium端口文件半写入两问题，见progress。
+只修测试辅助程序：严格等待有效端口，输入框脱离inert／disabled及按钮可用再核验；
+原超时、权限断言与原键断言不变，无自动重复点击。产品src及runner未变。
+新增2回归RED→GREEN，完整check1074/1074、重建customer-access-http退出0。
+最终推送SHA与对应两套CI以[PR177](https://github.com/yaemart/huacompanion-ai/pull/177)最新回执实核。
+保持草稿，不开关、不部署、不操作用户库、不自动合并。
+
 # D3a2j整组导入来源撤销（2026-12-02，本地修正后验证完成）
 
 [一页小结](crm-d1d-imported-group-revoke-summary.md)、[本批设计](superpowers/specs/2026-12-02-crm-d1d-imported-group-revoke-design.md)、
