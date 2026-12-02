@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import ts from "typescript";
 const nativeRequire = createRequire(import.meta.url);
-function load(file: string, request: (id: string) => any): any {
+const load = (file: string, request: (id: string) => any): any => loadPortalModule(file, request);
+export function loadPortalModule(file: string, request: (id: string) => any): any {
   const module = { exports: {} };
   const code = ts.transpileModule(readFileSync(file, "utf8"), {
     compilerOptions: {

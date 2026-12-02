@@ -94,7 +94,9 @@ export async function scopedPortalHTTP(p: Payload, admin: Staff, base: string) {
       await until(async () => (await text()).includes("Public message"));
       assert.equal(await evaluate("document.querySelectorAll('input[type=checkbox]').length"), 0);
       await evaluate(
-        "[...document.querySelectorAll('section')].find(s=>s.getAttribute('aria-label')==='Support messages').querySelectorAll('button')[1].focus()",
+        "[...document.querySelectorAll('section')].find(s=>s.getAttribute('aria-label')===" +
+          JSON.stringify("Support messages · " + m.inquiry.reference) +
+          ").querySelectorAll('button')[1].focus()",
       );
       assert.equal(await evaluate("document.activeElement.textContent.trim()"), "Next");
       await send("Input.dispatchKeyEvent", {

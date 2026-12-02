@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createRequire } from "node:module";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { loadPortalModule } from "./helpers/portal-memory.ts";
+const request = createRequire(import.meta.url);
+const quote = (status = "sent") => ({
+  id: 7,
+  revision: 2,
+  status,
+  title: "Arrival assistance",
+  scope: "Two-hour visit",
+  included: "Appointment help",
+  excluded: "Approval outcome",
+  terms: "Refund by agreed scope",
+  currency: "CNY",
+  totalMinor: 12550,
+  expiresAt: "2026-12-25T12:00:00Z",
+  updatedAt: "2026-12-02T12:00:00Z",
+  lines: [{ label: "Accompaniment", quantity: 2, unitMinor: 6275 }],
+});
+const render = (value: object, locale = "en") => {
+  const C = loadPortalModule("src/components/customer/QuoteRead.tsx", (id) =>
+    id.includes("customer-copy")
+      ? request("../src/lib/customer-copy.ts")
+      : id.includes("quote-time")
+        ? request("../src/lib/quote-time.ts")
+        : request(id),
+  ).default;
+  return renderToStaticMarkup(createElement(C, { quote: value, locale }));
+};
+test("legacy quote shows public scope, terms, version and minor-unit amounts read-only", () => {
+  const html = render(quote());
+  for (const text of [
+    "Arrival assistance",
+    "Two-hour visit",
+    "Appointment help",
+    "Approval outcome",
+    "Refund by agreed scope",
+    "125.50",
+    "62.75",
+    "Version",
+    "UTC+08:00",
+  ])
+    assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /<(button|input|form)\b/);
+});
+test("format2 quote shows distinct delivery, contracting, payee and collection disclosure", () => {
+  const q = quote();
+  const html = render({
+    ...q,
+    internalCostMinor: "SECRET-COST",
+    staffNotes: "SECRET-NOTE",
+    lines: [
+      {
+        ...q.lines[0],
+        lineId: "line-7",
+        serviceName: "Fictional Driver",
+        contractName: "Fictional Agency",
+        payeeName: "Fictional Payee",
+        collectionNotice: "Payment collected on behalf of provider",
+        providerId: "SECRET-ID",
+        partyDifferenceReason: "SECRET-EVIDENCE",
+        collection: { note: "SECRET-COLLECTION" },
+      },
+    ],
+  });
+  for (const text of [
+    "Fictional Driver",
+    "Fictional Agency",
+    "Fictional Payee",
+    "Payment collected on behalf of provider",
+  ])
+    assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /SECRET-/);
+});
+test("public quote content is escaped and historical null optional text is tolerated", () => {
+  const html = render({
+    ...quote(),
+    scope: null,
+    included: null,
+    title: "<img src=x onerror=alert(1)>",
+  });
+  assert.ok(html.includes("&lt;img"));
+  assert.doesNotMatch(html, /<img\b/);
+});
+for (const status of ["sent", "accepted", "superseded", "withdrawn"])
+  test(`quote ${status} remains a read-only historical document`, () => {
+    assert.doesNotMatch(render(quote(status)), /<(button|input|form)\b/);
+  });
+for (const patch of [
+  { totalMinor: null },
+  { totalMinor: -1 },
+  { totalMinor: 1.5 },
+  { currency: "invalid" },
+  { lines: [{ label: "Bad", quantity: 2, unitMinor: NaN }] },
+])
+  test(`malformed quote amount/currency shows an error instead of a partial price ${JSON.stringify(patch)}`, () => {
+    const html = render({ ...quote(), ...patch });
+    assert.match(html, /role="alert"/);
+    assert.doesNotMatch(html, /NaN|125.50/);
+  });
