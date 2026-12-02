@@ -170,8 +170,16 @@ export async function importedRevokeHTTP(
           deviceScaleFactor: 1,
           mobile: false,
         });
+        await evaluate(`${form}.scrollIntoView({block: 'start'})`);
         assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth"), true);
-        const shot = await send("Page.captureScreenshot", { format: "png" });
+        const clip = await evaluate(
+          `(()=>{const r=${form}.getBoundingClientRect();return {x:0,y:r.top+scrollY,width:innerWidth,height:Math.min(900,r.height),scale:1}})()`,
+        );
+        const shot = await send("Page.captureScreenshot", {
+          format: "png",
+          captureBeyondViewport: true,
+          clip,
+        });
         writeFileSync(`.local/d3a2j/group-${width}.png`, Buffer.from(shot.data!, "base64"));
       }
       await evaluate(

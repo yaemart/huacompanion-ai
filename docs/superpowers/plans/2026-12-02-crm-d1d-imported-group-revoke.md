@@ -33,8 +33,8 @@ AccessDraft.imported?:ImportedPreview；beginAccessDraft第8参数及Recovery.st
 SubmitGrant第5参数传快照，保留所有旧位置。cutoverSeal兼容复用于原始一致性摘要，旧cutover摘要不变。
 ImportedRevoke从basis.docs有效legacy-import选择sourceID，先GET带当前目标，不允许自填linkID。
 
-- [ ] Step 1 RED：严格解析、跨账户、重复目标／计数、精确回执、原草稿兼容；恢复unknown零影响／editing漂移、404、缓存损坏、并发。Run node --experimental-strip-types --test tests/customer-imported-revoke.test.ts；Expected缺功能失败。
-- [ ] Step 2 GREEN：实现严格解析／数组回执和原恢复接入，先存再发、摘要绑定、当前范围重核；Expected纯测试通过。
-- [ ] Step 3 RED→GREEN：真实预览字段和入口默认无选择／确认、级联与保留说明；真实503原文键、恢复、404／403、桌面390和键盘，模拟错回执／丢响应；断言放request回调外。Run node scripts/test-crm.mjs customer-access-http；Expected通过且DB指纹不变。
-- [ ] Step 4 完整check、test:crm、test:modules，中文小结／handoff／progress，提交推送草稿PR；Expected退出0。
+- [x] Step 1 RED：严格解析、跨账户、重复目标／计数、精确回执、原草稿兼容；恢复unknown零影响／editing漂移、404、缓存损坏、并发。Run node --experimental-strip-types --test tests/customer-imported-revoke.test.ts；Expected缺功能失败。
+- [x] Step 2 GREEN：实现严格解析／数组回执和原恢复接入，先存再发、摘要绑定、当前范围重核；Expected纯测试通过。
+- [x] Step 3 RED→GREEN：真实预览字段和入口默认无选择／确认、级联与保留说明；真实503原文键、恢复、404／403、桌面390和键盘，模拟错回执／丢响应；断言放request回调外。Run node scripts/test-crm.mjs customer-access-http；Expected通过且DB指纹不变。
+- [x] Step 4 完整check、test:crm、test:modules，中文小结／handoff／progress，提交推送草稿PR；Expected退出0。
 - [ ] Step 5 提交后task-done重建专项；一次fresh整分支复核，重要项单轮RED→GREEN；最终push/fetch及精确SHA两套CI六作业和两个订阅步骤核实。本地订阅未跑则明示。

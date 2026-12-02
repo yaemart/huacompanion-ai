@@ -7,7 +7,7 @@
 当前页有效导入来源→整组完整预览→默认零确认→原恢复槽；数组回执逐客户／目标／数量／版本核对。
 unknown保持原正文原键，旧digest不能覆盖已知漂移；恢复先核页面锚点再核整组，缓存摘要非权限签名。
 release literal false、转换disabled；真实503零写，成功和丢响应模拟不能代替D4。D3b/D4仍后续。
-当前检查和最终精确SHA的CI以本批progress／PR回执实际结果为准，不预填通过。
+本批check1068/1068、完整CRM及modules退出0；唯一末尾复核／最终重建与精确CI以[PR177](https://github.com/yaemart/huacompanion-ai/pull/177)实际回执为准，不预填通过。
 源码及runner400行；无依赖／环境变量／schema迁移变化，不部署／用户库／真实服务／自动合并。
 原始日志和截图仅.local/d3a2j本机忽略归档未上传；既有两轻微延期不混入本批。
 
