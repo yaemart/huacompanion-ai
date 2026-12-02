@@ -29,6 +29,8 @@ codex/crm-d1d-cutover-recovery-impl，原并行文件保留，仅迁移本批设
 同账户track-conflict、回调外验收。故意500外层断言实败后已去注入。
 两轻微延期：账户预检404连带撤页面、旧只读重试说明措辞。SHA不是权限证明，服务端仍权威。
 初始类型收窄及一处测试长行失败已修正，原弱回执正例增加快照，旧只读另验。
+收尾同步已合并PR174的main1961abc，仅5份文档；双方交接保留，未改业务代码。
+合并后check／最终HEAD重建专项及两套CI见[PR175](https://github.com/yaemart/huacompanion-ai/pull/175)实际回执。
 无产品依赖／环境变量／schema迁移；独立npm ci，无.env或用户数据复制；
 仅专用PG15随机库，日志／截图本机忽略归档未上传。本地subscriptions未跑。
 不部署、不调用真实服务、不操作用户库、不自动合并。后续D3a2j／D3b／D4不混入。

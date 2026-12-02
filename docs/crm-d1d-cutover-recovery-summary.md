@@ -1,5 +1,7 @@
 # D3a2i2：按原覆盖、原正文和原键恢复转换
 
+[草稿PR175](https://github.com/yaemart/huacompanion-ai/pull/175)，不自动合并。
+
 2026-12-02。PR173已核实合并，基线main cf8d3e4包含b7327de。
 用户批准设计与独立工作区内联实施；原主目录文件保留，实施分支
 codex/crm-d1d-cutover-recovery-impl，工作区crm-cutover-recovery。
@@ -36,3 +38,5 @@ SHA256一致性摘要、同账户track-conflict、回调外验收。故意500后
 D3a2j、D3b及另行确认的D4后置；受限环境与经营准备的并行工作不混入本批。
 
 SHA只检测缓存损坏，不是服务端授权签名；无摘要快照闭门保留，不补造升级。
+
+收尾已同步PR174的main1961abc，仅5份文档，双方交接保留。合并后完整check及最终提交后专项以PR175回执为准。

@@ -24,6 +24,8 @@ Node24.22.1 npm ci锁定安装，未复制.env／用户库。读取Next客户端
 新增缓存单字段／错账户浏览器回归；CDP Enter补CR，锚点并行404精确识别并另验grants404。
 两轻微延期：账户404撤父页、旧只读通用重试说明。
 TS18046及测试脚本253字符行曾失败，修正收窄／拆行，未设检查例外。
+收尾同步已合并PR174的main1961abc，仅5份文档；双方交接保留，未改业务代码。
+合并后check／最终HEAD重建专项及两套CI见[PR175](https://github.com/yaemart/huacompanion-ai/pull/175)实际回执。
 产品literal false、应用禁用、真实503零写；无schema／迁移／产品环境变量或依赖变更。
 提交后专项、独立复核、远端SHA和对应CI最终实际证据见本批PR；未跑本地subscriptions。
 
