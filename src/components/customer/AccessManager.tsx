@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { AccessTarget } from "../../lib/customer-access";
+import ImportedRevoke from "./ImportedRevoke";
 import CrmGrant from "./CrmGrant";
 import RevokeAccess from "./RevokeAccess";
 import IndependentGrant from "./IndependentGrant";
@@ -116,6 +117,14 @@ export default function AccessManager({
         confirmation={confirmation}
         confirmedKey={confirmedKey}
         onGrant={onGrant}
+      />
+      <ImportedRevoke
+        staffID={staffID}
+        customerID={customerID}
+        target={target}
+        basis={value}
+        onGrant={onGrant}
+        onExpired={onExpired}
       />
       <IndependentGrant
         key={[staffID, customerID, target.kind, target.id].join(":")}

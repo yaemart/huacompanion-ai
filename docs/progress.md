@@ -1,3 +1,15 @@
+# D3a2j整组导入来源撤销 2026-12-02（实施验证中）
+
+基线origin/main14af99d／已核实PR175合并及源f38c539包含关系，独立分支codex/crm-d1d-imported-group-revoke。
+协议最初5组RED→GREEN，存储／并发／已知漂移补测后8组；旧digest换原因1!=0的RED已修复。
+SSR缺组件RED→GREEN；真实完整预览缺预计版本RED→补只读revisions。早期TS跨回调属性收窄和测试缺组件编译失败已修正。
+初次npm test两例listen EPERM由沙箱限制导致，随后扩大仅本机测试执行权限完整check1067/1067。
+实际浏览器整组预览503、刷新原正文原键、MOCK错回执保留／正确回执清除、换员工、1440/390、原生Space通过；
+原生select首次因未等来源加载而超时，测试改等选项并以Space核对确认，未跳过交互断言。
+完整CRM／modules及更新后check／最终提交重建与CI仍在后续核验，不引用此前结果冒称通过。
+日志截图仅本机忽略目录.local/d3a2j未上传；本地subscriptions未运行。
+无依赖／环境变量／schema迁移；产品开关false，应用disabled，不部署／用户库／真实服务／自动合并。
+
 # 2026-12-02 受限测试与经营准备审核包
 
 - 独立分支 codex/trial-operations-preparation，基线 cf8d3e48e1f8f5509ee9f5e89972774423363026。

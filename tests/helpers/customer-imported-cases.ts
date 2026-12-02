@@ -82,6 +82,10 @@ export async function importedCases(p: Payload, admin: Staff, actor: StaffAccess
   );
   assert.equal(cascade.targets.find((t) => t.kind === "service-case")?.confirmCascades, true);
   assert.equal(cascade.targets.find((t) => t.kind === "service-case")?.confirmRemains, false);
+  assert.deepEqual(cascade.targets.find((t) => t.kind === "service-case")?.revisions, {
+    view: 2,
+    confirm: 2,
+  });
   await grant("view", 1, 1);
   await rejected(() => apply({ ...f.revoke, expectedDigest: cascade.expectedDigest }), 409);
   const latest = await previewImportedRevoke(p, actor, f.customer.id, f.links[0].id);
@@ -105,6 +109,14 @@ export async function importedCases(p: Payload, admin: Staff, actor: StaffAccess
     assert.deepEqual(await databaseFingerprints(pool), before);
   }
   const result = await apply(command);
+  assert.deepEqual(
+    result.map((r) => ({ target: r.target, revisions: r.revisions, changedCount: r.changedCount })),
+    latest.targets.map((t) => ({
+      target: { kind: t.kind, id: t.id },
+      revisions: (t as typeof t & { revisions: unknown }).revisions,
+      changedCount: t.changedCount,
+    })),
+  );
   assert.equal(
     result.reduce((n, r) => n + r.changedCount, 0),
     2,

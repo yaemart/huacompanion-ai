@@ -1,3 +1,16 @@
+# D3a2j整组导入来源撤销（2026-12-02，内联实施中）
+
+[一页小结](crm-d1d-imported-group-revoke-summary.md)、[本批设计](superpowers/specs/2026-12-02-crm-d1d-imported-group-revoke-design.md)、
+[实施计划](superpowers/plans/2026-12-02-crm-d1d-imported-group-revoke.md)。
+实际GitHub核实PR175 merged14af99dd146e6904ddc8232313990c8adbbd3390，包含f38c539；
+从最新origin/main新建codex/crm-d1d-imported-group-revoke，复用当前干净独立worktree，无并行文件覆盖。
+当前页有效导入来源→整组完整预览→默认零确认→原恢复槽；数组回执逐客户／目标／数量／版本核对。
+unknown保持原正文原键，旧digest不能覆盖已知漂移；恢复先核页面锚点再核整组，缓存摘要非权限签名。
+release literal false、转换disabled；真实503零写，成功和丢响应模拟不能代替D4。D3b/D4仍后续。
+当前检查和最终精确SHA的CI以本批progress／PR回执实际结果为准，不预填通过。
+源码及runner400行；无依赖／环境变量／schema迁移变化，不部署／用户库／真实服务／自动合并。
+原始日志和截图仅.local/d3a2j本机忽略归档未上传；既有两轻微延期不混入本批。
+
 # 受限测试与经营准备交接 2026-12-02
 
 [一页小结](trial-operations-preparation-summary.md)，[审核包](planning/shanghai-first-orders/11-trial-operations-preparation.md)。
