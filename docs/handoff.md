@@ -1,3 +1,12 @@
+# 受限测试与经营准备交接 2026-12-02
+
+[一页小结](trial-operations-preparation-summary.md)，[审核包](planning/shanghai-first-orders/11-trial-operations-preparation.md)。
+独立分支 codex/trial-operations-preparation，基于 origin/main cf8d3e48e1f8f5509ee9f5e89972774423363026。
+仅新增文档和入口，不修改旧 Blueprint，不创建资源；账户、预算、主体、人员与价格待定。
+建议首轮不创建 worker，尚未获预算审批；旧 README 启用 worker 和真实资料步骤不适用本轮。
+检查与交接结果见 progress；最终 SHA、推送和 PR 以最终消息实核为准。
+无依赖／环境变量／迁移／数据库变化，不部署，不自动合并。
+
 # 当前开发交接
 
 ## D3a2i1转换准备（2026-12-02，用户已确认内联实施）
