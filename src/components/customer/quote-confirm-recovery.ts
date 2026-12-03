@@ -124,20 +124,11 @@ export function quoteConfirmationRecovery(o: {
         cache: "no-store",
       });
       if (!current(stamp) || refused(r.status) || !matches() || r.status !== 200) return false;
-      const d: unknown = await r.json();
-      if (
-        !current(stamp) ||
-        !matches() ||
-        !d ||
-        typeof d !== "object" ||
-        !("cases" in d) ||
-        !Array.isArray(d.cases)
-      )
-        return false;
+      const d: { cases?: { id?: unknown; quotes?: unknown }[] } | null = await r.json();
+      if (!current(stamp) || !matches() || !Array.isArray(d?.cases)) return false;
       const c = d.cases.find((c) => c && c.id === original.caseID);
       if (
-        c &&
-        Array.isArray(c.quotes) &&
+        Array.isArray(c?.quotes) &&
         c.quotes.some((q: { id?: unknown } | null) => q?.id === original.quoteID)
       )
         return true;

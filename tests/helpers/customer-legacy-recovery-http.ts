@@ -8,7 +8,6 @@ import { businessCustomer, businessCase, businessGrant } from "./customer-busine
 import { customerAccessWriteToken } from "../../src/server/customer/access-trusted";
 import { databaseFingerprints } from "./database-fingerprints";
 import { entryBrowserDriver } from "./inquiry-entry-browser-driver";
-import { clickPortalAuth } from "./browser-readiness";
 export async function legacyRecoveryHTTP(p: Payload, admin: Staff, base: string) {
   const a = await businessCustomer(p, false),
     b = await businessCustomer(p, false);
@@ -100,6 +99,7 @@ export async function legacyRecoveryHTTP(p: Payload, admin: Staff, base: string)
       await send("Page.addScriptToEvaluateOnNewDocument", {
         source: `(()=>{
         const native=fetch.bind(window), pairs=${JSON.stringify({ [f.quote.id]: f.c.id, [g.quote.id]: g.c.id })};
+        window.__logoutPosts=0; window.__missingNext=false; window.__holdParent=false; window.__readHeld=false;
         window.__mode='503'; window.__posts=[]; window.__held=[]; window.__out=false; window.__gets=[]; window.__clicks=[];
         document.addEventListener('click',e=>window.__clicks.push(e.target.textContent),true);
         window.fetch=async(url,init={})=>{
@@ -113,10 +113,31 @@ export async function legacyRecoveryHTTP(p: Payload, admin: Staff, base: string)
             return window.__mode==='200'?receipt():new Response('{}',{status:Number(window.__mode)});
           }
           if(u==='/api/customer'&&init.method==='POST'&&JSON.parse(init.body).action==='logout'){
-            window.__out=true; return Response.json({ok:true});
+            window.__logoutPosts++; window.__out=true; return Response.json({ok:true});
           }
           if(u.startsWith('/api/customer')&&!init.method&&window.__out)return Response.json({available:true,authenticated:false});
-          return native(url,init).then(r=>{window.__gets.push({u,status:r.status});return r;});
+          return native(url,init).then(async r=>{
+            window.__gets.push({u,status:r.status});
+            if(r.status!==200||!u.startsWith('/api/business/customer')||u.includes('resource='))return r;
+            const data=await r.json();
+            if(!Array.isArray(data.cases))return Response.json(data);
+            if(window.__missingNext&&init.signal){
+              window.__missingNext=false;
+              data.cases=data.cases.filter(c=>c.id!==${f.c.id});
+            }
+            if(data.cases[0]?.quotes[0]){
+              const q=data.cases[0].quotes[0];
+              data.cases[0].quotes.unshift(
+                {...q,id:2147483600,status:'superseded',currency:'bad!',title:'Malformed history'},
+                {...q,id:2147483601,status:'superseded',totalMinor:q.totalMinor+1,title:'Inconsistent history'},
+                {...q,id:2147483602,status:'superseded',totalMinor:0,title:'Free history',lines:[{label:'Free help',quantity:1,unitMinor:0}]});
+            }
+            if(window.__holdParent&&!init.signal){
+              window.__holdParent=false; window.__readHeld=true;
+              await new Promise(resolve=>{window.__releaseRead=resolve});
+            }
+            return Response.json(data);
+          });
         };
       })()`,
       });
@@ -158,6 +179,10 @@ export async function legacyRecoveryHTTP(p: Payload, admin: Staff, base: string)
       };
       await send("Page.navigate", { url: base + "/en/account" });
       await until(async () => (await text()).includes("Legacy Quote 0"));
+      assert.equal(await evaluate("document.querySelectorAll('[role=alert]').length"), 2);
+      assert.match(await text(), /Free history/);
+      assert.match(await text(), /Legacy Quote 1/);
+      assert.match(await text(), /Sign out/);
       for (const width of [1440, 390]) {
         await send("Emulation.setDeviceMetricsOverride", {
           width,
@@ -308,13 +333,27 @@ export async function legacyRecoveryHTTP(p: Payload, admin: Staff, base: string)
       await click("Refresh");
       await unknown();
       assert.equal(JSON.parse((await slot())!).key, same.key);
-      await clickPortalAuth(d, "Sign out");
+      await evaluate("window.__missingNext=true;window.__holdParent=true");
+      await click("Retry original confirmation");
+      await until(async () => (await evaluate("window.__readHeld")) === true);
+      const queuedKey = JSON.parse((await slot())!).key;
+      await click("Sign out");
+      await until(
+        async () =>
+          (await evaluate(
+            "navigator.locks.query().then(q=>q.pending.some(l=>l.mode==='exclusive'))",
+          )) === true,
+      );
+      assert.equal(await evaluate("window.__logoutPosts"), 0);
+      assert.equal(JSON.parse((await slot())!).key, queuedKey);
+      await evaluate("window.__releaseRead()");
       await until(
         async () =>
           (await evaluate(
             "window.__out&&document.querySelector('button[type=submit]')?.disabled===false",
           )) === true,
       );
+      assert.equal(await evaluate("window.__logoutPosts"), 1);
       assert.equal(await slot(), null);
       assert.doesNotMatch(await text(), /Legacy Case|Legacy Quote/);
       await send("Page.navigate", { url: base + "/en/account" });
@@ -376,7 +415,7 @@ export async function legacyRecoveryHTTP(p: Payload, admin: Staff, base: string)
     console.log(
       "PASS D3b2c real legacy reads/reject403/404/409/zero-write; " +
         "MOCK six-field original recovery/409/loss/late403+200 A-B-A/logout; " +
-        "same-account404 refresh; actual track switch freezes;1440/390/native keys",
+        "same-account404 refresh; own-reader queued logout once; damaged/free history; actual track switch freezes;1440/390/native keys",
     );
   } finally {
     await p.updateGlobal({ slug: "customer-settings", data: { enabled: settings.enabled } });

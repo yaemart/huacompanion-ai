@@ -5,9 +5,19 @@ import type { Staff } from "../../payload-types";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { businessCustomer, businessCase } from "./customer-business-fixture";
 import { confirmQuote, customerBusinessRead } from "../../src/server/business/service";
+import { confirmFixture } from "./customer-confirm-fixture";
+import { legacyFixture } from "./customer-legacy-races";
 import { databaseFingerprints } from "./database-fingerprints";
 export async function legacyConfirm(p: Payload, admin: Staff) {
   const pool = (p.db as unknown as PostgresAdapter).pool;
+  for (const fixture of [legacyFixture, confirmFixture])
+    for (const patch of ["total_minor = total_minor + 1", "terms = ''", "revision = 0"]) {
+      const f = await fixture(p, admin);
+      await pool.query(`UPDATE service_quotes SET ${patch} WHERE id = $1`, [f.quote.id]);
+      const invalid = await databaseFingerprints(pool);
+      await assert.rejects(() => confirmQuote(p, f.customer.identity, f.input), { status: 409 });
+      assert.deepEqual(await databaseFingerprints(pool), invalid);
+    }
   const a = await businessCustomer(p, false),
     b = await businessCustomer(p, false);
   const f = await businessCase(p, admin);
@@ -59,12 +69,20 @@ export async function legacyConfirm(p: Payload, admin: Staff) {
   const committed = await databaseFingerprints(pool);
   assert.deepEqual(await confirmQuote(p, a.identity, input), { ...result, duplicate: true });
   assert.deepEqual(await databaseFingerprints(pool), committed);
+  // Existing receipts replay their immutable confirmation even if later data becomes unreadable.
+  await pool.query(
+    "UPDATE service_quotes SET terms = '', total_minor = total_minor + 1 WHERE id = $1",
+    [f.quote.id],
+  );
+  const historical = await databaseFingerprints(pool);
+  assert.deepEqual(await confirmQuote(p, a.identity, input), { ...result, duplicate: true });
+  assert.deepEqual(await databaseFingerprints(pool), historical);
   await assert.rejects(
     () =>
       confirmQuote(p, a.identity, { ...input, expectedQuoteUpdatedAt: new Date(0).toISOString() }),
     { status: 409 },
   );
-  assert.deepEqual(await databaseFingerprints(pool), committed);
+  assert.deepEqual(await databaseFingerprints(pool), historical);
   await p.update({ collection: "customer-inquiry-links", id: link.id, data: { active: false } });
   const revoked = await databaseFingerprints(pool);
   await assert.rejects(() => confirmQuote(p, a.identity, input), { status: 404 });

@@ -20,6 +20,7 @@ export function portalMemory() {
   const states: any[] = [],
     refs: any[] = [],
     effects: (() => void)[] = [];
+  const waiters: (() => void)[] = [];
   const listeners: Record<string, () => void> = {};
   let cursor = 0,
     first = true,
@@ -97,7 +98,11 @@ export function portalMemory() {
       locks: {
         async request(_key: string, options: any, work: any) {
           const shared = options.mode === "shared";
-          if (held || (!shared && readers)) return options.ifAvailable ? work(null) : undefined;
+          if (held || (!shared && readers)) {
+            if (options.ifAvailable) return work(null);
+            await new Promise<void>((resolve) => waiters.push(resolve));
+            return navigator.locks.request(_key, options, work);
+          }
           if (shared) readers++;
           else held = true;
           try {
@@ -105,6 +110,7 @@ export function portalMemory() {
           } finally {
             if (shared) readers--;
             else held = false;
+            if (!held && !readers) waiters.splice(0).forEach((wake) => wake());
           }
         },
       },

@@ -34,10 +34,16 @@
 - 旧轨publicQuote附updatedAt，不新增其他公共字段。原五字段调用及三字段兼容路径不重写。
 - QuoteConfirmTarget可选track:"legacy"；legacy草稿正文含confirmationTrack且binding独立，v1序列化保持；restore双格式精确校验。
 - quoteConfirmationRecovery／useQuoteConfirmation可选track:"legacy"，默认v1；legacy身份及原聚合目标适配，其余并发／回执／unknown语义共享。
-- LegacyConfirmation以客户／portalStamp为key挂共享控制器，LegacyQuoteConfirm复用QuoteConfirm显式同意。父readLegacyBusiness按原customer／epoch回写，不root刷新循环；明确匿名／换号仍清记录，同客户跨轨只冻结。
+- LegacyConfirmation以客户／portalStamp为key挂共享控制器，LegacyQuoteConfirm复用QuoteConfirm显式同意。父readLegacyBusiness按原customer／epoch及独立read generation回写，不root刷新循环；明确匿名／换号仍清记录，同客户跨轨只冻结。
 
 - [x] **Step1 RED:** 新纯测覆盖六字段草稿、篡改track、v1旧格式及跨轨拒绝；PG helper覆盖显式legacy版本读取／真实确认回执、锁后当前关联、同键不同体、原键恢复、跨轨拒绝与三／五字段原契约。Expected 新六字段草稿／服务接口失败；旧五字段拒绝测试保留通过。
 - [x] **Step2 GREEN:** 复用既有校验／事务／回执和恢复核心，实现最小适配与单控制器UI。Expected 纯测与customer-access-confirm实际退出0；记录源码预算。
 - [x] **Step3 HTTP与竞态:** guarded随机虚构库、真实GET／拒绝／零写，所有新增UI确认POST默认MOCK503；模拟严格成功／丢响应重载原键、known409与unknown409、晚401／200 A-B-A、同账号再认证、原目标失权反复刷新仍可读其他服务／退出、损坏存储与跨轨冻结。桌面1440／390、原生键盘；真实DB屏障验证关联／退出后等待提交拒绝，完整指纹不变。Expected 重建customer-access-http及服务契约退出0。
-- [ ] **Step4 完整交付:** check、完整test:crm／test:modules；源码400门槛；一页中文小结、独立交接、提交推送、早建草稿PR。一次fresh末尾复核；重要问题单轮RED→GREEN并整套绿，轻微延期。Expected 全部命令实际退出0，未跑项目明确记录。
+- [x] **Step4 完整交付:** check、完整test:crm／test:modules；源码400门槛；一页中文小结、独立交接、提交推送、早建草稿PR。一次fresh末尾复核；重要问题单轮RED→GREEN并整套绿，轻微延期。Expected 全部命令实际退出0，未跑项目明确记录。
 - **Step5 提交后:** task-done对已提交版本重建HTTP；fetch核对最新main及HEAD=远端；实核精确SHA push／pull_request八作业及两个订阅步骤成功，回执写PR。Expected 草稿保持、不自动合并、不部署，未沿用旧CI。
+
+## 一次末尾复核修正
+
+fresh整分支复核413bb39：1严重、4重要、0新增轻微。单轮补反例并修正：同stamp旧读覆盖新范围；本页shared读时退出未发且丢键；旧轨损坏币种／金额影响展示；新strict服务端缺完整报价核验；父busy未约束恢复面板及捕获回调。
+所有反例观察RED后GREEN。范围读取增加独立代次；显式退出native锁排队，匿名证据前保键；复用QuoteRead隔离坏报价；新严格写前validateQuote与revision、既有回执先回放；busy传入共享hook同时禁用并在handler复验。共享夹具改为真实有效明细，原v1及旧三字段测试不删除。
+源码增删400（硬限400），不忽略格式差异或加检查豁免。补充旧回调在退出排队中遗留scope hint的RED→GREEN，同一修正轮内完成。完整当前版本验收结果见独立交接；最终SHA、提交后HTTP和精确两套CI回执写PR186。

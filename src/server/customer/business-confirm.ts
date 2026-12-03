@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Payload } from "payload";
 import { sql } from "@payloadcms/db-postgres";
 import { relationID } from "../../cms/access";
-import { canConfirmQuote } from "../../lib/business";
+import { canConfirmQuote, validateQuote } from "../../lib/business";
 import { canonicalAccessBody } from "../../lib/customer-access";
 import { ContentError } from "../content/service";
 import { executeSQL } from "../db-types";
@@ -228,6 +228,16 @@ export async function confirmAccessWithinTransaction(
     !canConfirmQuote(quote, relationID(c.latestQuote))
   )
     throw new ContentError("报价已变化", 409);
+  try {
+    if (
+      validateQuote(quote).totalMinor !== quote.totalMinor ||
+      !Number.isSafeInteger(quote.revision) ||
+      quote.revision < 1
+    )
+      throw Error();
+  } catch {
+    throw new ContentError("报价内容需重新核实", 409);
+  }
   const result = await recordCustomerQuoteConfirmation(p, customer, quote, c, dedupe, req, true);
   await writeAccessReceipt(p, principal, operationKey, canonical, result, req);
   return { case: result.case, quote: result.quote };

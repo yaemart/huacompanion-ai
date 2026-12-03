@@ -69,7 +69,7 @@ export async function confirmRecovery(p: Payload, admin: Staff) {
       excluded: "excluded",
       terms: "terms",
       currency: "CNY",
-      lines: [],
+      lines: [{ label: "Public help", quantity: 1, unitMinor: 15000 }],
       totalMinor: 15000,
       expiresAt: new Date(Date.now() + 86400000).toISOString(),
       sentAt: new Date().toISOString(),

@@ -263,7 +263,16 @@ test("legacy parent busy state freezes the shared confirmation control", async (
     id === "./QuoteConfirm"
       ? {
           QuoteConfirm: row.QuoteConfirm,
-          useQuoteConfirmation: () => ({ locked: false, start() {}, panel: () => null }),
+          useQuoteConfirmation: (
+            _id: number,
+            _expire: unknown,
+            _reload: unknown,
+            track: string,
+            busy: boolean,
+          ) => {
+            assert.equal(track, "legacy");
+            return { locked: busy, start() {}, panel: () => null };
+          },
         }
       : native(id),
   );

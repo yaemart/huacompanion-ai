@@ -43,7 +43,10 @@ export function useQuoteConfirmation(
   onExpired: (status?: number) => void,
   reload: () => void,
   track?: "legacy",
+  busy = false,
 ) {
+  const paused = useRef(busy);
+  paused.current = busy;
   const engine = useRef<Engine | undefined>(undefined),
     ready = useRef(false),
     missing = useRef(false);
@@ -94,7 +97,7 @@ export function useQuoteConfirmation(
   }, [customerID, onExpired, reload, verify, track]);
   const run = async (work: (current: Engine) => Promise<boolean>) => {
     const current = engine.current;
-    if (!current || !ready.current || current.snapshot().busy) return;
+    if (paused.current || !current || !ready.current || current.snapshot().busy) return;
     setSuccess(false);
     const done = await work(current);
     if (engine.current !== current) return;
@@ -105,7 +108,7 @@ export function useQuoteConfirmation(
     } else if (value.locked && !value.draft && !value.blocked && !missing.current) onExpired(503);
   };
   return {
-    locked: !state || !ready.current || state.locked || state.busy,
+    locked: busy || !state || !ready.current || state.locked || state.busy,
     start: (target: QuoteConfirmTarget, consent: boolean) =>
       void run((c) => c.start(target, consent)),
     panel: (locale: Locale) => {
@@ -142,19 +145,24 @@ export function useQuoteConfirmation(
             </p>
           )}
           {d ? (
-            <button disabled={state?.busy} onClick={() => void run((c) => c.retry())}>
+            <button disabled={busy || state?.busy} onClick={() => void run((c) => c.retry())}>
               {zh ? "重试原提交" : "Retry original confirmation"}
             </button>
           ) : (
-            <button disabled={!state || state.busy || state.blocked} onClick={() => void verify()}>
+            <button
+              disabled={busy || !state || state.busy || state.blocked}
+              onClick={() => {
+                if (!paused.current) void verify();
+              }}
+            >
               {zh ? "重新核验" : "Check again"}
             </button>
           )}
           {d?.state === "conflict" && (
             <button
-              disabled={state?.busy}
+              disabled={busy || state?.busy}
               onClick={() => {
-                if (engine.current?.reviewConflict()) {
+                if (!paused.current && engine.current?.reviewConflict()) {
                   ready.current = false;
                   reload();
                   void verify();

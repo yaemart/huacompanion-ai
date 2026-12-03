@@ -97,7 +97,7 @@ export async function confirmRaces(p: Payload, admin: Staff) {
             excluded: "excluded",
             terms: "terms",
             currency: "CNY",
-            lines: [],
+            lines: [{ label: "Public help", quantity: 1, unitMinor: 10000 }],
             totalMinor: 10000,
             expiresAt: new Date(Date.now() + 86400000).toISOString(),
             sentAt: new Date().toISOString(),
