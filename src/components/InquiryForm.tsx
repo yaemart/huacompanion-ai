@@ -39,12 +39,14 @@ export function InquiryForm({
   initialValues?: Record<string, string>;
   catalogSelection?: CatalogSelection;
 }) {
-  const localMode = ["local", "trial"].includes(process.env.NEXT_PUBLIC_FORM_MODE || "");
+  const testMode = ["local", "trial"].includes(process.env.NEXT_PUBLIC_FORM_MODE || "");
   const [contactFax, setContactFax] = useState("");
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState("");
   const [saveError, setSaveError] = useState("");
   const [attempted, setAttempted] = useState(false);
+  const [intakeClosed, setIntakeClosed] = useState(false);
+  const unconfirmed = useRef(false);
   const request = useRef<{ key: string; body: string } | null>(null);
   const c = (key: FormCopyKey, _chinese?: string) => formText(locale, key);
   const partner = kind === "apply";
@@ -198,9 +200,9 @@ export function InquiryForm({
       return;
     }
     if (step < 3) move(step + 1);
-    else if (!localMode) setChecked(true);
+    else if (!testMode) setChecked(true);
     else {
-      if (saving || receipt) return;
+      if (saving || receipt || intakeClosed) return;
       request.current ??= {
         key: randomClientID(),
         body: JSON.stringify({
@@ -232,29 +234,44 @@ export function InquiryForm({
         });
         const result = await response.json();
         if (!response.ok) {
-          if (response.status === 400) {
+          if (
+            !supportConversation &&
+            response.status === 503 &&
+            result?.code === "INTAKE_DISABLED" &&
+            result.saved === false
+          ) {
+            setIntakeClosed(true);
+            setSaveError(
+              c(
+                unconfirmed.current
+                  ? "Submissions are closed. The earlier submission's save status is still unknown. Keep this page and contact the test administrator."
+                  : "Submissions are closed. This submission was not saved. Contact the test administrator before trying again.",
+              ),
+            );
+            return;
+          }
+          if (response.status === 400 && !unconfirmed.current) {
             request.current = null;
             setAttempted(false);
             setErrors(result.fields || {});
             setStep(errorStep(kind, result.fields || {}));
             setTimeout(() => heading.current?.focus(), 0);
+            setSaveError(
+              result.fields?.source || c("Please check the highlighted fields before continuing."),
+            );
+            return;
           }
-          if (result.fields?.source) throw new Error(result.fields.source);
-          throw new Error(
-            c(
-              "Saving could not be confirmed. Retry with the same information, or go back to correct highlighted fields.",
-              "暂时无法确认保存。可重试原提交，或返回修改提示字段。",
-            ),
-          );
+          throw new Error("Unconfirmed intake response");
         }
-        if (typeof result.reference !== "string")
-          throw new Error(c("No receipt received. Please retry.", "未收到编号，请重试。"));
+        if (typeof result?.reference !== "string" || !result.reference.trim())
+          throw new Error("Unconfirmed intake receipt");
         setReceipt(result.reference);
-      } catch (error) {
+      } catch {
+        unconfirmed.current = true;
         setSaveError(
-          error instanceof Error && error.name === "Error"
-            ? error.message
-            : c("Unable to confirm saving. Please retry."),
+          c(
+            "Saving could not be confirmed. Retry with the same information; do not start a new submission.",
+          ),
         );
       } finally {
         setSaving(false);
@@ -302,11 +319,11 @@ export function InquiryForm({
         </div>
         <div className="form-preview-note">
           {c(
-            localMode
-              ? "LOCAL TESTING: fictional details only. Submissions are saved in the local test database; no email is sent."
+            testMode
+              ? "Test environment: fictional details only. Data is saved in the test database only when submissions are enabled. No service is booked."
               : "Preview only: please use fictional details. Nothing entered here is submitted or saved.",
-            localMode
-              ? "本地测试：请仅用虚构资料。提交后会保存到本地测试数据库，暂不发送邮件。"
+            testMode
+              ? "测试环境：请仅用虚构资料。仅在启用提交时保存到测试数据库，不构成服务预约。"
               : "仅供预览：请使用虚构测试资料。这里填写的信息不会提交或保存。",
           )}
         </div>
@@ -677,11 +694,11 @@ export function InquiryForm({
                       {c("privacy notice", "隐私说明")}
                     </Link>
                     {c(
-                      localMode
-                        ? " and agree to save this fictional submission in the local test database."
+                      testMode
+                        ? " and agree to save this fictional submission in the test database if submissions are enabled."
                         : " and understand this preview does not send or save my information.",
-                      localMode
-                        ? "，并同意将本次虚构测试信息保存到本地测试数据库。"
+                      testMode
+                        ? "，并同意在启用提交时将本次虚构测试信息保存到测试数据库。"
                         : "，并了解本预览不会发送或保存我的信息。",
                     )}
                   </span>
@@ -701,8 +718,8 @@ export function InquiryForm({
                     </b>
                     <p>
                       {c(
-                        "Your entries passed this preview’s checks. The database and notification service are not connected, so no enquiry or application has been created.",
-                        "填写内容已通过本预览的检查。数据库与通知服务尚未接通，没有生成咨询或合作申请。",
+                        "Your entries passed this preview’s checks. This preview did not send a submission or create an enquiry or application.",
+                        "填写内容已通过本预览的检查。本预览没有发送提交，也没有创建咨询或合作申请。",
                       )}
                     </p>
                   </div>
@@ -737,13 +754,13 @@ export function InquiryForm({
             ) : (
               <span />
             )}
-            <button className="button" type="submit" disabled={saving || !!receipt}>
+            <button className="button" type="submit" disabled={saving || !!receipt || intakeClosed}>
               {step === 3
                 ? saving
                   ? c("Saving…", "保存中…")
                   : receipt
                     ? c("Saved", "已保存")
-                    : localMode
+                    : testMode
                       ? c("Submit test request", "提交测试信息")
                       : c("Check preview", "检查预览")
                 : c("Continue", "继续")}
