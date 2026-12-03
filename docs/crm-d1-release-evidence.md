@@ -22,7 +22,7 @@ PR186实际合并98b5201，含最终源4f30688。本表核对已批准D1矩阵�
 
 ## D4a新增恢复证据
 
-`tests/customer-access-restore.test.ts`：输入URL／目录／proof／私有输入流拒绝。`tests/integration/customer-access-restore.ts`：原runner新mode真实PG15 dump／restore、同一导出只读快照下的A→B→A、媒体／dump／manifest篡改、错误归属／非空目标、symlink、异步调用参数变化、源不变及目标全表／媒体一致。`tests/helpers/customer-access-restored-read.ts`：新Payload进程读回旧报价ID及accepted历史、新轨view-only／旁观者隔离和私图hash。上述都是虚构随机库，不是实际用户备份。
+`tests/customer-access-restore.test.ts`：输入URL／目录／proof／私有输入流拒绝。`tests/integration/customer-access-restore.ts`：原runner新mode真实PG15 dump／restore、同一导出只读快照下的A→B→A、媒体／dump／manifest篡改、错误归属／非空目标、symlink、异步调用参数变化、源不变及目标全表／媒体一致。`tests/helpers/customer-access-restore-review.ts`另覆盖父入口零写、持续变化、媒体／目录竞态、目标标记／表／独立对象、精确成员及真实恢复失败／proof重入；首写前消费proof，输入错误等子进程close后才清理。`tests/helpers/customer-access-restored-read.ts`：新Payload进程读回旧报价ID及accepted历史、新轨view-only／旁观者隔离和私图hash。上述都是虚构随机库，不是实际用户备份。
 
 ## 放行门槛仍未满足
 

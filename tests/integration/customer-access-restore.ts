@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { mkdir, writeFile, readFile, rename, symlink, unlink, stat } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -18,9 +18,82 @@ import {
   businessCase,
   businessGrant,
 } from "../helpers/customer-business-fixture";
-assertCrmTarget(process.env.DATABASE_URL ?? "");
+const guardedSource = assertCrmTarget(process.env.DATABASE_URL ?? "");
+const runID = process.env.HUA_CRM_RESTORE_RUN_ID ?? "";
+if (process.env.HUA_CRM_ISOLATED !== "true" || !/^[a-f0-9]{32}$/.test(runID))
+  throw Error("Parent restore runner required");
+const entry = new pg.Client({ connectionString: guardedSource.toString() });
+try {
+  await entry.connect();
+  const identity = (
+    await entry.query(
+      "SELECT current_user AS role,current_setting('data_directory') AS directory," +
+        "current_setting('server_version_num')::int AS version,shobj_description(oid,'pg_database') AS owner " +
+        "FROM pg_database WHERE datname=current_database()",
+    )
+  ).rows[0];
+  const { realpath } = await import("node:fs/promises");
+  const directory = process.env.CRM_CLUSTER_ROOT;
+  if (
+    !directory ||
+    (directory !== "/var/lib/postgresql/data" &&
+      (await realpath(directory)) !== (await realpath(".local/crm/pgdata"))) ||
+    identity?.directory !== directory ||
+    identity.role !== "crm_owner" ||
+    identity.version < 150000 ||
+    identity.version >= 160000 ||
+    identity.owner !== "hua-crm-restore:" + runID
+  )
+    throw Error("Parent restore ownership rejected");
+} finally {
+  await entry.end();
+}
+await mkdir(resolve(".local"), { mode: 0o700, recursive: true });
+const parentPath = resolve(".local");
+const fs = await import("node:fs/promises");
+const parent = await fs.lstat(parentPath);
+if (
+  !parent.isDirectory() ||
+  parent.uid !== process.getuid?.() ||
+  (await fs.realpath(parentPath)) !== parentPath
+)
+  throw Error("Restore parent path rejected");
 const { getPayload } = await import("payload");
 const p = await getPayload({ config: (await import("../../src/payload.config")).default });
+if (process.env.HUA_CRM_ISOLATED === "true") {
+  const original = await databaseFingerprints((p.db as unknown as PostgresAdapter).pool);
+  const sourcePool = (p.db as unknown as PostgresAdapter).pool;
+  const marker = (
+    await sourcePool.query(
+      "SELECT shobj_description(oid,'pg_database') AS value FROM pg_database WHERE datname=current_database()",
+    )
+  ).rows[0].value;
+  for (const rejectedEnv of [
+    { ...process.env, HUA_CRM_ISOLATED: "false" },
+    { ...process.env, HUA_CRM_RESTORE_RUN_ID: undefined },
+    { ...process.env, HUA_CRM_RESTORE_RUN_ID: randomUUID().replaceAll("-", "") },
+  ]) {
+    const rejected = (await import("node:child_process")).spawnSync(
+      process.execPath,
+      ["--import", "tsx", "tests/integration/customer-access-restore.ts"],
+      { env: rejectedEnv, timeout: 60000 },
+    );
+    assert.notEqual(rejected.status, 0);
+    assert.deepEqual(
+      await databaseFingerprints((p.db as unknown as PostgresAdapter).pool),
+      original,
+      "unowned direct entry must reject before changing any source rows",
+    );
+    assert.equal(
+      (
+        await sourcePool.query(
+          "SELECT shobj_description(oid,'pg_database') AS value FROM pg_database WHERE datname=current_database()",
+        )
+      ).rows[0].value,
+      marker,
+    );
+  }
+}
 const sourceURL = process.env.DATABASE_URL!;
 const source = new URL(sourceURL),
   target = new URL(sourceURL),
@@ -28,8 +101,7 @@ const source = new URL(sourceURL),
 target.pathname = "/hua_crm_test_" + randomUUID().replaceAll("-", "");
 maintenance.pathname = "/postgres";
 const owner = new pg.Client({ connectionString: maintenance.toString() });
-const runID = randomBytes(16).toString("hex"),
-  root = resolve(".local/crm-access-restore-" + runID);
+const root = resolve(".local/crm-access-restore-" + runID);
 const input = { sourceURL, targetURL: target.toString(), root, runID };
 const pool = (p.db as unknown as PostgresAdapter).pool;
 let created = false;
@@ -37,8 +109,9 @@ try {
   await owner.connect();
   await owner.query(`CREATE DATABASE "${target.pathname.slice(1)}"`);
   created = true;
-  for (const u of [source, target])
-    await owner.query(`COMMENT ON DATABASE "${u.pathname.slice(1)}" IS 'hua-crm-restore:${runID}'`);
+  await owner.query(
+    `COMMENT ON DATABASE "${target.pathname.slice(1)}" IS 'hua-crm-restore:${runID}'`,
+  );
   await mkdir(root, { mode: 0o700 });
   await mkdir(join(root, "source-media"), { mode: 0o700 });
   const admin = await p.create({
@@ -280,6 +353,9 @@ try {
     const next = await empty.query("SELECT nextval('customer_accounts_id_seq')::int AS value");
     assert.ok(next.rows[0].value > outsider.account.id);
     await assert.rejects(() => restoreCrmAccess(input, proof));
+    await (
+      await import("../helpers/customer-access-restore-review")
+    ).restoreReviewCases(sourceURL, filename, bytes);
     console.log(
       "PASS D4a actual PG15 paired restore, zero-write refusals, full-table and media equality, fresh-process scoped history, sequence and no release",
     );

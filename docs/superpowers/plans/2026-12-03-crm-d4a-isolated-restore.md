@@ -26,7 +26,7 @@
 
 ## Task 1: 受控恢复与证据闭环
 
-**Files:** Create scripts/lib/customer-access-restore.mjs、tests/customer-access-restore.test.ts、tests/integration/customer-access-restore.ts、tests/helpers/customer-access-restored-read.ts；Modify scripts/test-crm.mjs（mode与完整CRM注册）、scripts/lib/trial-backup-bundle.mjs（可选受限Buffer输入）；Create docs/crm-d4a-isolated-restore-summary.md、docs/handoffs/crm-d4a-isolated-restore.md、docs/crm-d1-release-evidence.md。
+**Files:** Create scripts/lib/customer-access-restore.mjs、tests/customer-access-restore.test.ts、tests/integration/customer-access-restore.ts、tests/helpers/customer-access-restored-read.ts、tests/helpers/customer-access-restore-review.ts；Modify scripts/test-crm.mjs（mode与完整CRM注册）、scripts/lib/trial-backup-bundle.mjs（可选受限Buffer输入）；Create docs/crm-d4a-isolated-restore-summary.md、docs/handoffs/crm-d4a-isolated-restore.md、docs/crm-d1-release-evidence.md。
 
 **Interfaces:**
 
@@ -39,3 +39,5 @@
 - [x] **Step2 GREEN**：实现guard／capture／restore最小适配。集成逐个缺媒体、坏hash、篡改并重算manifest、坏proof、错误归属、非空目标拒绝且全表零写；完整恢复目标库存和源完全一致，新进程读权限／历史／图片及零写，序列大于已有ID。Run node scripts/test-crm.mjs customer-access-restore；Expected退出0，归档仅.local，source不变。
 - [x] **Step3 证据与组合验证**：完成P矩阵路径／当前结果／后续门槛，check、完整CRM及modules；不把未本机运行subscriptions写通过，最终精确SHA两套CI订阅／备份步骤由Step4实核。Expected本地全部实际命令退出0，source预算≤400、release仍false；中文小结和独立交接含停止条件／限制。
 - [ ] **Step4 交付**：提交推送、早建draft PR；已提交版本task-done运行node scripts/test-crm.mjs customer-access-restore。一次fresh整分支复核，严重／重要单轮TDD修正并整套绿，轻微延期；最终记录提交的精确CI逐项核实，用户决定合并。Expected HEAD=对应远端、main变更评估完、treeclean，保留worktree和其他任务。
+
+本地复核及最终提交的精确CI回执以PR187更新为准；Step4最后一项必须等最终SHA云端实际完成，不为自引用回执再改提交。复核后源增删286，目标220超66用于7重要项保护，硬限400内。

@@ -1,4 +1,4 @@
-import { lstat, realpath, mkdir, writeFile } from "node:fs/promises";
+import { lstat, realpath, mkdir, writeFile, readdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import pg from "pg";
 import { assertCrmTarget } from "./crm-test-target.mjs";
@@ -20,6 +20,7 @@ async function privateDirectory(path) {
     (await realpath(path)) !== path
   )
     throw Error("Private restore path rejected");
+  return `${st.dev}:${st.ino}`;
 }
 async function context(o, work) {
   if (![o.sourceURL, o.targetURL, o.root, o.runID].every((v) => typeof v === "string"))
@@ -44,33 +45,74 @@ async function context(o, work) {
   try {
     for (let i = 0; i < clients.length; i++) {
       await clients[i].connect();
-      const r = (
-        await clients[i].query(
-          "SELECT current_user AS role, current_database() AS name, " +
-            "current_setting('data_directory') AS directory, current_setting('server_version_num')::int AS version, " +
-            "shobj_description(oid,'pg_database') AS owner FROM pg_database WHERE datname=current_database()",
-        )
-      ).rows[0];
-      if (
-        !r ||
-        r.role !== "crm_owner" ||
-        r.name !== [source, target][i].pathname.slice(1) ||
-        r.directory !== cluster ||
-        r.version < 150000 ||
-        r.version >= 160000 ||
-        r.owner !== "hua-crm-restore:" + o.runID
-      )
-        throw Error("Restore run ownership rejected");
+      await identity(clients[i], [source, target][i], o.runID);
     }
-    const occupied = await clients[1].query(
-      "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace " +
-        "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema' LIMIT 1",
-    );
-    if (occupied.rowCount) throw Error("Restore target not empty");
+    if (!(await clients[1].query("SELECT pg_try_advisory_lock(748312,1) AS held")).rows[0].held)
+      throw Error("Restore target busy");
+    await emptyTarget(clients[1]);
     return await work({ source: clients[0], target: clients[1], urls: [source, target] });
   } finally {
     await Promise.allSettled(clients.map((c) => c.end()));
   }
+}
+async function identity(client, url, runID) {
+  const r = (
+    await client.query(
+      "SELECT current_user AS role,current_database() AS name,current_setting('data_directory') AS directory," +
+        "current_setting('server_version_num')::int AS version,shobj_description(oid,'pg_database') AS owner " +
+        "FROM pg_database WHERE datname=current_database()",
+    )
+  ).rows[0];
+  if (
+    !r ||
+    r.role !== "crm_owner" ||
+    r.name !== url.pathname.slice(1) ||
+    r.directory !== process.env.CRM_CLUSTER_ROOT ||
+    r.version < 150000 ||
+    r.version >= 160000 ||
+    r.owner !== "hua-crm-restore:" + runID
+  )
+    throw Error("Restore run ownership rejected");
+}
+async function emptyTarget(client) {
+  const nonSystem = "n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'";
+  const r = await client.query(
+    "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE " +
+      nonSystem +
+      " UNION ALL SELECT 1 FROM pg_namespace n WHERE " +
+      nonSystem +
+      " AND n.nspname <> 'public'" +
+      " UNION ALL SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE " +
+      nonSystem +
+      " UNION ALL SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE " +
+      nonSystem +
+      " UNION ALL SELECT 1 FROM pg_depend d JOIN pg_namespace n ON " +
+      "d.refclassid='pg_namespace'::regclass AND d.refobjid=n.oid WHERE " +
+      nonSystem +
+      " UNION ALL SELECT 1 FROM pg_extension WHERE extname <> 'plpgsql'" +
+      " UNION ALL SELECT 1 FROM pg_largeobject_metadata UNION ALL SELECT 1 FROM pg_event_trigger" +
+      " UNION ALL SELECT 1 FROM pg_foreign_data_wrapper UNION ALL SELECT 1 FROM pg_foreign_server" +
+      " UNION ALL SELECT 1 FROM pg_publication UNION ALL SELECT 1 FROM pg_subscription" +
+      " UNION ALL SELECT 1 FROM pg_default_acl UNION ALL SELECT 1 FROM pg_db_role_setting " +
+      "WHERE setdatabase=(SELECT oid FROM pg_database WHERE datname=current_database()) LIMIT 1",
+  );
+  if (r.rowCount) throw Error("Restore target not empty");
+}
+async function members(directory, expected) {
+  if (canonicalHash((await readdir(directory)).sort()) !== canonicalHash([...expected].sort()))
+    throw Error("Restore archive members rejected");
+}
+async function pinnedMedia(from, inventory) {
+  await privateDirectory(from);
+  await members(from, Object.keys(inventory));
+  const files = [];
+  for (const [name, hash] of Object.entries(inventory)) {
+    const bytes = await privateRead(join(from, name));
+    if (bytes.length !== hash.bytes || sha256(bytes) !== hash.sha256)
+      throw Error("Restore media rejected");
+    files.push([name, bytes]);
+  }
+  return files;
 }
 async function clientCommand(name, args, url, output, input) {
   const env = {
@@ -110,15 +152,11 @@ async function clientCommand(name, args, url, output, input) {
   }
   await runPrivate(command, args, { env, output, input, signal: AbortSignal.timeout(120000) });
 }
-async function copyMedia(from, to, names) {
-  await privateDirectory(from);
+async function copyMedia(to, files) {
   await mkdir(to, { mode: 0o700 });
   await privateDirectory(to);
-  for (const name of names)
-    await writeFile(join(to, name), await privateRead(join(from, name)), {
-      mode: 0o600,
-      flag: "wx",
-    });
+  for (const [name, bytes] of files)
+    await writeFile(join(to, name), bytes, { mode: 0o600, flag: "wx" });
 }
 export async function captureCrmAccessRestore(o) {
   o = Object.freeze({ ...o });
@@ -144,7 +182,9 @@ export async function captureCrmAccessRestore(o) {
         urls[0],
         join(archive, "database.dump"),
       );
-      await copyMedia(media, join(archive, "media"), Object.keys(inventory.media));
+      await copyMedia(join(archive, "media"), await pinnedMedia(media, inventory.media));
+      await source.query("ROLLBACK");
+      await source.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
       if (
         canonicalHash(await canonicalInventory(source, media)) !== canonicalHash(inventory) ||
         canonicalHash(
@@ -173,8 +213,9 @@ export async function restoreCrmAccess(o, proof) {
   return context(o, async ({ target, urls }) => {
     const archive = join(o.root, "archive"),
       media = join(archive, "media");
-    await privateDirectory(archive);
-    await privateDirectory(media);
+    const paths = [o.root, archive, media];
+    const directories = await Promise.all(paths.map(privateDirectory));
+    await members(archive, ["database.dump", "manifest.json", "media"]);
     const bytes = await privateRead(join(archive, "manifest.json"));
     if (sha256(bytes) !== proof.manifestHash) throw Error("Restore manifest rejected");
     const m = JSON.parse(bytes.toString());
@@ -187,8 +228,18 @@ export async function restoreCrmAccess(o, proof) {
         canonicalHash(m.inventory.media)
     )
       throw Error("Restore archive rejected");
+    const files = await pinnedMedia(media, m.inventory.media);
+    if (
+      canonicalHash(await Promise.all(paths.map(privateDirectory))) !== canonicalHash(directories)
+    )
+      throw Error("Restore directory changed");
+    await members(archive, ["database.dump", "manifest.json", "media"]);
+    await members(media, Object.keys(m.inventory.media));
+    await identity(target, urls[1], o.runID);
+    await emptyTarget(target);
+    proofs.delete(proof);
     const restored = join(o.root, "restored-media");
-    await copyMedia(media, restored, Object.keys(m.inventory.media));
+    await copyMedia(restored, files);
     await clientCommand(
       "pg_restore",
       [
@@ -204,7 +255,6 @@ export async function restoreCrmAccess(o, proof) {
     );
     if (canonicalHash(await canonicalInventory(target, restored)) !== canonicalHash(m.inventory))
       throw Error("Restore inventory rejected");
-    proofs.delete(proof);
     return { inventoryHash: canonicalHash(m.inventory) };
   });
 }

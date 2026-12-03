@@ -81,10 +81,11 @@ export async function runPrivate(command, args, { env, signal, output, watchFile
         signal,
         stdio: [input ? "pipe" : "ignore", file?.fd ?? "ignore", "ignore"],
       });
+      let inputFailed = false;
       if (input) {
         child.stdin.on("error", () => {
+          inputFailed = true;
           child.kill("SIGTERM");
-          reject(Error("Backup input rejected"));
         });
         child.stdin.end(input);
       }
@@ -101,8 +102,8 @@ export async function runPrivate(command, args, { env, signal, output, watchFile
       child.on("error", () => reject(Error("Backup subprocess failed")));
       child.on("close", (code) => {
         clearInterval(timer);
-        if (code === 0) resolve();
-        else reject(Error("Backup subprocess failed"));
+        if (code === 0 && !inputFailed) resolve();
+        else reject(Error(inputFailed ? "Backup input rejected" : "Backup subprocess failed"));
       });
     });
     if (file && (await file.stat()).size > MAX_FILE_BYTES) throw Error("Backup file limit");

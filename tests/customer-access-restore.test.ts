@@ -1,12 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, rmSync, symlinkSync, mkdtempSync, readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  rmSync,
+  symlinkSync,
+  mkdtempSync,
+  readFileSync,
+  lstatSync,
+  realpathSync,
+} from "node:fs";
 import { resolve, join } from "node:path";
 import {
   captureCrmAccessRestore,
   restoreCrmAccess,
 } from "../scripts/lib/customer-access-restore.mjs";
+mkdirSync(resolve(".local"), { mode: 0o700, recursive: true });
+assert.equal(lstatSync(resolve(".local")).isDirectory(), true);
+assert.equal(realpathSync(resolve(".local")), resolve(".local"));
 const sourceURL = "postgresql://crm_owner:fictional@127.0.0.1:55443/hua_crm_test_" + "a".repeat(32);
 const targetURL = sourceURL.replace("a".repeat(32), "b".repeat(32));
 function input() {
@@ -113,4 +124,27 @@ test("restore context fields are primitive strings before any path or connection
       () => captureCrmAccessRestore({ ...o, [field]: { toString: () => o[field] } }),
       /Restore input rejected/,
     );
+});
+
+test("private subprocess waits for closed child after input failure", async () => {
+  const { runPrivate } = await import("../scripts/lib/trial-backup-bundle.mjs");
+  const root = mkdtempSync(resolve(".local/restore-close-unit-"));
+  const marker = join(root, "closed");
+  try {
+    await assert.rejects(() =>
+      runPrivate(
+        process.execPath,
+        [
+          "-e",
+          "process.on('SIGTERM',()=>setTimeout(()=>{require('fs').writeFileSync(process.argv[1],'closed');process.exit(1)},150));require('fs').closeSync(0);setTimeout(()=>{},3000)",
+          marker,
+        ],
+        { input: Buffer.alloc(8 * 1024 * 1024), signal: AbortSignal.timeout(5000) },
+      ),
+    );
+    assert.equal(readFileSync(marker, "utf8"), "closed");
+  } finally {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    rmSync(root, { recursive: true });
+  }
 });

@@ -99,6 +99,9 @@ try {
     throw Error("Wrong CRM cluster identity");
   await admin.query(`CREATE DATABASE "${name}"`);
   created = true;
+  const restoreRunID = mode === "customer-access-restore" ? randomBytes(16).toString("hex") : "";
+  if (restoreRunID)
+    await admin.query(`COMMENT ON DATABASE "${name}" IS 'hua-crm-restore:${restoreRunID}'`);
   const env = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
@@ -116,6 +119,7 @@ try {
     BUSINESS_AI_ENABLED: "false",
     INTAKE_ENABLED: "false",
     HUA_CRM_ISOLATED: "true",
+    HUA_CRM_RESTORE_RUN_ID: restoreRunID,
     CRM_CLUSTER_ROOT: row.directory,
   };
   const run = (args, overrides = {}) =>
