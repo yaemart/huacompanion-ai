@@ -18,7 +18,7 @@ export function InquiryReceipt({
   if (!reference) return null;
   return (
     <div className="preview-result" role="status">
-      <b>{formText(locale, "Saved to the local test database.")}</b>
+      <b>{formText(locale, "Saved to the test database.")}</b>
       <p>
         {formText(locale, "Reference: ")}
         {reference}

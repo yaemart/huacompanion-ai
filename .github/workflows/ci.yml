@@ -47,6 +47,8 @@ jobs:
       - run: node --import tsx tests/integration/public-company-render.tsx
       - run: node --import tsx tests/integration/exhibition-filters-render.tsx
       - run: node --import tsx tests/integration/intake-receipt-render.tsx
+      - run: node --import tsx tests/integration/intake-form-feedback.tsx
+      - run: node --import tsx tests/integration/intake-form-browser.ts
       - run: node --import tsx tests/integration/intake-details-render.tsx
       - run: node --import tsx tests/integration/intake-followups-render.tsx
       - run: node --import tsx tests/integration/intake-case-render.tsx
