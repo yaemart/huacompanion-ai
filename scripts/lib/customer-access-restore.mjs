@@ -11,6 +11,45 @@ import {
 import { canonicalHash, sha256 } from "./trial-backup-config.mjs";
 const proofs = new WeakMap();
 const binding = (o) => JSON.stringify([o.sourceURL, o.targetURL, o.root, o.runID]);
+/** @template {{name: string}} T
+ * @param {T[]} all
+ * @returns {T[]}
+ */
+export function preAccessMigrations(all) {
+  const boundary = "20261129_100000_customer_business_access";
+  const index = all.findIndex((m) => m.name === boundary);
+  if (
+    index < 1 ||
+    all.some(
+      (m, i) => !/^\d{8}_\d{6}_[a-z0-9_]+$/.test(m.name) || (i > 0 && m.name <= all[i - 1].name),
+    )
+  )
+    throw Error("Old schema migration boundary rejected");
+  return all.slice(0, index);
+}
+export async function assertRestoreRunner({ emptySource = false } = {}) {
+  if (typeof emptySource !== "boolean") throw Error("Restore input rejected");
+  const sourceURL = process.env.DATABASE_URL ?? "";
+  const source = assertCrmTarget(sourceURL);
+  const runID = process.env.HUA_CRM_RESTORE_RUN_ID ?? "";
+  if (process.env.HUA_CRM_ISOLATED !== "true" || !/^[a-f0-9]{32}$/.test(runID))
+    throw Error("Parent restore runner required");
+  const cluster = process.env.CRM_CLUSTER_ROOT;
+  if (
+    cluster !== "/var/lib/postgresql/data" &&
+    (!cluster || (await realpath(cluster)) !== (await realpath(".local/crm/pgdata")))
+  )
+    throw Error("Restore cluster rejected");
+  const client = new pg.Client({ connectionString: sourceURL });
+  try {
+    await client.connect();
+    await identity(client, source, runID);
+    if (emptySource) await emptyTarget(client);
+    return Object.freeze({ sourceURL, runID });
+  } finally {
+    await client.end();
+  }
+}
 async function privateDirectory(path) {
   const st = await lstat(path).catch(() => null);
   if (

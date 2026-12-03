@@ -11,7 +11,7 @@
 
 ## 安全与失败
 
-父runner在创建源后发本轮runID并盖章，子入口只读验URL、PG15／角色／集群／标记后才能加载Payload或造资源。提取D4a已验证入口为assertRestoreRunner()，两mode复用；升级mode另检查源没有用户表后才执行迁移。未知／缺／伪造归属不能改任何库或文件。
+父runner在创建源后发本轮runID并盖章，子入口只读验URL、PG15／角色／集群／标记后才能加载Payload或造资源。提取D4a已验证入口为assertRestoreRunner({emptySource?:boolean}?)，两mode复用；升级mode另用完整用户对象目录检查空源后才执行迁移。未知／缺／伪造归属不能改任何库或文件。
 新mode customer-access-upgrade跳过runner的默认全迁移，只在已核实源调用测试；其他mode保持原流程。完整CRM注册新mode。target由创建者finally清理，source由原runner清理；不清共享PG或别的库。目录、私图及快照仅本机.local忽略保存。
 故障注入只在测试子进程包装真实迁移up，在A1／110000完成SQL后抛真实数据库错误；验证该迁移整事务回滚、迁移记录不谎报，已完成前序迁移可保留且无隐式授权。清楚区分迁移失败与恢复失败，不销毁原归档，不在真实库上重试。
 失败时不能报放行；原旧源／归档仍可作为隔离恢复依据。任何真实数据、错误集群／标记、预填源、旧ID或指纹变化均停止。进程读回不代表物理服务器重启或完整媒体HTTP验收。

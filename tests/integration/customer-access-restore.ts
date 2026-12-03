@@ -6,8 +6,8 @@ import { execFileSync } from "node:child_process";
 import pg from "pg";
 import sharp from "sharp";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
-import { assertCrmTarget } from "../../scripts/lib/crm-test-target.mjs";
 import {
+  assertRestoreRunner,
   captureCrmAccessRestore,
   restoreCrmAccess,
 } from "../../scripts/lib/customer-access-restore.mjs";
@@ -18,36 +18,7 @@ import {
   businessCase,
   businessGrant,
 } from "../helpers/customer-business-fixture";
-const guardedSource = assertCrmTarget(process.env.DATABASE_URL ?? "");
-const runID = process.env.HUA_CRM_RESTORE_RUN_ID ?? "";
-if (process.env.HUA_CRM_ISOLATED !== "true" || !/^[a-f0-9]{32}$/.test(runID))
-  throw Error("Parent restore runner required");
-const entry = new pg.Client({ connectionString: guardedSource.toString() });
-try {
-  await entry.connect();
-  const identity = (
-    await entry.query(
-      "SELECT current_user AS role,current_setting('data_directory') AS directory," +
-        "current_setting('server_version_num')::int AS version,shobj_description(oid,'pg_database') AS owner " +
-        "FROM pg_database WHERE datname=current_database()",
-    )
-  ).rows[0];
-  const { realpath } = await import("node:fs/promises");
-  const directory = process.env.CRM_CLUSTER_ROOT;
-  if (
-    !directory ||
-    (directory !== "/var/lib/postgresql/data" &&
-      (await realpath(directory)) !== (await realpath(".local/crm/pgdata"))) ||
-    identity?.directory !== directory ||
-    identity.role !== "crm_owner" ||
-    identity.version < 150000 ||
-    identity.version >= 160000 ||
-    identity.owner !== "hua-crm-restore:" + runID
-  )
-    throw Error("Parent restore ownership rejected");
-} finally {
-  await entry.end();
-}
+const { sourceURL, runID } = await assertRestoreRunner();
 await mkdir(resolve(".local"), { mode: 0o700, recursive: true });
 const parentPath = resolve(".local");
 const fs = await import("node:fs/promises");
@@ -94,7 +65,6 @@ if (process.env.HUA_CRM_ISOLATED === "true") {
     );
   }
 }
-const sourceURL = process.env.DATABASE_URL!;
 const source = new URL(sourceURL),
   target = new URL(sourceURL),
   maintenance = new URL(sourceURL);

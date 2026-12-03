@@ -26,10 +26,14 @@ PR186实际合并98b5201，含最终源4f30688。本表核对已批准D1矩阵�
 
 ## 放行门槛仍未满足
 
-1. D4b：A1前旧结构快照恢复、全迁移后旧数据／ID／历史不变；本批只是当前结构里的旧轨账户，不混称旧结构升级。
+1. D4b已新增旧迁移前缀重建快照及全迁移证据，最终结果见PR189；仅虚构旧结构，不代表真实历史备份。管理员产品转换／应用／重启回执仍后续。
 2. 后续独立确认：管理员预检→产品应用→重启→实际回执、新账户同事务初始化；当前release literal false且新写仍503。
 3. 实际产品grant／apply／confirm成功、成功响应丢失原键恢复、最后view撤销与在途确认并发、企业两联系人、客户注册空态等完整真实HTTP。现有UI成功／丢响应MOCK不能替代。
 4. 当前分支最终check／CRM／modules及两个订阅CI步骤全部实核，不用历史CI或另一分支绿色替代；任何必须项失败均保持关闭。
 5. 不涉及真实库迁移、真实邮件、实体手机、经营规则放行、支付、供应商或部署；各自需独立范围及验收。
 
 恢复预检失败不写目标；进入恢复后失败只保留失败事实，目标由原测试finally清理，需新上下文重新capture；不得以覆盖／clean／truncate修复。归档仅本机忽略目录，进程内proof不支持任意旧归档跨进程导入。本表不颁发D1、D3a、D3b或D4整体验收完成结论。
+
+## D4b旧结构恢复迁移证据
+
+本批基线PR187 merged b7a381c，沿原Step3关闭状态子批。`tests/customer-access-upgrade.test.ts`验证迁移边界和父入口；`tests/integration/customer-access-upgrade.ts`从空源执行63个A1前迁移、配套恢复、真实A1及通知迁移事务错误／重跑、旧原列与档案hash不变；`tests/helpers/customer-access-upgrade-child.ts`以新进程验证全迁移和历史原键／旁观者／私图。只有迁移记录允许补齐，四私表仍空、旧账户不自动切轨；没有新产品写成功。实际结果见[独立交接](handoffs/crm-d4b-legacy-upgrade.md)和[PR189](https://github.com/yaemart/huacompanion-ai/pull/189)，不混用D4a当前结构恢复或历史CI。

@@ -28,11 +28,11 @@
 
 **Interfaces:**
 
-- assertRestoreRunner():Promise<Readonly<{sourceURL:string,runID:string}>>；在Payload前验证当前DATABASE_URL、HUA_CRM_ISOLATED／HUA_CRM_RESTORE_RUN_ID、同PG15集群／crm_owner和数据库comment，冻结返回。D4a与D4b共用，不改capture／restore参数和proof。
+- assertRestoreRunner({emptySource?:boolean}?):Promise<Readonly<{sourceURL:string,runID:string}>>；在Payload前验证当前DATABASE_URL、HUA_CRM_ISOLATED／HUA_CRM_RESTORE_RUN_ID、同PG15集群／crm_owner和数据库comment，冻结返回。D4a与D4b共用，不改capture／restore参数和proof。
 - preAccessMigrations<T extends {name:string}>(all:T[]):T[]；只返回唯一A1之前的已登记有序迁移，缺／重复／错序必须抛；不更改输入。正式migrate({migrations:prefix/all})负责事务与记录。
 - customer-access-upgrade mode父runner盖章后跳过默认全迁移；integration只在空源构造前缀及夹具，配套恢复目标，child modes fail-a1／fail-notifications／migrate／read；child再次核验父归属和目标名，在固定私有upgrade.json读取虚构ID／指纹，不传口令。
 
-- [ ] **Step1 RED**：纯测缺导出、缺／重复边界、错序、外来入口拒绝；新mode未知先失败。旧结构真实集成先断言四新表／通知列不存在，先完整迁移的runner必须失败。Run node --experimental-strip-types --test tests/customer-access-upgrade.test.ts；node scripts/test-crm.mjs customer-access-upgrade。Expected缺入口／错误旧结构真实失败，记录原因。
-- [ ] **Step2 GREEN**：实现共享guard和prefix选择，runner只为新mode延后迁移。真实旧SQL夹具含两账户、旧授权、报价ID／确认事件、通知与私图；D4a配套恢复后逐表及媒体一致。Expected新表不存在且源／目标为真正前缀结构，错误／缺父标记与预填源拒绝零写。
-- [ ] **Step3 迁移与失败**：子进程真实A1 up后SQL错误→回滚，110000 up后SQL错误→该迁移回滚且A1可保留；完整正式migrate后旧表原列指纹不变、新私表空、通知新列NULL，重复migrate全表无写。新Payload进程旧轨历史原键重复返回duplicate、旁观者无业务、私图模型/hash，读后零写。Expected专项退出0，原源／归档仍旧，所有临时目标仅由创建者清理。
+- [x] **Step1 RED**：纯测缺导出、缺／重复边界、错序、外来入口拒绝；新mode未知先失败。旧结构真实集成先断言四新表／通知列不存在，先完整迁移的runner必须失败。Run node --experimental-strip-types --test tests/customer-access-upgrade.test.ts；node scripts/test-crm.mjs customer-access-upgrade。Expected缺入口／错误旧结构真实失败，记录原因。
+- [x] **Step2 GREEN**：实现共享guard和prefix选择，runner只为新mode延后迁移。真实旧SQL夹具含两账户、旧授权、报价ID／确认事件、通知与私图；D4a配套恢复后逐表及媒体一致。Expected新表不存在且源／目标为真正前缀结构，错误／缺父标记与预填源拒绝零写。
+- [x] **Step3 迁移与失败**：子进程真实A1 up后SQL错误→回滚，110000 up后SQL错误→该迁移回滚且A1可保留；完整正式migrate后旧表原列指纹不变、新私表空、通知新列NULL，重复migrate全表无写。新Payload进程旧轨历史原键重复返回duplicate、旁观者无业务、私图模型/hash，读后零写。Expected专项退出0，原源／归档仍旧，所有临时目标仅由创建者清理。
 - [ ] **Step4 组合交付**：check、完整CRM、modules、中文独立交接与小结；提交后task-done运行node scripts/test-crm.mjs customer-access-upgrade。一次fresh整分支复核、重要项单轮RED→GREEN及全套绿；推送草稿PR、fetch一致性与最终精确SHA两套CI逐项实核，用户合并。Expected实际退出0、无新增warning、源码≤400、开关仍false；最终CI回执在PR闭环，不为自引用再改Git SHA。
