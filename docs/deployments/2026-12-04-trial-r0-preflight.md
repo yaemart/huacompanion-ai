@@ -42,17 +42,18 @@ PG客户端以default_transaction_read_only=on连接，BEGIN ISOLATION LEVEL REP
 下表备份组的RUN_ON_START、SCHEDULE_ENABLED、SOURCE_SHA、BUCKET、UTC_HOUR、MAINTENANCE_MS均为TRIAL_BACKUP_前缀的既有变量，非新增名称。
 以下保存值来自本次平台白名单查看；实例值来自同服务当前容器Web Shell。两者相符，但没有逐个读取业务进程/proc环境；不能把本次快照当作未来保存／运行配置或排队部署已永久同步。
 
-| 配置组             | 保存配置                                                                                                                    | 当前实例观察                           | 后续处理                                                |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------- |
-| 环境／语言／地址   | APP_ENV=trial、NODE_ENV=production、SITE_LOCALES=en,zh、APP_URL=https://hua-trial-web.onrender.com                          | 环境／语言相同，地址先通过精确目标门禁 | 保持；NEXT_PUBLIC_FORM_MODE的构建结果未在本次验收       |
-| 门禁／索引／入口   | TRIAL_ACCESS_REQUIRED=true、SEARCH_ENGINE_INDEXING=false、INTAKE_ENABLED=false                                              | 相同                                   | 当前未执行实际A01/A04 HTTP关闭探针，不据配置勾成功      |
-| 外发／AI           | WORKFLOW_MAIL_ENABLED、BUSINESS_AI_ENABLED、SUPPORT_CALL_AI_ENABLED均false                                                  | 相同                                   | 不加入实际凭据或试发；密钥有效性未核                    |
-| 其他功能           | VISA_CHECKER_ENABLED、TRIAL_WORKERS_ENABLED、TRIAL_MAINTENANCE均false                                                       | 相同                                   | 未开worker／Cron／维护模式                              |
-| 监督器／触发／来源 | TRIAL_BACKUP_ENABLED=true；RUN_ON_START=false、SCHEDULE_ENABLED=false；SOURCE_SHA=旧44ad完整SHA                             | 相同，与容器RENDER_GIT_COMMIT匹配      | 保留监督器；未临时启用触发                              |
-| 备份参数           | BUCKET=huacompanion-trial-backups、UTC_HOUR=20、MAINTENANCE_MS=600000                                                       | 本次未重复输出后三个实例参数           | 保存值已核，不把10分钟内部上限当恢复SLA                 |
-| 四项订阅           | SUBSCRIPTIONS_ENABLED、SUBSCRIPTION_REQUESTS_ENABLED、SUBSCRIPTION_MAIL_LINKS_VERIFIED、SUBSCRIPTION_FEEDBACK_ENABLED均无键 | 均null（未设置）                       | 不是显式false；拟候选配置仍要求另批显式关闭，不在R0补设 |
-| 本地许可／schema   | HUA_CRM_ACCEPTANCE、HUA_DEMO_SCHEMA_PUSH及TRIAL_BACKUP_DRILL_ID无键                                                         | 均未设置                               | 不把D4c内部许可移至托管站                               |
-| 检查器隔离         | 未列TRIAL_BACKUP_CHECK_R2_ACCESS_KEY_ID及TRIAL_BACKUP_CHECK_R2_SECRET_ACCESS_KEY                                            | 未读取相关秘密值或测试权限             | 不能据键名缺失证明全部凭据权限／期限已验                |
+| 配置组             | 保存配置                                                                                                                    | 当前实例观察                           | 后续处理                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------ |
+| 环境／语言／地址   | APP_ENV=trial、NODE_ENV=production、SITE_LOCALES=en,zh、APP_URL=https://hua-trial-web.onrender.com                          | 环境／语言相同，地址先通过精确目标门禁 | 保持；NEXT_PUBLIC_FORM_MODE的构建结果未在本次验收                  |
+| 门禁／索引／入口   | TRIAL_ACCESS_REQUIRED=true、SEARCH_ENGINE_INDEXING=false、INTAKE_ENABLED=false                                              | 相同                                   | 当前未执行实际A01/A04 HTTP关闭探针，不据配置勾成功                 |
+| 外发／AI           | WORKFLOW_MAIL_ENABLED、BUSINESS_AI_ENABLED、SUPPORT_CALL_AI_ENABLED均false                                                  | 相同                                   | 不加入实际凭据或试发；密钥有效性未核                               |
+| 其他功能           | VISA_CHECKER_ENABLED、TRIAL_WORKERS_ENABLED、TRIAL_MAINTENANCE均false                                                       | 相同                                   | 未开worker／Cron／维护模式                                         |
+| 监督器／触发／来源 | TRIAL_BACKUP_ENABLED=true；RUN_ON_START=false、SCHEDULE_ENABLED=false；SOURCE_SHA=旧44ad完整SHA                             | 相同，与容器RENDER_GIT_COMMIT匹配      | 保留监督器；未临时启用触发                                         |
+| 备份参数           | BUCKET=huacompanion-trial-backups、UTC_HOUR=20、MAINTENANCE_MS=600000                                                       | 本次未重复输出后三个实例参数           | 保存值已核，不把10分钟内部上限当恢复SLA                            |
+| 四项订阅           | SUBSCRIPTIONS_ENABLED、SUBSCRIPTION_REQUESTS_ENABLED、SUBSCRIPTION_MAIL_LINKS_VERIFIED、SUBSCRIPTION_FEEDBACK_ENABLED均无键 | 均null（未设置）                       | 不是显式false；拟候选配置仍要求另批显式关闭，不在R0补设            |
+| 本地许可／schema   | HUA_CRM_ACCEPTANCE、HUA_DEMO_SCHEMA_PUSH均无键                                                                              | 均未设置                               | 拟候选另批显式设置两项为false；R0不补设，不把D4c内部许可移至托管站 |
+| 演练标识           | TRIAL_BACKUP_DRILL_ID无键                                                                                                   | 未设置                                 | 继续维持未设置，不填false或复用已释放的旧演练ID                    |
+| 检查器隔离         | 未列TRIAL_BACKUP_CHECK_R2_ACCESS_KEY_ID及TRIAL_BACKUP_CHECK_R2_SECRET_ACCESS_KEY                                            | 未读取相关秘密值或测试权限             | 不能据键名缺失证明全部凭据权限／期限已验                           |
 
 环境页面本次完整清单29个键、无关联环境组；只列必要键和差异，不记录秘密。运行实际门禁、密码强度、secret有效期、R2对象和客户授权写入仍各自未验。
 
@@ -88,7 +89,7 @@ RPO是可接受的数据丢失时间范围，RTO是可接受的恢复时间；�
 
 ## 7. 结论、下一步与恢复边界
 
-已取得R0范围内的新鲜配置、身份、部署列表及只读元数据证据；未观察到版本／迁移名称／关闭项漂移。仍有四订阅变量未显式关闭的拟配置差异，未在本轮修正。
+已取得R0范围内的新鲜配置、身份、部署列表及只读元数据证据；未观察到版本／迁移名称／关闭项漂移。六个拟候选显式关闭项仍未设置：SUBSCRIPTIONS_ENABLED、SUBSCRIPTION_REQUESTS_ENABLED、SUBSCRIPTION_MAIL_LINKS_VERIFIED、SUBSCRIPTION_FEEDBACK_ENABLED、HUA_CRM_ACCEPTANCE、HUA_DEMO_SCHEMA_PUSH，须在另获批准的候选配置操作中设置为false，本轮未改；TRIAL_BACKUP_DRILL_ID维持未设置，不能与六个false项混填。
 B单尚不具备开工条件：人员／窗口、指定构建应用及失败收尾、故障接手和三载荷独立读回路径未签认，新鲜备份与恢复输入尚未获得。下一步先补齐这些具体待批项，再分别请求B单、R1（如要求）与B5授权；不能把R0完成作为可立即部署或接单的结论。
 任何配置、实际Live、队列、迁移或目标变化都重新预检；不替换固定SHA、不动真实用户库、不修改既有记录或保留策略。本轮没有数据或配置写入需要回退；后续代码回退仍先核schema／语义兼容，数据只到另批新隔离目标恢复。
 本地检查、一次独立文档复核、最终分支SHA／推送和新CI的实际回执见独立交接及草稿PR；初轮或其他SHA结果不替代最终结果。
