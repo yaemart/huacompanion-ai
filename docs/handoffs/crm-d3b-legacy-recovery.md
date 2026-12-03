@@ -8,6 +8,14 @@ GitHub实核PR183 merged3874c5065ca20b0ac69501db8cc564aca4ebb74c，包含8437121
 Node24.22.1与既有npm-ci锁定依赖；锁未变。基线check1215/1215、lint0／440、1195文件行宽退出0。
 PR186早建草稿，说明本轮负责报价／旧轨恢复文件；不写公共handoff/progress，两者仅由后续明确整合者补简短索引。本独立交接与PR入口不依赖公共文件更新。
 
+## CI期间整合最新main PR185
+
+再次fetch实核main已前进到d024088fa34d48b07501e3687074dce66814887a；[PR185](https://github.com/yaemart/huacompanion-ai/pull/185)实际于01:54:09Z合并，源9761d2b0b075e889def1ae6a909f4cbf988abcac。已阅读[该独立交接](trial-drill-bucket.md)，backup配置／桶隔离测试及订阅shutdown验收preload变化需要纳入当前组合；没有D3b代码重叠。
+以merge提交d20020be21327b8c152b771224c1f467f61754d4无冲突整合最新main。PR185所有文件逐字保留，公共handoff／progress原索引仅随main带入，本任务没有另写索引；D3b业务源码与4002bdb逐字相同，对最新main的本批src／runner增删仍400。不是把本PR自动合入main。
+组合check1251/1251、lint0／439、类型及1202文件行宽通过，完整modules退出0；完整CRM、提交后HTTP和新SHA两套CI重新验证，最终结果与SHA写PR186。原3874基线、1a及4002的结果各按其原版本记录，不当作最新组合已通过。
+4002bdb的pull_request CRM attempt1另暴露未改动的旧咨询导航探针：Page.navigate后body暂为空，读取innerText抛TypeError。原拟只补跑该失败作业，GitHub因整套运行未结束而拒绝；随后发现main前进，安排改为整合后新SHA完整CI，没有实际补跑旧SHA。该旧探针等待body的加固延期，代价仍可能偶发失败；首次失败记录保留于[原运行](https://github.com/yaemart/huacompanion-ai/actions/runs/47014070921)。不修改旧咨询用例来追绿。
+没有配置TRIAL_BACKUP_DRILL_ID或其他实际环境、没有部署／创建资源／启动预算；PR185运维可选项仅保留已合并源码。用户本批不部署、无真实服务或用户库的边界保持。
+
 ## 最终行为与兼容
 
 旧轨公开报价附updatedAt。六字段包括confirmationTrack:"legacy"，复用严格事务／回执；完整锁后检查当前客户会话、真实track和当前旧关联，回执前仍检查权限。marker进入canonical，不能跨轨重释UUID。隐藏与不存在报价保持相同404；原子记录、通知队列与回执共同提交。
