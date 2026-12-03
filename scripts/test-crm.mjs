@@ -11,6 +11,7 @@ if (
   ![
     "test",
     "types",
+    "customer-access-restore",
     "customer-access-schema",
     "staff-session-race",
     "customer-access-core",
@@ -58,6 +59,7 @@ if (mode === "test") {
     "customer-access-projections",
     "customer-access-crm",
     "customer-access-api",
+    "customer-access-restore",
     "customer-access-schema",
     "followup-migration",
     "followup-compat",
@@ -97,6 +99,9 @@ try {
     throw Error("Wrong CRM cluster identity");
   await admin.query(`CREATE DATABASE "${name}"`);
   created = true;
+  const restoreRunID = mode === "customer-access-restore" ? randomBytes(16).toString("hex") : "";
+  if (restoreRunID)
+    await admin.query(`COMMENT ON DATABASE "${name}" IS 'hua-crm-restore:${restoreRunID}'`);
   const env = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
@@ -114,6 +119,7 @@ try {
     BUSINESS_AI_ENABLED: "false",
     INTAKE_ENABLED: "false",
     HUA_CRM_ISOLATED: "true",
+    HUA_CRM_RESTORE_RUN_ID: restoreRunID,
     CRM_CLUSTER_ROOT: row.directory,
   };
   const run = (args, overrides = {}) =>
@@ -151,6 +157,8 @@ try {
         "tests/integration/crm-http.ts",
         ...(mode === "preview" ? ["--preview"] : []),
       ]);
+    else if (mode === "customer-access-restore")
+      run(["--import", "tsx", "tests/integration/customer-access-restore.ts"]);
     else if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-overview.ts"]);
     else if (mode === "staff-session-race")

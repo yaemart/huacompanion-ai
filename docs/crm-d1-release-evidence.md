@@ -1,0 +1,35 @@
+# D1 放行前证据地图（D4a，关闭状态）
+
+PR186实际合并98b5201，含最终源4f30688。本表核对已批准D1矩阵，不把原总计划中尚未更新的复选框自动改成完成。现有代码与受控测试可复用，产品写入仍关闭；正式D4放行不是本表的结论。
+
+| 项  | 现有证据路径（tests/相对路径）                                                                                    | 当前边界                                                                      |
+| --- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| P01 | integration/customer-access-core.ts；helpers/customer-business-races.ts；helpers/customer-portal-peer-browser.ts  | 原生员工／客户会话及退出竞争；恢复后读取另由D4a新进程复核                     |
+| P03 | integration/customer-access-core.ts；integration/permissions-business.ts；helpers/customer-access-http.ts         | 固定角色、范围及附加角色沿原内核；不新增角色或自助管理员                      |
+| P04 | helpers/customer-business-http.ts；helpers/customer-access-lookup-http.ts；helpers/customer-confirm-http.ts       | ID／父对象／实际身份绑定；隐藏与不存在同404，严格请求字段                     |
+| P05 | helpers/customer-business-reads.ts；helpers/customer-confirm-ui-http.ts；customer-confirm-parent.test.ts          | 双客户、能力分离、A→B→A及迟到响应；D4企业真实业务两联系人场景仍后续           |
+| P07 | helpers/customer-projection-http.ts；helpers/customer-business-http.ts；integration/customer-access-core.ts       | DTO／私表／REST／GraphQL／SSR白名单；恢复后私图匿名访问模型仍拒绝             |
+| P08 | helpers/customer-access-http.ts；helpers/customer-confirm-http.ts；integration/permissions-business.ts            | 伪造能力、状态、成本及嵌套字段拒绝，拒绝后全表指纹不变                        |
+| P10 | helpers/customer-business-races.ts；helpers/customer-confirm-ui-http.ts；helpers/customer-legacy-recovery-http.ts | 撤权、缓存与历史回执不越当前范围；真实产品成功后撤权HTTP仍待D4                |
+| P11 | helpers/customer-business-reads.ts；helpers/customer-confirm-cases.ts；helpers/customer-access-lookup.ts          | 查看不等于确认、来源证据及员工身份不能代客户；D4a恢复后view-only确认404且零写 |
+| P12 | helpers/customer-confirm-recovery.ts；helpers/customer-confirm-races.ts；helpers/customer-legacy-confirm.ts       | 新服务单／报价版本不继承；已确认历史按原键只读回放                            |
+| P13 | integration/customer-access-crm.ts；integration/customer-access-cutover.ts；integration/crm-links.ts              | 原关联覆盖、CRM精确来源回收、独立来源保留；不做隐式转换                       |
+| P14 | helpers/customer-business-races.ts；helpers/customer-confirm-races.ts；helpers/customer-legacy-races.ts           | 真实PG锁等待、原生退出／撤权／停用，拒绝时全表及队列零写                      |
+| P17 | integration/business.ts；integration/permissions-business.ts；integration/quote-lines.ts                          | 原报价审核／自审／例外理由／版本规则复用；确认不替代审核或到账                |
+| P23 | helpers/customer-confirm-cases.ts；helpers/customer-legacy-races.ts；integration/customer-access-crm.ts           | 审计／回执注入失败原子回滚，原键和原正文保留；日志不打印凭据                  |
+
+当前分支的执行结果写独立交接，最终提交及每个CI作业／订阅步骤的实际回执写PR187。继承的旧测试不是当前已运行的证据；完整check、CRM、modules必须本轮重跑，订阅未本机运行时明确注明并核实最终SHA云端结果。
+
+## D4a新增恢复证据
+
+`tests/customer-access-restore.test.ts`：输入URL／目录／proof／私有输入流拒绝。`tests/integration/customer-access-restore.ts`：原runner新mode真实PG15 dump／restore、同一导出只读快照下的A→B→A、媒体／dump／manifest篡改、错误归属／非空目标、symlink、异步调用参数变化、源不变及目标全表／媒体一致。`tests/helpers/customer-access-restore-review.ts`另覆盖父入口零写、持续变化、媒体／目录竞态、目标标记／表／独立对象、精确成员及真实恢复失败／proof重入；首写前消费proof，输入错误等子进程close后才清理。`tests/helpers/customer-access-restored-read.ts`：新Payload进程读回旧报价ID及accepted历史、新轨view-only／旁观者隔离和私图hash。上述都是虚构随机库，不是实际用户备份。
+
+## 放行门槛仍未满足
+
+1. D4b：A1前旧结构快照恢复、全迁移后旧数据／ID／历史不变；本批只是当前结构里的旧轨账户，不混称旧结构升级。
+2. 后续独立确认：管理员预检→产品应用→重启→实际回执、新账户同事务初始化；当前release literal false且新写仍503。
+3. 实际产品grant／apply／confirm成功、成功响应丢失原键恢复、最后view撤销与在途确认并发、企业两联系人、客户注册空态等完整真实HTTP。现有UI成功／丢响应MOCK不能替代。
+4. 当前分支最终check／CRM／modules及两个订阅CI步骤全部实核，不用历史CI或另一分支绿色替代；任何必须项失败均保持关闭。
+5. 不涉及真实库迁移、真实邮件、实体手机、经营规则放行、支付、供应商或部署；各自需独立范围及验收。
+
+恢复预检失败不写目标；进入恢复后失败只保留失败事实，目标由原测试finally清理，需新上下文重新capture；不得以覆盖／clean／truncate修复。归档仅本机忽略目录，进程内proof不支持任意旧归档跨进程导入。本表不颁发D1、D3a、D3b或D4整体验收完成结论。
