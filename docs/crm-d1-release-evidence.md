@@ -36,4 +36,4 @@ PR186实际合并98b5201，含最终源4f30688。本表核对已批准D1矩阵�
 
 ## D4b旧结构恢复迁移证据
 
-本批基线PR187 merged b7a381c，沿原Step3关闭状态子批。`tests/customer-access-upgrade.test.ts`验证迁移边界和父入口；`tests/integration/customer-access-upgrade.ts`从空源执行63个A1前迁移、配套恢复、真实A1及通知迁移事务错误／重跑、旧原列与档案hash不变；`tests/helpers/customer-access-upgrade-child.ts`以新进程验证全迁移和历史原键／旁观者／私图。只有迁移记录允许补齐，四私表仍空、旧账户不自动切轨；没有新产品写成功。实际结果见[独立交接](handoffs/crm-d4b-legacy-upgrade.md)和[PR189](https://github.com/yaemart/huacompanion-ai/pull/189)，不混用D4a当前结构恢复或历史CI。
+本批基线PR187 merged b7a381c，沿原Step3关闭状态子批。`tests/customer-access-upgrade.test.ts`验证迁移边界和父入口；`tests/integration/customer-access-upgrade.ts`从空源执行63个A1前迁移、配套恢复、真实A1及通知迁移事务错误／重跑、旧原列与档案hash不变；`tests/helpers/customer-access-upgrade-child.ts`以新进程验证全迁移和历史原键／旁观者／私图。磁盘清单独立对照登记，目标成功用默认迁移发现；旧迁移原行ID／batch／日期全列不变，只允许补齐新记录；同库重复迁移／读回另比较ctid/xmin与序列，四私表仍空、旧账户不自动切轨；没有新产品写成功。实际结果见[独立交接](handoffs/crm-d4b-legacy-upgrade.md)和[PR189](https://github.com/yaemart/huacompanion-ai/pull/189)，不混用D4a当前结构恢复或历史CI。

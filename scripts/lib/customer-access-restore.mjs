@@ -27,13 +27,28 @@ export function preAccessMigrations(all) {
     throw Error("Old schema migration boundary rejected");
   return all.slice(0, index);
 }
-export async function assertRestoreRunner({ emptySource = false } = {}) {
-  if (typeof emptySource !== "boolean") throw Error("Restore input rejected");
+export function verifyMigrationRegistry(all, files) {
+  const discovered = [...files]
+    .sort()
+    .filter((f) => (f.endsWith(".ts") || f.endsWith(".js")) && f !== "index.ts" && f !== "index.js")
+    .map((f) => f.split(".")[0]);
+  if (JSON.stringify(all.map((m) => m.name)) !== JSON.stringify(discovered))
+    throw Error("Deployment migration registry rejected");
+}
+export async function assertRestoreRunner({ emptySource = false, target = false } = {}) {
+  if (typeof emptySource !== "boolean" || typeof target !== "boolean")
+    throw Error("Restore input rejected");
   const sourceURL = process.env.DATABASE_URL ?? "";
   const source = assertCrmTarget(sourceURL);
   const runID = process.env.HUA_CRM_RESTORE_RUN_ID ?? "";
   if (process.env.HUA_CRM_ISOLATED !== "true" || !/^[a-f0-9]{32}$/.test(runID))
     throw Error("Parent restore runner required");
+  const originalSource = process.env.HUA_CRM_RESTORE_SOURCE_DB ?? "";
+  if (
+    !/^hua_crm_test_[a-f0-9]{32}$/.test(originalSource) ||
+    (source.pathname.slice(1) === originalSource) === target
+  )
+    throw Error("Restore source binding rejected");
   const cluster = process.env.CRM_CLUSTER_ROOT;
   if (
     cluster !== "/var/lib/postgresql/data" &&
@@ -44,6 +59,11 @@ export async function assertRestoreRunner({ emptySource = false } = {}) {
   try {
     await client.connect();
     await identity(client, source, runID);
+    const parent = resolve(".local");
+    await mkdir(parent, { mode: 0o700, recursive: true });
+    const st = await lstat(parent);
+    if (!st.isDirectory() || st.uid !== process.getuid?.() || (await realpath(parent)) !== parent)
+      throw Error("Restore parent path rejected");
     if (emptySource) await emptyTarget(client);
     return Object.freeze({ sourceURL, runID });
   } finally {

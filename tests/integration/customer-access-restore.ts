@@ -19,16 +19,6 @@ import {
   businessGrant,
 } from "../helpers/customer-business-fixture";
 const { sourceURL, runID } = await assertRestoreRunner();
-await mkdir(resolve(".local"), { mode: 0o700, recursive: true });
-const parentPath = resolve(".local");
-const fs = await import("node:fs/promises");
-const parent = await fs.lstat(parentPath);
-if (
-  !parent.isDirectory() ||
-  parent.uid !== process.getuid?.() ||
-  (await fs.realpath(parentPath)) !== parentPath
-)
-  throw Error("Restore parent path rejected");
 const { getPayload } = await import("payload");
 const p = await getPayload({ config: (await import("../../src/payload.config")).default });
 if (process.env.HUA_CRM_ISOLATED === "true") {

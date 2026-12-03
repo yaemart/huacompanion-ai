@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
-import { mkdir, writeFile, readFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile, readdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import pg from "pg";
@@ -9,10 +9,17 @@ import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import {
   assertRestoreRunner,
   preAccessMigrations,
+  verifyMigrationRegistry,
   captureCrmAccessRestore,
   restoreCrmAccess,
 } from "../../scripts/lib/customer-access-restore.mjs";
+import {
+  migrationRows,
+  originalMigrationsUnchanged,
+  sameDatabaseState,
+} from "../helpers/customer-access-upgrade-state";
 import { databaseFingerprints } from "../helpers/database-fingerprints";
+import { guardRefused, redirectedParentRefused } from "../helpers/customer-access-upgrade-guard";
 
 const { sourceURL, runID } = await assertRestoreRunner({ emptySource: true });
 const source = new pg.Client({ connectionString: sourceURL });
@@ -23,47 +30,43 @@ assert.equal(
   0,
   "old snapshot must start from an empty parent-owned source, not full schema/down",
 );
-for (const overrides of [
-  { HUA_CRM_ISOLATED: "false" },
-  { HUA_CRM_RESTORE_RUN_ID: "" },
-  { HUA_CRM_RESTORE_RUN_ID: randomUUID().replaceAll("-", "") },
-]) {
-  const child = spawnSync(
+const probe = (overrides: Record<string, string> = {}, args: string[] = [], cwd?: string) =>
+  spawnSync(
     process.execPath,
-    ["--import", "tsx", "tests/integration/customer-access-upgrade.ts"],
-    { env: { ...process.env, ...overrides }, timeout: 60000 },
+    [
+      "--import",
+      import.meta.resolve("tsx"),
+      resolve("tests/helpers/customer-access-restore-probe.ts"),
+      ...args,
+    ],
+    { env: { ...process.env, ...overrides }, cwd, timeout: 10000, encoding: "utf8" },
   );
-  assert.notEqual(child.status, 0);
+for (const [overrides, reason] of [
+  [{ HUA_CRM_ISOLATED: "false" }, /Parent restore runner/],
+  [{ HUA_CRM_RESTORE_RUN_ID: "" }, /Parent restore runner/],
+  [{ HUA_CRM_RESTORE_RUN_ID: randomUUID().replaceAll("-", "") }, /run ownership/],
+] as const) {
+  guardRefused(probe(overrides), reason);
   assert.equal(
     (await source.query("SELECT tablename FROM pg_tables WHERE schemaname='public'")).rowCount,
     0,
   );
 }
-if (!process.argv.includes("--prefilled-probe")) {
-  await source.query("CREATE TYPE d4b_sentinel AS ENUM ('keep')");
-  const occupied = spawnSync(
-    process.execPath,
-    ["--import", "tsx", "tests/integration/customer-access-upgrade.ts", "--prefilled-probe"],
-    { env: process.env, timeout: 120000, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 },
-  );
-  assert.notEqual(
-    occupied.status,
-    0,
-    "a source containing only a custom type must reject before migration",
-  );
-  assert.match(occupied.stderr, /not empty/);
-  assert.equal(
-    (await source.query("SELECT tablename FROM pg_tables WHERE schemaname='public'")).rowCount,
-    0,
-  );
-  assert.equal(
-    (await source.query("SELECT enumlabel FROM pg_enum WHERE enumtypid='d4b_sentinel'::regtype"))
-      .rows[0].enumlabel,
-    "keep",
-  );
-  await source.query("DROP TYPE d4b_sentinel");
-}
+await redirectedParentRefused(probe);
+await source.query("CREATE TYPE d4b_sentinel AS ENUM ('keep')");
+guardRefused(probe(), /not empty/);
+assert.equal(
+  (await source.query("SELECT tablename FROM pg_tables WHERE schemaname='public'")).rowCount,
+  0,
+);
+assert.equal(
+  (await source.query("SELECT enumlabel FROM pg_enum WHERE enumtypid='d4b_sentinel'::regtype"))
+    .rows[0].enumlabel,
+  "keep",
+);
+await source.query("DROP TYPE d4b_sentinel");
 const { migrations } = await import("../../src/migrations");
+verifyMigrationRegistry(migrations, await readdir(resolve("src/migrations")));
 const prefix = preAccessMigrations(migrations);
 const { getPayload } = await import("payload");
 const p = await getPayload({ config: (await import("../../src/payload.config")).default });
@@ -117,17 +120,13 @@ try {
     prefix.map((m) => m.name),
   );
   console.log(
-    "PASS D4b actual 63-migration pre-A1 source, four private tables and notification target columns absent",
+    "PASS D4b actual " +
+      prefix.length +
+      "-migration pre-A1 source, four private tables and notification target columns absent",
   );
   const f = await (await import("../helpers/customer-access-old-fixture")).oldAccessFixture(p);
   const oldSource = await databaseFingerprints(pool);
-  const occupiedSource = spawnSync(
-    process.execPath,
-    ["--import", "tsx", "tests/integration/customer-access-upgrade.ts", "--prefilled-probe"],
-    { env: process.env, timeout: 60000, encoding: "utf8" },
-  );
-  assert.notEqual(occupiedSource.status, 0);
-  assert.match(occupiedSource.stderr, /not empty/);
+  guardRefused(probe(), /not empty/);
   assert.deepEqual(await databaseFingerprints(pool), oldSource);
   console.log(
     "PASS D4b missing/forged parent and populated source rejected before Payload with zero writes",
@@ -151,6 +150,7 @@ try {
     },
   });
   const before = await databaseFingerprints(pool);
+  const oldMigrations = await migrationRows(source);
   await owner.connect();
   await owner.query(`CREATE DATABASE "${targetURL.pathname.slice(1)}"`);
   created = true;
@@ -158,6 +158,20 @@ try {
     `COMMENT ON DATABASE "${targetURL.pathname.slice(1)}" IS 'hua-crm-restore:${runID}'`,
   );
   await target.connect();
+  const emptyTarget = await databaseFingerprints(target);
+  guardRefused(
+    probe(
+      {
+        DATABASE_URL: targetURL.toString(),
+        HUA_CRM_RESTORE_SOURCE_DB: new URL(sourceURL).pathname.slice(1),
+      },
+      ["--write-db"],
+    ),
+    /source binding/,
+  );
+  assert.deepEqual(await databaseFingerprints(target), emptyTarget);
+  assert.deepEqual(await databaseFingerprints(pool), before);
+
   const input = { sourceURL, targetURL: targetURL.toString(), root, runID };
   const proof = await captureCrmAccessRestore(input);
   await restoreCrmAccess(input, proof);
@@ -214,6 +228,7 @@ try {
   assert.notEqual(failedLater.status, 0);
   assert.match(failedLater.stdout + failedLater.stderr, /division by zero/);
   assert.deepEqual(await databaseFingerprints(target, old), old);
+  await originalMigrationsUnchanged(target, oldMigrations);
   for (const table of privateTables)
     assert.equal(Number((await target.query(`SELECT count(*) FROM ${table}`)).rows[0].count), 0);
   for (const table of ["workflow_events", "workflow_customer_notifications"])
@@ -239,6 +254,7 @@ try {
   assert.equal(upgraded.status, 0, upgraded.stdout + upgraded.stderr);
   await schema(target, true);
   assert.deepEqual(await databaseFingerprints(target, old), old);
+  await originalMigrationsUnchanged(target, oldMigrations);
   assert.deepEqual(
     (await target.query("SELECT name FROM payload_migrations ORDER BY name")).rows.map(
       (r) => r.name,
@@ -248,13 +264,63 @@ try {
   console.log(
     "PASS D4b full registered migrations preserve every old column/ID/history and do not convert accounts",
   );
+  await target.query("BEGIN");
+  try {
+    await target.query("UPDATE payload_migrations SET batch=batch+100 WHERE id=$1", [
+      oldMigrations[0].id,
+    ]);
+    await assert.rejects(() => originalMigrationsUnchanged(target, oldMigrations));
+  } finally {
+    await target.query("ROLLBACK");
+  }
+  await originalMigrationsUnchanged(target, oldMigrations);
+  const controls: string[] = [];
+  const logicalBeforeControls = await databaseFingerprints(target);
+  const physicalBeforeUpdate = await sameDatabaseState(target);
+  await target.query("BEGIN");
+  try {
+    await target.query("UPDATE service_cases SET title=title WHERE id=$1", [f.c]);
+    assert.deepEqual(await databaseFingerprints(target), logicalBeforeControls);
+    try {
+      assert.notDeepEqual(await sameDatabaseState(target), physicalBeforeUpdate);
+    } catch {
+      controls.push("same-value UPDATE was invisible");
+    }
+  } finally {
+    await target.query("ROLLBACK");
+  }
+  const sequence = (
+    await target.query("SELECT last_value::text AS value,is_called FROM customer_accounts_id_seq")
+  ).rows[0];
+  const physicalBeforeSequence = await sameDatabaseState(target);
+  try {
+    await target.query("SELECT nextval('customer_accounts_id_seq')");
+    assert.deepEqual(await databaseFingerprints(target), logicalBeforeControls);
+    try {
+      assert.notDeepEqual(await sameDatabaseState(target), physicalBeforeSequence);
+    } catch {
+      controls.push("sequence advance was invisible");
+    }
+  } finally {
+    await target.query("SELECT setval('customer_accounts_id_seq',$1::bigint,$2::boolean)", [
+      sequence.value,
+      sequence.is_called,
+    ]);
+  }
+  assert.deepEqual(controls, []);
+  console.log(
+    "PASS D4b review old migration rows include id/batch/timestamps; same-value UPDATE and sequence-only writes are detected",
+  );
   const upgradedBefore = await databaseFingerprints(target);
+  const physicalBefore = await sameDatabaseState(target);
   const again = child("migrate");
   assert.equal(again.status, 0, again.stdout + again.stderr);
   assert.deepEqual(await databaseFingerprints(target), upgradedBefore);
+  assert.deepEqual(await sameDatabaseState(target), physicalBefore);
   const read = child("read");
   assert.equal(read.status, 0, read.stdout + read.stderr);
   assert.deepEqual(await databaseFingerprints(target), upgradedBefore);
+  assert.deepEqual(await sameDatabaseState(target), physicalBefore);
   assert.deepEqual(await databaseFingerprints(pool), before);
   await schema(source, false);
   assert.deepEqual(await readFile(join(root, "restored-media", filename)), bytes);

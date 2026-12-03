@@ -124,6 +124,7 @@ try {
     INTAKE_ENABLED: "false",
     HUA_CRM_ISOLATED: "true",
     HUA_CRM_RESTORE_RUN_ID: restoreRunID,
+    HUA_CRM_RESTORE_SOURCE_DB: restoreRunID ? name : "",
     CRM_CLUSTER_ROOT: row.directory,
   };
   const run = (args, overrides = {}) =>

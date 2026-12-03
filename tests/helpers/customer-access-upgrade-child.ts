@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { assertRestoreRunner } from "../../scripts/lib/customer-access-restore.mjs";
 import { privateRead } from "../../scripts/lib/trial-backup-bundle.mjs";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
-const { sourceURL, runID } = await assertRestoreRunner();
+const { sourceURL, runID } = await assertRestoreRunner({ target: true });
 const root = resolve(".local/crm-access-restore-" + runID),
   file = join(root, "upgrade.json");
 assert.equal(process.argv[3], file);
@@ -18,7 +18,9 @@ try {
   const { migrations } = await import("../../src/migrations");
   const db = (p.db as unknown as PostgresAdapter).pool;
   assert.equal((await db.query("SELECT current_database() AS name")).rows[0].name, f.targetName);
-  if (mode !== "read") {
+  if (mode === "migrate") {
+    await p.db.migrate();
+  } else if (mode !== "read") {
     const selected = migrations.map((m) => ({
       name: m.name,
       down: (args: unknown) => m.down(args as Parameters<typeof m.down>[0]),
