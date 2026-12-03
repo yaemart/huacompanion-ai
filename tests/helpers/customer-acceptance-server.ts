@@ -80,6 +80,7 @@ export async function acceptanceServer() {
     }
   }
   return {
+    processID: () => child?.pid,
     restart,
     close: () => {
       closing = true;

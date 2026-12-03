@@ -9,6 +9,7 @@ import { services } from "@/lib/content";
 import { catalogCities } from "@/lib/catalog-options";
 import { locales, localeNames, type Locale } from "@/lib/locales";
 import { formText, type FormCopyKey } from "@/lib/form-copy";
+import { intakeClosed as intakeResponseClosed, trialFormText } from "@/lib/trial-form-copy";
 import {
   validateStep,
   errorStep,
@@ -40,6 +41,7 @@ export function InquiryForm({
   catalogSelection?: CatalogSelection;
 }) {
   const testMode = ["local", "trial"].includes(process.env.NEXT_PUBLIC_FORM_MODE || "");
+  const trialMode = process.env.NEXT_PUBLIC_FORM_MODE === "trial";
   const [contactFax, setContactFax] = useState("");
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState("");
@@ -233,13 +235,10 @@ export function InquiryForm({
             : request.current.body,
         });
         const result = await response.json();
+        if (result === null || typeof result !== "object" || Array.isArray(result))
+          throw new Error("Unconfirmed intake response");
         if (!response.ok) {
-          if (
-            !supportConversation &&
-            response.status === 503 &&
-            result?.code === "INTAKE_DISABLED" &&
-            result.saved === false
-          ) {
+          if (!supportConversation && intakeResponseClosed(response.status, result)) {
             setIntakeClosed(true);
             setSaveError(
               c(
@@ -318,14 +317,16 @@ export function InquiryForm({
           </p>
         </div>
         <div className="form-preview-note">
-          {c(
-            testMode
-              ? "Test environment: fictional details only. Data is saved in the test database only when submissions are enabled. No service is booked."
-              : "Preview only: please use fictional details. Nothing entered here is submitted or saved.",
-            testMode
-              ? "测试环境：请仅用虚构资料。仅在启用提交时保存到测试数据库，不构成服务预约。"
-              : "仅供预览：请使用虚构测试资料。这里填写的信息不会提交或保存。",
-          )}
+          {trialMode
+            ? trialFormText(locale, "notice")
+            : c(
+                testMode
+                  ? "Test environment: fictional details only. Data is saved in the test database only when submissions are enabled. No service is booked."
+                  : "Preview only: please use fictional details. Nothing entered here is submitted or saved.",
+                testMode
+                  ? "测试环境：请仅用虚构资料。仅在启用提交时保存到测试数据库，不构成服务预约。"
+                  : "仅供预览：请使用虚构测试资料。这里填写的信息不会提交或保存。",
+              )}
         </div>
         <Link className="text-link" href={`/${locale}/${partner ? "partners" : "services"}`}>
           ← {partner ? c("About collaboration", "了解合作") : c("Explore services", "了解服务")}
@@ -693,14 +694,16 @@ export function InquiryForm({
                     <Link href={`/${locale}/privacy`} target="_blank">
                       {c("privacy notice", "隐私说明")}
                     </Link>
-                    {c(
-                      testMode
-                        ? " and agree to save this fictional submission in the test database if submissions are enabled."
-                        : " and understand this preview does not send or save my information.",
-                      testMode
-                        ? "，并同意在启用提交时将本次虚构测试信息保存到测试数据库。"
-                        : "，并了解本预览不会发送或保存我的信息。",
-                    )}
+                    {trialMode
+                      ? trialFormText(locale, "consent")
+                      : c(
+                          testMode
+                            ? " and agree to save this fictional submission in the test database if submissions are enabled."
+                            : " and understand this preview does not send or save my information.",
+                          testMode
+                            ? "，并同意在启用提交时将本次虚构测试信息保存到测试数据库。"
+                            : "，并了解本预览不会发送或保存我的信息。",
+                        )}
                   </span>
                 </label>
                 {errors.consent && (

@@ -1,0 +1,19 @@
+{
+  "APP_ENV": "trial",
+  "NODE_ENV": "production",
+  "SITE_LOCALES": "en,zh",
+  "TRIAL_ACCESS_REQUIRED": "true",
+  "SEARCH_ENGINE_INDEXING": "false",
+  "INTAKE_ENABLED": "false",
+  "SUBSCRIPTIONS_ENABLED": "false",
+  "SUBSCRIPTION_REQUESTS_ENABLED": "false",
+  "SUBSCRIPTION_MAIL_LINKS_VERIFIED": "false",
+  "SUBSCRIPTION_FEEDBACK_ENABLED": "false",
+  "HUA_DEMO_SCHEMA_PUSH": "false",
+  "WORKFLOW_MAIL_ENABLED": "false",
+  "BUSINESS_AI_ENABLED": "false",
+  "SUPPORT_CALL_AI_ENABLED": "false",
+  "TRIAL_WORKERS_ENABLED": "false",
+  "TRIAL_BACKUP_SCHEDULE_ENABLED": "false",
+  "TRIAL_BACKUP_RUN_ON_START": "false"
+}

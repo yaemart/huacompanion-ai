@@ -148,6 +148,10 @@ await withIntakeFormServer(async (base) => {
     // A generic 503, old textual-only closed response, malformed JSON/200, or network
     // failure cannot prove non-saving. They must preserve the frozen original key/body.
     for (const fixture of [
+      { status: 400, body: null },
+      { status: 400, body: [] },
+      { status: 400, body: false },
+      { status: 400, body: "invalid" },
       { status: 503, body: { error: "Unable to confirm saving." } },
       { status: 503, body: { error: "Intake is not enabled for this environment." } },
       { status: 503, body: { code: "INTAKE_DISABLED", saved: true } },
