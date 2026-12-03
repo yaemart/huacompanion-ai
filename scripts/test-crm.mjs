@@ -86,6 +86,7 @@ const maintenance = new URL(target);
 maintenance.pathname = "/postgres";
 const admin = new pg.Client({ connectionString: maintenance.toString() });
 let created = false;
+let acceptanceRoot;
 try {
   await admin.connect();
   const identity = await admin.query(
@@ -136,15 +137,26 @@ try {
   };
   const cwd =
     mode === "customer-access-acceptance"
-      ? (await import("../tests/helpers/customer-acceptance-project.mjs")).acceptanceProject()
+      ? (acceptanceRoot = (
+          await import("../tests/helpers/customer-acceptance-project.mjs")
+        ).acceptanceProject())
       : resolve(".");
   const run = (args, overrides = {}) =>
-    execFileSync(process.execPath, args, {
-      env: { ...env, ...overrides },
-      cwd,
-      stdio: "inherit",
-      timeout: mode === "preview" ? 3600000 : 600000,
-    });
+    execFileSync(
+      process.execPath,
+      [
+        ...(mode === "customer-access-acceptance"
+          ? ["--import", resolve(cwd, "tests/helpers/customer-acceptance-transport.mjs")]
+          : []),
+        ...args,
+      ],
+      {
+        env: { ...env, ...overrides },
+        cwd,
+        stdio: "inherit",
+        timeout: mode === "preview" ? 3600000 : 600000,
+      },
+    );
   if (mode === "types") {
     run(["node_modules/payload/bin.js", "generate:types"]);
     run(["node_modules/payload/bin.js", "generate:importmap"]);
@@ -263,7 +275,17 @@ try {
     }
   }
 } finally {
-  if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
-  await admin.end();
+  try {
+    if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+  } finally {
+    try {
+      await admin.end();
+    } finally {
+      if (acceptanceRoot)
+        (await import("../tests/helpers/customer-acceptance-project.mjs")).cleanupAcceptanceProject(
+          acceptanceRoot,
+        );
+    }
+  }
 }
 console.log(`CRM ${mode} completed; only run-owned database removed.`);

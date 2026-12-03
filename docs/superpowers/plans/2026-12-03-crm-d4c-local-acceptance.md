@@ -11,7 +11,7 @@
 
 - BASE a259d6538631c17294b575e8932ee0453db3144e；独立codex/crm-d4c-local-acceptance，保留native worktree及其他任务。
 - 不部署／真实服务／用户库／自动合并；普通／trial／production默认拒绝，不按NODE_ENV单独判断。
-- 不改schema／依赖／部署配置；src/scripts目标220、硬限400，不压缩／跳测／豁免。
+- 不改schema／依赖／部署配置；src/scripts目标220、硬限400，不压缩／跳测／豁免。最终因拆出19行共用只读身份核验、修复Next私有目录追踪，增删232；超软目标12行，硬限未变，原因及代价记独立交接。
 - 同一完整产品内核；原子性、原正文原键、失权与会话隔离不弱化。独立交接，最终SHA CI实核。
 
 ## Review Focus
@@ -37,7 +37,8 @@
 **Files:** tests/integration/customer-access-acceptance.ts、tests/helpers/customer-acceptance-{http,fixtures,recovery,races,transport}.*；必要最小产品修复仍计同一400上限；docs/crm-d4c-local-acceptance-summary.md、docs/handoffs/crm-d4c-local-acceptance.md、docs/crm-d1-release-evidence.md。
 **Interfaces:** Task1 gate依赖实际p和runner本轮归属；原生登录headers、真实fetch与已提交200丢失注入；原请求文本与key由测试持有，不由响应重新生成。
 
-- [x] **Step1 RED→GREEN**：HTTP预检／apply／grant／confirm、各已提交丢响应；重启Next后同body/key恢复回执并对比全表；注入只丢真实成功response，不返回MOCK成功。Expected各仅一次效果，改body/换身份被拒绝。
+- [x] **Step1 RED→GREEN**：HTTP预检／apply／grant／confirm、各已提交丢响应；apply／confirm重启Next后同body/key恢复，grant同进程原键恢复，对比全表；注入只丢真实成功response，不返回MOCK成功。Expected各仅一次效果，改body/换身份被拒绝；grant跨重启专项为明确延期轻微项。
 - [x] **Step2 并发与范围**：企业两联系人、跨客户／团队拒绝；真实锁等待最后view撤销胜及确认胜，换版本409、退出401，原有legacy/独立来源回归。Expected各结果对应已提交顺序，失败无部分业务写。
 - [x] **Step3 关闭恢复**：停Next清验收上下文后重启同库，grant/apply为503；marker撤销运行时失败；环境trial/production携带标志仍拒绝。Expected业务表指纹不变，已提交记录保留。
-- [ ] **Step4 组合交付**：npm run check；完整npm run test:crm后test:modules串行；更新中文文档，提交后task-done运行node scripts/test-crm.mjs customer-access-acceptance。一次fresh整分支复核、重要项单轮RED→GREEN，草稿PR、精确SHA两套CI/订阅步骤实核。Expected所有必要项实际成功，不把本地未跑订阅/Docker当本地绿，不自动合并。
+- [x] **Step4 本地组合交付**：check1284/1284、lint0／439、type／1237行宽通过；修正后完整CRM→modules串行退出0；一次fresh整分支复核，6重要单轮RED→GREEN、两轻微延期；中文记录及早期草稿PR191已建。
+- [ ] **最终提交门禁**：修正提交后运行node scripts/test-crm.mjs customer-access-acceptance，推送并fetch核对远端一致；最终SHA两套CI／全部8作业／两个订阅步骤／Docker结果实际核实。回执由PR191记录并闭合本项，不为预写自身SHA的未来CI循环提交文档；未完成不得宣称交付通过，不自动合并。

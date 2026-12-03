@@ -149,14 +149,21 @@ export async function requestVerification(
   return { ok: true, handle };
 }
 export async function verifyCustomer(p: Payload, input: VerificationInput) {
-  const native = await customerAccessReleased(p);
+  const native = await customerAccessReleased(p),
+    available = await customerAvailable(p);
   if (
-    !(await customerAvailable(p)) &&
+    !available &&
     !(native && (await p.findGlobal({ slug: "customer-settings", overrideAccess: true })).enabled)
   )
     throw new ContentError("Customer verification is disabled", 503);
   if (!validCustomerToken(input.handle)) throw new ContentError("Verification failed", 401);
   const result = await customerTransaction(p, async (req) => {
+    if (
+      !available &&
+      (!(await customerAccessReleased(p, req)) ||
+        !(await p.findGlobal({ slug: "customer-settings", req })).enabled)
+    )
+      throw new ContentError("Customer verification is disabled", 503);
     const c = (
       await p.find({
         collection: "customer-challenges",

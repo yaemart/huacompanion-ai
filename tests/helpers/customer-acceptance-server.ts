@@ -7,6 +7,18 @@ import { createServer } from "node:net";
 import { randomBytes } from "node:crypto";
 
 export const acceptanceBase = "http://127.0.0.1:3201";
+export async function stopAcceptanceChild(child?: ReturnType<typeof spawn>) {
+  if (child?.pid && child.exitCode === null && child.signalCode === null) {
+    const closed = once(child, "exit");
+    child.kill("SIGTERM");
+    const timer = setTimeout(() => child.kill("SIGKILL"), 15000);
+    try {
+      await closed;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
 export async function acceptancePortAvailable(port = 3201) {
   const probe = createServer();
   await new Promise<void>((r, reject) => {
@@ -23,19 +35,18 @@ export async function acceptanceServer() {
     { env: process.env, stdio: "inherit", timeout: 360000 },
   );
   let child: ReturnType<typeof spawn> | undefined;
+  let closing = false;
+  let closePromise: Promise<void> | undefined;
   const log = createWriteStream(".local/d4c-next.log", { flags: "a", mode: 0o600 });
   async function stop() {
-    if (child && child.exitCode === null) {
-      const closed = once(child, "exit");
-      child.kill("SIGTERM");
-      const timer = setTimeout(() => child?.kill("SIGKILL"), 15000);
-      await closed;
-      clearTimeout(timer);
-    }
+    await stopAcceptanceChild(child);
+    child = undefined;
   }
   async function restart(overrides: Partial<NodeJS.ProcessEnv> = {}) {
+    if (closing) throw Error("Acceptance server is closing");
     await stop();
     await acceptancePortAvailable();
+    if (closing) throw Error("Acceptance server is closing");
     const run = randomBytes(16).toString("hex");
     child = spawn(
       process.execPath,
@@ -58,7 +69,8 @@ export async function acceptanceServer() {
     child.stderr?.pipe(log, { end: false });
     const deadline = Date.now() + 90000;
     while (true) {
-      if (child.exitCode !== null) throw Error("Acceptance Next exited; inspect private log");
+      if (child.exitCode !== null || child.signalCode !== null)
+        throw Error("Acceptance Next exited; inspect private log");
       const r = await fetch(acceptanceBase + "/api/customer/access?resource=grants").catch(
         () => null,
       );
@@ -69,9 +81,12 @@ export async function acceptanceServer() {
   }
   return {
     restart,
-    close: async () => {
-      await stop();
-      log.end();
+    close: () => {
+      closing = true;
+      return (closePromise ??= (async () => {
+        await stop();
+        await new Promise<void>((r) => log.end(r));
+      })());
     },
   };
 }

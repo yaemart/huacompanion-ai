@@ -16,6 +16,8 @@ D4a恢复与D4b旧结构升级已合并。当前授权／转换wrapper由custome
 
 ## 新账户与兼容
 
+只读身份查询最终拆至scripts/lib/customer-access-identity.mjs，恢复helper与产品共用；产品不再导入完整恢复及备份执行依赖。目录元数据以相对运行路径读取、与内联绝对路径比较，UID和真实路径核验保留。安装版Next NFT测试及真实构建确保.local私有目录不是构建资源；没有增加内存、超时或新环境开关。
+
 initializeNativeAccess(p,customerID,req)仅由verifyCustomer的确实新建账户分支在同一事务调用；已有账户不补写，不按同邮箱认领旧业务。复用现有锁序281→283→272、私表写token；native revision1，coverage/reviewCases空，baselineDigest固定SHA256规范对象{"sources":[]}。初始化或后续会话写失败，账户、挑战消费、marker和session整体回滚。
 verify在开始时捕获native意图，若初始化前许可失效则503回滚，不能静默提交legacy；普通未接纳验收请求保持原legacy。gate可接内部TxReq，在事务内使用其实际连接执行同一只读身份查询，避免占满池后再次checkout阻塞；无事务才查实际pool。该接口不从请求JSON接受。
 仅受控验收允许在邮件未配置时verify预先创建的虚构challenge；不放宽customerAvailable、GET或requestVerification，不增加验证码查询接口，不发送邮件，不绕过验证码hash／到期／次数／消费检查。customer-settings只在随机库显式打开；正常环境原邮件门禁保留。该证据证明真实verify HTTP与事务，不宣称邮件投递或真实收件成功。
@@ -33,5 +35,7 @@ verify在开始时捕获native意图，若初始化前许可失效则503回滚�
 停止：身份不能证明、非预期写、范围／历史／幂等不一致立即失败，保持普通环境关闭。未提交失败事务回滚；已提交丢响应保留原键核实，不以关开关撤销提交。停止测试进程、移除验收上下文后重新启动须503；不delete旧源／未知库、不clean覆盖。仅父runner finally删除本轮自己创建的随机库，文件证据本机忽略留存。物理服务器重启、生产历史备份、真实邮件／支付、受限站部署及经营放行另行验收。
 
 ## 交付与限制
+
+复核后细化：三个产品wrapper在事务前快速拒绝，并在所有锁取得后用该事务复核；native在272取得后复核。免邮件verify例外在事务锁后同时复查许可和客户开关，含旧账户。私有项目只复制Git跟踪（本任务新文件先显式暂存），不复制未跟踪public/src。客户端与服务均回环限定，HTTP不跟重定向。父runner只清同进程创建且目录身份一致的本轮项目，先留Next日志与清理回执；历史副本不自动清理。信号终止状态正确识别，关闭幂等；不承诺物理断电恢复。
 
 不改schema/迁移/依赖/部署环境；新增内部runner验收标志，不用于真实部署。产品gate与native helper、runner等src/scripts目标220增删行、硬限400，测试与文档不计；若触及上限先重审结构，不能压缩或豁免。独立handoff与PR记录，公共索引未指定整合者不争写。

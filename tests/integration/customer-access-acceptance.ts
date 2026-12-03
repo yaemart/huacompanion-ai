@@ -14,11 +14,29 @@ import { acceptanceClosed } from "../helpers/customer-acceptance-closed";
 import type { Payload } from "payload";
 import { nativeClosure } from "../helpers/customer-acceptance-native-closure";
 import { nativePool } from "../helpers/customer-acceptance-native-pool";
+import { queuedGates } from "../helpers/customer-acceptance-queued-gates";
+import { acceptanceClientBoundary } from "../helpers/customer-acceptance-client-boundary";
 
 await assertRestoreRunner();
 const { getPayload } = await import("payload");
 const p = await getPayload({ config: (await import("../../src/payload.config")).default });
 let server: Awaited<ReturnType<typeof acceptanceServer>> | undefined;
+let shutdownPromise: Promise<void> | undefined;
+const shutdown = () =>
+  (shutdownPromise ??= (async () => {
+    await server?.close();
+    await p.destroy();
+  })());
+for (const [signal, code] of [
+  ["SIGTERM", 143],
+  ["SIGINT", 130],
+] as const)
+  process.once(signal, () => {
+    void shutdown().then(
+      () => process.exit(code),
+      () => process.exit(1),
+    );
+  });
 try {
   assert.equal(await customerAccessReleased(p), true, "runner-owned actual Payload may write");
   const pool = (p.db as unknown as PostgresAdapter).pool;
@@ -74,8 +92,10 @@ try {
     "PASS D4c actual pool/source/cluster gate; default, hosted and forged context reject product writes with zero changes",
   );
   await p.updateGlobal({ slug: "customer-settings", data: { enabled: true } });
+  await queuedGates(p);
   await nativeClosure(p);
   await nativePool(p);
+  await acceptanceClientBoundary();
   server = await acceptanceServer();
   await server.restart();
   await acceptanceNative(p);
@@ -84,7 +104,6 @@ try {
   await acceptanceRaces(fixtures);
   await acceptanceClosed(fixtures, server, originals.cutover, originals.view);
 } finally {
-  await server?.close();
-  await p.destroy();
+  await shutdown();
 }
 process.exit(0);

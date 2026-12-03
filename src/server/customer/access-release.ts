@@ -1,7 +1,6 @@
 import type { Payload } from "payload";
 import { sql, type PostgresAdapter } from "@payloadcms/db-postgres";
 import { lstat, realpath } from "node:fs/promises";
-import { resolve } from "node:path";
 import { executeSQL } from "../db-types.ts";
 import type { TxReq } from "./access-types";
 
@@ -28,9 +27,13 @@ export async function customerAccessReleased(p?: Payload, req?: TxReq): Promise<
       url.pathname.slice(1) !== process.env.HUA_CRM_RESTORE_SOURCE_DB
     )
       return false;
-    const parent = resolve(".local"),
-      st = await lstat(parent);
-    if (!st.isDirectory() || st.uid !== process.getuid?.() || (await realpath(parent)) !== parent)
+    // This is runtime metadata, never a build asset directory.
+    const st = await lstat(".local");
+    if (
+      !st.isDirectory() ||
+      st.uid !== process.getuid?.() ||
+      (await realpath(".local")) !== process.cwd() + "/.local"
+    )
       return false;
     const cluster = process.env.CRM_CLUSTER_ROOT;
     if (
@@ -39,7 +42,7 @@ export async function customerAccessReleased(p?: Payload, req?: TxReq): Promise<
     )
       return false;
     const { verifyRestoreIdentity } =
-      await import("../../../scripts/lib/customer-access-restore.mjs");
+      await import("../../../scripts/lib/customer-access-identity.mjs");
     const tx = await req?.transactionID;
     if (req && (!tx || !(p.db as unknown as PostgresAdapter).sessions[tx])) return false;
     const connection = tx

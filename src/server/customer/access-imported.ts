@@ -234,9 +234,10 @@ export async function revokeImportedAccess(
   raw: ImportedRevokeCommand,
 ) {
   if (!(await customerAccessReleased(p))) throw new CrmError("授权功能尚未开放", 503);
-  return accessTransaction(p, "write", (req) =>
-    executeImportedRevokeWithinTransaction(p, actor, raw, req),
-  );
+  return accessTransaction(p, "write", async (req) => {
+    if (!(await customerAccessReleased(p, req))) throw new CrmError("授权功能尚未开放", 503);
+    return executeImportedRevokeWithinTransaction(p, actor, raw, req);
+  });
 }
 
 export async function previewImportedSource(
