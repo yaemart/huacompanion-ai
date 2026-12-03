@@ -41,7 +41,7 @@ try {
       await import("../../src/server/business/service");
     const { mediaScope } = await import("../../src/cms/content/media-access");
     const { customerAccessReleased } = await import("../../src/server/customer/access-release");
-    assert.equal(customerAccessReleased(), false);
+    assert.equal(await customerAccessReleased(p), false);
     const legacy = await customerBusinessRead(p, f.legacy);
     assert.ok("cases" in legacy);
     assert.equal(legacy.cases[0].id, f.c);

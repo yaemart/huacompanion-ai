@@ -342,7 +342,7 @@ export async function testCutoverFoundation(p: Payload): Promise<void> {
     });
   });
   await pending;
-  assert.equal(customerAccessReleased(), false);
+  assert.equal(await customerAccessReleased(p), false);
   console.log(
     "PASS B2a PG: immutable ownership, source revocation, source drift, unmapped account, later cases, four locks and support/business ordering",
   );
