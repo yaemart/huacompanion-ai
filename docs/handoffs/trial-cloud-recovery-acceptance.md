@@ -71,7 +71,7 @@ dep-dc8gjpijnfac73dr7ij0于06:20:01Z明确Pre-deploy failed/Exited with status42
 
 已将Docker Command改回node scripts/render-runtime.mjs web，正常迁移命令已恢复；固定d024088的dep-dc8go77lot8c73ao7he0于06:29:45Z实际Live。新实例czvp8实核正常render-runtime及trial-backup-runtime进程，故障入口不在运行，SHA/门禁/每日及启动触发/workers关闭均通过。临时站与原站外部health200、匿名admin401及noindex均实际核对。
 每日关闭、不建Cron、不启用检查器或过期告警。原测试站hua-trial-web、原DB/图片盘和原备份桶未改。
-临时资源、失败库、恢复库及两套凭据尚未释放；先最终核对再由用户确认删除，演练桶证据至少保留14天至2026-12-17。
+验收时临时资源、失败库、恢复库及两套凭据尚未释放；后续用户已批准删除，实际释放结果见下节。演练桶证据至少保留14天至2026-12-17。
 原始截图、终端日志、备份、凭据及验收脚本分存本机忽略目录、私有演练桶和临时盘，不提交Git。云端原始receipt位于上文私有R2 key，本机未下载；本记录及resource-plan是汇总记录。
 本记录只改两份docs，无仓库依赖/env/schema变化；临时平台环境与数据库变化已在上文列清。
 
@@ -79,3 +79,17 @@ Node24.22.1完整npm run check完成：lint0错误/439条继承警告，Prettier
 本地检查日志在.local/trial-drill-cloud-20261203/final-check-authorized.log；云端集成证据及测试范围见上文。
 独立只读复核未发现Critical/Important问题；一项证据位置说明建议已补充，复核未独立读取私有R2回执、邮件正文或账单。
 最终提交前fetch发现PR187已合并，已快进整合main b7a381c；两份文档无冲突，实际云端仍固定d024088。最终组合npm run check实际退出0，1264/1264测试通过（0失败/取消/跳过），类型、格式及行长通过，lint仍为0错误/439警告；日志final-main-combination-check.log。此前1251结果仅对应整合前版本。最终提交与草稿PR以当前PR实际回执为准；本次文档提交的云端CI尚待运行，不能沿用PR185的绿色结果。
+
+## 用户批准后的资源释放（2026-12-03）
+
+用户针对列明的临时Web、PG（含恢复库）、1GB图片盘及两套演练凭据明确回复“批准”；未扩大删除范围。
+
+- Render在逐项核对名称并提交最终确认后，删除srv-dc8fquqjnfac73dotqpg及dpg-dc8dan7f3r2c73ehlr3g-a。PG集群删除包括基础库、成功恢复库及两个失败空库；随Web移除其附属1GB图片盘及盘内私有运维文件。平台返回资源列表，收费明细将两项资源标为Deleted，Web明细含Disk。
+- Cloudflare逐项删除hua-drill-dab7ce230e53c8ed-checker和hua-drill-dab7ce230e53c8ed-executor；刷新Account API Tokens后，只剩原hua-trial-backup-checker/executor，演练两项均消失。没有读取、复制或显示密钥值。
+- 保留huacompanion-trial-drill-dab7ce230e53c8ed；控制台实核Public Access Disabled，evidence/cloud-restore-FLhGaz/receipt.json以及fault-1796279253409-1.json、fault-1796279256103-1.json仍在。原备份、输入对象及新成功批次未删除。David Gao负责至少保留至2026-12-17，没有设置自动删除。
+- 06:50:05Z（东京15:50）前实核原站/api/health=200、匿名/admin=401，二者noindex,nofollow；演练地址两路径均404。原Web、PG、盘及原R2桶未修改；每日调度/启动触发仍关闭，无Cron。
+- 当前Render未出账页面显示临时Web0.05 USD、临时PG0.12 USD，共0.17 USD；附属盘显示1.35 GB-hours、0.00 USD（显示精度），PG计算4.21小时。此为当时界面金额，非最终账单；R2/税及结算延迟须另核，不能把显示0.00解释为盘免费。
+
+本次仅追加这两份文档；仓库代码、依赖、env及schema无变更，平台环境随临时服务删除，原站配置未改。本机忽略归档继续保留；云端原始回执仍仅在私有R2，未下载到本机。PR188保持草稿，不自动合并。
+
+释放记录追加后重新运行npm run check实际退出0：1264/1264通过，0失败/取消/跳过；lint0错误/439继承警告，类型、格式和1207文件行长通过。日志.local/trial-drill-cloud-20261203/resource-release-check.log。没有运行新的数据库迁移或部署。最终推送的CI以PR188新提交实际结果为准。
