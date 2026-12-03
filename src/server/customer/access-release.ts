@@ -1,10 +1,12 @@
 import type { Payload } from "payload";
-import type { PostgresAdapter } from "@payloadcms/db-postgres";
+import { sql, type PostgresAdapter } from "@payloadcms/db-postgres";
 import { lstat, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
+import { executeSQL } from "../db-types.ts";
+import type { TxReq } from "./access-types";
 
 /** Default closed. Only a runner-owned fictional database may exercise product writes. */
-export async function customerAccessReleased(p?: Payload): Promise<boolean> {
+export async function customerAccessReleased(p?: Payload, req?: TxReq): Promise<boolean> {
   if (
     !p ||
     process.env.APP_ENV !== "local" ||
@@ -38,7 +40,14 @@ export async function customerAccessReleased(p?: Payload): Promise<boolean> {
       return false;
     const { verifyRestoreIdentity } =
       await import("../../../scripts/lib/customer-access-restore.mjs");
-    await verifyRestoreIdentity(pool, url, runID);
+    const tx = await req?.transactionID;
+    if (req && (!tx || !(p.db as unknown as PostgresAdapter).sessions[tx])) return false;
+    const connection = tx
+      ? {
+          query: (statement: string) => executeSQL(p, tx, sql.raw(statement)),
+        }
+      : pool;
+    await verifyRestoreIdentity(connection, url, runID);
     return (
       pool.options.connectionString === process.env.DATABASE_URL &&
       process.env.APP_ENV === "local" &&

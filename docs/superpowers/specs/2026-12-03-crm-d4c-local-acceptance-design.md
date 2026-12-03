@@ -17,6 +17,7 @@ D4a恢复与D4b旧结构升级已合并。当前授权／转换wrapper由custome
 ## 新账户与兼容
 
 initializeNativeAccess(p,customerID,req)仅由verifyCustomer的确实新建账户分支在同一事务调用；已有账户不补写，不按同邮箱认领旧业务。复用现有锁序281→283→272、私表写token；native revision1，coverage/reviewCases空，baselineDigest固定SHA256规范对象{"sources":[]}。初始化或后续会话写失败，账户、挑战消费、marker和session整体回滚。
+verify在开始时捕获native意图，若初始化前许可失效则503回滚，不能静默提交legacy；普通未接纳验收请求保持原legacy。gate可接内部TxReq，在事务内使用其实际连接执行同一只读身份查询，避免占满池后再次checkout阻塞；无事务才查实际pool。该接口不从请求JSON接受。
 仅受控验收允许在邮件未配置时verify预先创建的虚构challenge；不放宽customerAvailable、GET或requestVerification，不增加验证码查询接口，不发送邮件，不绕过验证码hash／到期／次数／消费检查。customer-settings只在随机库显式打开；正常环境原邮件门禁保留。该证据证明真实verify HTTP与事务，不宣称邮件投递或真实收件成功。
 旧客户、新旧报价契约、原键恢复、来源授权、字段／附件隔离保留；不创建第二套权限、报价或事务模型。
 

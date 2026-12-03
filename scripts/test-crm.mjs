@@ -63,6 +63,7 @@ if (mode === "test") {
     "customer-access-api",
     "customer-access-restore",
     "customer-access-upgrade",
+    "customer-access-acceptance",
     "customer-access-schema",
     "followup-migration",
     "followup-compat",

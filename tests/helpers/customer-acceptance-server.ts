@@ -3,8 +3,18 @@ import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { createWriteStream } from "node:fs";
 import { resolve } from "node:path";
+import { createServer } from "node:net";
+import { randomBytes } from "node:crypto";
 
 export const acceptanceBase = "http://127.0.0.1:3201";
+export async function acceptancePortAvailable(port = 3201) {
+  const probe = createServer();
+  await new Promise<void>((r, reject) => {
+    probe.once("error", reject);
+    probe.listen(port, "127.0.0.1", r);
+  });
+  await new Promise<void>((r) => probe.close(() => r()));
+}
 export async function acceptanceServer() {
   const preload = resolve("tests/helpers/customer-acceptance-transport.mjs");
   execFileSync(
@@ -25,6 +35,8 @@ export async function acceptanceServer() {
   }
   async function restart(overrides: Partial<NodeJS.ProcessEnv> = {}) {
     await stop();
+    await acceptancePortAvailable();
+    const run = randomBytes(16).toString("hex");
     child = spawn(
       process.execPath,
       [
@@ -38,7 +50,7 @@ export async function acceptanceServer() {
         "3201",
       ],
       {
-        env: { ...process.env, ...overrides },
+        env: { ...process.env, ...overrides, HUA_CRM_HTTP_RUN: run },
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
@@ -50,7 +62,7 @@ export async function acceptanceServer() {
       const r = await fetch(acceptanceBase + "/api/customer/access?resource=grants").catch(
         () => null,
       );
-      if (r?.status === 401) break;
+      if (r?.status === 401 && r.headers.get("x-hua-acceptance-run") === run) break;
       assert.ok(Date.now() < deadline, "Acceptance Next readiness");
       await new Promise((r) => setTimeout(r, 200));
     }

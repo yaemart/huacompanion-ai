@@ -12,6 +12,7 @@ import { dirname, join, resolve } from "node:path";
 
 export function acceptanceProject() {
   const root = realpathSync(".");
+  mkdirSync(resolve(".local"), { recursive: true, mode: 0o700 });
   const target = mkdtempSync(resolve(".local/d4c-app-"));
   const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0");
   // New task files must accompany tracked sources before their first commit.

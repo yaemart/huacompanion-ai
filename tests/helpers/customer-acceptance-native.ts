@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { customerHash } from "../../src/lib/customer";
-import { acceptancePost } from "./customer-acceptance-server";
+import { acceptancePost, acceptanceBase } from "./customer-acceptance-server";
 import { databaseFingerprints } from "./database-fingerprints";
 
 async function challenge(p: Payload, email = `${randomUUID()}@example.invalid`) {
@@ -23,6 +23,19 @@ async function challenge(p: Payload, email = `${randomUUID()}@example.invalid`) 
 }
 
 export async function acceptanceNative(p: Payload) {
+  const pool = (p.db as unknown as PostgresAdapter).pool;
+  const unavailable = await databaseFingerprints(pool);
+  assert.equal(
+    (
+      await acceptancePost("/api/customer", {
+        action: "request",
+        email: `${randomUUID()}@example.invalid`,
+      })
+    ).status,
+    503,
+    "acceptance does not enable mail request delivery",
+  );
+  assert.deepEqual(await databaseFingerprints(pool), unavailable);
   const email = `${randomUUID()}@example.invalid`;
   const token = randomBytes(32).toString("hex"),
     handle = randomBytes(32).toString("hex");
@@ -46,10 +59,22 @@ export async function acceptanceNative(p: Payload) {
     where: { customer: { equals: account.id } },
   });
   assert.equal(markers.totalDocs, 1);
+  const cookie = r.headers.get("set-cookie")!.split(";")[0];
+  const empty = await fetch(
+    acceptanceBase + `/api/business/customer?resource=cases&expectedCustomerID=${account.id}`,
+    { headers: { cookie } },
+  );
+  assert.equal(empty.status, 200);
+  const page = await empty.json();
+  assert.equal(page.totalDocs, 0);
+  assert.deepEqual(page.docs, []);
   assert.equal(markers.docs[0].kind, "native");
+  assert.equal(
+    markers.docs[0].baselineDigest,
+    "4e60a0deda7ee9d829904e581ebb31ee4b4a9ae1797281044a27ed0f698a9420",
+  );
   assert.deepEqual(markers.docs[0].coverage, []);
   assert.deepEqual(markers.docs[0].reviewCases, []);
-  const pool = (p.db as unknown as PostgresAdapter).pool;
   assert.equal(
     (
       await pool.query("SELECT count(*)::int AS n FROM customer_sessions WHERE customer_id=$1", [

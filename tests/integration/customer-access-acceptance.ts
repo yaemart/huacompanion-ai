@@ -7,6 +7,13 @@ import { customerGrantAction } from "../../src/server/customer/access-command";
 import { applyCustomerCutover } from "../../src/server/customer/access-cutover";
 import { acceptanceServer } from "../helpers/customer-acceptance-server";
 import { acceptanceNative } from "../helpers/customer-acceptance-native";
+import { acceptanceFixtures } from "../helpers/customer-acceptance-fixtures";
+import { acceptanceRecovery } from "../helpers/customer-acceptance-recovery";
+import { acceptanceRaces } from "../helpers/customer-acceptance-races";
+import { acceptanceClosed } from "../helpers/customer-acceptance-closed";
+import type { Payload } from "payload";
+import { nativeClosure } from "../helpers/customer-acceptance-native-closure";
+import { nativePool } from "../helpers/customer-acceptance-native-pool";
 
 await assertRestoreRunner();
 const { getPayload } = await import("payload");
@@ -39,14 +46,43 @@ try {
     }
   }
   assert.deepEqual(await databaseFingerprints(pool), before);
+  const originalURL = process.env.DATABASE_URL!,
+    originalName = process.env.HUA_CRM_RESTORE_SOURCE_DB!;
+  const claimed = new URL(originalURL);
+  claimed.pathname = "/hua_crm_test_" + "a".repeat(32);
+  try {
+    process.env.DATABASE_URL = claimed.toString();
+    process.env.HUA_CRM_RESTORE_SOURCE_DB = claimed.pathname.slice(1);
+    const wrongPool = new Proxy(pool, {
+      get(target, key) {
+        if (key === "options") return { ...target.options, connectionString: claimed.toString() };
+        const value = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    assert.equal(
+      await customerAccessReleased({ db: { pool: wrongPool } } as unknown as Payload),
+      false,
+      "actual PG identity must reject a pool still connected to the original database despite claimed options",
+    );
+  } finally {
+    process.env.DATABASE_URL = originalURL;
+    process.env.HUA_CRM_RESTORE_SOURCE_DB = originalName;
+  }
   assert.equal(await customerAccessReleased(p), true);
   console.log(
     "PASS D4c actual pool/source/cluster gate; default, hosted and forged context reject product writes with zero changes",
   );
   await p.updateGlobal({ slug: "customer-settings", data: { enabled: true } });
+  await nativeClosure(p);
+  await nativePool(p);
   server = await acceptanceServer();
   await server.restart();
   await acceptanceNative(p);
+  const fixtures = await acceptanceFixtures(p);
+  const originals = await acceptanceRecovery(fixtures, server);
+  await acceptanceRaces(fixtures);
+  await acceptanceClosed(fixtures, server, originals.cutover, originals.view);
 } finally {
   await server?.close();
   await p.destroy();

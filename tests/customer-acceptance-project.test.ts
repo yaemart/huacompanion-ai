@@ -10,8 +10,9 @@ test("acceptance project excludes even tracked dotenv and real upload files from
   const original = process.cwd(),
     nextEnv = resolve("node_modules/@next/env");
   const root = mkdtempSync(join(tmpdir(), "hua-d4c-project-"));
+  const originalCI = process.env.GITHUB_ACTIONS;
   try {
-    for (const dir of ["src", "node_modules", ".local/crm", "media"])
+    for (const dir of ["src", "node_modules", "media"])
       mkdirSync(join(root, dir), { recursive: true });
     writeFileSync(join(root, "src/test.ts"), "export const fictional = true;\n");
     writeFileSync(join(root, "package.json"), '{"private":true}');
@@ -23,6 +24,7 @@ test("acceptance project excludes even tracked dotenv and real upload files from
       cwd: root,
     });
     process.chdir(root);
+    process.env.GITHUB_ACTIONS = "true";
     const app = acceptanceProject();
     assert.equal(
       readFileSync(join(app, "src/test.ts"), "utf8"),
@@ -38,6 +40,8 @@ test("acceptance project excludes even tracked dotenv and real upload files from
     assert.deepEqual(JSON.parse(result.trim()), { files: 0, canary: null });
     assert.throws(() => readFileSync(join(app, "media/private.txt")), { code: "ENOENT" });
   } finally {
+    if (originalCI === undefined) delete process.env.GITHUB_ACTIONS;
+    else process.env.GITHUB_ACTIONS = originalCI;
     process.chdir(original);
     rmSync(root, { recursive: true });
   }

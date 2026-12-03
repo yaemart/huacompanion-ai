@@ -17,7 +17,7 @@ try {
       .rows[0].name,
     f.targetName,
   );
-  assert.equal(customerAccessReleased(), false);
+  assert.equal(await customerAccessReleased(p), false);
   const legacy = await customerBusinessRead(p, f.legacy);
   assert.ok("cases" in legacy);
   assert.equal(legacy.cases[0].id, f.legacyCase);

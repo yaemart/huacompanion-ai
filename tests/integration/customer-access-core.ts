@@ -119,7 +119,7 @@ export async function testCustomerAccessCore(payload: Payload): Promise<void> {
   });
   const target = { kind: "service-case" as const, id: sc.id };
   const before = await databaseFingerprints(pool);
-  assert.equal(customerAccessReleased(), false);
+  assert.equal(await customerAccessReleased(payload), false);
   await assert.rejects(
     () =>
       accessTransaction(payload, "read", (req) =>

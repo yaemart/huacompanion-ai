@@ -21,6 +21,7 @@ const emit = http.Server.prototype.emit;
 http.Server.prototype.emit = function (event, ...args) {
   if (event === "request") {
     const [request, response] = args;
+    response.setHeader("X-Hua-Acceptance-Run", process.env.HUA_CRM_HTTP_RUN ?? "");
     const end = response.end;
     response.end = function (...params) {
       if (
