@@ -1,4 +1,5 @@
 import { coreText } from "@/lib/core-copy";
+import { trialFormText } from "@/lib/trial-form-copy";
 import Link from "next/link";
 import { Header } from "./Header";
 import { Icon } from "./Icon";
@@ -696,14 +697,16 @@ function Legal({ locale, privacy }: { locale: Locale; privacy: boolean }) {
       <section className="section article">
         <h2>{c("Current preview", "当前预览")}</h2>
         <p>
-          {c(
-            "In local testing mode, submissions are saved in a PostgreSQL database on this computer " +
-              "for workflow testing. Only authorised staff can access them. Please use fictional " +
-              "details only. No email or model service receives the submission. The local " +
-              "administrator can remove test records; database backups may retain copies. Company " +
-              "identity and contact channels are not yet verified.",
-            "本地测试模式会将提交内容保存到本机 PostgreSQL 数据库，用于业务流程测试；仅授权员工可访问。请仅使用虚构资料。信息不会发送给邮件或模型服务。管理员可清理测试记录，数据库备份可能保留副本。公司主体和联系方式尚待核实。",
-          )}
+          {process.env.NEXT_PUBLIC_FORM_MODE === "trial"
+            ? trialFormText(locale, "privacy")
+            : c(
+                "In local testing mode, submissions are saved in a PostgreSQL database on this computer " +
+                  "for workflow testing. Only authorised staff can access them. Please use fictional " +
+                  "details only. No email or model service receives the submission. The local " +
+                  "administrator can remove test records; database backups may retain copies. Company " +
+                  "identity and contact channels are not yet verified.",
+                "本地测试模式会将提交内容保存到本机 PostgreSQL 数据库，用于业务流程测试；仅授权员工可访问。请仅使用虚构资料。信息不会发送给邮件或模型服务。管理员可清理测试记录，数据库备份可能保留副本。公司主体和联系方式尚待核实。",
+              )}
         </p>
         {privacy ? (
           <>

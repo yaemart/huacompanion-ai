@@ -9,6 +9,7 @@ import { services } from "@/lib/content";
 import { catalogCities } from "@/lib/catalog-options";
 import { locales, localeNames, type Locale } from "@/lib/locales";
 import { formText, type FormCopyKey } from "@/lib/form-copy";
+import { intakeClosed, trialFormText } from "@/lib/trial-form-copy";
 import {
   validateStep,
   errorStep,
@@ -40,6 +41,7 @@ export function InquiryForm({
   catalogSelection?: CatalogSelection;
 }) {
   const localMode = ["local", "trial"].includes(process.env.NEXT_PUBLIC_FORM_MODE || "");
+  const trialMode = process.env.NEXT_PUBLIC_FORM_MODE === "trial";
   const [contactFax, setContactFax] = useState("");
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState("");
@@ -232,6 +234,8 @@ export function InquiryForm({
         });
         const result = await response.json();
         if (!response.ok) {
+          if (!supportConversation && intakeClosed(response.status, result))
+            throw new Error(trialFormText(locale, "closed"));
           if (response.status === 400) {
             request.current = null;
             setAttempted(false);
@@ -301,14 +305,16 @@ export function InquiryForm({
           </p>
         </div>
         <div className="form-preview-note">
-          {c(
-            localMode
-              ? "LOCAL TESTING: fictional details only. Submissions are saved in the local test database; no email is sent."
-              : "Preview only: please use fictional details. Nothing entered here is submitted or saved.",
-            localMode
-              ? "本地测试：请仅用虚构资料。提交后会保存到本地测试数据库，暂不发送邮件。"
-              : "仅供预览：请使用虚构测试资料。这里填写的信息不会提交或保存。",
-          )}
+          {trialMode
+            ? trialFormText(locale, "notice")
+            : c(
+                localMode
+                  ? "LOCAL TESTING: fictional details only. Submissions are saved in the local test database; no email is sent."
+                  : "Preview only: please use fictional details. Nothing entered here is submitted or saved.",
+                localMode
+                  ? "本地测试：请仅用虚构资料。提交后会保存到本地测试数据库，暂不发送邮件。"
+                  : "仅供预览：请使用虚构测试资料。这里填写的信息不会提交或保存。",
+              )}
         </div>
         <Link className="text-link" href={`/${locale}/${partner ? "partners" : "services"}`}>
           ← {partner ? c("About collaboration", "了解合作") : c("Explore services", "了解服务")}
@@ -676,14 +682,16 @@ export function InquiryForm({
                     <Link href={`/${locale}/privacy`} target="_blank">
                       {c("privacy notice", "隐私说明")}
                     </Link>
-                    {c(
-                      localMode
-                        ? " and agree to save this fictional submission in the local test database."
-                        : " and understand this preview does not send or save my information.",
-                      localMode
-                        ? "，并同意将本次虚构测试信息保存到本地测试数据库。"
-                        : "，并了解本预览不会发送或保存我的信息。",
-                    )}
+                    {trialMode
+                      ? trialFormText(locale, "consent")
+                      : c(
+                          localMode
+                            ? " and agree to save this fictional submission in the local test database."
+                            : " and understand this preview does not send or save my information.",
+                          localMode
+                            ? "，并同意将本次虚构测试信息保存到本地测试数据库。"
+                            : "，并了解本预览不会发送或保存我的信息。",
+                        )}
                   </span>
                 </label>
                 {errors.consent && (

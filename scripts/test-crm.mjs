@@ -14,6 +14,7 @@ if (
     "customer-access-restore",
     "customer-access-upgrade",
     "customer-access-acceptance",
+    "trial-readiness",
     "customer-access-schema",
     "staff-session-race",
     "customer-access-core",
@@ -47,6 +48,7 @@ if (
   ].includes(mode)
 )
   throw Error("Unknown CRM test mode");
+const privateMode = ["customer-access-acceptance", "trial-readiness"].includes(mode);
 if (mode === "test") {
   for (const childMode of [
     "staff-session-race",
@@ -64,6 +66,7 @@ if (mode === "test") {
     "customer-access-restore",
     "customer-access-upgrade",
     "customer-access-acceptance",
+    "trial-readiness",
     "customer-access-schema",
     "followup-migration",
     "followup-compat",
@@ -135,17 +138,16 @@ try {
     HUA_CRM_RESTORE_SOURCE_DB: restoreRunID ? name : "",
     CRM_CLUSTER_ROOT: row.directory,
   };
-  const cwd =
-    mode === "customer-access-acceptance"
-      ? (acceptanceRoot = (
-          await import("../tests/helpers/customer-acceptance-project.mjs")
-        ).acceptanceProject())
-      : resolve(".");
+  const cwd = privateMode
+    ? (acceptanceRoot = (
+        await import("../tests/helpers/customer-acceptance-project.mjs")
+      ).acceptanceProject())
+    : resolve(".");
   const run = (args, overrides = {}) =>
     execFileSync(
       process.execPath,
       [
-        ...(mode === "customer-access-acceptance"
+        ...(privateMode
           ? ["--import", resolve(cwd, "tests/helpers/customer-acceptance-transport.mjs")]
           : []),
         ...args,
@@ -181,6 +183,8 @@ try {
       run(["--import", "tsx", "tests/integration/crm-http.ts"]);
     } else if (mode === "customer-access-acceptance")
       run(["--import", "tsx", "tests/integration/customer-access-acceptance.ts"]);
+    else if (mode === "trial-readiness")
+      run(["--import", "tsx", "tests/integration/trial-readiness.ts"]);
     else if (mode === "http" || mode === "preview")
       run([
         "--import",

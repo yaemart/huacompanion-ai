@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   const headers: Record<string, string> = { "Cache-Control": "no-store" };
   if (!intakeEnabled(process.env))
     return NextResponse.json(
-      { error: "Intake is not enabled for this environment." },
+      { error: "Intake is not enabled for this environment.", code: "INTAKE_DISABLED" },
       { status: 503, headers },
     );
   if (request.headers.get("origin") !== process.env.APP_URL)
