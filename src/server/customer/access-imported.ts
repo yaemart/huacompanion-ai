@@ -233,7 +233,7 @@ export async function revokeImportedAccess(
   actor: StaffAccessActor,
   raw: ImportedRevokeCommand,
 ) {
-  if (!customerAccessReleased()) throw new CrmError("授权功能尚未开放", 503);
+  if (!(await customerAccessReleased(p))) throw new CrmError("授权功能尚未开放", 503);
   return accessTransaction(p, "write", (req) =>
     executeImportedRevokeWithinTransaction(p, actor, raw, req),
   );

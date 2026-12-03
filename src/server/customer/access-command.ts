@@ -184,7 +184,7 @@ export async function customerGrantAction(
   actor: StaffAccessActor,
   raw: unknown,
 ): Promise<GrantReceipt> {
-  if (!customerAccessReleased()) throw new CrmError("授权功能尚未开放", 503);
+  if (!(await customerAccessReleased(p))) throw new CrmError("授权功能尚未开放", 503);
   return accessTransaction(p, "write", (req) => executeGrantWithinTransaction(p, actor, raw, req));
 }
 /** Caller supplies an existing accessTransaction; product callers use the release-gated wrapper. */

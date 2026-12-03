@@ -28,7 +28,7 @@ export async function applyCustomerCutover(
   actor: StaffAccessActor,
   raw: unknown,
 ): Promise<CutoverReceipt> {
-  if (!customerAccessReleased()) throw new CrmError("转换功能尚未开放", 503);
+  if (!(await customerAccessReleased(p))) throw new CrmError("转换功能尚未开放", 503);
   return accessTransaction(p, "cutover", (req) =>
     executeCutoverWithinTransaction(p, actor, raw, req),
   );

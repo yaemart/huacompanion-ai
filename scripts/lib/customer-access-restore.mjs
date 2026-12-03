@@ -133,6 +133,7 @@ async function identity(client, url, runID) {
   )
     throw Error("Restore run ownership rejected");
 }
+export { identity as verifyRestoreIdentity };
 async function emptyTarget(client) {
   const nonSystem = "n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'";
   const r = await client.query(

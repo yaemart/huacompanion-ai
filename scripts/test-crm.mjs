@@ -13,6 +13,7 @@ if (
     "types",
     "customer-access-restore",
     "customer-access-upgrade",
+    "customer-access-acceptance",
     "customer-access-schema",
     "staff-session-race",
     "customer-access-core",
@@ -101,7 +102,11 @@ try {
     throw Error("Wrong CRM cluster identity");
   await admin.query(`CREATE DATABASE "${name}"`);
   created = true;
-  const restoreRunID = ["customer-access-restore", "customer-access-upgrade"].includes(mode)
+  const restoreRunID = [
+    "customer-access-restore",
+    "customer-access-upgrade",
+    "customer-access-acceptance",
+  ].includes(mode)
     ? randomBytes(16).toString("hex")
     : "";
   if (restoreRunID)
@@ -123,14 +128,19 @@ try {
     BUSINESS_AI_ENABLED: "false",
     INTAKE_ENABLED: "false",
     HUA_CRM_ISOLATED: "true",
+    HUA_CRM_ACCEPTANCE: mode === "customer-access-acceptance" ? "true" : "false",
     HUA_CRM_RESTORE_RUN_ID: restoreRunID,
     HUA_CRM_RESTORE_SOURCE_DB: restoreRunID ? name : "",
     CRM_CLUSTER_ROOT: row.directory,
   };
+  const cwd =
+    mode === "customer-access-acceptance"
+      ? (await import("../tests/helpers/customer-acceptance-project.mjs")).acceptanceProject()
+      : resolve(".");
   const run = (args, overrides = {}) =>
     execFileSync(process.execPath, args, {
       env: { ...env, ...overrides },
-      cwd: resolve("."),
+      cwd,
       stdio: "inherit",
       timeout: mode === "preview" ? 3600000 : 600000,
     });
@@ -156,7 +166,9 @@ try {
     else if (mode === "customer-access-http") {
       run(["node_modules/next/dist/bin/next", "build", "--webpack"]);
       run(["--import", "tsx", "tests/integration/crm-http.ts"]);
-    } else if (mode === "http" || mode === "preview")
+    } else if (mode === "customer-access-acceptance")
+      run(["--import", "tsx", "tests/integration/customer-access-acceptance.ts"]);
+    else if (mode === "http" || mode === "preview")
       run([
         "--import",
         "tsx",

@@ -43,6 +43,8 @@ import { currentAccessCustomer } from "./access-auth";
 import { accessTransaction } from "./access-transaction";
 import { accessInquiryIDs } from "./business-projection";
 import { readAccessPortal } from "./access-projection";
+import { customerAccessReleased } from "./access-release";
+import { initializeNativeAccess } from "./access-native";
 const fresh = () => randomBytes(32).toString("hex");
 const now = () => new Date().toISOString();
 export async function customerTransaction<T>(
@@ -147,7 +149,13 @@ export async function requestVerification(
   return { ok: true, handle };
 }
 export async function verifyCustomer(p: Payload, input: VerificationInput) {
-  if (!(await customerAvailable(p)))
+  if (
+    !(await customerAvailable(p)) &&
+    !(
+      (await customerAccessReleased(p)) &&
+      (await p.findGlobal({ slug: "customer-settings", overrideAccess: true })).enabled
+    )
+  )
     throw new ContentError("Customer verification is disabled", 503);
   if (!validCustomerToken(input.handle)) throw new ContentError("Verification failed", 401);
   const result = await customerTransaction(p, async (req) => {
@@ -184,12 +192,14 @@ export async function verifyCustomer(p: Payload, input: VerificationInput) {
       })
     ).docs[0];
     if (customer?.active === false) return null;
-    if (!customer)
+    if (!customer) {
       customer = await p.create({
         collection: "customer-accounts",
         data: { email: c.email, verifiedAt: now(), active: true },
         req,
       });
+      await initializeNativeAccess(p, customer.id, req);
+    }
     const token = fresh();
     await p.create({
       collection: "customer-sessions",

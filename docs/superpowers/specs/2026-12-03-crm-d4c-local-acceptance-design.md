@@ -10,14 +10,14 @@ D4a恢复与D4b旧结构升级已合并。当前授权／转换wrapper由custome
 
 不选择全局true或单一环境变量；采用默认拒绝、多项运行条件加实际Payload连接身份复核。复用既有assertCrmTarget和恢复runner归属验证，产品gate改异步并接收实际Payload，所有产品授权／转换wrapper都await；不缓存放行结果，不信任请求body/header提供身份。门禁只读，任何异常false。
 
-必需条件：APP_ENV=local、HUA_CRM_ACCEPTANCE=true、HUA_CRM_ISOLATED=true、HUA_DEMO_SCHEMA_PUSH=false、APP_URL精确回环3201；父runner随机runID、原始库名绑定和数据库comment；PG15/crm_owner/真实data_directory；实际Payload pool的connectionString等于已核实URL；.local类型／UID／realpath核验。URL仅127.0.0.1:55443和hua_crm_test_32hex，继承PG覆盖变量拒绝。恢复helper保持原归属语义；产品检查复用其源入口，不接受target替代源。
+必需条件：APP_ENV=local、HUA_CRM_ACCEPTANCE=true、HUA_CRM_ISOLATED=true、HUA_DEMO_SCHEMA_PUSH=false、APP_URL精确回环3201；父runner随机runID、原始库名绑定和数据库comment；PG15/crm_owner/真实data_directory；实际Payload pool的connectionString等于已核实URL；.local类型／UID／realpath核验。URL仅127.0.0.1:55443和hua_crm_test_32hex，继承PG覆盖变量拒绝。恢复helper保持原归属语义；产品只复用其只读identity查询并使用实际pool，不调用会mkdir／新建连接的完整assertRestoreRunner，不接受target替代源。
 普通启动缺上下文默认false，APP_ENV=trial/production即使携带开启标志仍false；伪造标记、错库、同轮其他目标、错误实际pool、失效DBcomment都不能写。测试站不配置这些内部变量、不部署；误填一个开启标志不足放行。进程环境/数据库管理员属于受信任本机操作者，门禁不声称抵抗已完全控制宿主的人。
-验收runner环境从白名单构造，邮件、AI、intake关闭，无真实密钥；本地Next只监听127.0.0.1。独立测试preload拒绝非回环HTTP/TLS请求，可对指定真实HTTP成功响应做丢失注入，不能伪造成功正文。无NEXT_PUBLIC开关。持续检查同一Payload实际pool身份，不能只验证另一条临时PG连接。
+验收runner环境从白名单构造，邮件、AI、intake关闭，无真实密钥；Next会自行加载.env*，故从Git跟踪的源码／配置文件构造独立私有应用目录，不复制.env／.local／媒体，隔离构建输出；仅链接锁定node_modules和既有虚构PG集群路径。本地Next只监听127.0.0.1。独立测试preload拒绝非回环socket，可对指定真实HTTP成功响应做丢失注入，不能伪造成功正文。无NEXT_PUBLIC开关。持续检查同一Payload实际pool身份，不能只验证另一条临时PG连接。
 
 ## 新账户与兼容
 
 initializeNativeAccess(p,customerID,req)仅由verifyCustomer的确实新建账户分支在同一事务调用；已有账户不补写，不按同邮箱认领旧业务。复用现有锁序281→283→272、私表写token；native revision1，coverage/reviewCases空，baselineDigest固定SHA256规范对象{"sources":[]}。初始化或后续会话写失败，账户、挑战消费、marker和session整体回滚。
-仅受控验收允许在邮件未配置时验证预先创建的虚构challenge；不增加验证码查询接口，不发送邮件，不绕过验证码hash／到期／次数／消费检查。customer-settings只在随机库显式打开；正常环境原邮件门禁保留。该证据证明真实verify HTTP与事务，不宣称邮件投递或真实收件成功。
+仅受控验收允许在邮件未配置时verify预先创建的虚构challenge；不放宽customerAvailable、GET或requestVerification，不增加验证码查询接口，不发送邮件，不绕过验证码hash／到期／次数／消费检查。customer-settings只在随机库显式打开；正常环境原邮件门禁保留。该证据证明真实verify HTTP与事务，不宣称邮件投递或真实收件成功。
 旧客户、新旧报价契约、原键恢复、来源授权、字段／附件隔离保留；不创建第二套权限、报价或事务模型。
 
 ## 验收与恢复
