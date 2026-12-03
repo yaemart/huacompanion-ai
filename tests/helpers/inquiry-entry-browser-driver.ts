@@ -1,7 +1,8 @@
 import { debuggerPort } from "./browser-readiness.ts";
+import { stopEntryBrowser } from "./entry-browser-cleanup.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 type Result = { result?: { value?: unknown }; exceptionDetails?: unknown; data?: string };
@@ -43,7 +44,7 @@ export async function entryBrowserDriver(
       "--user-data-dir=" + dir,
       "about:blank",
     ],
-    { stdio: "ignore" },
+    { stdio: "ignore", detached: process.platform !== "win32" },
   );
   let socket: WebSocket | undefined;
   let abort = () => {};
@@ -151,15 +152,6 @@ export async function entryBrowserDriver(
   } finally {
     options.signal?.removeEventListener("abort", abort);
     socket?.close();
-    if (child.exitCode === null && child.signalCode === null) {
-      const stopped = new Promise<void>((resolve) => child.once("exit", () => resolve()));
-      child.kill("SIGTERM");
-      await Promise.race([stopped, new Promise((r) => setTimeout(r, 3000))]);
-      if (child.exitCode === null && child.signalCode === null) {
-        child.kill("SIGKILL");
-        await stopped;
-      }
-    }
-    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+    await stopEntryBrowser(child, dir);
   }
 }
