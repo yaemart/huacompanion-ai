@@ -3,6 +3,7 @@ export type QuoteConfirmTarget = {
   caseID: number;
   quoteID: number;
   expectedQuoteUpdatedAt: string;
+  track?: "legacy";
 };
 export type QuoteConfirmDraft = QuoteConfirmTarget & {
   key: string;
@@ -33,7 +34,14 @@ function validTarget(v: Record<string, unknown>) {
   );
 }
 const binding = (d: QuoteConfirmTarget & { key: string }) =>
-  JSON.stringify([d.customerID, d.caseID, d.quoteID, d.expectedQuoteUpdatedAt, d.key]);
+  JSON.stringify([
+    d.customerID,
+    d.caseID,
+    d.quoteID,
+    d.expectedQuoteUpdatedAt,
+    d.key,
+    ...(d.track ? [d.track] : []),
+  ]);
 const body = (d: QuoteConfirmTarget & { key: string }) =>
   JSON.stringify({
     action: "confirm",
@@ -41,10 +49,12 @@ const body = (d: QuoteConfirmTarget & { key: string }) =>
     key: d.key,
     expectedCustomerID: d.customerID,
     expectedQuoteUpdatedAt: d.expectedQuoteUpdatedAt,
+    ...(d.track ? { confirmationTrack: d.track } : {}),
   });
 export function quoteConfirmDraft(target: QuoteConfirmTarget, key: string): QuoteConfirmDraft {
   if (
-    !fields(target, [...targetFields]) ||
+    !fields(target, [...targetFields, ...(target.track !== undefined ? ["track"] : [])]) ||
+    (target.track !== undefined && target.track !== "legacy") ||
     !validTarget(target) ||
     typeof key !== "string" ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)
@@ -64,7 +74,15 @@ export function restoreQuoteConfirmDraft(raw: string | null): QuoteConfirmDraft 
     if (!raw || raw.length > 2048) return;
     const d: unknown = JSON.parse(raw);
     if (
-      !fields(d, [...targetFields, "key", "body", "binding", "revision", "state"]) ||
+      !fields(d, [
+        ...targetFields,
+        "key",
+        "body",
+        "binding",
+        "revision",
+        "state",
+        ...(d && typeof d === "object" && "track" in d ? ["track"] : []),
+      ]) ||
       !validTarget(d) ||
       typeof d.revision !== "number" ||
       !Number.isSafeInteger(d.revision) ||
@@ -79,6 +97,7 @@ export function restoreQuoteConfirmDraft(raw: string | null): QuoteConfirmDraft 
         caseID: d.caseID as number,
         quoteID: d.quoteID as number,
         expectedQuoteUpdatedAt: d.expectedQuoteUpdatedAt as string,
+        ...(d.track !== undefined ? { track: d.track as "legacy" } : {}),
       },
       d.key as string,
     );

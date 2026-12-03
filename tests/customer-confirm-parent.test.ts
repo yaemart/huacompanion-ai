@@ -170,3 +170,121 @@ test("silent logout cleanup failure cannot restore an old draft on same-account 
   assert.ok(h.find("button", "Sign out"));
   assert.equal(h.slots.size, 0);
 });
+test("same native legacy customer refresh retains its versioned unknown intent", async () => {
+  const h = setup();
+  const original = JSON.stringify(
+    quoteConfirmDraft(
+      {
+        customerID: 1,
+        caseID: 8,
+        quoteID: 12,
+        expectedQuoteUpdatedAt: "2026-12-03T00:00:00.000Z",
+        track: "legacy",
+      },
+      key,
+    ),
+  );
+  h.slots.set(quoteConfirmStorageKey, original);
+  globalThis.fetch = async (url) =>
+    String(url).startsWith("/api/business")
+      ? Response.json({ cases: [] })
+      : Response.json({ email: "A", customerID: 1, track: "legacy" });
+  h.start();
+  await portalTick();
+  assert.equal(h.slots.get(quoteConfirmStorageKey), original);
+  assert.ok(h.find("button", "Sign out"));
+});
+test("legacy scope reload retains session subtree while late business cannot enter A-B-A", async () => {
+  const h = setup();
+  let account = 1,
+    hold = false,
+    pending!: (r: Response) => void;
+  globalThis.fetch = async (url) => {
+    if (String(url).startsWith("/api/business")) {
+      if (hold) {
+        hold = false;
+        return new Promise<Response>((r) => {
+          pending = r;
+        });
+      }
+      return Response.json({ cases: [] });
+    }
+    return Response.json({
+      email: "Customer" + account,
+      customerID: account,
+      track: "legacy",
+      inquiries: [],
+      notifications: [],
+      conversations: [],
+    });
+  };
+  h.start();
+  await portalTick();
+  const provider = () =>
+    [...h.nodes(h.render())].find((n) => n.props?.reload && n.props?.onExpired);
+  const first = provider();
+  hold = true;
+  first.props.reload();
+  await portalTick();
+  assert.ok(h.find("button", "Sign out"));
+  assert.equal(provider().key, first.key);
+  account = 2;
+  h.listeners.focus();
+  await portalTick();
+  account = 1;
+  h.listeners.focus();
+  await portalTick();
+  const latestKey = provider().key;
+  assert.notEqual(latestKey, first.key);
+  pending(Response.json({ cases: [{ id: 99, title: "STALE LEGACY", quotes: [] }] }));
+  await portalTick();
+  assert.equal(provider().key, latestKey);
+  assert.ok(h.find("p", "Customer1"));
+  assert.equal(
+    [...h.nodes(h.render())].some((n) => n.props?.children === "STALE LEGACY"),
+    false,
+  );
+});
+test("legacy notification read cannot supersede a current confirmation identity refusal", async () => {
+  const h = setup();
+  let finish!: (r: Response) => void;
+  globalThis.fetch = async (url, init) =>
+    init?.method === "POST"
+      ? new Promise<Response>((r) => {
+          finish = r;
+        })
+      : String(url).startsWith("/api/business")
+        ? Response.json({ cases: [] })
+        : Response.json({
+            email: "A",
+            customerID: 1,
+            track: "legacy",
+            notifications: [{ id: 1, type: "case-stage" }],
+          });
+  h.start();
+  await portalTick();
+  const current = h.scope();
+  const raw = JSON.stringify(
+    quoteConfirmDraft(
+      {
+        customerID: 1,
+        caseID: 8,
+        quoteID: 12,
+        expectedQuoteUpdatedAt: "2026-12-03T00:00:00.000Z",
+        track: "legacy",
+      },
+      key,
+    ),
+  );
+  h.slots.set(quoteConfirmStorageKey, raw);
+  const pending = h.find("button", "Mark as read").props.onClick();
+  await portalTick();
+  try {
+    current(401);
+    assert.equal(h.find("button", "Sign out"), undefined);
+    assert.equal(h.slots.size, 0);
+  } finally {
+    finish(new Response("{}", { status: 503 }));
+    await pending;
+  }
+});

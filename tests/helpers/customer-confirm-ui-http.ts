@@ -271,6 +271,8 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
         type: "keyDown",
         key: "Enter",
         code: "Enter",
+        text: "\r",
+        unmodifiedText: "\r",
         windowsVirtualKeyCode: 13,
       });
       await send("Input.dispatchKeyEvent", {
@@ -279,6 +281,7 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
         code: "Enter",
         windowsVirtualKeyCode: 13,
       });
+      await until(async () => (await posts()).length === 1);
       await evaluate("window.__originalClick();window.__originalClick()");
       await until(async () => (await posts()).length === 1);
       const first = (await posts())[0];
@@ -452,7 +455,7 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
       await click("Refresh");
       await until(async () => (await text()).includes(b.account.email));
       assert.equal(await slot(), null);
-      // Legacy rendering and its original three-field wire shape are retained, not downgraded v1.
+      // Legacy now uses its explicit strict adapter; historical three-field service remains tested.
       await headers(legacy.token);
       await send("Page.navigate", { url: base + "/en/account" });
       await until(async () => (await text()).includes("UI Quote 1"));
@@ -461,16 +464,19 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
       await until(async () => (await posts()).length === 1);
       assert.deepEqual(Object.keys(JSON.parse((await posts())[0].body)).sort(), [
         "action",
+        "confirmationTrack",
+        "expectedCustomerID",
+        "expectedQuoteUpdatedAt",
         "key",
         "quote",
       ]);
-      assert.doesNotMatch(await text(), /Quote confirmation recovery/);
+      assert.equal(JSON.parse((await posts())[0].body).confirmationTrack, "legacy");
       assert.deepEqual(await databaseFingerprints(pool), before);
     });
     console.log(
       "PASS D3b2b2 real native reads/reject403/404/409/zero writes; " +
         "MOCK loss/strict replay/new409 consent/unknown409/late403+200 A-B-A/logout; " +
-        "legacy three fields;1440/390/native keyboard",
+        "legacy explicit adapter;1440/390/native keyboard",
     );
   } finally {
     await p.updateGlobal({ slug: "customer-settings", data: { enabled: settings.enabled } });

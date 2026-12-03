@@ -5,7 +5,13 @@ import { validateQuote } from "../../lib/business";
 import { quoteConfirmationRecovery } from "./quote-confirm-recovery.ts";
 import { quoteConfirmDraft, type QuoteConfirmTarget } from "./quote-confirm-draft.ts";
 import type { AccessCaseView, AccessQuoteView } from "../../server/customer/business-projection";
-export function quoteConfirmable(customerID: number, c: AccessCaseView, q: AccessQuoteView) {
+type ConfirmCase = Pick<AccessCaseView, "id" | "stage" | "latestQuote" | "capabilities">;
+export function quoteConfirmable(
+  customerID: number,
+  c: ConfirmCase,
+  q: AccessQuoteView,
+  track?: "legacy",
+) {
   try {
     if (
       c.capabilities.view !== true ||
@@ -23,6 +29,7 @@ export function quoteConfirmable(customerID: number, c: AccessCaseView, q: Acces
       caseID: c.id,
       quoteID: q.id as number,
       expectedQuoteUpdatedAt: q.updatedAt,
+      ...(track ? { track } : {}),
     };
     quoteConfirmDraft(target, "00000000-0000-4000-8000-000000000000");
     return target;
@@ -35,6 +42,7 @@ export function useQuoteConfirmation(
   customerID: number,
   onExpired: (status?: number) => void,
   reload: () => void,
+  track?: "legacy",
 ) {
   const engine = useRef<Engine | undefined>(undefined),
     ready = useRef(false),
@@ -58,6 +66,7 @@ export function useQuoteConfirmation(
     const abort = new AbortController();
     const current = quoteConfirmationRecovery({
       customerID,
+      track,
       storage: {
         getItem: (k) => window.sessionStorage.getItem(k),
         setItem: (k, v) => window.sessionStorage.setItem(k, v),
@@ -68,6 +77,7 @@ export function useQuoteConfirmation(
         if (engine.current === current) setState(current.snapshot());
       },
       expired: () => onExpired(401),
+      invalid: () => onExpired(503),
       unavailable: () => {
         missing.current = true;
         ready.current = false;
@@ -81,7 +91,7 @@ export function useQuoteConfirmation(
       if (engine.current === current) engine.current = undefined;
       abort.abort();
     };
-  }, [customerID, onExpired, reload, verify]);
+  }, [customerID, onExpired, reload, verify, track]);
   const run = async (work: (current: Engine) => Promise<boolean>) => {
     const current = engine.current;
     if (!current || !ready.current || current.snapshot().busy) return;
@@ -165,16 +175,18 @@ export function QuoteConfirm({
   quote,
   locale,
   control,
+  track,
 }: {
   customerID: number;
-  serviceCase: AccessCaseView;
+  serviceCase: ConfirmCase;
   quote: AccessQuoteView;
   locale: Locale;
   control: Pick<ReturnType<typeof useQuoteConfirmation>, "locked" | "start">;
+  track?: "legacy";
 }) {
   const [agree, setAgree] = useState(false),
     t = customerCopy(locale);
-  const target = quoteConfirmable(customerID, serviceCase, quote);
+  const target = quoteConfirmable(customerID, serviceCase, quote, track);
   if (!target) return null;
   return (
     <fieldset disabled={control.locked}>
@@ -191,7 +203,7 @@ export function QuoteConfirm({
       <button
         disabled={control.locked || !agree}
         onClick={() => {
-          const current = quoteConfirmable(customerID, serviceCase, quote);
+          const current = quoteConfirmable(customerID, serviceCase, quote, track);
           if (!control.locked && agree && current) control.start(current, true);
         }}
       >

@@ -3,10 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/locales";
 import { customerCopy, customerStatus, customerNotificationCopy } from "@/lib/customer-copy";
 import ScopedPortal from "./ScopedPortal";
+import { LegacyConfirmation, LegacyQuoteConfirm } from "./LegacyConfirmation";
 import { quoteAnonymous, retainQuoteCustomer } from "./quote-confirm-draft.ts";
 import { portalEpoch } from "./portal-session";
 import { quoteTimeLabel } from "@/lib/quote-time";
 import type { QuoteLineView } from "@/lib/quote-lines";
+type Refresh = (scope?: { customerID: number; stamp: number }) => Promise<void>;
 export default function CustomerPortal({ locale }: { locale: Locale }) {
   const t = useMemo(() => customerCopy(locale), [locale]),
     nt = customerNotificationCopy[locale];
@@ -16,15 +18,13 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
     [token, setToken] = useState(""),
     [handle, setHandle] = useState(""),
     [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false),
-    [agree, setAgree] = useState<Record<string, boolean>>({});
+    [busy, setBusy] = useState(false);
   const epoch = useRef(portalEpoch());
   const visible = useRef(true);
   const authPending = useRef(false);
   const clear = useCallback(() => {
     setData(null);
     setBusiness({ cases: [] });
-    setAgree({});
     setBusy(authPending.current);
   }, []);
   const expired = useCallback(
@@ -44,60 +44,75 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
     (status?: number) => expired(data?.portalStamp, status),
     [data?.portalStamp, expired],
   );
-  const refresh = useCallback(async () => {
-    const stamp = epoch.current.begin();
-    clear();
-    if (authPending.current || !visible.current) return;
-    try {
-      await navigator.locks.request(
-        "hua-customer-auth",
-        { mode: "shared", ifAvailable: true },
-        async (lock) => {
-          if (!lock || !epoch.current.current(stamp) || !visible.current) return;
-          const r = await fetch("/api/customer", { cache: "no-store" });
-          if (!epoch.current.current(stamp)) return;
-          if ([401, 403].includes(r.status)) return expired(stamp, r.status);
-          if (!r.ok) throw Error();
-          const d = await r.json();
-          if (!epoch.current.current(stamp)) return;
-          const anonymous = quoteAnonymous(d);
-          if (
-            !anonymous &&
-            (!d ||
-              (d.authenticated !== undefined && d.authenticated !== true) ||
-              !Number.isSafeInteger(d.customerID) ||
-              d.customerID < 1 ||
-              d.customerID > 2147483647 ||
-              typeof d.email !== "string" ||
-              !d.email ||
-              (d.track !== "legacy" && !(d.track === "v1" && d.authenticated === true)))
-          )
-            throw Error();
-          if (
-            !retainQuoteCustomer(!anonymous && d.track === "v1" ? d.customerID : undefined) &&
-            !anonymous
-          )
-            throw Error();
-          setData(
-            anonymous
-              ? { available: d.available, authenticated: false, portalStamp: stamp }
-              : { ...d, portalStamp: stamp },
-          );
-          if (d.email && d.track !== "v1") {
-            const b = await fetch("/api/business/customer?expectedCustomerID=" + d.customerID, {
-              cache: "no-store",
-            });
+  const refresh = useCallback<Refresh>(
+    async (preserve) => {
+      const stamp = preserve?.stamp ?? epoch.current.begin();
+      if (!epoch.current.current(stamp)) return;
+      if (!preserve) clear();
+      else {
+        setBusiness({ cases: [] });
+        setData((d: Record<string, unknown> | null) =>
+          d ? { ...d, inquiries: [], conversations: [], notifications: [] } : d,
+        );
+      }
+      if (authPending.current || !visible.current) return;
+      try {
+        await navigator.locks.request(
+          "hua-customer-auth",
+          { mode: "shared", ifAvailable: true },
+          async (lock) => {
+            if (!lock || !epoch.current.current(stamp) || !visible.current) return;
+            const r = await fetch(
+              "/api/customer" + (preserve ? "?expectedCustomerID=" + preserve.customerID : ""),
+              { cache: "no-store" },
+            );
             if (!epoch.current.current(stamp)) return;
-            if (!b.ok) throw Error();
-            const value = await b.json();
-            if (epoch.current.current(stamp)) setBusiness(value);
-          }
-        },
-      );
-    } catch {
-      if (epoch.current.current(stamp)) expired();
-    }
-  }, [clear, expired]);
+            if ([401, 403].includes(r.status)) return expired(stamp, r.status);
+            if (!r.ok) throw Error();
+            const d = await r.json();
+            if (!epoch.current.current(stamp)) return;
+            const anonymous = quoteAnonymous(d);
+            if (
+              !anonymous &&
+              (!d ||
+                (d.authenticated !== undefined && d.authenticated !== true) ||
+                !Number.isSafeInteger(d.customerID) ||
+                d.customerID < 1 ||
+                d.customerID > 2147483647 ||
+                typeof d.email !== "string" ||
+                !d.email ||
+                (d.track !== "legacy" && !(d.track === "v1" && d.authenticated === true)))
+            )
+              throw Error();
+            if (!retainQuoteCustomer(!anonymous ? d.customerID : undefined) && !anonymous)
+              throw Error();
+            setData(
+              anonymous
+                ? { available: d.available, authenticated: false, portalStamp: stamp }
+                : { ...d, portalStamp: stamp },
+            );
+            if (d.email && d.track !== "v1") {
+              const b = await fetch("/api/business/customer?expectedCustomerID=" + d.customerID, {
+                cache: "no-store",
+              });
+              if (!epoch.current.current(stamp)) return;
+              if (!b.ok) throw Error();
+              const value = await b.json();
+              if (!Array.isArray(value.cases)) throw Error();
+              if (epoch.current.current(stamp)) setBusiness(value);
+            }
+          },
+        );
+      } catch {
+        if (epoch.current.current(stamp)) expired();
+      }
+    },
+    [clear, expired],
+  );
+  const reloadLegacy = useCallback(() => {
+    if (data?.portalStamp !== undefined)
+      void refresh({ customerID: data.customerID, stamp: data.portalStamp });
+  }, [refresh, data?.customerID, data?.portalStamp]);
   useEffect(() => {
     visible.current = true;
     refresh().catch(() => {});
@@ -179,32 +194,8 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
       if (action !== "request" && visible.current) await refresh();
     }
   }
-  async function confirm(q: any) {
-    const stamp = epoch.current.begin();
-    if (!agree[q.id]) {
-      setMessage(t[27]);
-      return;
-    }
-    setBusy(true);
-    try {
-      const r = await fetch("/api/business/customer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "confirm", quote: q.id, key: crypto.randomUUID() }),
-      });
-      if (!epoch.current.current(stamp)) return;
-      if (r.status === 401 || r.status === 403) return expired(stamp, r.status);
-      if (!r.ok) throw Error();
-      setMessage(t[28]);
-      await refresh();
-    } catch {
-      if (epoch.current.current(stamp)) setMessage(t[9]);
-    } finally {
-      if (epoch.current.current(stamp)) setBusy(false);
-    }
-  }
   async function markRead(id: number) {
-    const stamp = epoch.current.begin();
+    const stamp = data?.portalStamp ?? epoch.current.begin();
     setBusy(true);
     try {
       const r = await fetch("/api/customer", {
@@ -308,7 +299,14 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
         </>
       )}
       {data?.email && data.track !== "v1" && (
-        <>
+        <LegacyConfirmation
+          key={String(data.customerID) + ":" + data.portalStamp}
+          customerID={data.customerID}
+          locale={locale}
+          onExpired={scopedExpired}
+          reload={reloadLegacy}
+          busy={busy}
+        >
           <p>{data.email}</p>
           <button disabled={busy} onClick={() => action("logout")}>
             {t[6]}
@@ -339,7 +337,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
           ))}
           <h2>{t[12]}</h2>
           {business.cases?.map((c: any) => (
-            <article key={c.id}>
+            <article key={c.id} style={{ overflowWrap: "anywhere" }}>
               <h3>
                 {c.title} · {c.reference}
               </h3>
@@ -417,23 +415,13 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
                     <p>
                       {t[23]}: {quoteTimeLabel(q.expiresAt, locale)}
                     </p>
-                    {q.status === "sent" &&
-                      Number(c.latestQuote) === Number(q.id) &&
-                      Date.parse(q.expiresAt) > Date.now() && (
-                        <>
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={!!agree[q.id]}
-                              onChange={(e) => setAgree({ ...agree, [q.id]: e.target.checked })}
-                            />
-                            {t[26]}
-                          </label>
-                          <button disabled={busy || !agree[q.id]} onClick={() => confirm(q)}>
-                            {busy ? t[14] : t[13]}
-                          </button>
-                        </>
-                      )}
+                    <LegacyQuoteConfirm
+                      key={String(q.id) + ":" + q.updatedAt}
+                      customerID={data.customerID}
+                      serviceCase={c}
+                      quote={q}
+                      locale={locale}
+                    />
                   </section>
                 ))}
             </article>
@@ -450,7 +438,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
               ))}
             </>
           )}
-        </>
+        </LegacyConfirmation>
       )}
     </main>
   );

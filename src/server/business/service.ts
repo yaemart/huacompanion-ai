@@ -801,7 +801,7 @@ export async function customerBusinessRead(
             },
             req,
           )
-        ).map(publicQuote),
+        ).map((q) => Object.assign(publicQuote(q), { updatedAt: q.updatedAt })),
       });
     }
     return { cases };
@@ -813,6 +813,8 @@ export async function confirmQuote(
   input: QuoteConfirmationInput | AccessConfirmInput,
 ) {
   return accessTransaction(p, "write", async (req) => {
+    if (input && typeof input === "object" && "confirmationTrack" in input)
+      return confirmAccessWithinTransaction(p, customer, input, req, "legacy");
     if (
       (await accessTrack(p, customer.id, req)) === "v1" ||
       (input &&

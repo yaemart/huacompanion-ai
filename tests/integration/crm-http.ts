@@ -229,6 +229,9 @@ try {
     ).confirmClientHTTP(p, admin, base);
     await (await import("../helpers/customer-confirm-ui-http")).confirmUIHTTP(p, admin, base);
     await (
+      await import("../helpers/customer-legacy-recovery-http")
+    ).legacyRecoveryHTTP(p, admin, base);
+    await (
       await import("../helpers/customer-cutover-recovery-http")
     ).cutoverRecoveryHTTP(p, admin, base, { admin: adminHeaders, op: opHeaders });
     await (

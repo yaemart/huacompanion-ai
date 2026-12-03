@@ -103,7 +103,7 @@ test("authentication POST cannot overlap a same-origin peer holding the auth loc
   assert.equal(sent, 0);
 });
 for (const status of [401, 403])
-  test(`legacy quote confirmation ${status} removes quote and customer`, async () => {
+  test(`legacy confirmation controller ${status} removes quote and customer`, async () => {
     const h = portalMemory();
     globalThis.fetch = async (url, init) =>
       init?.method === "POST"
@@ -130,11 +130,15 @@ for (const status of [401, 403])
           : Response.json({ email: "A", customerID: 1, track: "legacy" });
     h.start();
     await tick();
-    h.find("input").props.onChange({ target: { checked: true } });
-    await h.find("button", "Confirm this quote version").props.onClick();
+    assert.ok([...h.nodes(h.render())].some((n) => n.props?.quote?.id === 17));
+    const controller = [...h.nodes(h.render())].find((n) => n.props?.reload && n.props?.onExpired);
+    controller.props.onExpired(status);
     await tick();
     assert.equal(h.find("button", "Sign out"), undefined);
-    assert.equal(h.find("button", "Confirm this quote version"), undefined);
+    assert.equal(
+      [...h.nodes(h.render())].some((n) => n.props?.quote?.id === 17),
+      false,
+    );
   });
 test("summary failure clears data and offers a working refresh", async () => {
   const h = portalMemory();

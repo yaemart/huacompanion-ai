@@ -112,7 +112,7 @@ export async function businessReadCases(p: Payload, admin: Staff) {
         scheduledAt: null,
         publicArrangement: "",
         latestQuote: f.quote.id,
-        quotes: [publicQuote(f.quote)],
+        quotes: [{ ...publicQuote(f.quote), updatedAt: f.quote.updatedAt }],
       },
     ],
   });

@@ -23,12 +23,13 @@ export function portalMemory() {
   const listeners: Record<string, () => void> = {};
   let cursor = 0,
     first = true,
-    held = false;
+    held = false,
+    readers = 0;
   const react = {
     useState(value: any) {
       const i = cursor++;
       if (first) states[i] = value;
-      return [states[i], (v: any) => (states[i] = v)];
+      return [states[i], (v: any) => (states[i] = typeof v === "function" ? v(states[i]) : v)];
     },
     useRef(value: any) {
       return (refs[cursor++] ??= { current: value });
@@ -95,12 +96,15 @@ export function portalMemory() {
     value: {
       locks: {
         async request(_key: string, options: any, work: any) {
-          if (held) return options.ifAvailable ? work(null) : undefined;
-          held = true;
+          const shared = options.mode === "shared";
+          if (held || (!shared && readers)) return options.ifAvailable ? work(null) : undefined;
+          if (shared) readers++;
+          else held = true;
           try {
             return await work({});
           } finally {
-            held = false;
+            if (shared) readers--;
+            else held = false;
           }
         },
       },
