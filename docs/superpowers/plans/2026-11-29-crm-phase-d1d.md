@@ -254,6 +254,8 @@ D3b2a按[通知与完整报价只读计划](2026-12-02-crm-d3b-quote-read.md)继
 D3b2b继续按400行拆分：[D3b2b1严格确认与恢复内核](2026-12-02-crm-d3b-confirm-recovery.md)
 仅协议／持久化／身份及目标核验；D3b2b2再接新轨UI、父会话及409重新同意、旧轨适配。
 内核不挂新写按钮，不能据此认定完整D3b或D4已完成。
+D3b2b2按[新轨确认UI及父会话接线计划](2026-12-03-crm-d3b-confirm-ui.md)继续：新轨确认、原键恢复、409重新读取和同意。
+旧轨格式／显示／历史继续回归；旧轨原键恢复契约适配独立D3b2c，完整D3b仍不勾完成。
 
 **Files:** Create `src/components/customer/ScopedPortal.tsx`、`quote-confirm-draft.ts`、`tests/customer-confirm-draft.test.ts`、`tests/integration/customer-access-http.ts`；
 Modify `src/components/customer/CustomerPortal.tsx`、`src/lib/customer-copy.ts`、`scripts/test-crm.mjs`。

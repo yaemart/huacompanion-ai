@@ -1,3 +1,23 @@
+# 当前交接索引
+
+- [PR183冲突整合与并行协作](handoffs/pr183-conflict-sync.md)：本轮公共索引整合分支，验证与最终CI见独立交接及PR183。
+- [D3b2b2中文小结](crm-d3b-confirm-ui-summary.md)、[PR184备份验收小结](trial-backup-hosted-acceptance-summary.md)。
+
+以下历史记录原文保留；新任务按AGENTS和多电脑规范使用独立交接，公共索引串行更新。
+
+# D3b2b2 客户确认UI与父会话隔离（2026-12-03）
+
+[一页小结](crm-d3b-confirm-ui-summary.md)、[实施计划](superpowers/plans/2026-12-03-crm-d3b-confirm-ui.md)、[草稿PR183](https://github.com/yaemart/huacompanion-ai/pull/183)。
+PR182实核merged c2fff48含0bec9a3，从最新origin/main建立codex/crm-d3b-confirm-ui，保留其他任务记录。
+本批新轨明确同意／原键恢复／known409重新读取；unknown不得清键，父portalStamp隔离A→B→A和迟到拒绝。
+原生身份或目标核验前不显示恢复正文；退出／验证／换号清有效草稿，异常200／404／网络失败留键撤正文。
+随机auth信号只先撤正文，待原生身份决定清理；清理失败会话隔离。原目标404保键冻结新确认、其他服务可读／可退出，异常匿名200保键。损坏／写入失败闭门，UI卸载取消网络。
+当前业务400行，修正后check1215/1215、lint0／440、1195文件行宽／类型、modules及完整CRM退出0；追加26条报价分页的重建HTTP也退出0。
+1440／390及原生Space/Enter通过，390截图已核对控件完整可见；一次fresh复核四重要已单轮修正；修正后完整CRM与modules均退出0；提交后重建及最终SHA CI以PR183实际回执为准。
+旧轨格式和显示回归保留，旧轨原键契约适配D3b2c；完整D3b／D4不视为已完成。模拟成功不能替代真实成功验收。
+无依赖／env／schema迁移；产品literal false，不部署／真实服务／用户库／自动合并，不触碰Render及备份资源。
+截图日志.local/d3b2b2*仅本机未上传，本地subscriptions缺state未运行；最终提交及CI以PR183实际回执为准。
+
 # 首次R2配套备份与隔离恢复（2026-12-03）
 
 [一页中文验收小结](trial-backup-hosted-acceptance-summary.md)。用户批准部署44ad78d及首次人工备份/隔离恢复；每日关闭、不建Cron。

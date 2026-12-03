@@ -43,21 +43,26 @@ export function portalMemory() {
       if (first) effects.push(f);
     },
   };
-  const jsx = (type: any, props: any) => ({ type, props });
+  const jsx = (type: any, props: any, key?: string) => ({ type, props, key });
   const session = load("src/components/customer/portal-session.ts", nativeRequire);
+  const slots = new Map<string, string>();
   const copy = load("src/lib/customer-copy.ts", nativeRequire);
   const request = (id: string) =>
-    id === "react"
-      ? react
-      : id === "react/jsx-runtime"
-        ? { jsx, jsxs: jsx }
-        : id.includes("customer-copy")
-          ? copy
-          : id.includes("quote-time")
-            ? load("src/lib/quote-time.ts", nativeRequire)
-            : id.includes("portal-session")
-              ? session
-              : {};
+    id.includes("QuoteConfirm")
+      ? { useQuoteConfirmation: () => ({ panel: () => null }) }
+      : id === "react"
+        ? react
+        : id === "react/jsx-runtime"
+          ? { jsx, jsxs: jsx }
+          : id.includes("customer-copy")
+            ? copy
+            : id.includes("quote-time")
+              ? load("src/lib/quote-time.ts", nativeRequire)
+              : id.includes("quote-confirm-draft")
+                ? nativeRequire("../../src/components/customer/quote-confirm-draft.ts")
+                : id.includes("portal-session")
+                  ? session
+                  : {};
   const Component = load("src/components/customer/CustomerPortal.tsx", request).default;
   Object.defineProperty(globalThis, "document", {
     configurable: true,
@@ -70,6 +75,11 @@ export function portalMemory() {
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: {
+      sessionStorage: {
+        getItem: (key: string) => slots.get(key) ?? null,
+        setItem: (key: string, value: string) => slots.set(key, value),
+        removeItem: (key: string) => slots.delete(key),
+      },
       addEventListener(k: string, f: () => void) {
         listeners[k] = f;
       },

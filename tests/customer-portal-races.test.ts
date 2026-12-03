@@ -8,7 +8,11 @@ test("logout settling after blur/focus rereads cookie identity and leaves no for
   globalThis.fetch = async (_url, init) =>
     init?.method === "POST"
       ? new Promise<Response>((r) => (settle = r))
-      : Response.json(signedIn ? { email: "A", track: "v1", customerID: 1 } : { available: true });
+      : Response.json(
+          signedIn
+            ? { authenticated: true, email: "A", track: "v1", customerID: 1 }
+            : { available: true, authenticated: false },
+        );
   h.start();
   await tick();
   const action = h.find("button", "Sign out").props.onClick();
@@ -27,7 +31,7 @@ test("wrong verification code retains challenge and retryable anonymous form", a
   const h = portalMemory();
   globalThis.fetch = async (_url, init) =>
     !init?.method
-      ? Response.json({ available: true })
+      ? Response.json({ available: true, authenticated: false })
       : JSON.parse(String(init.body)).action === "request"
         ? Response.json({ handle: "mock" })
         : new Response("{}", { status: 401 });
@@ -52,7 +56,7 @@ for (const status of [401, 403])
           ? Response.json({ cases: [] })
           : Response.json(
               expired
-                ? { available: true }
+                ? { available: true, authenticated: false }
                 : {
                     available: true,
                     email: "A",
@@ -81,7 +85,7 @@ test("authentication POST cannot overlap a same-origin peer holding the auth loc
   globalThis.fetch = async (_url, init) =>
     init?.method
       ? (posts++, Response.json({ handle: "mock" }))
-      : Response.json({ available: true });
+      : Response.json({ available: true, authenticated: false });
   h.start();
   await tick();
   let release!: () => void;
@@ -140,7 +144,7 @@ test("summary failure clears data and offers a working refresh", async () => {
   h.start();
   await tick();
   assert.ok(h.find("button", "Refresh"));
-  globalThis.fetch = async () => Response.json({ available: true });
+  globalThis.fetch = async () => Response.json({ available: true, authenticated: false });
   await h.find("button", "Refresh").props.onClick();
   await tick();
   assert.ok(h.find("form"));
