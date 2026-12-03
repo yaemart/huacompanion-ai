@@ -64,3 +64,22 @@ Node24.22.1的npm run check退出0：1222/1222，lint0错误／440继承警告�
 当前合并树使用构建专用占位配置重建退出0，随后全新本机PG15／真实Next／签名回环S3备份集成退出0，包含配套恢复、登录／媒体、坏上传保留索引、未知连接、重启及恢复失败退出。
 构建和集成日志均在.local/pr185-conflict-sync，仅本机未上传；所有测试目标均虚构隔离，不连接真实服务。
 最终提交两套CI另行实核，不沿用旧绿；PR185通过后仍由用户决定合并，未自动合并。
+
+## 订阅关停信号CI修复
+
+8f5e00f的[push CI](https://github.com/yaemart/huacompanion-ai/actions/runs/47003962855)在作业143903882710的“Verify private subscription consent and credentials”失败：exhibition-schedule-signals.ts的shutdown SIGTERM实际退出0，断言143。
+同SHA的[PR CI](https://github.com/yaemart/huacompanion-ai/actions/runs/47003965215)及其余七项检查成功，但不能因此忽略失败或仅重跑取绿。
+夹具在请求process.kill前发送的signal消息不代表原生信号已经被处理；进程可在真正送达前显式退出。
+
+先以延后120ms的真实操作系统信号稳定复现0对130／143。初稿Pool.end屏障经一次fresh复核发现不在真实CLI路径上；另发现新回归依赖.local预先存在，共两项Important，0 Critical／0 Minor。
+按实际锁定依赖核对：Payload.destroy调用Drizzle.destroy，后者不调用Pool.end。修正用真实BasePayload／Drizzle销毁及原drainScheduleSignals，四个用例先全部RED，再移至真实必经的setImmediate排空入口。
+屏障仅存在于受保护的本机验收preload，且只在shutdown阶段启用，等待一次原生信号回调后释放；父进程另外要求signal-delivered消息。保留原退出码130／143、原30秒总截止，不增加重试或放宽断言。
+新增回归先创建0700的.local；在全新临时检出目录单跑由ENOENT RED到四项GREEN。复核两重要均在同一轮修正并用反例验证，不做第二轮复核；原SDK测试初始化清理轻微项仍延期。
+src、scripts、备份实现及原生产CLI与8f5e00f逐字相同；无依赖、环境变量或schema变化。
+
+修正后四项真实适配器／Payload关停回归通过，完整check退出0、1226/1226，lint0错误／440继承警告、类型／格式／1197文件行长通过。
+本机新建仅127.0.0.1的PG15及源码隔离副本运行完整订阅套件，实际CLI的shutdown SIGINT和SIGTERM已通过；其余结果待完整命令完成回执。
+首次空集群因Unix socket路径过长启动失败并保留；禁用Unix socket的新目标启动成功。首个订阅源码软链接副本的TSX配置范围不匹配导致React未定义，未到目标信号验收；改用源码复制副本，未修改产品来绕过环境错误。
+源码复制副本含同一原生屏障；之后仅将已判非空的Promise捕获为局部常量以满足类型收窄，最终捕获版本另跑四项回归及完整check，精确最终提交的完整订阅CI另核。
+原始回归、清洁目录、复核快照、临时测试库和日志只在.local/pr185-ci-signal及本次/private/tmp临时目录，未上传；不复用其他任务数据库。
+复核未判范围由本任务裁决：旧演练桶逻辑与SDK轻微项保持原结论；完整订阅与新SHA CI必须实测，不能用夹具单测放行；云端权限／恢复／邮件／账单仍留资源阶段核对，跳过可能漏报或误放行。
