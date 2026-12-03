@@ -11,6 +11,11 @@ export type EntryBrowser = {
   until: (check: () => Promise<boolean>) => Promise<void>;
   click: (label: string) => Promise<void>;
 };
+export async function entryBodyText(evaluate: EntryBrowser["evaluate"], waitForBody = false) {
+  return String(
+    await evaluate(waitForBody ? "document.body?.innerText ?? ''" : "document.body.innerText"),
+  );
+}
 export async function entryBrowserDriver(
   run: (d: EntryBrowser & { openPeer?: () => Promise<EntryBrowser> }) => Promise<void>,
 ) {

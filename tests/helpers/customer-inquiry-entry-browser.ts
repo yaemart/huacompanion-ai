@@ -6,7 +6,7 @@ import type { Staff } from "../../payload-types";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { databaseFingerprints } from "./database-fingerprints";
 import { businessCustomer, businessGrant } from "./customer-business-fixture";
-import { entryBrowserDriver } from "./inquiry-entry-browser-driver";
+import { entryBodyText, entryBrowserDriver } from "./inquiry-entry-browser-driver";
 import { beginAccessDraft } from "../../src/components/customer/access-draft";
 import { accessRecoveryKey } from "../../src/components/customer/access-recovery";
 export async function inquiryEntryBrowser(
@@ -39,7 +39,10 @@ export async function inquiryEntryBrowser(
   const path = base + "/business-center?inquiryID=" + inquiry.id;
   await entryBrowserDriver(async ({ send, evaluate, until, click }) => {
     const key = JSON.stringify(accessRecoveryKey),
-      text = async () => String(await evaluate("document.body.innerText"));
+      text = () => entryBodyText(evaluate);
+    await (
+      await import("./inquiry-entry-body-readiness.ts")
+    ).inquiryEntryBodyReadiness({ send, evaluate, until, click });
     const record = async () => JSON.parse(String(await evaluate(`sessionStorage.getItem(${key})`)));
     const stamp = await send("Page.addScriptToEvaluateOnNewDocument", {
       source: `(()=>{
@@ -62,7 +65,7 @@ export async function inquiryEntryBrowser(
     async function open(h = headers.admin) {
       await send("Network.setExtraHTTPHeaders", { headers: h });
       await send("Page.navigate", { url: path });
-      await until(async () => (await text()).includes(inquiry.reference));
+      await until(async () => (await entryBodyText(evaluate, true)).includes(inquiry.reference));
     }
     async function input(selector: string, value: string) {
       await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
