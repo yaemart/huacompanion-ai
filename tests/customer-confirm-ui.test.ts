@@ -250,3 +250,95 @@ test("missing original target refreshes scoped reads without expiring the signed
   assert.equal(expired, 0);
   assert.equal(reloads, 1);
 });
+for (const intent of ["unknown", "conflict", "empty"] as const)
+  test(`parent busy disables and fences captured recovery handlers: ${intent}`, async () => {
+    let cursor = 0,
+      first = true,
+      retry = 0,
+      review = 0,
+      checks = 0;
+    const refs: { current: unknown }[] = [],
+      states: unknown[] = [];
+    const snapshot = () => ({
+      locked: true,
+      busy: false,
+      blocked: false,
+      state: intent,
+      ...(intent === "empty" ? {} : { draft: { ...target, state: intent } }),
+    });
+    const fake = {
+      useRef(value: unknown) {
+        return (refs[cursor++] ??= { current: value });
+      },
+      useState(value: unknown) {
+        const i = cursor++;
+        if (first) states[i] = value;
+        return [
+          states[i],
+          (v: unknown) => {
+            states[i] = v;
+          },
+        ];
+      },
+      useCallback: (f: unknown) => f,
+      useEffect(f: () => void) {
+        if (first) f();
+      },
+    };
+    const mod = loadPortalModule("src/components/customer/QuoteConfirm.tsx", (id) =>
+      id === "react"
+        ? fake
+        : id.includes("quote-confirm-recovery")
+          ? {
+              quoteConfirmationRecovery: () => ({
+                check: async () => {
+                  checks++;
+                  return true;
+                },
+                snapshot,
+                retry: async () => {
+                  retry++;
+                  return false;
+                },
+                reviewConflict: () => {
+                  review++;
+                  return true;
+                },
+                dispose() {},
+              }),
+            }
+          : fromComponent(id.startsWith(".") && !id.endsWith(".ts") ? id + ".ts" : id),
+    );
+    const render = (busy: boolean) => {
+      cursor = 0;
+      const value = mod.useQuoteConfirmation(
+        4,
+        () => {},
+        () => {},
+        "legacy",
+        busy,
+      );
+      first = false;
+      return value;
+    };
+    render(false);
+    await Promise.resolve();
+    const open = render(false);
+    const buttons = (panel: ReturnType<typeof createElement>) =>
+      (
+        panel.props as {
+          children: { type?: string; props?: { disabled?: boolean; onClick(): void } }[];
+        }
+      ).children.filter((n) => n?.type === "button");
+    const captured = buttons(open.panel("en"));
+    assert.ok(captured.length);
+    const before = checks;
+    const busy = render(true);
+    assert.equal(busy.locked, true);
+    for (const b of buttons(busy.panel("en"))) assert.equal(b.props?.disabled, true);
+    for (const b of captured) b.props?.onClick();
+    await Promise.resolve();
+    assert.equal(retry, 0);
+    assert.equal(review, 0);
+    assert.equal(checks, before);
+  });

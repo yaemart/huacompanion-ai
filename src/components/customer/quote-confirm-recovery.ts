@@ -9,10 +9,12 @@ import {
 } from "./quote-confirm-draft.ts";
 export function quoteConfirmationRecovery(o: {
   customerID: number;
+  track?: "legacy";
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   request: (url: string, init?: RequestInit) => Promise<Response>;
   changed?: () => void;
   expired?: () => void;
+  invalid?: () => void;
   unavailable?: (caseID: number) => void;
 }) {
   let raw: string | null = null,
@@ -71,7 +73,8 @@ export function quoteConfirmationRecovery(o: {
   try {
     raw = o.storage.getItem(quoteConfirmStorageKey);
     saved = restoreQuoteConfirmDraft(raw);
-    if (raw !== null && (!saved || saved.customerID !== o.customerID)) blocked = true;
+    if (raw !== null && (!saved || saved.customerID !== o.customerID || saved.track !== o.track))
+      blocked = true;
   } catch {
     blocked = true;
   }
@@ -106,7 +109,32 @@ export function quoteConfirmationRecovery(o: {
     } else expire();
     return true;
   }
+  function invalid() {
+    try {
+      if (o.storage.getItem(quoteConfirmStorageKey) !== raw) return fail();
+    } catch {}
+    try {
+      o.invalid?.();
+    } catch {}
+    return fail();
+  }
   async function scope(stamp: number, original: QuoteConfirmDraft) {
+    if (o.track === "legacy") {
+      const r = await o.request("/api/business/customer?expectedCustomerID=" + o.customerID, {
+        cache: "no-store",
+      });
+      if (!current(stamp) || refused(r.status) || !matches() || r.status !== 200) return false;
+      const d: { cases?: { id?: unknown; quotes?: unknown }[] } | null = await r.json();
+      if (!current(stamp) || !matches() || !Array.isArray(d?.cases)) return false;
+      const c = d.cases.find((c) => c && c.id === original.caseID);
+      if (
+        Array.isArray(c?.quotes) &&
+        c.quotes.some((q: { id?: unknown } | null) => q?.id === original.quoteID)
+      )
+        return true;
+      unavailable(original);
+      return false;
+    }
     for (let page = 1; ; page++) {
       const r = await o.request(
         "/api/business/customer?resource=quotes&caseID=" +
@@ -158,15 +186,27 @@ export function quoteConfirmationRecovery(o: {
       refused(401);
       return false;
     }
-    if (!matches() || !d || typeof d !== "object" || !("authenticated" in d)) return false;
-    if (d.authenticated !== true) return false;
+    if (!d || typeof d !== "object") return false;
+    const authenticated = "authenticated" in d ? d.authenticated : undefined;
+    if (
+      authenticated !== true &&
+      !(
+        o.track === "legacy" &&
+        authenticated === undefined &&
+        "email" in d &&
+        typeof d.email === "string" &&
+        d.email
+      )
+    )
+      return false;
     if (
       !("customerID" in d) ||
       d.customerID !== o.customerID ||
       !("track" in d) ||
-      d.track !== "v1"
+      d.track !== (o.track ?? "v1")
     )
-      return fail();
+      return invalid();
+    if (!matches()) return false;
     if (saved && !(await scope(stamp, saved))) return false;
     if (!current(stamp) || !matches()) return false;
     verified = true;
@@ -231,7 +271,8 @@ export function quoteConfirmationRecovery(o: {
       blocked ||
       !matches() ||
       raw !== null ||
-      target.customerID !== o.customerID
+      target.customerID !== o.customerID ||
+      target.track !== o.track
     )
       return false;
     try {

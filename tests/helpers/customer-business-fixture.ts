@@ -87,7 +87,7 @@ export async function businessCase(p: Payload, admin: Staff, n = 1) {
           excluded: "Public excluded",
           terms: "Public terms",
           currency: "CNY",
-          lines: [],
+          lines: [{ label: "Public help", quantity: 1, unitMinor: 10000 }],
           totalMinor: 10000,
           internalCostMinor: 1234,
           expiresAt: new Date(Date.now() + 86400000).toISOString(),

@@ -98,6 +98,10 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
         window.__mode='503';window.__posts=[];window.__held=[];window.__out=false;
         window.fetch=async(url,init={})=>{
           const u=String(url);
+          if(u.startsWith('/api/customer?expectedCustomerID=')&&init.signal&&sessionStorage.getItem('hold-legacy-native')){
+            window.__legacyNativeHeld=true;
+            await new Promise(resolve=>{window.__releaseLegacyNative=()=>{sessionStorage.removeItem('hold-legacy-native');resolve()}});
+          }
           if(u==='/api/business/customer'&&init.method==='POST'){
             const input=JSON.parse(init.body),saved=sessionStorage.getItem('hua-customer-quote-confirm:v1');
             window.__posts.push({body:init.body,saved,mode:window.__mode});
@@ -271,6 +275,8 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
         type: "keyDown",
         key: "Enter",
         code: "Enter",
+        text: "\r",
+        unmodifiedText: "\r",
         windowsVirtualKeyCode: 13,
       });
       await send("Input.dispatchKeyEvent", {
@@ -279,6 +285,7 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
         code: "Enter",
         windowsVirtualKeyCode: 13,
       });
+      await until(async () => (await posts()).length === 1);
       await evaluate("window.__originalClick();window.__originalClick()");
       await until(async () => (await posts()).length === 1);
       const first = (await posts())[0];
@@ -452,25 +459,43 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
       await click("Refresh");
       await until(async () => (await text()).includes(b.account.email));
       assert.equal(await slot(), null);
-      // Legacy rendering and its original three-field wire shape are retained, not downgraded v1.
+      // Legacy now uses its explicit strict adapter; historical three-field service remains tested.
       await headers(legacy.token);
+      await evaluate("sessionStorage.setItem('hold-legacy-native','1')");
       await send("Page.navigate", { url: base + "/en/account" });
       await until(async () => (await text()).includes("UI Quote 1"));
-      await evaluate("document.querySelector('input[type=checkbox]').click()");
-      await click("Confirm this quote version");
+      await until(async () => (await evaluate("window.__legacyNativeHeld")) === true);
+      assert.equal(
+        await evaluate("document.querySelector('fieldset input').matches(':disabled')"),
+        true,
+      );
+      const submission = (async () => {
+        await agree();
+        await click("Confirm this quote version");
+      })().then(
+        () => ({ error: undefined }),
+        (error: unknown) => ({ error }),
+      );
+      await evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");
+      assert.equal((await posts()).length, 0, "no confirmation before native identity proof");
+      await evaluate("window.__releaseLegacyNative()");
+      assert.equal((await submission).error, undefined);
       await until(async () => (await posts()).length === 1);
       assert.deepEqual(Object.keys(JSON.parse((await posts())[0].body)).sort(), [
         "action",
+        "confirmationTrack",
+        "expectedCustomerID",
+        "expectedQuoteUpdatedAt",
         "key",
         "quote",
       ]);
-      assert.doesNotMatch(await text(), /Quote confirmation recovery/);
+      assert.equal(JSON.parse((await posts())[0].body).confirmationTrack, "legacy");
       assert.deepEqual(await databaseFingerprints(pool), before);
     });
     console.log(
       "PASS D3b2b2 real native reads/reject403/404/409/zero writes; " +
         "MOCK loss/strict replay/new409 consent/unknown409/late403+200 A-B-A/logout; " +
-        "legacy three fields;1440/390/native keyboard",
+        "legacy explicit adapter;1440/390/native keyboard",
     );
   } finally {
     await p.updateGlobal({ slug: "customer-settings", data: { enabled: settings.enabled } });

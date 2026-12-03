@@ -2,13 +2,13 @@ import { createHash } from "node:crypto";
 import type { Payload } from "payload";
 import { sql } from "@payloadcms/db-postgres";
 import { relationID } from "../../cms/access";
-import { canConfirmQuote } from "../../lib/business";
+import { canConfirmQuote, validateQuote } from "../../lib/business";
 import { canonicalAccessBody } from "../../lib/customer-access";
 import { ContentError } from "../content/service";
 import { executeSQL } from "../db-types";
 import { keyOf } from "../support/service";
 import { recordCustomerQuoteConfirmation } from "../business/service";
-import type { CustomerIdentity } from "./service";
+import { customerOwnsInquiry, type CustomerIdentity } from "./service";
 import type { TxReq } from "./access-types";
 import { accessTransaction } from "./access-transaction";
 import { currentAccessCustomer } from "./access-auth";
@@ -20,6 +20,7 @@ export type AccessConfirmInput = {
   key: string;
   expectedCustomerID: number;
   expectedQuoteUpdatedAt: string;
+  confirmationTrack?: "legacy";
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const id = (value: unknown): value is number =>
@@ -31,9 +32,17 @@ const fields = (value: unknown, names: string[]): value is Record<string, unknow
   [Object.prototype, null].includes(Object.getPrototypeOf(value)) &&
   Reflect.ownKeys(value).length === names.length &&
   Reflect.ownKeys(value).every((key) => typeof key === "string" && names.includes(key));
-function parse(raw: unknown): AccessConfirmInput {
+function parse(raw: unknown, track: "v1" | "legacy"): AccessConfirmInput {
   if (
-    !fields(raw, ["action", "quote", "key", "expectedCustomerID", "expectedQuoteUpdatedAt"]) ||
+    !fields(raw, [
+      "action",
+      "quote",
+      "key",
+      "expectedCustomerID",
+      "expectedQuoteUpdatedAt",
+      ...(track === "legacy" ? ["confirmationTrack"] : []),
+    ]) ||
+    (track === "legacy" && raw.confirmationTrack !== "legacy") ||
     raw.action !== "confirm" ||
     !id(raw.quote) ||
     !id(raw.expectedCustomerID) ||
@@ -50,6 +59,7 @@ function parse(raw: unknown): AccessConfirmInput {
     expectedCustomerID: raw.expectedCustomerID,
     expectedQuoteUpdatedAt: raw.expectedQuoteUpdatedAt,
     key: uuid.test(key) ? key.toLowerCase() : key,
+    ...(track === "legacy" ? { confirmationTrack: "legacy" as const } : {}),
   };
 }
 function receiptKey(key: string): string {
@@ -99,6 +109,7 @@ export async function confirmAccessWithinTransaction(
   customer: CustomerIdentity,
   raw: unknown,
   req: TxReq,
+  track: "v1" | "legacy" = "v1",
 ) {
   if (!(await req.transactionID)) throw new ContentError("确认需要事务", 503);
   const held = await executeSQL(
@@ -111,10 +122,10 @@ export async function confirmAccessWithinTransaction(
   );
   if (held.rows[0].n !== 3 || held.rows[0].ro !== "off")
     throw new ContentError("确认需要完整锁协议", 503);
-  const input = parse(raw);
+  const input = parse(raw, track);
   await currentAccessCustomer(p, customer, req);
   if (input.expectedCustomerID !== customer.id) throw new ContentError("客户不匹配", 403);
-  if ((await accessTrack(p, customer.id, req)) !== "v1") throw new ContentError("业务不可用", 404);
+  if ((await accessTrack(p, customer.id, req)) !== track) throw new ContentError("业务不可用", 404);
   const quote = await p.findByID({
     collection: "service-quotes",
     id: input.quote,
@@ -128,16 +139,25 @@ export async function confirmAccessWithinTransaction(
     !caseID ||
     quote.status === "draft" ||
     !quote.sentAt ||
-    !(await hasBusinessCapability(
-      p,
-      customer.id,
-      { kind: "service-case", id: caseID },
-      "confirm-quote",
-      req,
-    ))
+    (track === "v1" &&
+      !(await hasBusinessCapability(
+        p,
+        customer.id,
+        { kind: "service-case", id: caseID },
+        "confirm-quote",
+        req,
+      )))
   )
     throw new ContentError("报价不可用", 404);
   const c = await p.findByID({ collection: "service-cases", id: caseID, depth: 0, req });
+  if (track === "legacy") {
+    try {
+      await customerOwnsInquiry(p, customer, relationID(c.inquiry), req);
+    } catch (e) {
+      if (e instanceof ContentError && e.status === 404) throw new ContentError("报价不可用", 404);
+      throw e;
+    }
+  }
   const canonical = canonicalAccessBody(input),
     principal = { kind: "customer" as const, id: customer.id },
     operationKey = receiptKey(input.key);
@@ -208,6 +228,16 @@ export async function confirmAccessWithinTransaction(
     !canConfirmQuote(quote, relationID(c.latestQuote))
   )
     throw new ContentError("报价已变化", 409);
+  try {
+    if (
+      validateQuote(quote).totalMinor !== quote.totalMinor ||
+      !Number.isSafeInteger(quote.revision) ||
+      quote.revision < 1
+    )
+      throw Error();
+  } catch {
+    throw new ContentError("报价内容需重新核实", 409);
+  }
   const result = await recordCustomerQuoteConfirmation(p, customer, quote, c, dedupe, req, true);
   await writeAccessReceipt(p, principal, operationKey, canonical, result, req);
   return { case: result.case, quote: result.quote };

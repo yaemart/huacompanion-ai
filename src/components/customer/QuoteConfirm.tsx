@@ -5,7 +5,13 @@ import { validateQuote } from "../../lib/business";
 import { quoteConfirmationRecovery } from "./quote-confirm-recovery.ts";
 import { quoteConfirmDraft, type QuoteConfirmTarget } from "./quote-confirm-draft.ts";
 import type { AccessCaseView, AccessQuoteView } from "../../server/customer/business-projection";
-export function quoteConfirmable(customerID: number, c: AccessCaseView, q: AccessQuoteView) {
+type ConfirmCase = Pick<AccessCaseView, "id" | "stage" | "latestQuote" | "capabilities">;
+export function quoteConfirmable(
+  customerID: number,
+  c: ConfirmCase,
+  q: AccessQuoteView,
+  track?: "legacy",
+) {
   try {
     if (
       c.capabilities.view !== true ||
@@ -23,6 +29,7 @@ export function quoteConfirmable(customerID: number, c: AccessCaseView, q: Acces
       caseID: c.id,
       quoteID: q.id as number,
       expectedQuoteUpdatedAt: q.updatedAt,
+      ...(track ? { track } : {}),
     };
     quoteConfirmDraft(target, "00000000-0000-4000-8000-000000000000");
     return target;
@@ -35,7 +42,11 @@ export function useQuoteConfirmation(
   customerID: number,
   onExpired: (status?: number) => void,
   reload: () => void,
+  track?: "legacy",
+  busy = false,
 ) {
+  const paused = useRef(busy);
+  paused.current = busy;
   const engine = useRef<Engine | undefined>(undefined),
     ready = useRef(false),
     missing = useRef(false);
@@ -58,6 +69,7 @@ export function useQuoteConfirmation(
     const abort = new AbortController();
     const current = quoteConfirmationRecovery({
       customerID,
+      track,
       storage: {
         getItem: (k) => window.sessionStorage.getItem(k),
         setItem: (k, v) => window.sessionStorage.setItem(k, v),
@@ -68,6 +80,7 @@ export function useQuoteConfirmation(
         if (engine.current === current) setState(current.snapshot());
       },
       expired: () => onExpired(401),
+      invalid: () => onExpired(503),
       unavailable: () => {
         missing.current = true;
         ready.current = false;
@@ -81,10 +94,10 @@ export function useQuoteConfirmation(
       if (engine.current === current) engine.current = undefined;
       abort.abort();
     };
-  }, [customerID, onExpired, reload, verify]);
+  }, [customerID, onExpired, reload, verify, track]);
   const run = async (work: (current: Engine) => Promise<boolean>) => {
     const current = engine.current;
-    if (!current || !ready.current || current.snapshot().busy) return;
+    if (paused.current || !current || !ready.current || current.snapshot().busy) return;
     setSuccess(false);
     const done = await work(current);
     if (engine.current !== current) return;
@@ -95,7 +108,7 @@ export function useQuoteConfirmation(
     } else if (value.locked && !value.draft && !value.blocked && !missing.current) onExpired(503);
   };
   return {
-    locked: !state || !ready.current || state.locked || state.busy,
+    locked: busy || !state || !ready.current || state.locked || state.busy,
     start: (target: QuoteConfirmTarget, consent: boolean) =>
       void run((c) => c.start(target, consent)),
     panel: (locale: Locale) => {
@@ -132,19 +145,24 @@ export function useQuoteConfirmation(
             </p>
           )}
           {d ? (
-            <button disabled={state?.busy} onClick={() => void run((c) => c.retry())}>
+            <button disabled={busy || state?.busy} onClick={() => void run((c) => c.retry())}>
               {zh ? "重试原提交" : "Retry original confirmation"}
             </button>
           ) : (
-            <button disabled={!state || state.busy || state.blocked} onClick={() => void verify()}>
+            <button
+              disabled={busy || !state || state.busy || state.blocked}
+              onClick={() => {
+                if (!paused.current) void verify();
+              }}
+            >
               {zh ? "重新核验" : "Check again"}
             </button>
           )}
           {d?.state === "conflict" && (
             <button
-              disabled={state?.busy}
+              disabled={busy || state?.busy}
               onClick={() => {
-                if (engine.current?.reviewConflict()) {
+                if (!paused.current && engine.current?.reviewConflict()) {
                   ready.current = false;
                   reload();
                   void verify();
@@ -165,16 +183,18 @@ export function QuoteConfirm({
   quote,
   locale,
   control,
+  track,
 }: {
   customerID: number;
-  serviceCase: AccessCaseView;
+  serviceCase: ConfirmCase;
   quote: AccessQuoteView;
   locale: Locale;
   control: Pick<ReturnType<typeof useQuoteConfirmation>, "locked" | "start">;
+  track?: "legacy";
 }) {
   const [agree, setAgree] = useState(false),
     t = customerCopy(locale);
-  const target = quoteConfirmable(customerID, serviceCase, quote);
+  const target = quoteConfirmable(customerID, serviceCase, quote, track);
   if (!target) return null;
   return (
     <fieldset disabled={control.locked}>
@@ -191,7 +211,7 @@ export function QuoteConfirm({
       <button
         disabled={control.locked || !agree}
         onClick={() => {
-          const current = quoteConfirmable(customerID, serviceCase, quote);
+          const current = quoteConfirmable(customerID, serviceCase, quote, track);
           if (!control.locked && agree && current) control.start(current, true);
         }}
       >
