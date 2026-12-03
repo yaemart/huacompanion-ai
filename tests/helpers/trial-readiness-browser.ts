@@ -12,7 +12,7 @@ export async function trialReadinessBrowser(
     await send("Network.setExtraHTTPHeaders", { headers });
     await send("Page.addScriptToEvaluateOnNewDocument", {
       source: `(()=>{
-      const native=window.fetch.bind(window);window.__readyPosts=[];window.__readyMode='native';
+      const native=window.fetch.bind(window);window.__readyPosts=[];window.__readyMode='network';
       window.fetch=async(input,init)=>{
         if(String(input)==='/api/intake'&&init?.method==='POST'){
           window.__readyPosts.push({body:init.body,key:init.headers['Idempotency-Key']});
@@ -88,9 +88,10 @@ export async function trialReadinessBrowser(
           unmodifiedText: type === "keyDown" ? "\r" : undefined,
           windowsVirtualKeyCode: 13,
         });
-      const closed = locale === "en" ? "Submission is currently closed" : "提交入口当前未开放";
+      const closed = locale === "en" ? "Submissions are closed" : "入口已关闭";
+      const unknown = locale === "en" ? "Saving could not be confirmed" : "无法确认保存";
       try {
-        await until(async () => (await errorText()).includes(closed));
+        await until(async () => (await errorText()).includes(unknown));
       } catch (error) {
         console.error(
           "READINESS DIAGNOSTIC",
@@ -108,8 +109,30 @@ export async function trialReadinessBrowser(
       assert.equal(await evaluate("document.documentElement.scrollWidth<=innerWidth+1"), true);
       const posts = await evaluate("JSON.stringify(window.__readyPosts)");
       assert.equal(JSON.parse(String(posts)).length, 1);
+      for (const mode of ["unknown", "native"]) {
+        await evaluate(`window.__readyMode=${JSON.stringify(mode)}`);
+        await click(locale === "en" ? "Submit test request" : "提交测试信息");
+        const expected = mode === "native" ? closed : unknown;
+        await until(async () => (await errorText()).includes(expected));
+        await until(
+          async () =>
+            (await evaluate("document.querySelector('button[type=submit]').disabled")) ===
+            (mode === "native"),
+        );
+        if (mode !== "native") assert.ok(!(await errorText()).includes(closed));
+      }
+      const all = JSON.parse(String(await evaluate("JSON.stringify(window.__readyPosts)")));
+      assert.equal(all.length, 3);
+      for (const post of all) assert.deepEqual(post, all[0]);
+      assert.match(await errorText(), locale === "en" ? /earlier.*unknown/ : /此前.*未知/);
+      await evaluate("document.querySelector('form').requestSubmit()");
       await evaluate(
-        "document.querySelector('[role=alert]').scrollIntoView({block:'center',behavior:'instant'})",
+        "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
+      );
+      assert.equal(await evaluate("window.__readyPosts.length"), 3);
+      assert.equal(await evaluate("!!document.querySelector('.preview-result')"), false);
+      await evaluate(
+        "document.querySelector('form > .error-summary').scrollIntoView({block:'center',behavior:'instant'})",
       );
       await evaluate(
         "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
@@ -118,21 +141,6 @@ export async function trialReadinessBrowser(
       const archive = resolve("..", "trial-readiness");
       mkdirSync(archive, { recursive: true, mode: 0o700 });
       writeFileSync(resolve(archive, `${locale}-390.png`), Buffer.from(screenshot.data!, "base64"));
-      for (const mode of ["network", "native", "unknown"]) {
-        await evaluate(`window.__readyMode=${JSON.stringify(mode)}`);
-        await click(locale === "en" ? "Submit test request" : "提交测试信息");
-        const expected = mode === "native" ? closed : locale === "en" ? "confirm" : "确认保存";
-        await until(async () => (await errorText()).includes(expected));
-        await until(
-          async () =>
-            (await evaluate("!document.querySelector('button[type=submit]').disabled")) === true,
-        );
-        if (mode !== "native") assert.ok(!(await errorText()).includes(closed));
-      }
-      const all = JSON.parse(String(await evaluate("JSON.stringify(window.__readyPosts)")));
-      assert.equal(all.length, 4);
-      for (const post of all) assert.deepEqual(post, all[0]);
-      assert.equal(await evaluate("!!document.querySelector('.preview-result')"), false);
       console.log(
         `PASS readiness ${locale}390/native keyboard/real closed503, failed transports preserve original key/body`,
       );

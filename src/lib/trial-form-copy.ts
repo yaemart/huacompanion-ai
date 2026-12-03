@@ -29,12 +29,6 @@ const copy = {
       "受限测试环境仅用于虚构记录，仅授权员工可访问。请勿填写真实客户资料、证件、病历或支付凭据。" +
       "提交受环境设置控制，只有明确回执才表示保存已确认。测试备份可能保留副本；经营主体及材料处理规则仍待确认。",
   },
-  closed: {
-    en:
-      "Submission is currently closed. This attempt was not processed. If an earlier attempt has an unknown " +
-      "result, keep its original information and request key for verification; do not create a new submission.",
-    zh: "提交入口当前未开放，本次请求未处理。若此前提交结果未知，请保留原信息和原请求键等待核实，不要创建新提交。",
-  },
 } as const;
 
 export function trialFormText(locale: Locale, key: keyof typeof copy): string {
@@ -47,6 +41,8 @@ export function intakeClosed(status: number, result: unknown): boolean {
     typeof result === "object" &&
     result !== null &&
     "code" in result &&
-    result.code === "INTAKE_DISABLED"
+    result.code === "INTAKE_DISABLED" &&
+    "saved" in result &&
+    result.saved === false
   );
 }

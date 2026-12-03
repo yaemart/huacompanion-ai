@@ -56,7 +56,9 @@ try {
       body: JSON.stringify({ kind, fictional: true }),
     });
     assert.equal(response.status, 503);
-    assert.equal((await response.json()).code, "INTAKE_DISABLED");
+    const result = await response.json();
+    assert.equal(result.code, "INTAKE_DISABLED");
+    assert.equal(result.saved, false);
     assert.match(response.headers.get("cache-control")!, /no-store/);
   }
   assert.equal((await fetch(acceptanceBase + "/en/request")).status, 401);

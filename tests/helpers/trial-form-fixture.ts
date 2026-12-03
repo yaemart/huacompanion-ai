@@ -10,7 +10,8 @@ export function trialFormFixture(mode: string, fetcher: typeof fetch = fetch) {
   const state: unknown[] = [],
     refs: { current: unknown }[] = [];
   let si = 0,
-    ri = 0;
+    ri = 0,
+    keys = 0;
   const cache = new Map<string, Record<string, unknown>>();
   const native = createRequire(import.meta.url);
   const hooks = {
@@ -47,7 +48,7 @@ export function trialFormFixture(mode: string, fetcher: typeof fetch = fetch) {
         fetch: fetcher,
         setTimeout: () => 0,
         clearTimeout: () => undefined,
-        crypto: { randomUUID: () => "c599bb86-09c3-4c88-92f4-f8a00668c050" },
+        crypto: { randomUUID: () => `c599bb86-09c3-4c88-92f4-${String(++keys).padStart(12, "0")}` },
         require: (name: string) => {
           if (name === "react") return hooks;
           if (name === "./SiteContext")

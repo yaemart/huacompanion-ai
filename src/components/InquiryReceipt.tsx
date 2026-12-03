@@ -23,7 +23,7 @@ export function InquiryReceipt({
       <b>
         {trialMode
           ? trialFormText(locale, "saved")
-          : formText(locale, "Saved to the local test database.")}
+          : formText(locale, "Saved to the test database.")}
       </b>
       <p>
         {formText(locale, "Reference: ")}

@@ -481,15 +481,15 @@ export const formCopy = {
     it: "Ambito chiaro. Coordinamento attento. I tuoi progetti, al tuo ritmo.",
     ar: "نطاق واضح. تنسيق مدروس. خططك وفق وتيرتك.",
   },
-  "LOCAL TESTING: fictional details only. Submissions are saved in the local test database; no email is sent.":
+  "Test environment: fictional details only. Data is saved in the test database only when submissions are enabled. No service is booked.":
     {
-      en: "LOCAL TESTING: fictional details only. Submissions are saved in the local test database; no email is sent.",
-      zh: "本地测试：请仅用虚构资料。提交后会保存到本地测试数据库，暂不发送邮件。",
-      es: "PRUEBA LOCAL: usa solo datos ficticios. Los envíos se guardan en la base de datos de prueba local; no se envían correos.",
-      fr: "TEST LOCAL : données fictives uniquement. Les envois sont enregistrés dans la base de test locale ; aucun e-mail n’est envoyé.",
-      de: "LOKALER TEST: Nur fiktive Angaben. Eingaben werden in der lokalen Testdatenbank gespeichert; es wird keine E-Mail versendet.",
-      it: "TEST LOCALE: solo dati fittizi. Gli invii vengono salvati nel database di prova locale; non viene inviata alcuna e-mail.",
-      ar: "اختبار محلي: استخدم بيانات وهمية فقط. تُحفظ الطلبات في قاعدة بيانات الاختبار المحلية؛ ولا يُرسل أي بريد إلكتروني.",
+      en: "Test environment: fictional details only. Data is saved in the test database only when submissions are enabled. No service is booked.",
+      zh: "测试环境：请仅用虚构资料。仅在启用提交时保存到测试数据库，不构成服务预约。",
+      es: "Entorno de prueba: solo datos ficticios. Se guardan en la base de prueba solo si los envíos están habilitados. No se reserva ningún servicio.",
+      fr: "Environnement de test : données fictives uniquement. Elles sont enregistrées dans la base de test seulement si les envois sont activés. Aucun service n’est réservé.",
+      de: "Testumgebung: Nur fiktive Angaben. Diese werden nur bei aktivierter Übermittlung in der Testdatenbank gespeichert. Es wird kein Dienst gebucht.",
+      it: "Ambiente di prova: solo dati fittizi. Vengono salvati nel database di prova solo se gli invii sono abilitati. Nessun servizio viene prenotato.",
+      ar: "بيئة اختبار: بيانات وهمية فقط. تُحفظ البيانات في قاعدة الاختبار فقط عند تفعيل الإرسال. لا يتم حجز أي خدمة.",
     },
   "Preview only: please use fictional details. Nothing entered here is submitted or saved.": {
     en: "Preview only: please use fictional details. Nothing entered here is submitted or saved.",
@@ -772,14 +772,14 @@ export const formCopy = {
     it: "informativa sulla privacy",
     ar: "إشعار الخصوصية",
   },
-  " and agree to save this fictional submission in the local test database.": {
-    en: " and agree to save this fictional submission in the local test database.",
-    zh: "，并同意将本次虚构测试信息保存到本地测试数据库。",
-    es: " y acepto guardar este envío ficticio en la base de datos de prueba local.",
-    fr: " et j’accepte l’enregistrement de cet envoi fictif dans la base de test locale.",
-    de: " gelesen und stimme dem Speichern dieser fiktiven Eingabe in der lokalen Testdatenbank zu.",
-    it: " e acconsento al salvataggio di questo invio fittizio nel database di prova locale.",
-    ar: " وأوافق على حفظ هذا الطلب الوهمي في قاعدة بيانات الاختبار المحلية.",
+  " and agree to save this fictional submission in the test database if submissions are enabled.": {
+    en: " and agree to save this fictional submission in the test database if submissions are enabled.",
+    zh: "，并同意在启用提交时将本次虚构测试信息保存到测试数据库。",
+    es: " y acepto guardar este envío ficticio en la base de prueba si los envíos están habilitados.",
+    fr: " et j’accepte l’enregistrement de cet envoi fictif dans la base de test si les envois sont activés.",
+    de: " gelesen und stimme bei aktivierter Übermittlung dem Speichern dieser fiktiven Eingabe in der Testdatenbank zu.",
+    it: " e acconsento al salvataggio di questo invio fittizio nel database di prova se gli invii sono abilitati.",
+    ar: " وأوافق على حفظ هذا الطلب الوهمي في قاعدة الاختبار عند تفعيل الإرسال.",
   },
   " and understand this preview does not send or save my information.": {
     en: " and understand this preview does not send or save my information.",
@@ -799,15 +799,15 @@ export const formCopy = {
     it: "Verifica dell’anteprima completata — nessun invio effettuato.",
     ar: "اكتمل فحص المعاينة — لم تُرسل أي معلومات.",
   },
-  "Your entries passed this preview’s checks. The database and notification service are not connected, so no enquiry or application has been created.":
+  "Your entries passed this preview’s checks. This preview did not send a submission or create an enquiry or application.":
     {
-      en: "Your entries passed this preview’s checks. The database and notification service are not connected, so no enquiry or application has been created.",
-      zh: "填写内容已通过本预览的检查。数据库与通知服务尚未接通，没有生成咨询或合作申请。",
-      es: "Los datos han superado las comprobaciones de la vista previa. La base de datos y las notificaciones no están conectadas, por lo que no se ha creado ninguna consulta ni solicitud.",
-      fr: "Vos saisies ont passé les vérifications de cet aperçu. La base de données et les notifications ne sont pas connectées ; aucune demande ni candidature n’a donc été créée.",
-      de: "Ihre Eingaben haben die Vorschauprüfung bestanden. Datenbank und Benachrichtigungsdienst sind nicht verbunden; es wurde keine Anfrage oder Bewerbung erstellt.",
-      it: "I dati hanno superato i controlli dell’anteprima. Database e notifiche non sono collegati, quindi non è stata creata alcuna richiesta o candidatura.",
-      ar: "اجتازت بياناتك فحوصات المعاينة. قاعدة البيانات وخدمة الإشعارات غير متصلتين، لذلك لم يُنشأ أي استفسار أو طلب شراكة.",
+      en: "Your entries passed this preview’s checks. This preview did not send a submission or create an enquiry or application.",
+      zh: "填写内容已通过本预览的检查。本预览没有发送提交，也没有创建咨询或合作申请。",
+      es: "Los datos han superado las comprobaciones de la vista previa. Esta vista previa no ha enviado datos ni creado una consulta o solicitud.",
+      fr: "Vos saisies ont passé les vérifications de cet aperçu. Cet aperçu n’a rien envoyé et n’a créé aucune demande ni candidature.",
+      de: "Ihre Eingaben haben die Vorschauprüfung bestanden. Diese Vorschau hat nichts übermittelt und keine Anfrage oder Bewerbung erstellt.",
+      it: "I dati hanno superato i controlli dell’anteprima. Questa anteprima non ha inviato dati né creato richieste o candidature.",
+      ar: "اجتازت بياناتك فحوصات المعاينة. لم تُرسل هذه المعاينة أي بيانات ولم تُنشئ استفسارًا أو طلب شراكة.",
     },
   "Please check the highlighted fields before continuing.": {
     en: "Please check the highlighted fields before continuing.",
@@ -818,14 +818,14 @@ export const formCopy = {
     it: "Controlla i campi evidenziati prima di continuare.",
     ar: "يرجى مراجعة الحقول المحددة قبل المتابعة.",
   },
-  "Saved to the local test database.": {
-    en: "Saved to the local test database.",
-    zh: "已保存到本地测试数据库。",
-    es: "Guardado en la base de datos de prueba local.",
-    fr: "Enregistré dans la base de test locale.",
-    de: "In der lokalen Testdatenbank gespeichert.",
-    it: "Salvato nel database di prova locale.",
-    ar: "تم الحفظ في قاعدة بيانات الاختبار المحلية.",
+  "Saved to the test database.": {
+    en: "Saved to the test database.",
+    zh: "已保存到测试数据库。",
+    es: "Guardado en la base de datos de prueba.",
+    fr: "Enregistré dans la base de test.",
+    de: "In der Testdatenbank gespeichert.",
+    it: "Salvato nel database di prova.",
+    ar: "تم الحفظ في قاعدة بيانات الاختبار.",
   },
   "Reference: ": {
     en: "Reference: ",
@@ -962,6 +962,37 @@ export const formCopy = {
     it: "Leggi e conferma l’avviso.",
     ar: "يرجى قراءة الإشعار والإقرار به.",
   },
+
+  "Saving could not be confirmed. Retry with the same information; do not start a new submission.":
+    {
+      en: "Saving could not be confirmed. Retry with the same information; do not start a new submission.",
+      zh: "暂时无法确认保存。请重试原提交，不要另建一次提交。",
+      es: "No se pudo confirmar el guardado. Reintenta con los mismos datos; no crees otro envío.",
+      fr: "L’enregistrement n’a pas pu être confirmé. Réessayez avec les mêmes informations ; ne créez pas un nouvel envoi.",
+      de: "Das Speichern konnte nicht bestätigt werden. Wiederholen Sie dieselbe Übermittlung; beginnen Sie keine neue.",
+      it: "Impossibile confermare il salvataggio. Riprova con gli stessi dati; non creare un nuovo invio.",
+      ar: "تعذر تأكيد الحفظ. أعد المحاولة بالمعلومات نفسها؛ لا تبدأ إرسالًا جديدًا.",
+    },
+  "Submissions are closed. This submission was not saved. Contact the test administrator before trying again.":
+    {
+      en: "Submissions are closed. This submission was not saved. Contact the test administrator before trying again.",
+      zh: "入口已关闭，本次提交未保存。再次尝试前请联系测试管理员。",
+      es: "Los envíos están cerrados. Este envío no se ha guardado. Contacta al administrador de pruebas antes de reintentarlo.",
+      fr: "Les envois sont fermés. Cet envoi n’a pas été enregistré. Contactez l’administrateur du test avant de réessayer.",
+      de: "Die Übermittlung ist geschlossen. Diese Eingabe wurde nicht gespeichert. Wenden Sie sich vor einem erneuten Versuch an die Testverwaltung.",
+      it: "Gli invii sono chiusi. Questo invio non è stato salvato. Contatta l’amministratore di prova prima di riprovare.",
+      ar: "الإرسال مغلق. لم يُحفظ هذا الطلب. تواصل مع مسؤول الاختبار قبل إعادة المحاولة.",
+    },
+  "Submissions are closed. The earlier submission's save status is still unknown. Keep this page and contact the test administrator.":
+    {
+      en: "Submissions are closed. The earlier submission's save status is still unknown. Keep this page and contact the test administrator.",
+      zh: "入口已关闭，但此前提交是否保存仍未知。请保留此页面并联系测试管理员。",
+      es: "Los envíos están cerrados. Sigue sin saberse si se guardó el envío anterior. Conserva esta página y contacta al administrador de pruebas.",
+      fr: "Les envois sont fermés. L’enregistrement de l’envoi précédent reste inconnu. Gardez cette page et contactez l’administrateur du test.",
+      de: "Die Übermittlung ist geschlossen. Ob die frühere Eingabe gespeichert wurde, bleibt unbekannt. Lassen Sie diese Seite geöffnet und kontaktieren Sie die Testverwaltung.",
+      it: "Gli invii sono chiusi. Il salvataggio dell’invio precedente è ancora incerto. Mantieni questa pagina e contatta l’amministratore di prova.",
+      ar: "الإرسال مغلق. لا تزال حالة حفظ الطلب السابق غير معروفة. احتفظ بهذه الصفحة وتواصل مع مسؤول الاختبار.",
+    },
 } as const satisfies Record<string, Record<Locale, string>>;
 
 export type FormCopyKey = keyof typeof formCopy;

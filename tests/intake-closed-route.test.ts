@@ -49,6 +49,7 @@ test("actual closed intake route returns its precise marker before body, storage
   assert.deepEqual(await response.json(), {
     error: "Intake is not enabled for this environment.",
     code: "INTAKE_DISABLED",
+    saved: false,
   });
   assert.equal(writes, 0);
   assert.equal(bodies, 0);

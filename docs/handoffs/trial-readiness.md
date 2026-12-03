@@ -1,5 +1,7 @@
 # 受限测试站就绪准备交接
 
+2026-12-04接续：[PR193与最新main冲突整合](pr193-conflict-sync.md)，保留PR192与本PR语义；当前组合结果及最终SHA以该交接和PR193回执核对，下方旧批次记录保留。
+
 ## 分支、授权与证据入口
 
 用户已确认上一轮建议并明确内联实施，本批整理审核材料及必要提示。基线ff77f7112572a97af565b5c4eb7581e56a645200，PR191已合并，含最终源ed2d084且树相同；git status干净／branch -vv及fetch已核对。复用native linked worktree，从最新origin/main建codex/trial-readiness-preparation，不续旧191分支，不清其他成果。

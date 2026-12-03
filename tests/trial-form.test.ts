@@ -2,13 +2,41 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formSubmit, trialFormFixture } from "./helpers/trial-form-fixture.ts";
 
+for (const result of [null, [], "invalid", false]) {
+  test(`malformed first 400 ${JSON.stringify(result)} keeps the frozen original request`, async () => {
+    const posts: RequestInit[] = [];
+    const ui = trialFormFixture("trial", (async (_url, init) => {
+      posts.push(init!);
+      return Response.json(result, { status: 400 });
+    }) as typeof fetch);
+    const props = { locale: "en", kind: "request" };
+    ui.render("InquiryForm", "InquiryForm", props);
+    ui.state[6] = 3;
+    ui.state[7] = {
+      categories: ["transport"],
+      datesUnknown: true,
+      name: "Fictional",
+      email: "fictional@example.invalid",
+      consent: true,
+    };
+    const submit = async () =>
+      formSubmit(ui.render("InquiryForm", "InquiryForm", props))({ preventDefault() {} });
+    await submit();
+    assert.equal(ui.state[4], true, "an invalid error body cannot unfreeze editing");
+    assert.match(String(ui.state[3]), /Saving could not be confirmed/);
+    await submit();
+    assert.equal(posts.length, 2);
+    assert.deepEqual(posts[1], posts[0]);
+  });
+}
+
 for (const locale of ["en", "zh"] as const) {
   test(`trial ${locale} form, consent, receipt and privacy do not claim local storage or business reply`, () => {
     const ui = trialFormFixture("trial");
     const form = ui.html("InquiryForm", "InquiryForm", { locale, kind: "request" });
     assert.match(form, locale === "en" ? /Restricted testing/ : /受限测试/);
     assert.doesNotMatch(form, /local test database|本地测试数据库/);
-    ui.state[5] = 3;
+    ui.state[6] = 3;
     assert.doesNotMatch(
       ui.html("InquiryForm", "InquiryForm", { locale, kind: "apply" }),
       /local test database|本地测试数据库/,
@@ -47,19 +75,19 @@ test("local receipt retains approved reply and preview never claims saving", () 
   });
   assert.match(html, /Nothing entered here is submitted or saved/);
 });
-test("unknown then explicit closed then generic failure retains exact original key and body", async () => {
+test("unknown then 400 then explicit closure retains original intent and prevents further POST", async () => {
   const posts: RequestInit[] = [];
   const ui = trialFormFixture("trial", (async (_url, init) => {
     posts.push(init!);
     if (posts.length === 1) throw TypeError("fictional response loss");
-    return Response.json(posts.length === 2 ? { code: "INTAKE_DISABLED" } : { error: "unknown" }, {
-      status: 503,
-    });
+    return posts.length === 2
+      ? Response.json({ fields: { name: "fixture invalid" } }, { status: 400 })
+      : Response.json({ code: "INTAKE_DISABLED", saved: false }, { status: 503 });
   }) as typeof fetch);
   const props = { locale: "en", kind: "request" };
   ui.render("InquiryForm", "InquiryForm", props);
-  ui.state[5] = 3;
-  ui.state[6] = {
+  ui.state[6] = 3;
+  ui.state[7] = {
     categories: ["transport"],
     city: "Shanghai",
     people: "1",
@@ -72,13 +100,17 @@ test("unknown then explicit closed then generic failure retains exact original k
   const submit = async () =>
     formSubmit(ui.render("InquiryForm", "InquiryForm", props))({ preventDefault() {} });
   await submit();
-  assert.match(String(ui.state[3]), /Unable to confirm/);
-  await submit();
-  assert.match(String(ui.state[3]), /Submission is currently closed/);
-  assert.match(String(ui.state[3]), /earlier.*unknown/i);
+  assert.match(String(ui.state[3]), /Saving could not be confirmed/);
   await submit();
   assert.match(String(ui.state[3]), /Saving could not be confirmed/);
   assert.equal(ui.state[4], true);
+  assert.equal(ui.state[6], 3);
+  await submit();
+  assert.match(String(ui.state[3]), /earlier.*unknown/i);
+  assert.match(String(ui.state[3]), /Keep this page/);
+  assert.equal(ui.state[5], true);
+  await submit();
+  assert.equal(posts.length, 3);
   assert.equal(ui.state[2], "");
   assert.deepEqual(posts[1], posts[0]);
   assert.deepEqual(posts[2], posts[0]);
@@ -86,9 +118,11 @@ test("unknown then explicit closed then generic failure retains exact original k
 
 for (const [status, result, support] of [
   [503, { error: "unknown" }, false],
+  [503, { code: "INTAKE_DISABLED" }, false],
+  [503, { code: "INTAKE_DISABLED", saved: true }, false],
   [503, { code: "WRONG_CODE" }, false],
   [500, { code: "INTAKE_DISABLED" }, false],
-  [503, { code: "INTAKE_DISABLED" }, true],
+  [503, { code: "INTAKE_DISABLED", saved: false }, true],
   [503, null, false],
 ] as const) {
   test(`other failure ${status}/${JSON.stringify(result)}/support=${support} remains unknown`, async () => {
@@ -105,8 +139,8 @@ for (const [status, result, support] of [
       ...(support ? { supportConversation: 42 } : {}),
     };
     ui.render("InquiryForm", "InquiryForm", props);
-    ui.state[5] = 3;
-    ui.state[6] = {
+    ui.state[6] = 3;
+    ui.state[7] = {
       categories: ["transport"],
       datesUnknown: true,
       name: "Fictional",
@@ -115,7 +149,7 @@ for (const [status, result, support] of [
     };
     for (let i = 0; i < 2; i++)
       await formSubmit(ui.render("InquiryForm", "InquiryForm", props))({ preventDefault() {} });
-    assert.doesNotMatch(String(ui.state[3]), /Submission is currently closed/);
+    assert.doesNotMatch(String(ui.state[3]), /Submissions are closed/);
     assert.match(String(ui.state[3]), /confirm/i);
     assert.equal(ui.state[4], true);
     assert.equal(posts.length, 2);
