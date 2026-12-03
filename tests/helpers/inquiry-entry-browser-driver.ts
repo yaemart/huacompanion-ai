@@ -1,7 +1,8 @@
 import { debuggerPort } from "./browser-readiness.ts";
+import { stopEntryBrowser } from "./entry-browser-cleanup.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 type Result = { result?: { value?: unknown }; exceptionDetails?: unknown; data?: string };
@@ -18,7 +19,12 @@ export async function entryBodyText(evaluate: EntryBrowser["evaluate"], waitForB
 }
 export async function entryBrowserDriver(
   run: (d: EntryBrowser & { openPeer?: () => Promise<EntryBrowser> }) => Promise<void>,
+  options: {
+    signal?: AbortSignal;
+    onReady?: (r: { pid: number; profile: string }) => Promise<void>;
+  } = {},
 ) {
+  options.signal?.throwIfAborted();
   const dir = mkdtempSync(join(tmpdir(), "hua-inquiry-entry-"));
   const executable =
     process.platform === "darwin"
@@ -38,9 +44,16 @@ export async function entryBrowserDriver(
       "--user-data-dir=" + dir,
       "about:blank",
     ],
-    { stdio: "ignore" },
+    { stdio: "ignore", detached: process.platform !== "win32" },
   );
   let socket: WebSocket | undefined;
+  let abort = () => {};
+  const cancelled = new Promise<never>((_resolve, reject) => {
+    abort = () => reject(options.signal?.reason ?? Error("Browser cancelled"));
+    options.signal?.addEventListener("abort", abort, { once: true });
+  });
+  const guard = <T>(promise: Promise<T>) =>
+    options.signal ? Promise.race([promise, cancelled]) : promise;
   const until = async (check: () => Promise<boolean>) => {
     const end = Date.now() + 30000;
     while (!(await check())) {
@@ -50,24 +63,32 @@ export async function entryBrowserDriver(
   };
   try {
     let port: number | undefined;
-    await until(async () => {
-      if (!existsSync(join(dir, "DevToolsActivePort"))) return false;
-      port = debuggerPort(readFileSync(join(dir, "DevToolsActivePort"), "utf8"));
-      return port !== undefined;
-    });
+    await guard(
+      until(async () => {
+        if (!existsSync(join(dir, "DevToolsActivePort"))) return false;
+        port = debuggerPort(readFileSync(join(dir, "DevToolsActivePort"), "utf8"));
+        return port !== undefined;
+      }),
+    );
     const target = await (
       await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })
     ).json();
     socket = new WebSocket(target.webSocketDebuggerUrl);
-    await new Promise<void>((resolve, reject) => {
-      socket!.addEventListener("open", () => resolve(), { once: true });
-      socket!.addEventListener("error", reject, { once: true });
-    });
+    await guard(
+      new Promise<void>((resolve, reject) => {
+        socket!.addEventListener("open", () => resolve(), { once: true });
+        socket!.addEventListener("error", reject, { once: true });
+      }),
+    );
     let id = 0;
     const requests = new Map<
       number,
       { resolve: (v: Result) => void; reject: (e: Error) => void }
     >();
+    socket.addEventListener("close", () => {
+      for (const pending of requests.values()) pending.reject(Error("Browser connection closed"));
+      requests.clear();
+    });
     socket.addEventListener("message", (e) => {
       const message = JSON.parse(String(e.data)),
         pending = requests.get(message.id);
@@ -108,32 +129,29 @@ export async function entryBrowserDriver(
     await send("Runtime.enable");
     await send("Network.enable");
     await send("Page.bringToFront");
-    await run({
-      ...client(send),
-      openPeer: async () => {
-        const target = (await send("Target.createTarget", { url: "about:blank" })) as unknown as {
-          targetId: string;
-        };
-        const attached = (await send("Target.attachToTarget", {
-          targetId: target.targetId,
-          flatten: true,
-        })) as unknown as { sessionId: string };
-        const scoped = (method: string, params?: Record<string, unknown>) =>
-          send(method, params, attached.sessionId);
-        for (const method of ["Page.enable", "Runtime.enable", "Network.enable"])
-          await scoped(method);
-        return client(scoped);
-      },
-    });
+    await guard(Promise.resolve(options.onReady?.({ pid: child.pid!, profile: dir })));
+    await guard(
+      run({
+        ...client(send),
+        openPeer: async () => {
+          const target = (await send("Target.createTarget", { url: "about:blank" })) as unknown as {
+            targetId: string;
+          };
+          const attached = (await send("Target.attachToTarget", {
+            targetId: target.targetId,
+            flatten: true,
+          })) as unknown as { sessionId: string };
+          const scoped = (method: string, params?: Record<string, unknown>) =>
+            send(method, params, attached.sessionId);
+          for (const method of ["Page.enable", "Runtime.enable", "Network.enable"])
+            await scoped(method);
+          return client(scoped);
+        },
+      }),
+    );
   } finally {
+    options.signal?.removeEventListener("abort", abort);
     socket?.close();
-    const stopped = new Promise<void>((resolve) => child.once("exit", () => resolve()));
-    child.kill("SIGTERM");
-    await Promise.race([stopped, new Promise((r) => setTimeout(r, 3000))]);
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill("SIGKILL");
-      await stopped;
-    }
-    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+    await stopEntryBrowser(child, dir);
   }
 }

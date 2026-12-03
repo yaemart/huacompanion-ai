@@ -1,5 +1,7 @@
 # D1 放行前证据地图（D4c，受控本地验收）
 
+2026-12-03接续：PR191已合并ff77f71含ed2d084，main CI47099204659本轮实核4/4成功。D4c最终门禁已由PR191实际回执闭合；下方为该阶段证据，不批量勾选旧总计划。最新[受限站证据／缺口矩阵](planning/restricted-trial-readiness/00-evidence.md)和[PR193交接](handoffs/trial-readiness.md)区分本批验证、历史云端和未执行人工卡；普通／托管／生产新授权与转换仍关闭。
+
 D4c在用户明确授权后，仅runner本轮随机虚构库允许产品授权／转换与native初始化，普通启动／托管／生产默认拒绝；没有部署。当前完整专项实际退出0，整体组合／复核及最终CI见[独立交接](handoffs/crm-d4c-local-acceptance.md)和[PR191](https://github.com/yaemart/huacompanion-ai/pull/191)，不以部分通过勾整体验收。
 
 PR186实际合并98b5201，含最终源4f30688。本表核对已批准D1矩阵，不把原总计划中尚未更新的复选框自动改成完成。现有代码与受控测试可复用，普通／托管／生产的新产品授权及转换仍关闭；正式D4放行不是本表的结论。

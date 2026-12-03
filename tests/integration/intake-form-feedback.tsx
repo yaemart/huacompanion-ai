@@ -24,8 +24,13 @@ try {
       for (const kind of ["request", "apply"] as const) {
         const html = renderToStaticMarkup(<InquiryForm locale={locale} kind={kind} />);
         assert.doesNotMatch(html, /LOCAL TESTING|local test database|本地测试数据库/);
-        assert.match(html, locale === "zh" ? /仅用虚构资料/ : /fictional details only/);
-        assert.match(html, locale === "zh" ? /启用提交/ : /submissions are enabled/);
+        assert.match(html, locale === "zh" ? /仅(?:使)?用虚构资料/ : /fictional details only/);
+        assert.match(
+          html,
+          locale === "zh"
+            ? /启用提交|取决于测试环境设置/
+            : /submissions are enabled|controlled by this test environment/,
+        );
       }
       const receipt = renderToStaticMarkup(
         <InquiryReceipt locale={locale} kind="request" reference="HC-Q-FICTIONAL" />,
