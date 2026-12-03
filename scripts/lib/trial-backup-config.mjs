@@ -63,11 +63,19 @@ export function backupConfig(env, check = false) {
   }
   for (const key of ["ACCESS_KEY_ID", "SECRET_ACCESS_KEY"])
     if (!env[prefix + key]) bad.push(prefix + key);
-  if (env.TRIAL_BACKUP_BUCKET !== "huacompanion-trial-backups") bad.push("TRIAL_BACKUP_BUCKET");
+  let bucket = "huacompanion-trial-backups";
+  const drillID = env.TRIAL_BACKUP_DRILL_ID;
+  if (drillID !== undefined) {
+    if (typeof drillID !== "string" || !/^[a-f0-9]{16}$/.test(drillID))
+      bad.push("TRIAL_BACKUP_DRILL_ID");
+    else bucket = "huacompanion-trial-drill-" + drillID;
+    if (env.TRIAL_BACKUP_SCHEDULE_ENABLED !== "false") bad.push("TRIAL_BACKUP_SCHEDULE_ENABLED");
+  }
+  if (env.TRIAL_BACKUP_BUCKET !== bucket) bad.push("TRIAL_BACKUP_BUCKET");
   if (bad.length) throw Error(`Backup configuration rejected: ${bad.join(", ")}`);
   return {
     endpoint,
-    bucket: env.TRIAL_BACKUP_BUCKET,
+    bucket,
     sourceSHA: env.TRIAL_BACKUP_SOURCE_SHA,
     accessKeyId: env[prefix + "ACCESS_KEY_ID"],
     secretAccessKey: env[prefix + "SECRET_ACCESS_KEY"],

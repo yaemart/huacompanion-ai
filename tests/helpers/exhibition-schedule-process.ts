@@ -24,9 +24,23 @@ assert.ok(state.startsWith(join(fs.realpathSync(process.cwd()), ".local", "sched
 if (process.argv[1]?.endsWith("scripts/exhibition-reminders.ts"))
   process.on("exit", (code) => fs.writeFileSync(state + ".exit", String(code), { mode: 0o600 }));
 let signaled = false;
+let shutdownDelivery: Promise<void> | undefined;
 const trigger = (phase: string) => {
   if (stage === phase && !signaled) {
     signaled = true;
+    if (phase === "shutdown")
+      shutdownDelivery = new Promise<void>((resolve, reject) => {
+        const delivered = () => {
+          clearTimeout(timer);
+          process.send?.({ phase: "signal-delivered", at: phase });
+          resolve();
+        };
+        const timer = setTimeout(() => {
+          process.off(signal, delivered);
+          reject(Error("Shutdown acceptance did not receive the native signal"));
+        }, 15000);
+        process.once(signal, delivered);
+      });
     process.send?.({ phase: "signal", at: phase });
     process.kill(process.pid, signal);
   }
@@ -97,6 +111,18 @@ syncBuiltinESMExports();
 const require = createRequire(import.meta.url),
   dependency = createRequire(require.resolve("@payloadcms/db-postgres"));
 const driver = dependency("pg") as typeof import("pg");
+if (stage === "shutdown") {
+  // The real CLI drains signals through setImmediate after Payload/Drizzle destroy.
+  // This fixture holds that continuation until its requested native signal is observed.
+  const immediate = globalThis.setImmediate;
+  globalThis.setImmediate = ((handler: (...args: unknown[]) => void, ...args: unknown[]) => {
+    const delivery = shutdownDelivery;
+    if (!delivery) return immediate(handler, ...args);
+    return immediate(() => {
+      void delivery.then(() => handler(...args));
+    });
+  }) as typeof setImmediate;
+}
 let loopPreviews = 0,
   loopApplies = 0;
 const log = console.log;

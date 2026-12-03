@@ -28,6 +28,28 @@ Web子进程移除TRIAL_BACKUP_*环境项，不接收R2执行凭据；外部入�
 检查器单独使用只读本桶凭据；不要共享Web环境组或注入DATABASE_URL/PAYLOAD_SECRET/门禁口令。
 R2权限不能天然阻止已授予凭据被其他程序用于删除；本实现不冒称WORM/对象锁。
 
+## 临时隔离演练桶
+
+原站不设置`TRIAL_BACKUP_DRILL_ID`，仍只接受原桶`huacompanion-trial-backups`。
+临时副本和它的独立只读检查器显式设置以下非秘密配置，ID在创建前随机生成并核对：
+
+```ini
+TRIAL_BACKUP_DRILL_ID=<16位小写十六进制ID>
+TRIAL_BACKUP_BUCKET=huacompanion-trial-drill-<相同ID>
+TRIAL_BACKUP_SCHEDULE_ENABLED=false
+```
+
+空ID、格式不符、原桶、错配的另一演练桶或未显式关闭每日调度，均在外部操作前拒绝。
+演练Web初始`TRIAL_BACKUP_RUN_ON_START=false`，不因创建副本自动执行备份；人工演练触发另行落实。
+检查器使用相同ID／桶／调度false，只配置其CHECK秘密，不携带原站或演练Web的数据库和登录秘密。
+所有对象及桶根`latest.json`都在演练桶。配置匹配不是凭据隔离：执行／检查凭据必须分别只限此演练桶；禁止复制原Web环境组或原执行凭据。
+本模式没有任意桶名开关、不新增公开触发接口、不修改原备份格式和成功判定，也不改原站配置。
+
+用户已批准B临时副本、24小时窗口及一次性10 USD预算；计时从首项临时收费资源创建起。
+本批先交兼容源码；用户合并并核对实际部署SHA后，再创建独立Web／PG15／图片盘及私有演练桶，使用独立秘密。
+验收结束核对资源ID和证据后确认释放，不能把关闭页面或暂停Web视为全部停止计费。必要私有R2证据保留14天，不配置自动删除或Cron。
+平台运维邮件在普通演练Web上用受控失败事件验实收；[一次性任务失败不支持Email](https://render.com/docs/notifications)。未创建独立检查任务时，不声称备份漏跑告警已上线。
+
 ## 存储与成功判定
 
 原媒体盘不迁移。.backup-ops在盘内，目录0700/文件0600，只存状态与诊断锁，清单及tar排除。

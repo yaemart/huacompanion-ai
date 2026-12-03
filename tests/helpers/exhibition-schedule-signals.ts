@@ -259,6 +259,11 @@ export async function testExhibitionScheduleSignals(p: Payload) {
           messages.some((m) => m.phase === "signal"),
           "real signal must fire at requested boundary",
         );
+      if (stage === "shutdown")
+        assert.ok(
+          messages.some((m) => m.phase === "signal-delivered"),
+          "shutdown acceptance must observe native delivery before closing the pool",
+        );
       const after = (await readExhibitionSchedulerStatus(p, f.other.headers)).status;
       const blocked = [
           "prepared.json",
