@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { assertCrmTarget } from "../../scripts/lib/crm-test-target.mjs";
@@ -9,6 +9,7 @@ import { customerAccessReleased } from "../../src/server/customer/access-release
 import { acceptanceServer, acceptanceBase } from "../helpers/customer-acceptance-server";
 import { databaseFingerprints } from "../helpers/database-fingerprints";
 import { trialReadinessBrowser } from "../helpers/trial-readiness-browser";
+import { publishTrialCheckpoint } from "../helpers/trial-checkpoint";
 
 assertCrmTarget(process.env.DATABASE_URL!);
 assert.equal(process.env.HUA_CRM_ACCEPTANCE, "false");
@@ -77,18 +78,14 @@ try {
       if (!/^[a-f0-9]{32}$/.test(probe)) return;
       const archive = resolve("..", "trial-readiness");
       mkdirSync(archive, { recursive: true, mode: 0o700 });
-      writeFileSync(
-        resolve(archive, `cancel-${probe}.json`),
-        JSON.stringify({
-          chrome: pid,
-          profile,
-          next: server!.processID(),
-          integration: process.pid,
-          database: new URL(process.env.DATABASE_URL!).pathname.slice(1),
-          project: process.cwd(),
-        }),
-        { mode: 0o600 },
-      );
+      publishTrialCheckpoint(resolve(archive, `cancel-${probe}.json`), {
+        chrome: pid,
+        profile,
+        next: server!.processID(),
+        integration: process.pid,
+        database: new URL(process.env.DATABASE_URL!).pathname.slice(1),
+        project: process.cwd(),
+      });
       await new Promise<void>(() => undefined);
     },
   });

@@ -46,3 +46,5 @@
 补充验收：真实Chrome已启动后SIGTERM原库拥有者、SIGINT外层受控调用，等待本轮进程／profile／随机库／项目收尾；四个订阅代理例外用旧值true正控、关闭参考覆盖后401反控，以及真实本地HTTP无令牌探针。两重要均须RED→GREEN，再跑完整组合；不派第二位复核者。最终Step4云端部分由PR193精确SHA回执闭合，未发生不预写。
 
 CI实核修正：tests/entry-browser-cleanup.test.ts与tests/helpers/entry-browser-cleanup.ts复现主进程退出后后台成员重建profile，driver使用本轮独立Chrome进程组先收尾再删目录。26ee739的push失败不能作为最终通过；保留原profile断言及命令时限，修正后完整检查、CRM／modules和新SHA两套CI重新核实。
+
+提交态专项修正：tests/trial-checkpoint.test.ts以真实子进程暂停在打开未写边界，tests/helpers/trial-checkpoint.ts完整写同目录独占临时文件后rename发布，原有trial-readiness生产者调用它；父进程不得读半份JSON。不扩展到业务持久化，2f53315不作为最终候选；重新核实完整组合与最终提交CI。
