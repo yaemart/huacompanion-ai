@@ -1,6 +1,6 @@
 # 临时云端恢复与告警验收交接
 
-[一页中文小结](../trial-cloud-recovery-acceptance-summary.md)。本轮从最新 main `98b5201` 建立 `codex/trial-cloud-recovery-acceptance`，只维护本文件及小结；公共索引由后续整合者串行补充，本批不争写公共文件。
+[一页中文小结](../trial-cloud-recovery-acceptance-summary.md)。本轮从最新 main `98b5201` 建立 `codex/trial-cloud-recovery-acceptance`，最初仅维护本文件及小结；公共索引由后续整合者串行补充，本批不争写公共文件。
 
 ## 授权和资源边界
 
@@ -93,3 +93,19 @@ Node24.22.1完整npm run check完成：lint0错误/439条继承警告，Prettier
 本次仅追加这两份文档；仓库代码、依赖、env及schema无变更，平台环境随临时服务删除，原站配置未改。本机忽略归档继续保留；云端原始回执仍仅在私有R2，未下载到本机。PR188保持草稿，不自动合并。
 
 释放记录追加后重新运行npm run check实际退出0：1264/1264通过，0失败/取消/跳过；lint0错误/439继承警告，类型、格式和1207文件行长通过。日志.local/trial-drill-cloud-20261203/resource-release-check.log。没有运行新的数据库迁移或部署。最终推送的CI以PR188新提交实际结果为准。
+
+## PR188后续CI导航就绪修正
+
+用户要求继续处理未合并PR；在同一任务分支接手，保留PR190独立分支，无合并/部署授权扩大。最新origin/main仍b7a381c。
+旧b8260b0的push CI 47053265003成功，PR CI 47053271194仅CRM作业失败；具体job144070376020，堆栈在customer-inquiry-entry-browser.ts的open等待谓词中，document.body.innerText遇到null提前抛TypeError。此时等待循环未到原30秒上限；不是数据库权限断言失败。
+
+最小测试辅助变更：在原inquiry-entry-browser-driver导出文本读取函数并由该调用点复用，仅正向open导航等待允许body缺失时返回空字符串；其余text读取保持原有严格失败，防止否定等待将缺body误判为隐私正文撤除。没有捕获/忽略其他异常，没有提高超时、增加自动重试、移除数据库指纹或业务权限断言；业务src、runner、CI工作流及产品开关均未改。
+新增inquiry-entry-body-readiness.ts以真实无凭据的独立无头Chrome验证：稳定移除body时返回空字符串，实际body出现后能读到指定标记，其他Runtime.evaluate异常仍失败；接入原inquiryEntryBrowser起点，保证CRM CI实际执行。同一回归修正前退出1，出现与云端相同TypeError；修正后退出0。原始RED/GREEN日志在本机.local/trial-drill-cloud-20261203/inquiry-body-{red,green}.log，不入Git。
+
+本机55443已有PostgreSQL，PID39129、cwd为另一工作区crm-phase-a-core的.local/crm/pgdata；没有停止、接管或连接其数据库。当前工作区没有匹配runner身份守卫的独立集群，因此本机完整CRM未运行；不改固定端口/realpath守卫来借用别人的集群。完整CRM与额外modules、备份镜像和构建检查以新提交两套CI实际回执为准。
+
+该修正只涉及三个测试辅助文件和两份已有验收记录，不叠加PR190的工作稿；PR188保持Draft，不自动合并。临时云资源释放和原站开关状态不因测试改动变化。
+
+首次测试辅助复核有两项建议，按实际影响归为重要并同轮修正：全局宽容读取会削弱否定隐私断言，新增严格缺body必须拒绝的真实Chrome回归先RED（Missing expected rejection），再将宽容限定open正向等待；异常回归改为通过entryBodyText本身读取真实DOM中受控抛错的body getter，验证严格/等待两模式均不吞错。没有二次复核，以同轮RED→GREEN及完整检查验证，不留延期项。修正后日志inquiry-body-review-{red,green}.log保存在本机忽略归档。
+
+复核修正后npm run check再次实际退出0：1264/1264，lint0错误/439继承警告，类型/Prettier/1208源文件行长通过；日志pr188-navigation-final-check.log。真实Chrome严格/等待边界回归退出0。最终提交及完整云端两套CI将以PR188实际回执更新，不声称本机完整CRM已通过。
