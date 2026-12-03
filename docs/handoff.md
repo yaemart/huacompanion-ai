@@ -1,5 +1,6 @@
 # 当前交接索引
 
+- [独立演练桶兼容交接](handoffs/trial-drill-bucket.md)：PR185整合最新main；本轮由PR185串行补索引，实际验证见独立交接。
 - [PR183冲突整合与并行协作](handoffs/pr183-conflict-sync.md)：本轮公共索引整合分支，验证与最终CI见独立交接及PR183。
 - [D3b2b2中文小结](crm-d3b-confirm-ui-summary.md)、[PR184备份验收小结](trial-backup-hosted-acceptance-summary.md)。
 

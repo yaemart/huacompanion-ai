@@ -1,5 +1,6 @@
 ## 当前进度索引
 
+- [独立演练桶兼容交接](handoffs/trial-drill-bucket.md)：PR185串行整合main；check1222/1222及重建备份HTTP集成退出0，最终SHA与CI见独立交接及PR185。
 - [PR183冲突整合与并行协作](handoffs/pr183-conflict-sync.md)：双方记录保留，源码不变；本轮check1215/1215与重建HTTP退出0，最终SHA CI见独立交接和PR183。
 
 以下历史记录原文保留；新详细结果写各任务独立交接，公共索引由整合者串行更新。
