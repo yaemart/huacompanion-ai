@@ -11,6 +11,65 @@ import {
 import { canonicalHash, sha256 } from "./trial-backup-config.mjs";
 const proofs = new WeakMap();
 const binding = (o) => JSON.stringify([o.sourceURL, o.targetURL, o.root, o.runID]);
+/** @template {{name: string}} T
+ * @param {T[]} all
+ * @returns {T[]}
+ */
+export function preAccessMigrations(all) {
+  const boundary = "20261129_100000_customer_business_access";
+  const index = all.findIndex((m) => m.name === boundary);
+  if (
+    index < 1 ||
+    all.some(
+      (m, i) => !/^\d{8}_\d{6}_[a-z0-9_]+$/.test(m.name) || (i > 0 && m.name <= all[i - 1].name),
+    )
+  )
+    throw Error("Old schema migration boundary rejected");
+  return all.slice(0, index);
+}
+export function verifyMigrationRegistry(all, files) {
+  const discovered = [...files]
+    .sort()
+    .filter((f) => (f.endsWith(".ts") || f.endsWith(".js")) && f !== "index.ts" && f !== "index.js")
+    .map((f) => f.split(".")[0]);
+  if (JSON.stringify(all.map((m) => m.name)) !== JSON.stringify(discovered))
+    throw Error("Deployment migration registry rejected");
+}
+export async function assertRestoreRunner({ emptySource = false, target = false } = {}) {
+  if (typeof emptySource !== "boolean" || typeof target !== "boolean")
+    throw Error("Restore input rejected");
+  const sourceURL = process.env.DATABASE_URL ?? "";
+  const source = assertCrmTarget(sourceURL);
+  const runID = process.env.HUA_CRM_RESTORE_RUN_ID ?? "";
+  if (process.env.HUA_CRM_ISOLATED !== "true" || !/^[a-f0-9]{32}$/.test(runID))
+    throw Error("Parent restore runner required");
+  const originalSource = process.env.HUA_CRM_RESTORE_SOURCE_DB ?? "";
+  if (
+    !/^hua_crm_test_[a-f0-9]{32}$/.test(originalSource) ||
+    (source.pathname.slice(1) === originalSource) === target
+  )
+    throw Error("Restore source binding rejected");
+  const cluster = process.env.CRM_CLUSTER_ROOT;
+  if (
+    cluster !== "/var/lib/postgresql/data" &&
+    (!cluster || (await realpath(cluster)) !== (await realpath(".local/crm/pgdata")))
+  )
+    throw Error("Restore cluster rejected");
+  const client = new pg.Client({ connectionString: sourceURL });
+  try {
+    await client.connect();
+    await identity(client, source, runID);
+    const parent = resolve(".local");
+    await mkdir(parent, { mode: 0o700, recursive: true });
+    const st = await lstat(parent);
+    if (!st.isDirectory() || st.uid !== process.getuid?.() || (await realpath(parent)) !== parent)
+      throw Error("Restore parent path rejected");
+    if (emptySource) await emptyTarget(client);
+    return Object.freeze({ sourceURL, runID });
+  } finally {
+    await client.end();
+  }
+}
 async function privateDirectory(path) {
   const st = await lstat(path).catch(() => null);
   if (

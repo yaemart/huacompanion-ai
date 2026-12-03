@@ -12,6 +12,7 @@ if (
     "test",
     "types",
     "customer-access-restore",
+    "customer-access-upgrade",
     "customer-access-schema",
     "staff-session-race",
     "customer-access-core",
@@ -60,6 +61,7 @@ if (mode === "test") {
     "customer-access-crm",
     "customer-access-api",
     "customer-access-restore",
+    "customer-access-upgrade",
     "customer-access-schema",
     "followup-migration",
     "followup-compat",
@@ -99,7 +101,9 @@ try {
     throw Error("Wrong CRM cluster identity");
   await admin.query(`CREATE DATABASE "${name}"`);
   created = true;
-  const restoreRunID = mode === "customer-access-restore" ? randomBytes(16).toString("hex") : "";
+  const restoreRunID = ["customer-access-restore", "customer-access-upgrade"].includes(mode)
+    ? randomBytes(16).toString("hex")
+    : "";
   if (restoreRunID)
     await admin.query(`COMMENT ON DATABASE "${name}" IS 'hua-crm-restore:${restoreRunID}'`);
   const env = {
@@ -120,6 +124,7 @@ try {
     INTAKE_ENABLED: "false",
     HUA_CRM_ISOLATED: "true",
     HUA_CRM_RESTORE_RUN_ID: restoreRunID,
+    HUA_CRM_RESTORE_SOURCE_DB: restoreRunID ? name : "",
     CRM_CLUSTER_ROOT: row.directory,
   };
   const run = (args, overrides = {}) =>
@@ -133,7 +138,8 @@ try {
     run(["node_modules/payload/bin.js", "generate:types"]);
     run(["node_modules/payload/bin.js", "generate:importmap"]);
   } else {
-    run(["node_modules/payload/bin.js", "migrate"], { APP_ENV: "migration-test" });
+    if (mode !== "customer-access-upgrade")
+      run(["node_modules/payload/bin.js", "migrate"], { APP_ENV: "migration-test" });
     if (mode === "test" || mode === "customer-access-http") {
       run(["--import", "tsx", "tests/integration/customer-access-ui-render.tsx"]);
       run(["--import", "tsx", "tests/integration/customer-cutover-ui-render.tsx"]);
@@ -157,6 +163,8 @@ try {
         "tests/integration/crm-http.ts",
         ...(mode === "preview" ? ["--preview"] : []),
       ]);
+    else if (mode === "customer-access-upgrade")
+      run(["--import", "tsx", "tests/integration/customer-access-upgrade.ts"]);
     else if (mode === "customer-access-restore")
       run(["--import", "tsx", "tests/integration/customer-access-restore.ts"]);
     else if (mode === "followup-overview")
