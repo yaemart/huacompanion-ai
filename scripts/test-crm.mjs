@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import pg from "pg";
 import { assertCrmTarget } from "./lib/crm-test-target.mjs";
+import { crmCancellation, runCRMChild } from "./lib/crm-run-child.mjs";
 
 if (process.version !== "v24.22.1") throw Error("Node24.22.1 required");
 const mode = process.argv[2] ?? "test";
@@ -74,12 +75,20 @@ if (mode === "test") {
     "followup-history",
     "mail-dispatch",
     "followup-overview",
-  ])
-    execFileSync(process.execPath, ["scripts/test-crm.mjs", childMode], {
-      stdio: "inherit",
-      timeout: 600000,
-    });
+  ]) {
+    if (childMode === "trial-readiness") {
+      await runCRMChild(["scripts/test-crm.mjs", childMode], { stdio: "inherit" });
+      await runCRMChild(["--import", "tsx", "tests/integration/trial-readiness-cancel.ts"], {
+        stdio: "inherit",
+      });
+    } else
+      execFileSync(process.execPath, ["scripts/test-crm.mjs", childMode], {
+        stdio: "inherit",
+        timeout: 600000,
+      });
+  }
 }
+const cancellation = mode === "trial-readiness" ? crmCancellation() : undefined;
 const ci = process.env.GITHUB_ACTIONS === "true";
 const name = "hua_crm_test_" + randomUUID().replaceAll("-", "");
 const target = new URL("postgresql://crm_owner@127.0.0.1:55443/" + name);
@@ -137,6 +146,8 @@ try {
     HUA_CRM_RESTORE_RUN_ID: restoreRunID,
     HUA_CRM_RESTORE_SOURCE_DB: restoreRunID ? name : "",
     CRM_CLUSTER_ROOT: row.directory,
+    HUA_TRIAL_CANCEL_PROBE:
+      mode === "trial-readiness" && process.argv[3] === "--cancel-probe" ? process.argv[4] : "",
   };
   const cwd = privateMode
     ? (acceptanceRoot = (
@@ -159,11 +170,18 @@ try {
         timeout: mode === "preview" ? 3600000 : 600000,
       },
     );
+  const controlled = (args, overrides = {}) =>
+    runCRMChild(
+      ["--import", resolve(cwd, "tests/helpers/customer-acceptance-transport.mjs"), ...args],
+      { cwd, env: { ...env, ...overrides }, stdio: "inherit", signal: cancellation.signal },
+    );
   if (mode === "types") {
     run(["node_modules/payload/bin.js", "generate:types"]);
     run(["node_modules/payload/bin.js", "generate:importmap"]);
   } else {
-    if (mode !== "customer-access-upgrade")
+    if (mode === "trial-readiness")
+      await controlled(["node_modules/payload/bin.js", "migrate"], { APP_ENV: "migration-test" });
+    else if (mode !== "customer-access-upgrade")
       run(["node_modules/payload/bin.js", "migrate"], { APP_ENV: "migration-test" });
     if (mode === "test" || mode === "customer-access-http") {
       run(["--import", "tsx", "tests/integration/customer-access-ui-render.tsx"]);
@@ -184,7 +202,7 @@ try {
     } else if (mode === "customer-access-acceptance")
       run(["--import", "tsx", "tests/integration/customer-access-acceptance.ts"]);
     else if (mode === "trial-readiness")
-      run(["--import", "tsx", "tests/integration/trial-readiness.ts"]);
+      await controlled(["--import", "tsx", "tests/integration/trial-readiness.ts"]);
     else if (mode === "http" || mode === "preview")
       run([
         "--import",
@@ -285,6 +303,7 @@ try {
     try {
       await admin.end();
     } finally {
+      cancellation?.dispose();
       if (acceptanceRoot)
         (await import("../tests/helpers/customer-acceptance-project.mjs")).cleanupAcceptanceProject(
           acceptanceRoot,

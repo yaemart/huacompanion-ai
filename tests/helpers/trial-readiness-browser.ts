@@ -4,7 +4,10 @@ import { resolve } from "node:path";
 import { entryBrowserDriver, entryBodyText } from "./inquiry-entry-browser-driver";
 import { acceptanceBase } from "./customer-acceptance-server";
 
-export async function trialReadinessBrowser(headers: Record<string, string>) {
+export async function trialReadinessBrowser(
+  headers: Record<string, string>,
+  options: Parameters<typeof entryBrowserDriver>[1] = {},
+) {
   await entryBrowserDriver(async ({ send, evaluate, until, click }) => {
     await send("Network.setExtraHTTPHeaders", { headers });
     await send("Page.addScriptToEvaluateOnNewDocument", {
@@ -134,5 +137,5 @@ export async function trialReadinessBrowser(headers: Record<string, string>) {
         `PASS readiness ${locale}390/native keyboard/real closed503, failed transports preserve original key/body`,
       );
     }
-  });
+  }, options);
 }

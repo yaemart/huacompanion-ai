@@ -19,9 +19,13 @@
 
 ## 配置审核矩阵
 
+[关闭控制参考JSON](closed-controls.json)仅供审核和回归测试，不被应用／部署工具加载，不含目标、URL、秘密或批准，不是完整env或可执行部署包。复用目标时要明确覆盖旧值，并另核后台全局，不能只检查新增键。
+
 【本轮静态对照】最后记录的旧站源码44ad78dfb7b7c14ba7a4839ff65401aab027bcb1→本批Task1源ed197c2之间，src/migrations、package.json／lock、Dockerfile、历史Blueprint、render-runtime、configure-trial与bootstrap-admin均无Git差异。这减少本批升级项，不证明实际站的已应用迁移、镜像、环境或数据一致；最终候选SHA及实际目标仍逐项核对。
 
 秘密值仅由受控平台管理，不进入Git／聊天／截图；以下只有键名和要求。
+
+订阅例外必核：SUBSCRIPTIONS_ENABLED=false、SUBSCRIPTION_REQUESTS_ENABLED=false、SUBSCRIPTION_MAIL_LINKS_VERIFIED=false、SUBSCRIPTION_FEEDBACK_ENABLED=false。代理在订阅开启时允许匿名GET／HEAD／POST /email-subscription，邮件链接验证开启还允许匿名POST /api/subscriptions/one-click；这些例外不会因customer或邮件总开关关闭而自动消失。A01必须检查具体路径，空探针不带真实令牌／邮箱，不发信、不退订任何人。
 
 | 层             | 候选要求                                                                                                                | 验证方法（待后续执行）                                                        |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |

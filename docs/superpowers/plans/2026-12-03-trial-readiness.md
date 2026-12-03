@@ -15,6 +15,8 @@
 
 ## Review Focus
 
+复核修正新增文件：scripts/lib/crm-run-child.mjs、tests/integration/trial-readiness-cancel.ts、tests/crm-child-cancel.test.ts、tests/trial-review-controls.test.ts及docs下closed-controls.json；修改共享测试Chrome driver的可选取消接口，不改产品权限。修正后的源码243，超220软目标23但低400硬限，原因见交接。
+
 - 第一次未知已保存后，下一次关闭503不能宣称此前未保存或丢掉原键。
 - 其他503、错误code、support响应不能误判确定关闭；失败必须原正文原键。
 - trial提示／同意／回执／隐私一致，未保存不报成功，local批准回复不回归。
@@ -40,3 +42,5 @@
 - [x] Step2 成文：版本与配置矩阵、关闭／恢复顺序、人员／数据／材料限制、逐步验收卡和D01–04表，保留已有确认。Expected每卡有前提、动作、通过、停止、证据字段。
 - [x] Step3 验证：npm run check；完整npm run test:crm→npm run test:modules串行；链接／状态人工复核，提交文档。Expected实际退出0、无旧结果替代。
 - [ ] Step4 交付：一次fresh复核，重要项单轮修正；推送fetch一致，草稿PR，最终SHA两套CI／全部作业／订阅步骤与Docker实际核实。最终云端结果由PR回执闭合，不循环提交预写自身CI。
+
+补充验收：真实Chrome已启动后SIGTERM原库拥有者、SIGINT外层受控调用，等待本轮进程／profile／随机库／项目收尾；四个订阅代理例外用旧值true正控、关闭参考覆盖后401反控，以及真实本地HTTP无令牌探针。两重要均须RED→GREEN，再跑完整组合；不派第二位复核者。最终Step4云端部分由PR193精确SHA回执闭合，未发生不预写。
