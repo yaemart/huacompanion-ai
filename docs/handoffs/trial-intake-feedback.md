@@ -40,3 +40,11 @@ Node24.22.1，既有依赖复用；锁文件未变。
 合并由用户决定。本轮不部署；要上线仍需单独核对选定已合并SHA、相对44ad78d的完整变更与迁移，并明确部署范围。多人草稿→独立审核→发布→下架→撤权验收仍等人员确认，不创建假员工代替。
 
 无依赖、环境变量配置或数据库/schema迁移变化；没有开启真实邮件、支付、服务商调用、每日调度或Cron。
+
+## PR192同步已合并PR191
+
+[草稿PR192](https://github.com/yaemart/huacompanion-ai/pull/192)原提交d4cf08267b927efe7e918e70cdece8477baa413f的[push CI](https://github.com/yaemart/huacompanion-ai/actions/runs/47082175663)及[PR CI](https://github.com/yaemart/huacompanion-ai/actions/runs/47082241829)均已实核completed/success，合计8/8作业；新增真实渲染/关闭route及浏览器步骤均success。
+
+随后fetch发现PR191已合并为main ff77f7112572a97af565b5c4eb7581e56a645200。核对其36文件与本任务文件无重叠后，在原任务分支合并最新main为ce2a28f，无冲突，保留双方实现和交接。产品表单及本任务测试内容没有另行改动。
+新组合npm run check实际退出0：1284/1284，lint0错误/439继承警告，类型/格式及1240源码文件行长通过；真实关闭route/渲染及Next夹具浏览器回归均重新退出0。本机未占用其他任务PG或运行完整CRM，组合的完整CRM、迁移及容器检查由新提交CI验证，不能借原d4cf082的8/8代替。
+本次仅同步已合并main及补充记录，没有部署或修改云端开关；最终推送SHA及新CI以PR192实际回执为准。公共索引仍未争写。
