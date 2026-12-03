@@ -47,3 +47,5 @@
 fresh整分支复核413bb39：1严重、4重要、0新增轻微。单轮补反例并修正：同stamp旧读覆盖新范围；本页shared读时退出未发且丢键；旧轨损坏币种／金额影响展示；新strict服务端缺完整报价核验；父busy未约束恢复面板及捕获回调。
 所有反例观察RED后GREEN。范围读取增加独立代次；显式退出native锁排队，匿名证据前保键；复用QuoteRead隔离坏报价；新严格写前validateQuote与revision、既有回执先回放；busy传入共享hook同时禁用并在handler复验。共享夹具改为真实有效明细，原v1及旧三字段测试不删除。
 源码增删400（硬限400），不忽略格式差异或加检查豁免。补充旧回调在退出排队中遗留scope hint的RED→GREEN，同一修正轮内完成。完整当前版本验收结果见独立交接；最终SHA、提交后HTTP和精确两套CI回执写PR186。
+
+最终1a26633 push CI暴露既有旧轨尾部用例按文字抢点尚禁用控件。受控暂停nativeidentity使旧用例同错RED，改用已有agree()原生Space／ready辅助GREEN；完整HTTP与check1240/1240退出0，不改业务源码，最终新SHA重新提交后验收及核实CI。不能把该失败SHA称全绿，细节见独立交接。

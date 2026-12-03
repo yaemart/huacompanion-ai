@@ -98,6 +98,10 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
         window.__mode='503';window.__posts=[];window.__held=[];window.__out=false;
         window.fetch=async(url,init={})=>{
           const u=String(url);
+          if(u.startsWith('/api/customer?expectedCustomerID=')&&init.signal&&sessionStorage.getItem('hold-legacy-native')){
+            window.__legacyNativeHeld=true;
+            await new Promise(resolve=>{window.__releaseLegacyNative=()=>{sessionStorage.removeItem('hold-legacy-native');resolve()}});
+          }
           if(u==='/api/business/customer'&&init.method==='POST'){
             const input=JSON.parse(init.body),saved=sessionStorage.getItem('hua-customer-quote-confirm:v1');
             window.__posts.push({body:init.body,saved,mode:window.__mode});
@@ -457,10 +461,25 @@ export async function confirmUIHTTP(p: Payload, admin: Staff, base: string) {
       assert.equal(await slot(), null);
       // Legacy now uses its explicit strict adapter; historical three-field service remains tested.
       await headers(legacy.token);
+      await evaluate("sessionStorage.setItem('hold-legacy-native','1')");
       await send("Page.navigate", { url: base + "/en/account" });
       await until(async () => (await text()).includes("UI Quote 1"));
-      await evaluate("document.querySelector('input[type=checkbox]').click()");
-      await click("Confirm this quote version");
+      await until(async () => (await evaluate("window.__legacyNativeHeld")) === true);
+      assert.equal(
+        await evaluate("document.querySelector('fieldset input').matches(':disabled')"),
+        true,
+      );
+      const submission = (async () => {
+        await agree();
+        await click("Confirm this quote version");
+      })().then(
+        () => ({ error: undefined }),
+        (error: unknown) => ({ error }),
+      );
+      await evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");
+      assert.equal((await posts()).length, 0, "no confirmation before native identity proof");
+      await evaluate("window.__releaseLegacyNative()");
+      assert.equal((await submission).error, undefined);
       await until(async () => (await posts()).length === 1);
       assert.deepEqual(Object.keys(JSON.parse((await posts())[0].body)).sort(), [
         "action",

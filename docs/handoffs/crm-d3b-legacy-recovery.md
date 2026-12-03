@@ -51,3 +51,8 @@ PR186早建草稿，说明本轮负责报价／旧轨恢复文件；不写公共
 产品release literal false，客户配置未对真实环境操作；只有guarded随机虚构库临时fixture配置。无部署、真实邮件／支付／服务商、用户库、自动合并、依赖、环境或数据库schema变化。D4真实产品成功、丢响应及并发放行独立，本批UI成功和丢响应仅模拟；服务PG成功不当作产品放行。
 本地subscriptions缺demo state未运行，本地Docker备份集成未运行，最终精确SHA的两套CI各自四作业和订阅步骤另实核。原始日志、截图及诊断在 `.local/d3b2c` 忽略归档未上传；临时重放夹具仅本轮自建目录清理，不动其他任务文件。
 全部裁量与代价见一页小结；PR183两轻微提示继续延期，不混入本批。旧轨仍按原关联，完整授权分权与产品开放不由本批自动完成。
+
+## 最终CI暴露的测试时序修正
+
+提交1a26633的push CRM attempt1实际失败（[运行](https://github.com/yaemart/huacompanion-ai/actions/runs/47012138567)），停在既有customer-confirm-ui-http旧轨尾部：报价文字已显示，原生身份核验尚未结束，直接点击disabled复选框后找不到可用确认按钮。不能称该SHA全绿或用另一套CI代替。
+受控暂停旧轨原生identity，断言核验前控件禁用及零POST；原无等待点击在本机稳定重现同一AssertionError RED。仅改用已存在的agree()原生Space辅助，按实际ready等待并确认勾选后点击，不加延时重试、不放宽断言、不改业务代码，源码预算仍400。新版完整node scripts/test-crm.mjs http实际退出0，check1240/1240、lint0／439、类型及1200文件行宽通过；前述完整CRM／modules对应同一业务源码，最终新SHA提交后重建HTTP并重新实核两套CI。最终提交与回执以PR186为准，未沿用1a或413的结果。
