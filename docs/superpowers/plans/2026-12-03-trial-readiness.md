@@ -26,17 +26,17 @@
 **Files:** Create src/lib/trial-form-copy.ts、tests/trial-form.test.ts、tests/intake-closed-route.test.ts、tests/integration/trial-readiness.ts、tests/helpers/trial-readiness-browser.ts；Modify InquiryForm.tsx、InquiryReceipt.tsx、Site.tsx、api/intake/route.ts、scripts/test-crm.mjs。
 **Interfaces:** trialFormText(locale,key):string只读中英文；intakeClosed(status,result):boolean只检查精确503/code；路由原关闭分支返回附加code。新runner trial-readiness复用私有项目，产品开关false，与既有acceptance模式分开。
 
-- [ ] Step1 RED：实际SSR／组件测试trial无本地数据库、无回复SLA、local兼容；原POST关闭先缺code失败，正文／保存调用计数0；失败原键测试与真实trial runner未知模式先失败。
-- [ ] Step2 GREEN：最小文案／分支修正；NEXT_PUBLIC变量静态读取；明确关闭仍保留原请求，unknown不被降格。
-- [ ] Step3 专项：node scripts/test-crm.mjs trial-readiness；实际Next／HTTP／Chrome中英及390，原键重试、失败transport与表指纹。Expected退出0、产品gate关闭、无真实外发。
-- [ ] Step4 Commit：check后提交，提交态task-done重复专项。Expected工作区本任务变更明确。
+- [x] Step1 RED：实际SSR／组件测试trial无本地数据库、无回复SLA、local兼容；原POST关闭先缺code失败，正文／保存调用计数0；失败原键测试与真实trial runner未知模式先失败。
+- [x] Step2 GREEN：最小文案／分支修正；NEXT_PUBLIC变量静态读取；明确关闭仍保留原请求，unknown不被降格。
+- [x] Step3 专项：node scripts/test-crm.mjs trial-readiness；实际Next／HTTP／Chrome中英及390，原键重试、失败transport与表指纹。Expected退出0、产品gate关闭、无真实外发。
+- [x] Step4 Commit：check后提交，提交态task-done重复专项。Expected工作区本任务变更明确。
 
 ## Task 2: 审核包、人工卡与经营待确认
 
 **Files:** Create docs/planning/restricted-trial-readiness/{00-evidence,01-config-recovery,02-manual-acceptance,03-business-decisions}.md、docs/trial-readiness-summary.md、docs/handoffs/trial-readiness.md；Modify docs/crm-d1-release-evidence.md及旧11准备包顶部接续链接。
 **Interfaces:** 引用Task1的精确关闭契约、构建变量和新专项；E证据／A人工卡／B经营决定ID一致；不把待填部署字段作为可执行配置。
 
-- [ ] Step1 核对：main／PR191／PR188／PR190及经营工作稿；区分当前源码、历史云端、未执行、待确认。Expected不重复建设资源／权限。
-- [ ] Step2 成文：版本与配置矩阵、关闭／恢复顺序、人员／数据／材料限制、逐步验收卡和D01–04表，保留已有确认。Expected每卡有前提、动作、通过、停止、证据字段。
-- [ ] Step3 验证：npm run check；完整npm run test:crm→npm run test:modules串行；链接／状态人工复核，提交文档。Expected实际退出0、无旧结果替代。
+- [x] Step1 核对：main／PR191／PR188／PR190及经营工作稿；区分当前源码、历史云端、未执行、待确认。Expected不重复建设资源／权限。
+- [x] Step2 成文：版本与配置矩阵、关闭／恢复顺序、人员／数据／材料限制、逐步验收卡和D01–04表，保留已有确认。Expected每卡有前提、动作、通过、停止、证据字段。
+- [x] Step3 验证：npm run check；完整npm run test:crm→npm run test:modules串行；链接／状态人工复核，提交文档。Expected实际退出0、无旧结果替代。
 - [ ] Step4 交付：一次fresh复核，重要项单轮修正；推送fetch一致，草稿PR，最终SHA两套CI／全部作业／订阅步骤与Docker实际核实。最终云端结果由PR回执闭合，不循环提交预写自身CI。
