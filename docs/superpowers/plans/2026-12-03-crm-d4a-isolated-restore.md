@@ -26,16 +26,16 @@
 
 ## Task 1: 受控恢复与证据闭环
 
-**Files:** Create scripts/lib/customer-access-restore.mjs、tests/customer-access-restore.test.ts、tests/integration/customer-access-restore.ts、tests/helpers/customer-access-restored-read.ts；Modify scripts/test-crm.mjs（mode与完整CRM注册）；Create docs/crm-d4a-isolated-restore-summary.md、docs/handoffs/crm-d4a-isolated-restore.md、docs/crm-d1-release-evidence.md。
+**Files:** Create scripts/lib/customer-access-restore.mjs、tests/customer-access-restore.test.ts、tests/integration/customer-access-restore.ts、tests/helpers/customer-access-restored-read.ts；Modify scripts/test-crm.mjs（mode与完整CRM注册）、scripts/lib/trial-backup-bundle.mjs（可选受限Buffer输入）；Create docs/crm-d4a-isolated-restore-summary.md、docs/handoffs/crm-d4a-isolated-restore.md、docs/crm-d1-release-evidence.md。
 
 **Interfaces:**
 
 - Input={sourceURL:string,targetURL:string,root:string,runID:string}；sourceURL精确等于guarded DATABASE_URL，两库comment=hua-crm-restore:<runID>；root=resolve(.local/crm-access-restore-<runID>)。
 - captureCrmAccessRestore(input):Promise<object>产出冻结manifestHash proof并用模块WeakMap绑定输入；restoreCrmAccess(input,proof):Promise<{inventoryHash:string}>只接受原proof、未变归档和新空目标。归档格式version1包含inventory和dump字节／sha256；文件全私有，媒体UUID.webp沿现有规范。
-- 既有canonicalInventory／mediaInventory／privateRead／runPrivate／canonicalHash复用。PG15本机固定bin、CI postgres:15 client容器，私有PG环境和只读archive挂载；不增加全局env配置。
+- 既有canonicalInventory／mediaInventory／privateRead／runPrivate／canonicalHash复用。PG15本机固定bin、CI postgres:15 client容器，私有PG环境和校验后Buffer标准输入；不增加全局env配置。
 - customer-access-restore mode先用原runner创建源并迁移；integration创建本轮target、comments、私有root，finally只drop自建target并关闭连接；runner继续只清自建源。完整CRM调用新mode。
 
-- [ ] **Step1 RED**：纯测拒绝远端／55442／同库／非本次source／坏root／symlink；集成缺helper或capture失败，真实fixture包括旧轨已确认报价、新轨view-only、旁观客户和私有WebP。Run node --experimental-strip-types --test tests/customer-access-restore.test.ts；Expected缺函数失败，其后真实拒绝断言RED。
-- [ ] **Step2 GREEN**：实现guard／capture／restore最小适配。集成逐个缺媒体、坏hash、篡改并重算manifest、坏proof、错误归属、非空目标拒绝且全表零写；完整恢复目标库存和源完全一致，新进程读权限／历史／图片及零写，序列大于已有ID。Run node scripts/test-crm.mjs customer-access-restore；Expected退出0，归档仅.local，source不变。
-- [ ] **Step3 证据与组合验证**：完成P矩阵路径／当前结果／后续门槛，check、完整CRM及modules；不把未本机运行subscriptions写通过，最终精确SHA两套CI订阅／备份步骤实核。Expected全部实际命令退出0，source预算≤400、release仍false；中文小结和独立交接含停止条件／限制。
+- [x] **Step1 RED**：纯测拒绝远端／55442／同库／非本次source／坏root／symlink；集成缺helper或capture失败，真实fixture包括旧轨已确认报价、新轨view-only、旁观客户和私有WebP。Run node --experimental-strip-types --test tests/customer-access-restore.test.ts；Expected缺函数失败，其后真实拒绝断言RED。
+- [x] **Step2 GREEN**：实现guard／capture／restore最小适配。集成逐个缺媒体、坏hash、篡改并重算manifest、坏proof、错误归属、非空目标拒绝且全表零写；完整恢复目标库存和源完全一致，新进程读权限／历史／图片及零写，序列大于已有ID。Run node scripts/test-crm.mjs customer-access-restore；Expected退出0，归档仅.local，source不变。
+- [x] **Step3 证据与组合验证**：完成P矩阵路径／当前结果／后续门槛，check、完整CRM及modules；不把未本机运行subscriptions写通过，最终精确SHA两套CI订阅／备份步骤由Step4实核。Expected本地全部实际命令退出0，source预算≤400、release仍false；中文小结和独立交接含停止条件／限制。
 - [ ] **Step4 交付**：提交推送、早建draft PR；已提交版本task-done运行node scripts/test-crm.mjs customer-access-restore。一次fresh整分支复核，严重／重要单轮TDD修正并整套绿，轻微延期；最终记录提交的精确CI逐项核实，用户决定合并。Expected HEAD=对应远端、main变更评估完、treeclean，保留worktree和其他任务。

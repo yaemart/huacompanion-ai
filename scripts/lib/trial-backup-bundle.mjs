@@ -70,15 +70,24 @@ export async function canonicalInventory(client, mediaRoot, signal) {
   );
   return { tables, media: await mediaInventory(mediaRoot, refs) };
 }
-export async function runPrivate(command, args, { env, signal, output, watchFile } = {}) {
+export async function runPrivate(command, args, { env, signal, output, watchFile, input } = {}) {
+  if (input !== undefined && (!Buffer.isBuffer(input) || input.length > MAX_FILE_BYTES))
+    throw Error("Backup input rejected");
   const file = output ? await open(output, "wx", 0o600) : undefined;
   try {
     await new Promise((resolve, reject) => {
       const child = spawn(command, args, {
         env,
         signal,
-        stdio: ["ignore", file?.fd ?? "ignore", "ignore"],
+        stdio: [input ? "pipe" : "ignore", file?.fd ?? "ignore", "ignore"],
       });
+      if (input) {
+        child.stdin.on("error", () => {
+          child.kill("SIGTERM");
+          reject(Error("Backup input rejected"));
+        });
+        child.stdin.end(input);
+      }
       let timer;
       if (file || watchFile)
         timer = setInterval(async () => {

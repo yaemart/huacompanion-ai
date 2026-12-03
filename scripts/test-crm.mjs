@@ -11,6 +11,7 @@ if (
   ![
     "test",
     "types",
+    "customer-access-restore",
     "customer-access-schema",
     "staff-session-race",
     "customer-access-core",
@@ -58,6 +59,7 @@ if (mode === "test") {
     "customer-access-projections",
     "customer-access-crm",
     "customer-access-api",
+    "customer-access-restore",
     "customer-access-schema",
     "followup-migration",
     "followup-compat",
@@ -151,6 +153,8 @@ try {
         "tests/integration/crm-http.ts",
         ...(mode === "preview" ? ["--preview"] : []),
       ]);
+    else if (mode === "customer-access-restore")
+      run(["--import", "tsx", "tests/integration/customer-access-restore.ts"]);
     else if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-overview.ts"]);
     else if (mode === "staff-session-race")
