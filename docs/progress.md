@@ -1,28 +1,38 @@
-## 独立演练桶兼容 2026-12-03
+## 当前进度索引
 
-用户批准B临时隔离副本、24小时窗口及一次性10 USD预算，要求先解决桶兼容；每日继续关闭，不创建Cron。资源计时未开始，本轮不部署或创建收费资源。
-实核PR184 merged895a64ed1635c602c18a3a38ec3c7a6d36b34944含fce1354；从最新origin/main创建codex/trial-drill-bucket，根目录CRM工作区不操作。
-已读当前Next环境变量指南；沿用已有独立工作区和锁定依赖，Node24.22.1。基线npm test退出0，1164/1164。
+- [独立演练桶兼容交接](handoffs/trial-drill-bucket.md)：PR185串行整合main；check1222/1222及重建备份HTTP集成退出0，最终SHA与CI见独立交接及PR185。
+- [PR183冲突整合与并行协作](handoffs/pr183-conflict-sync.md)：双方记录保留，源码不变；本轮check1215/1215与重建HTTP退出0，最终SHA CI见独立交接和PR183。
 
-新TRIAL_BACKUP_DRILL_ID仅运维可选，严格16位小写hex；演练桶必须huacompanion-trial-drill-加相同ID，调度显式false。
-未设ID仍仅原桶；空／畸形／非字符串、错配、原桶和未禁调度均在外部操作前拒绝，执行器与只读检查器共用规则，错误不打印值。
-原SHA、HTTPS endpoint、worker关闭及检查器无Web秘密约束不变，无依赖、schema、业务权限或原站env变更。
-先补配置测试实际3项RED（合法演练不被接受、坏ID未拒绝、演练ID仍允许原桶）；最小实现后6/6 GREEN。
-增加真实SDK签名回环请求断言，PUT正文／latest、GET和HEAD全部演练桶；只读实例无写接口。备份专项25/25退出0。
-本地APP_ENV=build、假连接127.0.0.1:1与构建占位secret重建退出0；没有连接真实数据库或R2。
-PG15集成使用全新本机集群、虚构数据及真实Next，S3仅回环；createStore只覆盖endpoint，桶来自真实校验结果，任何原桶请求会被拒绝并记录为失败。
-重建后npm run test:trial:backup:integration退出0：配套恢复、登录／媒体、上传损坏保留索引、未知连接、重启及恢复失败退出1。
-这不是云端恢复／邮件实收；尚无独立检查任务，不声称漏跑告警已上线。
-整体check、一次最终独立复核及实际提交／推送／CI结果待本块后续回执；不自动合并。
-首次完整npm run check退出0：1171/1171，lint0错误／440继承警告，类型／格式及1192源码文件行长通过。
-另补畸形ID匹配同样畸形桶的严格校验断言（含末尾换行／回车／Unicode换行），新测试7/7退出0，未扩大实现。
-追加严格ID断言后的最终完整check也退出0、1171/1171，lint0错误／440继承警告、类型／格式／1192文件行长通过。
-源码提交5e41f1f560614455eac96a6c4d94d07a716c5bba已push/fetch实核一致；[草稿PR185](https://github.com/yaemart/huacompanion-ai/pull/185)面向main，尚未合并。
-一次fresh最终只读复核：0 Critical、0 Important、1 Minor；无需实现修正，不做第二轮复核。
-轻微项延期：新签名测试的HTTP监听先于客户端构造；若未来构造回归抛错，可能未进入finally清理而延迟CI退出。当前成功路径已关闭，未影响产品行为。
-复核搁置项裁决：实际云端桶权限、云恢复、邮件实收和账单必须在下一阶段实核，本批不作通过承诺；若跳过，可能误写目标／漏报／超预算，因此未据本机测试创建资源。
-最终记录提交及对应两套CI以PR185实际回执为准，不能把5e41f1f的CI当后续记录提交结果；本轮未本机运行Docker，镜像专项待云端实核。
-原始日志/private/tmp/hua-drill-{baseline,red,unit,build,types,integration}.log仅本机，未上传；备份及凭据不入Git。
+以下历史记录原文保留；新详细结果写各任务独立交接，公共索引由整合者串行更新。
+
+## D3b2b2 严格确认UI与原键恢复接线 2026-12-03
+
+基线：fetch后最新main c2fff48d25b89ef480bd124d90742194beed5a71，GitHub实核PR182 merged且含0bec9a3；初始工作区干净。
+复用既有linked worktree、Node24.22.1、锁定依赖，baseline check1164/1164；新分支codex/crm-d3b-confirm-ui及草稿PR183。
+业务初次增删313行，独立复核修正后400行，无runner改动。复用严格五字段、原键、revision所有权，UI只挂新轨，旧轨三字段和历史保持。
+TDD：缺新UI／清理／review接口6RED；view=false confirm=true反例RED；父异常200三反例RED；同ID新会话key反例RED；
+损坏缓存救济提示RED；peer随机信号误清unknown反例RED；修后当前check1180/1180退出0，lint0／440继承警告、类型／1195文件行宽通过。
+静默setItem读回不符用例验证已有代码0transport，未伪称新增生产修正。匿名夹具补actual authenticated:false，新轨补true，合法旧轨仍兼容无该字段。
+前轮HTTP第一次因用已存在unknown误当重试完成、未等待新POST导致测试读取空数组；补新POST计数及按钮落定等待，无超时扩大或重复点击。
+第二轮重建HTTP实际退出0，新增原生拒绝403/404/409及UI模拟丢响应／重载／fresh409重新同意／unknown409不降级／晚403/200 A-B-A／MOCK退出／legacy三字段均通过。
+随后新增缓存损坏／写入失败及原生Enter、同会话key等边界；modules和完整CRM均实际退出0。
+追加26条报价分页场景（历史无入口、切页清勾选）后重建HTTP再退出0，业务源码未改；check1180/1180／lint0-440／类型／1195行长通过。
+实际1440/390布局和Space/Enter通过，截图改为instant滚动并断言控件完整入视口后捕获，390人工图像核对无横向溢出；末尾fresh复核与精确SHA CI仍待实核。
+新轨真实业务成功未运行：所有UI确认POST默认模拟503，200／丢响应为模拟，真实HTTP只拒绝及零写；D4仍独立放行。
+400行门槛下旧轨原键契约适配独立D3b2c，不允许strict对legacy降级；随机auth信号先撤正文再原生核验清理，代价与理由见小结。
+无依赖／env／schema迁移、开关变化、部署、真实服务、用户库或自动合并操作。原始日志截图.local/d3b2b2*仅本机忽略归档未上传，本地subscriptions缺state未运行。
+
+### D3b2b2一次独立复核及单轮修正
+
+0严重／4重要／2轻微，四重要均接受。先观察33反例失败及原目标404回调失败；合法匿名200／存储不可读反例另实核RED。修后针对80/80、父旧轨22/22通过。
+原目标404不再过期整个账号门户，撤旧详情重读授权资源，原键继续保留且新确认冻结；同账号反复刷新、其他服务读取与退出可用需浏览器回归。
+原生匿名必须只有available:boolean和authenticated:false；矛盾或残缺200保键撤资料，旧轨省略authenticated仍兼容。
+复用validateQuote严格日历／文本／金额，再核对总计、修订号、阶段；空报价行不崩门户。报价历史展示约束不改。
+原生401/403/404即使存储读失败仍撤资料；已知槽变化或旧代次仍隔离。静默清键失败读回核验并写无正文blocked标记，清理未核实前禁止恢复业务资料。
+新check1215/1215实际退出0，lint0／440、类型及1195行宽通过。首次沙箱check备份测试本机监听EPERM，重跑许可后验证；随后旧门户harness缺sessionStorage导致5失败，补真实浏览器存储行为后全绿，无放宽产品守卫。
+新增浏览器就绪测试曾两次失败：首次退出未结束即点禁用Refresh，第二次等待匿名页不存在的Refresh；改为完成退出后用既有blur/focus核验，未扩大超时。旧dc242d3的pull_request CI46981283006另因导航期body为null失败，按既有helper空值等待修正；旧CI不视为最终通过。最新重建customer-access-http实际退出0，包括同账号404连续刷新、其他服务只读、矛盾200保原正文原键及静默清理隔离。
+业务400行（目标350、硬限400），复用校验及精确字段判断减重复，无压缩语句或检查豁免。修正后完整npm run test:crm及npm run test:modules均实际退出0；提交后重建和最终SHA CI以PR183最终回执为准。
+轻微延期及全部裁量见一页小结；不再派第二轮复核，重要问题以RED→GREEN和全套检查验收。
 
 ## 首次R2配套备份与隔离恢复验收 2026-12-03
 
