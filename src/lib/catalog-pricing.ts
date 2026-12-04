@@ -243,6 +243,9 @@ function costDraft(value: unknown, complete: boolean) {
     },
     complete,
   );
+  const labor = readLabor(input.labor, complete);
+  const expenses = readExpenses(input.expenses, complete);
+  if (complete) estimateCatalogCost({ currency: base.currency, labor, expenses });
   return {
     ...base,
     kind: "cost" as const,
@@ -255,8 +258,8 @@ function costDraft(value: unknown, complete: boolean) {
       fulfillment && subjectType && subjectID && capabilityID
         ? `${fulfillment}:${subjectType}:${subjectID}:${capabilityID}`
         : null,
-    labor: readLabor(input.labor, complete),
-    expenses: readExpenses(input.expenses, complete),
+    labor,
+    expenses,
   };
 }
 export type VersionDraft = ReturnType<typeof priceDraft> | ReturnType<typeof costDraft>;
@@ -311,4 +314,69 @@ export function parseVersionCommand(value: unknown): VersionCommand {
   if (["approve", "reject", "retire"].includes(action) || Object.hasOwn(input, "reason"))
     result.reason = text(input.reason, 2000);
   return result;
+}
+
+const transitions = [
+  ["draft", "revise-draft", "draft"],
+  ["draft", "submit", "review"],
+  ["review", "approve", "effective"],
+  ["review", "reject", "draft"],
+  ["effective", "retire", "retired"],
+] as const;
+export function nextVersionState(
+  state: VersionState,
+  action: VersionCommand["action"],
+): VersionState {
+  return (
+    transitions.find(([from, command]) => from === state && command === action)?.[2] ?? invalid()
+  );
+}
+type VersionWindow = { validFrom: string | null; validUntil: string | null };
+function interval(value: VersionWindow) {
+  const start = Date.parse(instant(value.validFrom)),
+    end = Date.parse(instant(value.validUntil));
+  if (start >= end) return invalid();
+  return { start, end };
+}
+/** Temporal predicate only: approval, access and capability checks belong to the caller. */
+export function versionUsable(
+  version: VersionWindow & { state: VersionState },
+  now: string,
+): boolean {
+  try {
+    const { start, end } = interval(version);
+    const current = Date.parse(instant(now));
+    return version.state === "effective" && start <= current && current < end;
+  } catch {
+    return false;
+  }
+}
+export function versionIntervalsOverlap(a: VersionWindow, b: VersionWindow): boolean {
+  const first = interval(a),
+    second = interval(b);
+  return first.start < second.end && second.start < first.end;
+}
+export function estimateCatalogCost(value: CostEstimateInput): CostEstimate {
+  const input = object(value, ["currency", "labor", "expenses"]);
+  const currency = choice(input.currency, quoteCurrencies);
+  const labor = readLabor(input.labor, false),
+    expenses = readExpenses(input.expenses, false);
+  const missing: string[] = [];
+  let totalMinor = 0;
+  const add = (amount: number) => {
+    totalMinor = integer(totalMinor + amount, 1000000000);
+  };
+  for (const phase of phaseNames) {
+    const minutes = labor?.[phase].minutes,
+      hourly = labor?.[phase].hourlyMinor;
+    if (minutes == null) missing.push(`labor.${phase}.minutes`);
+    if (hourly == null) missing.push(`labor.${phase}.hourlyMinor`);
+    if (minutes != null && hourly != null) add(Math.ceil(integer(minutes * hourly) / 60));
+  }
+  for (const name of expenseNames) {
+    const part = expenses?.[name];
+    if (!part || part.kind === "unknown") missing.push(`expenses.${name}`);
+    else if (part.kind === "amount") add(part.minor!);
+  }
+  return { currency, totalMinor: missing.length ? null : totalMinor, missing };
 }

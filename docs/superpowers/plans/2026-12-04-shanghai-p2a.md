@@ -1,6 +1,6 @@
 # P2a 三类服务与价格成本版本实施计划草案
 
-> **For agentic workers:** 设计批准后使用 superpowers:executing-plans 按任务内联实施；用户已选择内联，不另问执行方式。以下复选框表示未来代码任务，本文提交不勾选为完成，不启动业务实施。
+> **For agentic workers:** 设计批准后使用 superpowers:executing-plans 按任务内联实施；用户已选择内联，不另问执行方式。本轮用户在PR200合并后明确授权P2a1任务1–2；复选框只按实际验证标记，其余未来任务不提前实施。
 
 **Goal:** 为上海三类协助服务提供独立、可核对的能力和售价／预计成本版本，为P2b原子报价快照接线做准备。
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node24.22.1、TypeScript、Node内置test、Payload3、PostgreSQL15、Next16.4.5；无新增依赖。
 
-**Spec:** [P2a待评审设计](../specs/2026-12-04-shanghai-p2a-design.md)。本文为与设计配套的**可评审草案**；设计批准后重新fetch最新main核对差异，才能实施首批。
+**Spec:** [P2a设计](../specs/2026-12-04-shanghai-p2a-design.md)。P2a1任务1–2已获本轮明确实施授权，基线实核PR200合并后的main b47aee2；[本批交接](../../handoffs/shanghai-p2a1-core.md)。任务3–5仍是未来草案，另批核对具体设计与门禁。
 
 ## Global Constraints
 
@@ -18,7 +18,7 @@
 - 价格、主体、责任、材料和人员未批准时保持草稿，不把历史试卖价或David技术职责补作经营决定。
 - 源码Prettier目标100字符、最长200；不压缩、改检查或移动业务源码规避既有单批400行硬上限，超过预算必须在安全边界拆顺序批。
 - 新顺序批只在上一PR由用户合并后从最新origin/main建codex分支；保留worktree、其他文件和原键／原正文，不强推或自动合并。
-- 本批实际仅文档；未来代码每批先RED后GREEN，运行check及相关隔离集成，独立中文交接／小结、草稿PR和精确最终SHA CI。
+- PR200仅文档；本批P2a1仅纯内核，代码每批先RED后GREEN，运行check及相关隔离集成，独立中文交接／小结、草稿PR和精确最终SHA CI。
 
 ## Review Focus
 
@@ -30,7 +30,7 @@
 
 ## 交付边界与下一次实际实施
 
-**下一代码批建议仅P2a1的任务1–2：纯类型、校验、状态决策和预计成本计算。** 不建表、不接API、不改页面、不开放新功能，先在≤400行业务源码内钉牢输入及版本不变式。产品卡由本设计提供，不新增平行经营值表。
+**本批已确认仅P2a1的任务1–2：纯类型、校验、状态决策和预计成本计算。** 不建表、不接API、不改页面、不开放新功能，先在≤400行业务源码内钉牢输入及版本不变式。产品卡由本设计提供，不新增平行经营值表。
 
 P2a1合并后再逐批详细核对任务3–5的物理结构、事务及UI预算；以下给出必须遵守的接口和验收，不能因本草案包含后续任务就一批全部实施。任务3、4必要时按能力／价格服务拆顺序批，每批更新其精确测试命令及迁移编号；未提供的迁移编号不在本批假造。P2a2仅指受控维护阶段，不承诺恰好一个PR。
 
@@ -50,11 +50,11 @@ P2a1合并后再逐批详细核对任务3–5的物理结构、事务及UI预算
 - `serviceProductMap`只含设计第3节的三个productKey、原category及动作代码；保持arrival／transport路由，不修改serviceSlugs。
 - `validateVersionDraft(kind: VersionKind, value: unknown, complete: boolean): VersionDraft`；VersionDraft是区分kind的价格／成本结构，字段和边界严格依设计第4节。一个版本对应单个actionCode＋unit，不做组合引擎；价格按team分组，成本另有scopeRevision及根据交付方式／主体／能力构造的scenarioKey，拒绝客户端直接传scenarioKey。complete=false允许未知值null；complete=true拒绝必需项缺失。时间均转有效UTC ISO，拒绝无偏移的歧义输入／无效日历／start≥end。team／主体／能力引用在本纯函数只做形状检查，真实范围必须由后续服务验证。
 
-- [ ] **Step 1: 写失败断言。** 测试“create draft keeps unknown price as null”“price cannot carry cost fields”“unknown product/action rejected”“one version selects exactly one action”“from price requires conditions”“cost scenario and scope reference required”“version input rejects unknown keys”“expiry calendar and offset boundary”“legacy service categories unchanged”。虚构价格10000、币种CNY仅用于测试；不得生成种子或公开常量。
-- [ ] **Step 2: 运行并确认目标RED。** `node --experimental-strip-types --test tests/catalog-pricing.test.ts`；应因目标导出缺失或对应行为未实现而失败，不能把配置／秘密缺失当行为RED。
-- [ ] **Step 3: 实现上述纯接口。** 明确draft与complete校验，沿现有币种及金额上限；quantity1–10000、最多30行，总额与乘法结果都校验，不依赖浮点金额。
-- [ ] **Step 4: 验证GREEN及兼容。** 同专项命令，另运行`node --experimental-strip-types --test tests/catalog.test.ts tests/quote-lines.test.ts tests/quote-templates.test.ts`；旧路径与报价解释完全不变。
-- [ ] **Step 5: 独立提交任务文件。** 例如`feat(catalog): define service pricing version inputs`；提交前按仓库规范完整check。任务1与2共用首批分支，不因每任务提交另开PR。
+- [x] **Step 1: 写失败断言。** 测试“create draft keeps unknown price as null”“price cannot carry cost fields”“unknown product/action rejected”“one version selects exactly one action”“from price requires conditions”“cost scenario and scope reference required”“version input rejects unknown keys”“expiry calendar and offset boundary”“legacy service categories unchanged”。虚构价格10000、币种CNY仅用于测试；不得生成种子或公开常量。
+- [x] **Step 2: 运行并确认目标RED。** `node --experimental-strip-types --test tests/catalog-pricing.test.ts`；应因目标导出缺失或对应行为未实现而失败，不能把配置／秘密缺失当行为RED。
+- [x] **Step 3: 实现上述纯接口。** 明确draft与complete校验，沿现有币种及金额上限；quantity1–10000、最多30行，总额与乘法结果都校验，不依赖浮点金额。
+- [x] **Step 4: 验证GREEN及兼容。** 同专项命令，另运行`node --experimental-strip-types --test tests/catalog.test.ts tests/quote-lines.test.ts tests/quote-templates.test.ts`；旧路径与报价解释完全不变。
+- [x] **Step 5: 独立提交任务文件。** 例如`feat(catalog): define service pricing version inputs`；提交前按仓库规范完整check。任务1与2共用首批分支，不因每任务提交另开PR。
 
 ## Task 2: 状态决策、有效区间与预计成本（P2a1）
 
@@ -68,11 +68,11 @@ P2a1合并后再逐批详细核对任务3–5的物理结构、事务及UI预算
 - `versionIntervalsOverlap(a: {validFrom,validUntil}, b: {validFrom,validUntil}): boolean`：半开区间，相邻边界不重叠；同team／产品／动作／币种／单位分组（成本另有scenarioKey）由服务端在锁内判断，不同team不互斥、不透露冲突。
 - `estimateCatalogCost(input: CostEstimateInput): CostEstimate`：五阶段minutes/hourlyMinor以及供应价、交通、获客和其他明确费用；返回`{currency,totalMinor:number|null,missing:string[]}`。每阶段`ceil(minutes*hourlyMinor/60)`；included-in-supplier不再次相加，缺必需项totalMinor=null。只计算预计成本，不输出已收、已付或实际利润。
 
-- [ ] **Step 1: 写RED。** “approved content cannot be revised”“rejection returns draft”“retired is terminal”“future effective is not usable”“adjacent windows do not overlap”“one unknown component is not zero”“provider inclusive fee not counted twice”“all five labor phases counted”“unsafe multiplication rejects before rounding”。
-- [ ] **Step 2: 跑专项确认RED。** 使用任务1专项命令，记录实际失败断言。
-- [ ] **Step 3: 实现四个纯函数。** 1分钟×10000最小单位／小时=167；2分钟=334；五阶段各1分钟=835，明确逐阶段舍入；跨币种拒绝。0合法与null未知保持区别。无实际价格、生效记录或账户初始化。
-- [ ] **Step 4: GREEN与整批检查。** 专项、任务1兼容测试、`npm run check`；确认git diff没有src/server、src/cms、API、配置或迁移。目标业务源码≤400行；若逼近上限缩减批范围，不改行宽／runner绕过。
-- [ ] **Step 5: 提交与交付。** 中文小结说明纯内核不等于版本持久化；尽早草稿PR，最终fetch、推送对齐、精确SHA的push及pull_request CI，逐项核对实际结果。用户合并前不启动后续顺序批。
+- [x] **Step 1: 写RED。** “approved content cannot be revised”“rejection returns draft”“retired is terminal”“future effective is not usable”“adjacent windows do not overlap”“one unknown component is not zero”“provider inclusive fee not counted twice”“all five labor phases counted”“unsafe multiplication rejects before rounding”。
+- [x] **Step 2: 跑专项确认RED。** 使用任务1专项命令，记录实际失败断言。
+- [x] **Step 3: 实现四个纯函数。** 1分钟×10000最小单位／小时=167；2分钟=334；五阶段各1分钟=835，明确逐阶段舍入；跨币种拒绝。0合法与null未知保持区别。无实际价格、生效记录或账户初始化。
+- [x] **Step 4: GREEN与整批检查。** 专项、任务1兼容测试、`npm run check`；确认git diff没有src/server、src/cms、API、配置或迁移。目标业务源码≤400行；若逼近上限缩减批范围，不改行宽／runner绕过。
+- [x] **Step 5: 提交与交付。** 中文小结说明纯内核不等于版本持久化；尽早草稿PR，最终fetch、推送对齐、精确SHA的push及pull_request CI，逐项核对实际结果。用户合并前不启动后续顺序批。
 
 **P2a1停止条件：** 需要改旧报价格式才能通过、测试依赖真实DB／外部服务、或输入／计算规则不能从已评审设计唯一确定，停止该部分并更新具体差异，不静默发明经营值。恢复为只读原行为，新增纯函数无运行入口、无数据回滚。
 
@@ -114,7 +114,7 @@ P2a1合并后再逐批详细核对任务3–5的物理结构、事务及UI预算
 
 ## 迁移、人工验收与停止／恢复
 
-任务1–2无迁移、env、DB、HTTP或公开行为变化。本次文档更没有代码变化。任务3以后只增量建表，保留旧contentKey／URL／报价与provider状态；不能把catalog.price.amount灌成正式售价或把旧成本灌成已支付。
+任务1–2无迁移、env、DB、HTTP或公开行为变化。PR200仅文档，本批P2a1增加纯库及测试，不注册运行入口。任务3以后只增量建表，保留旧contentKey／URL／报价与provider状态；不能把catalog.price.amount灌成正式售价或把旧成本灌成已支付。
 
 每批记录实际迁移编号、前后schema、虚构库归属、相同原键结果、失败回滚和历史指纹。普通测试不得借真实邮件／供应商验证资格；官方资格和具体营业责任由B项经营核实记录，技术测试只验证门禁。
 

@@ -4,6 +4,13 @@ import {
   parseVersionCommand,
   serviceProductMap,
   validateVersionDraft,
+  nextVersionState,
+  versionUsable,
+  versionIntervalsOverlap,
+  estimateCatalogCost,
+  type CostEstimateInput,
+  type VersionState,
+  type VersionCommand,
 } from "../src/lib/catalog-pricing.ts";
 import { quoteAmounts } from "../src/lib/business.ts";
 import { serviceSlugs } from "../src/lib/routes.ts";
@@ -295,4 +302,190 @@ test("legacy quote amount validation continues to own quantity, line count and a
     assert.throws(() => quoteAmounts([{ ...line, quantity }]));
   assert.throws(() => quoteAmounts(Array.from({ length: 31 }, () => line)));
   assert.throws(() => quoteAmounts([{ ...line, quantity: 10000, unitMinor: 100000000 }]));
+});
+
+test("only the five reviewed state edges are valid and retired content cannot reopen", () => {
+  const edges = [
+    ["draft", "revise-draft", "draft"],
+    ["draft", "submit", "review"],
+    ["review", "approve", "effective"],
+    ["review", "reject", "draft"],
+    ["effective", "retire", "retired"],
+  ] as const;
+  for (const [state, action, wanted] of edges)
+    assert.equal(nextVersionState(state, action), wanted);
+  const states: VersionState[] = ["draft", "review", "effective", "retired"];
+  const actions: VersionCommand["action"][] = [
+    "create-draft",
+    "revise-draft",
+    "submit",
+    "approve",
+    "reject",
+    "retire",
+  ];
+  for (const state of states)
+    for (const action of actions) {
+      if (!edges.some(([s, a]) => s === state && a === action)) {
+        assert.throws(() => nextVersionState(state, action));
+      }
+    }
+});
+
+const window = { validFrom: "2026-12-05T00:00:00Z", validUntil: "2026-12-06T00:00:00Z" };
+test("effective versions use explicit half-open timestamps and never the ambient clock", () => {
+  const version = { ...window, state: "effective" as const };
+  for (const [now, wanted] of [
+    ["2026-12-04T23:59:59.999Z", false],
+    ["2026-12-05T08:00:00+08:00", true],
+    ["2026-12-05T23:59:59.999Z", true],
+    ["2026-12-06T00:00:00Z", false],
+    ["bad", false],
+    ["2026-12-05T00:00", false],
+  ] as const)
+    assert.equal(versionUsable(version, now), wanted);
+  for (const state of ["draft", "review", "retired"] as const) {
+    assert.equal(versionUsable({ ...version, state }, window.validFrom), false);
+  }
+  assert.equal(
+    versionUsable({ ...version, validUntil: window.validFrom }, window.validFrom),
+    false,
+  );
+  assert.equal(versionUsable({ ...version, validFrom: null }, window.validFrom), false);
+});
+
+test("adjacent windows do not overlap; intersecting windows do and invalid windows reject", () => {
+  assert.equal(
+    versionIntervalsOverlap(window, {
+      validFrom: window.validUntil,
+      validUntil: "2026-12-07T00:00Z",
+    }),
+    false,
+  );
+  assert.equal(
+    versionIntervalsOverlap(window, {
+      validFrom: "2026-12-05T12:00Z",
+      validUntil: "2026-12-07T00:00Z",
+    }),
+    true,
+  );
+  assert.equal(versionIntervalsOverlap(window, window), true);
+  assert.throws(() => versionIntervalsOverlap(window, { ...window, validUntil: window.validFrom }));
+});
+
+const estimate = (value: unknown) => estimateCatalogCost(value as CostEstimateInput);
+const estimateInput = () => ({ currency: "CNY", labor: labor(), expenses: expenses() });
+test("all five labor phases round upward independently and the input stays unchanged", () => {
+  const input = estimateInput();
+  const before = JSON.stringify(input);
+  assert.deepEqual(estimate(input), { currency: "CNY", totalMinor: 835, missing: [] });
+  const twoMinutes = Object.fromEntries(
+    phases.map((p) => [p, { minutes: p === "onsite" ? 2 : 0, hourlyMinor: 10000 }]),
+  );
+  assert.equal(estimate({ ...input, labor: twoMinutes }).totalMinor, 334);
+  const paidExpenses = {
+    ...expenses(),
+    supplier: { kind: "amount", minor: 1000, reason: null },
+    transport: { kind: "amount", minor: 200, reason: null },
+    acquisition: { kind: "amount", minor: 300, reason: null },
+    other: { kind: "amount", minor: 5, reason: null },
+  };
+  assert.equal(estimate({ ...input, expenses: paidExpenses }).totalMinor, 2340);
+  assert.equal(JSON.stringify(input), before);
+});
+
+test("one unknown component is not zero and omitted cost sections enumerate all missing fields", () => {
+  const input = {
+    ...estimateInput(),
+    labor: { ...labor(), presale: { minutes: null, hourlyMinor: 0 } },
+  };
+  assert.deepEqual(estimate(input), {
+    currency: "CNY",
+    totalMinor: null,
+    missing: ["labor.presale.minutes"],
+  });
+  assert.deepEqual(estimate({ currency: "CNY", labor: null, expenses: null }), {
+    currency: "CNY",
+    totalMinor: null,
+    missing: [
+      "labor.presale.minutes",
+      "labor.presale.hourlyMinor",
+      "labor.preparation.minutes",
+      "labor.preparation.hourlyMinor",
+      "labor.travel-wait.minutes",
+      "labor.travel-wait.hourlyMinor",
+      "labor.onsite.minutes",
+      "labor.onsite.hourlyMinor",
+      "labor.aftercare.minutes",
+      "labor.aftercare.hourlyMinor",
+      "expenses.supplier",
+      "expenses.transport",
+      "expenses.acquisition",
+      "expenses.other",
+    ],
+  });
+  const unknown = { ...expenses(), other: { kind: "unknown", minor: null, reason: null } };
+  assert.deepEqual(estimate({ ...estimateInput(), expenses: unknown }).missing, ["expenses.other"]);
+});
+
+test("supplier-inclusive fees are not charged twice and reasoned non-applicable differs from missing", () => {
+  const included = {
+    ...expenses(),
+    supplier: { kind: "amount", minor: 1000, reason: null },
+    transport: {
+      kind: "included-in-supplier",
+      minor: null,
+      reason: "Supplier includes vehicle cost",
+    },
+  };
+  assert.equal(estimate({ ...estimateInput(), expenses: included }).totalMinor, 1835);
+  const zeroLabor = Object.fromEntries(phases.map((p) => [p, { minutes: 0, hourlyMinor: 0 }]));
+  const notApplicable = Object.fromEntries(
+    expenseNames.map((p) => [
+      p,
+      { kind: "not-applicable", minor: null, reason: "Explicitly not needed" },
+    ]),
+  );
+  assert.deepEqual(estimate({ currency: "CNY", labor: zeroLabor, expenses: notApplicable }), {
+    currency: "CNY",
+    totalMinor: 0,
+    missing: [],
+  });
+});
+
+test("unsafe operands, cross-currency injection and aggregate overflow are rejected", () => {
+  const zeroLabor = Object.fromEntries(phases.map((p) => [p, { minutes: 0, hourlyMinor: 0 }]));
+  const maximum = { ...expenses(), supplier: { kind: "amount", minor: 1000000000, reason: null } };
+  assert.equal(
+    estimate({ currency: "USD", labor: zeroLabor, expenses: maximum }).totalMinor,
+    1000000000,
+  );
+  for (const input of [
+    {
+      ...estimateInput(),
+      labor: { ...labor(), onsite: { minutes: Number.MAX_SAFE_INTEGER, hourlyMinor: 2 } },
+    },
+    {
+      ...estimateInput(),
+      labor: { ...labor(), onsite: { minutes: 100000, hourlyMinor: 100000000 } },
+    },
+    {
+      ...estimateInput(),
+      expenses: { ...maximum, other: { kind: "amount", minor: 1, reason: null } },
+    },
+    {
+      currency: "CNY",
+      labor: null,
+      expenses: { ...maximum, other: { kind: "amount", minor: 1, reason: null } },
+    },
+    { ...estimateInput(), currency: "JPY" },
+    {
+      ...estimateInput(),
+      expenses: {
+        ...expenses(),
+        other: { kind: "amount", minor: 1, reason: null, currency: "USD" },
+      },
+    },
+  ])
+    assert.throws(() => estimate(input));
+  assert.throws(() => validateVersionDraft("cost", { ...cost(), expenses: maximum }, true));
 });
