@@ -489,3 +489,63 @@ test("unsafe operands, cross-currency injection and aggregate overflow are rejec
     assert.throws(() => estimate(input));
   assert.throws(() => validateVersionDraft("cost", { ...cost(), expenses: maximum }, true));
 });
+
+test("sub-millisecond precision cannot enable early use", () => {
+  const start = "2026-12-05T12:00:00.999900Z";
+  const earlier = "2026-12-05T12:00:00.999100Z";
+  assert.equal(versionUsable({ ...window, state: "effective", validFrom: start }, earlier), false);
+});
+test("sub-millisecond precision cannot hide overlapping windows", () => {
+  const start = "2026-12-05T12:00:00.999900Z";
+  const earlier = "2026-12-05T12:00:00.999100Z";
+  assert.throws(() =>
+    versionIntervalsOverlap(
+      { validFrom: window.validFrom, validUntil: start },
+      { validFrom: earlier, validUntil: window.validUntil },
+    ),
+  );
+});
+test("normalization rejects lossy fractions but accepts lossless zero padding", () => {
+  assert.throws(() =>
+    validateVersionDraft("price", { ...price(), validFrom: "2026-12-05T12:00:00.999900Z" }, false),
+  );
+  const exact = "2026-12-05T12:00:00.999000Z";
+  assert.equal(
+    validateVersionDraft("price", { ...price(), validFrom: exact }, true).validFrom,
+    "2026-12-05T12:00:00.999Z",
+  );
+  assert.equal(versionUsable({ ...window, state: "effective", validFrom: exact }, exact), true);
+});
+
+for (const action of ["create-draft", "revise-draft"])
+  test(`${action} rejects known over-limit cost even with missing components`, () => {
+    const oversized = {
+      ...cost(),
+      labor: null,
+      expenses: {
+        ...expenses(),
+        supplier: { kind: "amount", minor: 1000000000, reason: null },
+        other: { kind: "amount", minor: 1, reason: null },
+      },
+    };
+    const input = {
+      kind: "cost",
+      action,
+      operationKey: key,
+      expectedRevision: action === "create-draft" ? 0 : 1,
+      draft: oversized,
+    };
+    const command = action === "revise-draft" ? { ...input, target: 9 } : input;
+    assert.throws(() => parseVersionCommand(command));
+    const incomplete = { ...cost(), labor: null };
+    assert.equal(
+      parseVersionCommand({
+        kind: "cost",
+        action: "create-draft",
+        operationKey: key,
+        expectedRevision: 0,
+        draft: incomplete,
+      }).draft?.kind,
+      "cost",
+    );
+  });

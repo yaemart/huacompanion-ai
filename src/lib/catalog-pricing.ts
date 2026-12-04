@@ -85,6 +85,8 @@ function nullable<T>(value: unknown, read: (value: unknown) => T, complete: bool
 }
 function instant(value: unknown): string {
   const input = text(value, 100);
+  const fraction = /\.(\d+)/.exec(input)?.[1] ?? "";
+  if (/[1-9]/.test(fraction.slice(3))) return invalid();
   if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(input)) return invalid();
   const time = quoteTime(input);
   return Number.isFinite(time) ? new Date(time).toISOString() : invalid();
@@ -245,7 +247,7 @@ function costDraft(value: unknown, complete: boolean) {
   );
   const labor = readLabor(input.labor, complete);
   const expenses = readExpenses(input.expenses, complete);
-  if (complete) estimateCatalogCost({ currency: base.currency, labor, expenses });
+  estimateCatalogCost({ currency: base.currency, labor, expenses });
   return {
     ...base,
     kind: "cost" as const,
