@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { waitUnknownRecovery } from "./browser-readiness";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { accessRecoveryKey } from "../../src/components/customer/access-recovery";
 import type { grantBrowser } from "./customer-independent-grant-browser";
@@ -76,7 +77,10 @@ export async function revokeBrowser(d: Parameters<typeof grantBrowser>[0]) {
           if(window.__rMode==="404")return {status:404,json:()=>new Promise(()=>{})};
           if(window.__rMode==="loss"){accept(init.body,input);throw Error("MOCK committed revoke response loss");}
           if(window.__rMode==="success")return new Response(JSON.stringify(accept(init.body,input)),{status:200});
-          const r=await native(...args);window.__rStatuses.push(r.status);return r;
+          const r=await native(...args);window.__rStatuses.push(r.status);
+          if(window.__rHoldJSON)return {status:r.status,ok:r.ok,json:async()=>{
+            await new Promise(resolve=>window.__releaseRevokeJSON=resolve);return r.json();}};
+          return r;
         }
         const r=await native(...args);
         if(url.startsWith("/api/customer/access?")&&new URL(url,location.origin).searchParams.get("resource")==="grants"&&r.ok){
@@ -132,6 +136,7 @@ export async function revokeBrowser(d: Parameters<typeof grantBrowser>[0]) {
     "real503 explicit last-view cascade saves exact body; native Enter and responsive widths",
     async () => {
       await setup("real");
+      await evaluate("window.__rHoldJSON=true");
       await fill();
       assert.match(String(await impact()), /查看来源 1 条、报价确认来源 1 条/);
       assert.match(String(await impact()), /最后的查看来源/);
@@ -167,8 +172,21 @@ export async function revokeBrowser(d: Parameters<typeof grantBrowser>[0]) {
           windowsVirtualKeyCode: 13,
         });
       await until(async () => (await evaluate("window.__rStatuses.includes(503)")) === true);
+      await until(
+        async () => (await evaluate("typeof window.__releaseRevokeJSON==='function'")) === true,
+      );
+      const pending = await record();
+      assert.equal(
+        pending.state,
+        "pending",
+        "503 headers alone cannot settle the original request",
+      );
+      await evaluate("window.__rHoldJSON=false;window.__releaseRevokeJSON()");
+      await waitUnknownRecovery({ until, record });
       const draft = await record(),
         body = JSON.parse(draft.body);
+      assert.equal(draft.body, pending.body);
+      assert.equal(draft.operationKey, pending.operationKey);
       assert.equal(body.action, "revoke-source");
       assert.equal(body.capability, "view");
       assert.equal(body.expectedActorID, d.fixture.staffID);
@@ -178,15 +196,46 @@ export async function revokeBrowser(d: Parameters<typeof grantBrowser>[0]) {
       assert.equal("origin" in body, false);
       assert.equal("evidence" in body, false);
       assert.equal(draft.state, "unknown");
-      await send("Page.reload", { ignoreCache: true });
+      assert.deepEqual(await evaluate("window.__rPosts"), [draft.body]);
+      assert.deepEqual(await evaluate("window.__rStatuses"), [503]);
+      const oldDocument = await evaluate("performance.timeOrigin");
+      assert.ok(typeof oldDocument === "number" && Number.isFinite(oldDocument));
+      const replayDocumentReady = () =>
+        evaluate(
+          "performance.timeOrigin!==" +
+            JSON.stringify(oldDocument) +
+            "&&!!document.querySelector('textarea[aria-label=原授权请求]')" +
+            "&&window.__rPosts.length===0&&window.__rStatuses.length===0" +
+            "&&Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='按原请求重试'&&!b.disabled&&!b.closest('[inert]'))",
+        );
       await until(
         async () =>
           (await evaluate("!!document.querySelector('textarea[aria-label=原授权请求]')")) === true,
       );
+      assert.equal(
+        await replayDocumentReady(),
+        false,
+        "old document cannot prove reload readiness",
+      );
+      await send("Page.reload", { ignoreCache: true });
+      await until(async () => (await replayDocumentReady()) === true);
       assert.equal((await record()).body, draft.body);
+      assert.equal((await record()).operationKey, draft.operationKey);
       assert.equal(await evaluate("document.querySelector('.support-grid>section').inert"), true);
+      await evaluate("window.__rHoldJSON=true");
       await click("按原请求重试");
       await until(async () => (await evaluate("window.__rStatuses.includes(503)")) === true);
+      await until(
+        async () => (await evaluate("typeof window.__releaseRevokeJSON==='function'")) === true,
+      );
+      const retry = await record();
+      assert.equal(retry.state, "pending");
+      assert.equal(retry.body, draft.body);
+      assert.equal(retry.operationKey, draft.operationKey);
+      assert.deepEqual(await evaluate("window.__rPosts"), [draft.body]);
+      await evaluate("window.__rHoldJSON=false;window.__releaseRevokeJSON()");
+      await waitUnknownRecovery({ until, record });
+      assert.equal((await record()).operationKey, draft.operationKey);
       assert.deepEqual(await evaluate("window.__rPosts"), [draft.body]);
     },
   );
