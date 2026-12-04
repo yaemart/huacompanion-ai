@@ -83,13 +83,15 @@ function choice<T extends string>(value: unknown, choices: readonly T[]): T {
 function nullable<T>(value: unknown, read: (value: unknown) => T, complete: boolean): T | null {
   return value == null && !complete ? null : read(value);
 }
-function instant(value: unknown): string {
+export function catalogInstant(value: unknown): string {
   const input = text(value, 100);
   const fraction = /\.(\d+)/.exec(input)?.[1] ?? "";
   if (/[1-9]/.test(fraction.slice(3))) return invalid();
   if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(input)) return invalid();
   const time = quoteTime(input);
-  return Number.isFinite(time) ? new Date(time).toISOString() : invalid();
+  if (!Number.isFinite(time)) return invalid();
+  const canonical = new Date(time).toISOString();
+  return /^[0-9]{4}-/.test(canonical) && !canonical.startsWith("0000-") ? canonical : invalid();
 }
 const commonFields = [
   "productKey",
@@ -106,8 +108,8 @@ function common(input: Record<string, unknown>, complete: boolean) {
     input.actionCode,
     serviceProductMap[productKey].actions as readonly string[],
   );
-  const validFrom = nullable(input.validFrom, instant, complete);
-  const validUntil = nullable(input.validUntil, instant, complete);
+  const validFrom = nullable(input.validFrom, catalogInstant, complete);
+  const validUntil = nullable(input.validUntil, catalogInstant, complete);
   if (validFrom && validUntil && validFrom >= validUntil) return invalid();
   return {
     productKey,
@@ -335,8 +337,8 @@ export function nextVersionState(
 }
 type VersionWindow = { validFrom: string | null; validUntil: string | null };
 function interval(value: VersionWindow) {
-  const start = Date.parse(instant(value.validFrom)),
-    end = Date.parse(instant(value.validUntil));
+  const start = Date.parse(catalogInstant(value.validFrom)),
+    end = Date.parse(catalogInstant(value.validUntil));
   if (start >= end) return invalid();
   return { start, end };
 }
@@ -347,7 +349,7 @@ export function versionUsable(
 ): boolean {
   try {
     const { start, end } = interval(version);
-    const current = Date.parse(instant(now));
+    const current = Date.parse(catalogInstant(now));
     return version.state === "effective" && start <= current && current < end;
   } catch {
     return false;
