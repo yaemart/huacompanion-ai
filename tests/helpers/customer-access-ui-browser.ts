@@ -1,8 +1,8 @@
 import { debuggerPort, verifyReadyAccount } from "./browser-readiness.ts";
+import { ownedBrowserProfile } from "./browser-profile.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, existsSync, readFileSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 type CDP = {
   result?: { value?: unknown };
@@ -32,7 +32,8 @@ export async function accessBrowser(
   },
   recovery?: import("./customer-access-recovery-browser").RecoveryBrowserFixture,
 ) {
-  const dir = mkdtempSync(join(tmpdir(), "hua-access-ui-"));
+  const profile = ownedBrowserProfile();
+  const dir = profile.directory;
   const executable =
     process.platform === "darwin"
       ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -53,8 +54,10 @@ export async function accessBrowser(
     ],
     { stdio: "ignore" },
   );
+  const closeBrowser = profile.track(child);
   let socket: WebSocket | undefined;
   let snapshot: (() => Promise<string>) | undefined;
+  let failure: unknown;
   const responses: { path: string; status: number }[] = [];
   const delay = () => new Promise((r) => setTimeout(r, 50));
   async function until(check: () => Promise<boolean>) {
@@ -669,6 +672,7 @@ export async function accessBrowser(
       "PASS D3a1 real Chromium 1440/390/keyboard: lookup, 26 sources pagination, clear and switched employee refusal",
     );
   } catch (error) {
+    failure = error;
     mkdirSync(".local/crm-d1d-staff-ui", { recursive: true });
     writeFileSync(
       ".local/crm-d1d-staff-ui/browser-error.json",
@@ -677,15 +681,6 @@ export async function accessBrowser(
     throw error;
   } finally {
     socket?.close();
-    child.kill("SIGTERM");
-    await new Promise<void>((r) => {
-      if (child.exitCode !== null) r();
-      else {
-        child.once("exit", () => r());
-        setTimeout(r, 3000);
-      }
-    });
-    if (child.exitCode === null) child.kill("SIGKILL");
-    rmSync(dir, { recursive: true, force: true });
+    await closeBrowser(failure);
   }
 }

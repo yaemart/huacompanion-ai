@@ -43,6 +43,10 @@
 
 **Interfaces:** ownedBrowserProfile()返回{directory,track(child,{graceMs=3000}?):close}，track须紧随本次spawn绑定一次；close返回同一Promise，等close再核inode/uid/realpath并rm私有profile，ENOENT幂等，文件系统重试5／100ms。无任意PID或任意目录删除入口。
 
-- [ ] Step 1: 写实际临时profile／受控close分离测试及真实Node子进程TERM/KILL回归；接口缺失RED，再刻画旧KILL后立即删除算法的提前删除RED。
-- [ ] Step 2: 实现close等待、timer清理与目录身份检查；替换单个CRM browser finally，保持错误抛出及原有业务断言。测试覆盖error未close、并发close、正常／强制退出、路径替换／symlink、spawn失败。
-- [ ] Step 3: 单元、npm run check及重建customer-access-http退出0；一次fresh整批复核后单轮修正，轻微延期登记；最终fetch核main，推送同PR并核精确SHA两套CI全部作业及订阅／CRM/modules关键步骤。日志仅本机，不自动合并。
+- [x] Step 1: 写实际临时profile／受控close分离测试及真实Node子进程TERM/KILL回归；接口缺失RED，再刻画旧KILL后立即删除算法的提前删除RED。
+- [x] Step 2: 实现close等待、timer清理与目录身份检查；替换单个CRM browser finally，保持错误抛出及原有业务断言。测试覆盖error未close、并发close、正常／强制退出、路径替换／symlink、spawn失败；双失败先RED后用AggregateError保留原断言及清理错误。
+- [x] Step 3: 单元8/8、npm run check1365/1365及重建customer-access-http退出0，中文交接、提交及提交后task-done验证。
+
+## 整批交付
+
+任务2提交后一次fresh整批复核，重要问题单轮TDD修正，轻微延期登记；最终fetch核main，推送同PR并核精确SHA两套CI全部作业及订阅／CRM/modules关键步骤。日志仅本机，不自动合并。最终CI回执写PR，避免自述成功再改变SHA。保留worktree及其他资料，仅归档清理本计划scratch。
