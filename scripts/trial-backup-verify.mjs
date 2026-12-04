@@ -1,9 +1,9 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { privateRead } from "./lib/trial-backup-bundle.mjs";
-import { readerConfig } from "./lib/trial-backup-reader-config.mjs";
+import { parseReaderRecord, readerConfig } from "./lib/trial-backup-reader-config.mjs";
 import { backupStore } from "./lib/trial-backup-store.mjs";
-import { verifyBackupRead } from "./lib/trial-backup-verify.mjs";
+import { BackupVerificationError, verifyBackupRead } from "./lib/trial-backup-verify.mjs";
 import { sha256 } from "./lib/trial-backup-config.mjs";
 
 export async function main({
@@ -14,28 +14,56 @@ export async function main({
   write = (line) => console.log(line),
   signal = AbortSignal.timeout(60000),
 } = {}) {
+  let evidence;
+  let context;
   try {
     signal.throwIfAborted();
     if (args.length !== 2 || args[0] !== "--approval" || !path.isAbsolute(args[1])) throw Error();
-    const record = JSON.parse((await privateRead(args[1], 16384)).toString());
+    const record = parseReaderRecord(await privateRead(args[1], 16384));
     const config = readerConfig(env, record);
     signal.throwIfAborted();
     const store = makeStore(config, true);
+    context = { accountEndpointSHA256: sha256(config.endpoint), bucket: config.bucket };
     let receipt;
+    let failed = false;
     try {
       receipt = {
         ...(await verifyBackupRead(store, record, { now: now(), signal })),
-        accountEndpointSHA256: sha256(config.endpoint),
-        bucket: config.bucket,
+        ...context,
       };
+      evidence = { ...receipt, ok: false, stage: "close" };
+    } catch (error) {
+      failed = true;
+      if (error instanceof BackupVerificationError) evidence = error.evidence;
     } finally {
-      await store.close();
+      try {
+        await store.close();
+      } catch {
+        failed = true;
+        evidence = { ...evidence, ok: false, stage: evidence?.stage || "close", closeFailed: true };
+      }
     }
+    if (failed || !receipt) throw new BackupVerificationError(evidence);
+    evidence.stage = "output";
     signal.throwIfAborted();
     await write(JSON.stringify(receipt));
     return receipt;
   } catch {
-    throw Error("Backup verification failed");
+    throw new BackupVerificationError(
+      evidence ? { ...evidence, ...context, ok: false } : undefined,
+    );
+  }
+}
+
+export async function runCLI(options = {}, report = (line) => console.error(line)) {
+  try {
+    await main(options);
+    return 0;
+  } catch (error) {
+    if (error instanceof BackupVerificationError && error.evidence)
+      report(JSON.stringify(error.evidence));
+    report("Backup verification failed");
+    return 1;
   }
 }
 
@@ -44,11 +72,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const abort = () => controller.abort();
   process.once("SIGINT", abort);
   process.once("SIGTERM", abort);
-  main({ signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]) })
-    .catch(() => {
-      console.error("Backup verification failed");
-      process.exitCode = 1;
-    })
+  runCLI({ signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]) })
+    .then(
+      (code) => {
+        process.exitCode = code;
+      },
+      () => {
+        process.exitCode = 1;
+      },
+    )
     .finally(() => {
       process.removeListener("SIGINT", abort);
       process.removeListener("SIGTERM", abort);

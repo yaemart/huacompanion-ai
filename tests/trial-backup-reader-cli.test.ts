@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
-import { main } from "../scripts/trial-backup-verify.mjs";
+import { main, runCLI } from "../scripts/trial-backup-verify.mjs";
 
 const endpoint = "https://" + "0".repeat(32) + ".r2.cloudflarestorage.com";
 const env = {
@@ -126,6 +126,34 @@ test("incomplete, ambiguous or extra approval fields cannot create a client", as
     });
 });
 
+test("duplicate approval members including escaped spellings reject before any client", async () => {
+  for (const [key, first] of [
+    ["endpoint", "https://" + "1".repeat(32) + ".r2.cloudflarestorage.com"],
+    ["source\\u0053HA", "b".repeat(40)],
+    ["mode", "verify"],
+  ])
+    await approval(baseline, async (file) => {
+      const decoded = JSON.parse('"' + key + '"');
+      const raw = JSON.stringify(baseline).replace(
+        '"' + decoded + '":',
+        '"' + key + '":' + JSON.stringify(first) + ',"' + decoded + '":',
+      );
+      await writeFile(file, raw, { mode: 0o600 });
+      let clients = 0;
+      await assert.rejects(
+        main({
+          args: ["--approval", file],
+          env,
+          makeStore: () => {
+            clients++;
+            throw Error("must not create");
+          },
+        }),
+      );
+      assert.equal(clients, 0);
+    });
+});
+
 test("B0 closes its client before printing a normalized and redacted receipt", async () => {
   await approval({ ...baseline, endpoint: endpoint + "/" }, async (file) => {
     const events: string[] = [];
@@ -211,6 +239,108 @@ test("denied read, cancellation and failed close cannot print success", async ()
     );
     assert.equal(clients, 0);
   });
+});
+
+test("CLI failure keeps safe original selection even when close fails and prints no success", async () => {
+  const batch = "auto/20261204T000300000Z-" + "b".repeat(32);
+  const index = Buffer.from(JSON.stringify({ version: 1, batch, sha256: "c".repeat(64) }));
+  const record = {
+    ...baseline,
+    mode: "verify",
+    b0: "2026-12-04T00:00:00.000Z",
+    previousBatch: null,
+    lastSuccess: "2026-12-04T00:03:00.000Z",
+  };
+  await approval(record, async (file) => {
+    for (const closeFails of [false, true]) {
+      let closed = 0;
+      let printed = 0;
+      await assert.rejects(
+        main({
+          args: ["--approval", file],
+          env,
+          now: clock,
+          makeStore: () => ({
+            async get(key: string) {
+              if (key === "latest.json") return index;
+              throw Error("private SDK text");
+            },
+            async head() {
+              throw Error("unused");
+            },
+            close() {
+              closed++;
+              if (closeFails) throw Error("private close text");
+            },
+          }),
+          write: () => {
+            printed++;
+          },
+        }),
+        (error: Error & { evidence?: { ok: boolean; batch: string; indexSHA256: string } }) => {
+          assert.ok(error.evidence);
+          assert.equal(error.evidence.ok, false);
+          assert.equal(error.evidence.batch, batch);
+          assert.equal(error.evidence.indexSHA256, digest(index));
+          assert.equal(JSON.stringify(error.evidence).includes("private"), false);
+          assert.equal(JSON.stringify(error.evidence).includes(endpoint), false);
+          return true;
+        },
+      );
+      assert.equal(closed, 1);
+      assert.equal(printed, 0);
+    }
+  });
+});
+
+test("CLI exit path emits original failed evidence with nonzero status and no SDK text", async () => {
+  const batch = "auto/20261204T000300000Z-" + "b".repeat(32);
+  const index = Buffer.from(JSON.stringify({ version: 1, batch, sha256: "c".repeat(64) }));
+  await approval(
+    {
+      ...baseline,
+      mode: "verify",
+      b0: "2026-12-04T00:00:00.000Z",
+      previousBatch: null,
+      lastSuccess: "2026-12-04T00:03:00.000Z",
+    },
+    async (file) => {
+      const errors: string[] = [];
+      const output: string[] = [];
+      const status = await runCLI(
+        {
+          args: ["--approval", file],
+          env,
+          now: clock,
+          makeStore: () => ({
+            async get(key: string) {
+              if (key === "latest.json") return index;
+              throw Error("private SDK text");
+            },
+            async head() {
+              throw Error("unused");
+            },
+            close() {},
+          }),
+          write: (line: string) => {
+            output.push(line);
+          },
+        },
+        (line: string) => {
+          errors.push(line);
+        },
+      );
+      assert.equal(status, 1);
+      assert.deepEqual(output, []);
+      assert.equal(errors.length, 2);
+      assert.equal(JSON.parse(errors[0]).ok, false);
+      assert.equal(JSON.parse(errors[0]).batch, batch);
+      assert.equal(JSON.parse(errors[0]).indexSHA256, digest(index));
+      assert.equal(errors[1], "Backup verification failed");
+      assert.equal(errors.join().includes("private SDK"), false);
+      assert.equal(errors.join().includes(endpoint), false);
+    },
+  );
 });
 
 test("real CLI orchestration verifies payloads and leaves the original operation record unchanged", async () => {
@@ -300,6 +430,26 @@ test("unknown arguments, relative paths, links and oversized inputs perform no e
       );
       assert.equal(clients, 0);
     }
+  });
+});
+
+test("a FIFO approval with no writer is rejected without blocking the native CLI", async () => {
+  await approval(baseline, async (_file, directory) => {
+    const fifo = path.join(directory, "unwritten.fifo");
+    assert.equal(
+      spawnSync("mkfifo", [fifo], { env: { NODE_ENV: "test", PATH: process.env.PATH } }).status,
+      0,
+    );
+    const result = spawnSync(process.execPath, [cli, "--approval", fifo], {
+      env: { NODE_ENV: "test", PATH: process.env.PATH },
+      encoding: "utf8",
+      timeout: 3000,
+      killSignal: "SIGKILL",
+    });
+    assert.equal(result.status, 1, "non-file approval must fail before waiting for a FIFO writer");
+    assert.equal(result.signal, null);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr.trim(), "Backup verification failed");
   });
 });
 

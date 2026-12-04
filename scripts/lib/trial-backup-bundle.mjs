@@ -7,7 +7,10 @@ import { spawn } from "node:child_process";
 import { canonicalHash, sha256, MAX_FILE_BYTES, OPS_NAME } from "./trial-backup-config.mjs";
 
 export async function privateRead(filename, limit = MAX_FILE_BYTES) {
-  const file = await open(filename, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const file = await open(
+    filename,
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  );
   try {
     const s = await file.stat();
     if (!s.isFile() || s.size > limit) throw Error("Backup file rejected");

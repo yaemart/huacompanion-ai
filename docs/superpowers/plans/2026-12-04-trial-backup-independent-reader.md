@@ -49,7 +49,7 @@
 **Interfaces:** readerConfig(env,record)先严格验证record再复用backupConfig，比较规范https origin+根路径及bucket，返回config；CLI main({args,env,makeStore,now,write})供真实入口和无网络集成共同消费。参数仅--approval <absolute-file>；文件≤16KiB、普通非链接，内容含version=1、mode=baseline|verify、operationID、endpoint、bucket、sourceSHA。verify另必须b0、previousBatch(null或合法批次)、lastSuccess；未知字段拒绝。
 
 - [x] Step 1: RED：错误账户／桶、Web／执行器秘密、DRILL_ID、无效批准记录与参数时makeStore调用0；有效输入容许endpoint尾部斜杠规范化。
-- [x] Step 2: 实现记录校验和CLI；普通启动不挂载、不读取dotenv；成功在close后输出摘要，错误只给固定消息，信号取消及客户端close在所有分支执行。
+- [x] Step 2: 实现记录校验和CLI；普通启动不挂载、不读取dotenv；成功在close后输出摘要，失败仅固定消息与允许的去敏证据，不转发原始错误；信号取消及客户端close在所有分支执行。
 - [x] Step 3: RED→GREEN：B0仅NoSuchKey且HTTP404记无；403／其他404／网络错误失败；verify重放仍用record原batch／时间条件，不重写记录；主程序子进程坏输入退出非0、无秘密／正文输出。
 - [x] Step 4: 完整专项、npm run check，task-done按实际结果记录；中文小结说明新增手动入口及CHECK凭据沿用、实际env/schema零变化、未实现落盘／故障恢复／R1。
 
@@ -61,3 +61,7 @@
 
 沿已合并协议选择新增入口，避免改轻量检查的输出契约。固定输入文件是操作者从独立签认记录准备的输入，不是程序自动证明授权；工具不创建凭据或判定IAM权限。B0无指针只记明确对象缺失，不降级读取失败；B3成功仅证明取证时点完整性，不是恢复成功、费用批准或平台放行。
 故障收尾涉及监督器生命周期，与本入口独立，后续顺序交付；本批先收敛一个可独立拒绝／验收的工具。R1实际恢复及tar根目录轻微文案仍在后续恢复入口处理，不借本批提前修改。
+
+## 一次整体复核后的必要修正
+
+0 Critical／4 Important／1 Minor。四项Important单轮TDD修正：新增scripts/lib/trial-backup-response.mjs在SDK反序列化前约束响应、错误体和长度／范围；核心与CLI保留原选失败摘要并非零退出；批准记录拒绝重复解码成员；共享scripts/lib/trial-backup-bundle.mjs的privateRead非阻塞打开后核普通文件，拒FIFO。总范围随必要修正扩至13文件；不省测试、不改CI或业务开关。轻微延期为导出core的operationID／previousBatch隐式类型转换，当前CLI已前置拒绝此类输入。

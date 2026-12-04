@@ -23,11 +23,19 @@ function indexValue(bytes) {
   return value;
 }
 
+export class BackupVerificationError extends Error {
+  constructor(evidence) {
+    super("Backup verification failed");
+    this.evidence = evidence;
+  }
+}
+
 export async function verifyBackupRead(
   store,
   record,
   { now = new Date(), signal = AbortSignal.timeout(60000) } = {},
 ) {
+  let evidence;
   try {
     signal.throwIfAborted();
     const clock = now.getTime();
@@ -43,6 +51,7 @@ export async function verifyBackupRead(
       mode: record.mode,
       observedAt: now.toISOString(),
     };
+    evidence = { ...receipt, ok: false, stage: "index" };
     const read = async (key, limit = 16384) => {
       signal.throwIfAborted();
       const bytes = await store.get(key, signal, limit);
@@ -64,6 +73,12 @@ export async function verifyBackupRead(
       throw error;
     }
     const index = indexValue(first);
+    Object.assign(evidence, {
+      batch: index.batch,
+      indexSHA256: sha256(first),
+      completeSHA256: index.sha256,
+      stage: "binding",
+    });
     if (record.mode === "baseline")
       return {
         ...receipt,
@@ -82,6 +97,7 @@ export async function verifyBackupRead(
     const b0 = timestamp(record.b0);
     const lastSuccess = timestamp(record.lastSuccess);
     const completeKey = index.batch + "/complete.json";
+    evidence.stage = "complete";
     const complete = await read(completeKey);
     if (sha256(complete) !== index.sha256) throw Error();
     const manifest = JSON.parse(complete.toString());
@@ -116,6 +132,8 @@ export async function verifyBackupRead(
     )
       throw Error();
     const files = {};
+    evidence.stage = "payloads";
+    evidence.files = files;
     for (const name of FILE_NAMES) {
       const file = manifest.files[name];
       if (
@@ -134,6 +152,7 @@ export async function verifyBackupRead(
       if (bytes.length !== file.bytes || actualSHA !== file.sha256) throw Error();
       files[name] = { bytes: bytes.length, sha256: actualSHA };
     }
+    evidence.stage = "final-read";
     if (!(await read("latest.json")).equals(first) || !(await read(completeKey)).equals(complete))
       throw Error();
     signal.throwIfAborted();
@@ -150,6 +169,6 @@ export async function verifyBackupRead(
       files,
     };
   } catch {
-    throw Error("Backup verification failed");
+    throw new BackupVerificationError(evidence);
   }
 }

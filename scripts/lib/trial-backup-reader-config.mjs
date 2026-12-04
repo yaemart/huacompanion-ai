@@ -1,6 +1,47 @@
 import { backupConfig } from "./trial-backup-config.mjs";
 import { BATCH_PATTERN } from "./trial-backup-verify.mjs";
 
+// Approval v1 is a flat object; decode each member before accepting the next key.
+export function parseReaderRecord(bytes) {
+  const text = bytes.toString("utf8");
+  const token = /"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y;
+  let offset = 0;
+  const skip = () => {
+    while (/[ \t\r\n]/.test(text[offset] || "")) offset++;
+  };
+  const take = (character) => {
+    skip();
+    if (text[offset++] !== character) throw Error();
+  };
+  const value = () => {
+    skip();
+    token.lastIndex = offset;
+    const match = token.exec(text);
+    if (!match) throw Error();
+    offset = token.lastIndex;
+    return JSON.parse(match[0]);
+  };
+  take("{");
+  const record = Object.create(null);
+  skip();
+  if (text[offset] !== "}")
+    for (;;) {
+      skip();
+      if (text[offset] !== '"') throw Error();
+      const key = value();
+      if (Object.hasOwn(record, key)) throw Error();
+      take(":");
+      record[key] = value();
+      skip();
+      if (text[offset] !== ",") break;
+      offset++;
+    }
+  take("}");
+  skip();
+  if (offset !== text.length) throw Error();
+  return record;
+}
+
 function endpoint(value) {
   if (typeof value !== "string") throw Error();
   const url = new URL(value);

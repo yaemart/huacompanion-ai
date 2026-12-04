@@ -175,6 +175,37 @@ test("a changed ending pointer or complete marker never switches to a new batch"
   }
 });
 
+test("drift retains the originally selected batch and hashes in a failed evidence record", async () => {
+  for (const latest of [true, false]) {
+    const f = fixture();
+    const indexSHA = digest(f.objects.get("latest.json")!);
+    const completeSHA = digest(f.objects.get(batch + "/complete.json")!);
+    const get = f.store.get;
+    let count = 0;
+    f.store.get = async (key, signal, limit) => {
+      if (key === (latest ? "latest.json" : batch + "/complete.json") && ++count === 2)
+        return Buffer.from("private changed pointer must never be echoed");
+      return get(key, signal, limit);
+    };
+    await assert.rejects(
+      verifyBackupRead(f.store, record, { now }),
+      (
+        error: Error & {
+          evidence?: { ok: boolean; batch: string; indexSHA256: string; completeSHA256: string };
+        },
+      ) => {
+        assert.ok(error.evidence);
+        assert.equal(error.evidence.ok, false);
+        assert.equal(error.evidence.batch, batch);
+        assert.equal(error.evidence.indexSHA256, indexSHA);
+        assert.equal(error.evidence.completeSHA256, completeSHA);
+        assert.equal(JSON.stringify(error.evidence).includes("private changed"), false);
+        return true;
+      },
+    );
+  }
+});
+
 test("metadata is bounded and malformed or path-bearing index entries are rejected", async () => {
   for (const value of [
     Buffer.alloc(16385, 32),
