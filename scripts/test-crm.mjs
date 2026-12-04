@@ -14,6 +14,7 @@ if (
     "types",
     "provider-capabilities",
     "capability-commands",
+    "catalog-version-storage",
     "customer-access-restore",
     "customer-access-upgrade",
     "customer-access-acceptance",
@@ -59,6 +60,11 @@ if (mode === "modules")
   });
 if (mode === "modules")
   execFileSync(process.execPath, ["scripts/test-crm.mjs", "capability-commands"], {
+    stdio: "inherit",
+    timeout: 600000,
+  });
+if (mode === "modules")
+  execFileSync(process.execPath, ["scripts/test-crm.mjs", "catalog-version-storage"], {
     stdio: "inherit",
     timeout: 600000,
   });
@@ -207,7 +213,9 @@ try {
     }
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
-    if (mode === "capability-commands")
+    if (mode === "catalog-version-storage")
+      run(["--import", "tsx", "tests/integration/catalog-version-storage.ts"]);
+    else if (mode === "capability-commands")
       run(["--import", "tsx", "tests/integration/capability-commands.ts"]);
     else if (mode === "provider-capabilities")
       run(["--import", "tsx", "tests/integration/provider-capabilities.ts"]);

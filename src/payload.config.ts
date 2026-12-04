@@ -1,3 +1,4 @@
+import { catalogVersions } from "./cms/catalog-pricing/versions";
 import { crmCollections } from "./cms/crm/collections";
 import { providerCapabilities } from "./cms/catalog-pricing/capabilities";
 import { capabilityOperations } from "./cms/catalog-pricing/operations";
@@ -57,6 +58,14 @@ export default buildConfig({
           adapter.rawTables.provider_capabilities.columns[field].reference!.onDelete = "restrict";
         for (const field of ["actor", "team", "capability"])
           adapter.rawTables.capability_operations.columns[field].reference!.onDelete = "restrict";
+        for (const table of ["catalog_price_versions", "catalog_cost_versions"])
+          for (const field of [
+            "team",
+            "owner",
+            "reviewedBy",
+            ...(table === "catalog_cost_versions" ? ["staff", "provider", "capability"] : []),
+          ])
+            adapter.rawTables[table].columns[field].reference!.onDelete = "restrict";
         return schema;
       },
     ],
@@ -76,6 +85,7 @@ export default buildConfig({
     ...crmCollections,
     providerCapabilities,
     capabilityOperations,
+    ...catalogVersions,
     inquiryReplyTemplates,
     ...contentCollections,
     ImmigrationPolicies,
