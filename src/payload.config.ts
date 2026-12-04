@@ -1,4 +1,5 @@
 import { crmCollections } from "./cms/crm/collections";
+import { providerCapabilities } from "./cms/catalog-pricing/capabilities";
 import { applyStaffDateColumns } from "./cms/staff-date-columns";
 import { PublicCompanySettings } from "./cms/company";
 import { businessCollections } from "./cms/business/collections";
@@ -51,6 +52,8 @@ export default buildConfig({
       ({ adapter, schema }) => {
         for (const table of ["workflow_events", "workflow_customer_notifications"])
           adapter.rawTables[table].columns.serviceCase.reference!.onDelete = "restrict";
+        for (const field of ["team", "staff", "provider", "owner", "checkedBy", "backup"])
+          adapter.rawTables.provider_capabilities.columns[field].reference!.onDelete = "restrict";
         return schema;
       },
     ],
@@ -68,6 +71,7 @@ export default buildConfig({
   collections: [
     ...collections,
     ...crmCollections,
+    providerCapabilities,
     inquiryReplyTemplates,
     ...contentCollections,
     ImmigrationPolicies,

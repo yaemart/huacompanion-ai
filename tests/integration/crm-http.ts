@@ -220,6 +220,14 @@ try {
       editorHeaders = await login(editor.email),
       managerHeaders = await login(manager.email);
     await (
+      await import("../helpers/provider-capability-http")
+    ).capabilityHTTP(p, base, { team: team.id, staff: operator.id, admin: admin.id }, [
+      adminHeaders,
+      opHeaders,
+      editorHeaders,
+      managerHeaders,
+    ]);
+    await (
       await import("../helpers/customer-imported-revoke-http")
     ).importedRevokeHTTP(p, admin, base, { admin: adminHeaders, op: opHeaders });
     await (await import("../helpers/customer-scoped-portal-http")).scopedPortalHTTP(p, admin, base);
