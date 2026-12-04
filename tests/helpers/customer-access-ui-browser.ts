@@ -68,9 +68,9 @@ export async function accessBrowser(
     }
   }
   try {
-    child.on("error", () => {});
     let port: number | undefined;
     await until(async () => {
+      closeBrowser.assertHealthy();
       if (!existsSync(join(dir, "DevToolsActivePort"))) return false;
       port = debuggerPort(readFileSync(join(dir, "DevToolsActivePort"), "utf8"));
       return port !== undefined;

@@ -50,3 +50,8 @@
 ## 整批交付
 
 任务2提交后一次fresh整批复核，重要问题单轮TDD修正，轻微延期登记；最终fetch核main，推送同PR并核精确SHA两套CI全部作业及订阅／CRM/modules关键步骤。日志仅本机，不自动合并。最终CI回执写PR，避免自述成功再改变SHA。保留worktree及其他资料，仅归档清理本计划scratch。
+
+## 一次整体复核的单轮修正
+
+3重要／1轻微／0严重；重要均按实际影响接受，不派第二次复核。目录最终rm边界替换测试先删错资料RED，改私有隔离路径后GREEN，并验证移动瞬间替换保留资料及位置。SIGKILL false会无界等待、throw会逃逸以及原始进程错误丢失均先RED，现捕获原因；closeMs默认3000ms（1–3000）配合原graceMs，未确认close有界失败留目录，不延长CI或业务测试等待。track返回close.assertHealthy供启动等待抛原错误。
+原文档已满足textarea的native反例先RED；修正用performance.timeOrigin证明新文档，空请求数组／可用重试按钮，并在本次重试原生json屏障内核pending同正文同键，释放后等unknown。轻微延期：unit exists()对非ENOENT也返回false，测试断言工具以后单独收口；实际清理非ENOENT仍抛出。

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
+import fs from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { spawn } from "node:child_process";
 import { mkdtemp, access, writeFile, readFile, rm, rename, mkdir, symlink } from "node:fs/promises";
 import { setImmediate, setTimeout } from "node:timers/promises";
@@ -24,9 +26,10 @@ function controlledChild() {
   const killed = Promise.withResolvers<void>();
   const signals: string[] = [];
   const child = Object.assign(new EventEmitter(), {
+    pid: 123,
     exitCode: null as number | null,
     signalCode: null as NodeJS.Signals | null,
-    kill(signal: NodeJS.Signals) {
+    kill(signal: NodeJS.Signals): boolean {
       signals.push(signal);
       if (signal === "SIGKILL") {
         child.signalCode = signal;
@@ -44,6 +47,7 @@ test("profile survives error and KILL exit until the owned child physically clos
   const f = controlledChild();
   const close = profile.track(f.child, { graceMs: 5 });
   const pending = close();
+  const rejected = assert.rejects(pending, /controlled child error before close/);
   try {
     assert.strictEqual(close(), pending);
     f.child.emit("error", Error("controlled child error before close"));
@@ -51,13 +55,123 @@ test("profile survives error and KILL exit until the owned child physically clos
     await setImmediate();
     assert.equal(await exists(profile.directory), true, "exit/KILL is not close");
     f.child.emit("close", null, "SIGKILL");
-    await pending;
+    await rejected;
     assert.equal(await exists(profile.directory), false);
     assert.deepEqual(f.signals, ["SIGTERM", "SIGKILL"]);
     assert.strictEqual(close(), pending);
   } finally {
     f.child.emit("close", null, "SIGKILL");
     await pending.catch(() => {});
+    await rm(profile.directory, { recursive: true, force: true });
+  }
+});
+
+test("a replacement at the final removal boundary is never deleted", async () => {
+  const profile = ownedBrowserProfile();
+  const f = controlledChild();
+  const close = profile.track(f.child);
+  const moved = profile.directory + "-original";
+  const actualRemove = fs.rm;
+  let injected = false;
+  fs.rm = async (...args: Parameters<typeof fs.rm>) => {
+    if (!injected) {
+      injected = true;
+      if (await exists(profile.directory)) await rename(profile.directory, moved);
+      await mkdir(profile.directory);
+      await writeFile(path.join(profile.directory, "unrelated"), "preserve");
+    }
+    return actualRemove(...args);
+  };
+  syncBuiltinESMExports();
+  try {
+    f.child.exitCode = 0;
+    f.child.emit("close", 0, null);
+    await close();
+    assert.equal(await readFile(path.join(profile.directory, "unrelated"), "utf8"), "preserve");
+  } finally {
+    fs.rm = actualRemove;
+    syncBuiltinESMExports();
+    await actualRemove(profile.directory, { recursive: true, force: true });
+    await actualRemove(moved, { recursive: true, force: true });
+  }
+});
+
+test("a replacement during quarantine move is retained with its location", async () => {
+  const profile = ownedBrowserProfile();
+  const f = controlledChild();
+  const close = profile.track(f.child);
+  const original = profile.directory + "-original";
+  const actualRename = fs.rename;
+  let injected = false;
+  let retained = "";
+  fs.rename = async (...args: Parameters<typeof fs.rename>) => {
+    if (!injected && args[0] === profile.directory) {
+      injected = true;
+      await actualRename(profile.directory, original);
+      await mkdir(profile.directory);
+      await writeFile(path.join(profile.directory, "unrelated"), "preserve");
+      retained = String(args[1]);
+    }
+    return actualRename(...args);
+  };
+  syncBuiltinESMExports();
+  try {
+    f.child.exitCode = 0;
+    f.child.emit("close", 0, null);
+    await assert.rejects(close(), /identity changed; retained at/);
+    assert.equal(await readFile(path.join(retained, "unrelated"), "utf8"), "preserve");
+    assert.equal(await exists(original), true);
+  } finally {
+    fs.rename = actualRename;
+    syncBuiltinESMExports();
+    await rm(profile.directory, { recursive: true, force: true });
+    await rm(original, { recursive: true, force: true });
+    if (retained) await rm(path.dirname(retained), { recursive: true, force: true });
+  }
+});
+
+for (const mode of ["false", "throw"])
+  test("failed SIGKILL " + mode + " is bounded and retains the profile", async () => {
+    const profile = ownedBrowserProfile();
+    const f = controlledChild();
+    f.child.kill = (signal) => {
+      if (signal === "SIGKILL") {
+        if (mode === "throw") throw Error("controlled signal refusal");
+        return false;
+      }
+      return true;
+    };
+    const close = profile.track(f.child, { graceMs: 5, closeMs: 5 });
+    const pending = close();
+    const result = pending.then(
+      () => "success",
+      () => "failed",
+    );
+    try {
+      assert.equal(await Promise.race([result, setTimeout(100).then(() => "unbounded")]), "failed");
+      assert.equal(await exists(profile.directory), true);
+    } finally {
+      f.child.emit("close", 0, null);
+      await pending.catch(() => {});
+      await rm(profile.directory, { recursive: true, force: true });
+    }
+  });
+
+test("browser readiness exposes the original process error", async () => {
+  const profile = ownedBrowserProfile();
+  const f = controlledChild();
+  const close = profile.track(f.child);
+  const original = Error("controlled spawn failure");
+  f.child.emit("error", original);
+  try {
+    assert.throws(
+      () => close.assertHealthy(),
+      (error) => error === original,
+    );
+  } finally {
+    f.child.exitCode = 1;
+    f.child.emit("close", 1, null);
+    await close().catch(() => {});
     await rm(profile.directory, { recursive: true, force: true });
   }
 });
@@ -138,7 +252,7 @@ test("spawn failure closes before cleanup and does not become an unhandled error
     failed = true;
   });
   const close = profile.track(child);
-  await close();
+  await assert.rejects(close(), /ENOENT/);
   assert.equal(failed, true);
   assert.equal(await exists(profile.directory), false);
 });

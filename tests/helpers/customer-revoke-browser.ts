@@ -196,16 +196,44 @@ export async function revokeBrowser(d: Parameters<typeof grantBrowser>[0]) {
       assert.equal("origin" in body, false);
       assert.equal("evidence" in body, false);
       assert.equal(draft.state, "unknown");
-      await send("Page.reload", { ignoreCache: true });
+      assert.deepEqual(await evaluate("window.__rPosts"), [draft.body]);
+      assert.deepEqual(await evaluate("window.__rStatuses"), [503]);
+      const oldDocument = await evaluate("performance.timeOrigin");
+      assert.ok(typeof oldDocument === "number" && Number.isFinite(oldDocument));
+      const replayDocumentReady = () =>
+        evaluate(
+          "performance.timeOrigin!==" +
+            JSON.stringify(oldDocument) +
+            "&&!!document.querySelector('textarea[aria-label=原授权请求]')" +
+            "&&window.__rPosts.length===0&&window.__rStatuses.length===0" +
+            "&&Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='按原请求重试'&&!b.disabled&&!b.closest('[inert]'))",
+        );
       await until(
         async () =>
           (await evaluate("!!document.querySelector('textarea[aria-label=原授权请求]')")) === true,
       );
+      assert.equal(
+        await replayDocumentReady(),
+        false,
+        "old document cannot prove reload readiness",
+      );
+      await send("Page.reload", { ignoreCache: true });
+      await until(async () => (await replayDocumentReady()) === true);
       assert.equal((await record()).body, draft.body);
       assert.equal((await record()).operationKey, draft.operationKey);
       assert.equal(await evaluate("document.querySelector('.support-grid>section').inert"), true);
+      await evaluate("window.__rHoldJSON=true");
       await click("按原请求重试");
       await until(async () => (await evaluate("window.__rStatuses.includes(503)")) === true);
+      await until(
+        async () => (await evaluate("typeof window.__releaseRevokeJSON==='function'")) === true,
+      );
+      const retry = await record();
+      assert.equal(retry.state, "pending");
+      assert.equal(retry.body, draft.body);
+      assert.equal(retry.operationKey, draft.operationKey);
+      assert.deepEqual(await evaluate("window.__rPosts"), [draft.body]);
+      await evaluate("window.__rHoldJSON=false;window.__releaseRevokeJSON()");
       await waitUnknownRecovery({ until, record });
       assert.equal((await record()).operationKey, draft.operationKey);
       assert.deepEqual(await evaluate("window.__rPosts"), [draft.body]);
