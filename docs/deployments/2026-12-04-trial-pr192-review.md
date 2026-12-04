@@ -1,6 +1,7 @@
 # PR193合并后的受限站发布审核包
 
-状态：供审阅，未批准或执行任何平台、备份、恢复、部署及开关动作。日期：2026-12-04（东京时间）。
+状态：PR194文档已合并。用户随后单独批准R0限定只读预检，已执行结果见[后续R0记录](2026-12-04-trial-r0-preflight.md)；其余备份、恢复、部署及开关动作仍未批准或执行。日期：2026-12-04（东京时间）。
+以下第0–8节保留PR194当时范围及历史快照，R0后续授权不改写为当时已批准，也不扩大B单权限。
 [中文小结](../trial-deployment-review-summary.md)、[交接](../handoffs/trial-deployment-review.md)、[经营手册](../planning/shanghai-first-orders/12-operating-manual-working.md)。
 沿用原文件名以兼容既有链接；标题和拟业务候选已对齐PR193。
 
