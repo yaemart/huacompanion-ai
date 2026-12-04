@@ -56,3 +56,15 @@ test("authoritative PostgreSQL ownership reconciles a reused PID without clearin
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("lock cleanup is idempotent only for absence and surfaces other filesystem failures", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "hua-backup-state-"));
+  try {
+    const state = await backupState(root);
+    await state.clearLock();
+    await mkdir(path.join(root, ".backup-ops/run.lock"));
+    await assert.rejects(state.clearLock(), /^Error: Backup lock cleanup failed$/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

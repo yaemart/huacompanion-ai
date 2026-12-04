@@ -85,6 +85,7 @@ export async function runPrivate(command, args, { env, signal, output, watchFile
         stdio: [input ? "pipe" : "ignore", file?.fd ?? "ignore", "ignore"],
       });
       let inputFailed = false;
+      let processFailed = false;
       if (input) {
         child.stdin.on("error", () => {
           inputFailed = true;
@@ -102,10 +103,12 @@ export async function runPrivate(command, args, { env, signal, output, watchFile
             if (error.code !== "ENOENT") child.kill("SIGKILL");
           }
         }, 100);
-      child.on("error", () => reject(Error("Backup subprocess failed")));
+      child.on("error", () => {
+        processFailed = true;
+      });
       child.on("close", (code) => {
         clearInterval(timer);
-        if (code === 0 && !inputFailed) resolve();
+        if (code === 0 && !inputFailed && !processFailed) resolve();
         else reject(Error(inputFailed ? "Backup input rejected" : "Backup subprocess failed"));
       });
     });
@@ -166,7 +169,9 @@ export async function captureBundle({ databaseURL, mediaRoot, signal, client }) 
     await f.close();
     return { directory, cleanup, inventory };
   } catch (error) {
-    await cleanup();
+    await cleanup().catch(() => {
+      throw Error("Backup capture cleanup failed");
+    });
     throw Error("Backup capture failed: " + stage);
   }
 }

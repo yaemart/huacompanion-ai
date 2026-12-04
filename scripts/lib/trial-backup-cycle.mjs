@@ -68,13 +68,14 @@ export async function runBackupCycle(deps, { maintenanceMs = 600000 } = {}) {
     phase = "publish";
     return await deps.publish(bundle);
   } catch (error) {
+    if (error.message === "Backup capture cleanup failed") throw error;
     const captureStage = /^Backup capture failed: (space|inventory|dump|archive|compare)$/.exec(
       error.message,
     );
     throw Error("Backup cycle failed: " + phase + (captureStage ? "." + captureStage[1] : ""));
   } finally {
     await deps.cleanup(bundle).catch(() => {
-      console.error("Backup cleanup failed");
+      throw Error("Backup cycle cleanup failed");
     });
   }
 }

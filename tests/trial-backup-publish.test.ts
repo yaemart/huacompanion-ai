@@ -118,3 +118,18 @@ test("checker rejects missing, stale, future and incomplete publication without 
     await f.cleanup();
   }
 });
+
+test("bundle cleanup failure rejects the cycle with a fixed safe error", async () => {
+  await assert.rejects(
+    runBackupCycle({
+      freeze: async () => {},
+      capture: async () => ({}),
+      resume: async () => {},
+      publish: async () => ({}),
+      cleanup: async () => {
+        throw Error("secret filesystem path");
+      },
+    }),
+    /^Error: Backup cycle cleanup failed$/,
+  );
+});

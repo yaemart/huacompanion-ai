@@ -12,6 +12,7 @@ import { captureBundle, runPrivate } from "./lib/trial-backup-bundle.mjs";
 import { backupStore } from "./lib/trial-backup-store.mjs";
 import { runBackupCycle, publishBundle } from "./lib/trial-backup-cycle.mjs";
 import { createGateway, nextSupervisor } from "./lib/trial-backup-gateway.mjs";
+import { backupShutdown, resumeBackupWhenOpen } from "./lib/trial-backup-shutdown.mjs";
 
 async function assertPortAvailable(port) {
   const probe = http.createServer();
@@ -21,7 +22,12 @@ async function assertPortAvailable(port) {
 }
 export async function main(
   env = process.env,
-  { createStore = backupStore, bindHost = "0.0.0.0", createNext = nextSupervisor } = {},
+  {
+    createStore = backupStore,
+    bindHost = "0.0.0.0",
+    createNext = nextSupervisor,
+    internalPort: selectedInternalPort,
+  } = {},
 ) {
   process.umask(0o077);
   if (validateRenderTrial(env, "web").length)
@@ -30,7 +36,14 @@ export async function main(
   if (env.TRIAL_MAINTENANCE === "true" || env.TRIAL_BACKUP_ENABLED !== "true")
     throw Error("Backup supervisor configuration rejected");
   const port = Number(env.PORT || 10000);
-  const internalPort = port === 10001 ? 10002 : 10001;
+  const internalPort = selectedInternalPort ?? (port === 10001 ? 10002 : 10001);
+  if (
+    !Number.isInteger(internalPort) ||
+    internalPort < 1 ||
+    internalPort > 65535 ||
+    internalPort === port
+  )
+    throw Error("Backup supervisor port rejected");
   await assertPortAvailable(internalPort);
   const mediaRoot = path.resolve(".local/content-media");
   const state = await backupState(mediaRoot);
@@ -43,14 +56,16 @@ export async function main(
     onUnexpectedExit: () => {
       console.error("Business process exited unexpectedly");
       process.exitCode = 1;
-      void stop().catch(() => {});
+      setImmediate(() => onStop());
     },
   });
   const gateway = createGateway({ env });
   const controller = new AbortController();
   let timer;
   let running;
+  let startupWrite;
   let closing = false;
+  let runCleanupFailed = false;
   const connect = () =>
     new pg.Client({
       connectionString: env.DATABASE_URL,
@@ -66,6 +81,7 @@ export async function main(
     let startedAt;
     let capturedAt;
     let maintenanceSignal;
+    let result;
     const abortDatabase = () => {
       void client.end().catch(() => {});
     };
@@ -75,7 +91,7 @@ export async function main(
       if (!locked) throw Error("Backup already active");
       await state.markLock(client);
       fileLocked = true;
-      return await runBackupCycle({
+      result = await runBackupCycle({
         freeze: async (timeout) => {
           startedAt = new Date();
           gateway.maintain();
@@ -113,11 +129,13 @@ export async function main(
         resume: async () => {
           maintenanceSignal?.removeEventListener("abort", abortDatabase);
           await client.query("ROLLBACK").catch(() => {});
-          if (closing) return;
-          await next.stop();
-          const target = await next.start();
-          gateway.ready(target);
-          await state.write({ ...(await state.read()), phase: "serving" });
+          await resumeBackupWhenOpen({
+            isClosing: () => closing,
+            stop: () => next.stop(),
+            start: () => next.start(),
+            ready: (target) => gateway.ready(target),
+            record: async () => state.write({ ...(await state.read()), phase: "serving" }),
+          });
         },
         publish: (bundle) =>
           publishBundle(bundle, store, {
@@ -130,14 +148,35 @@ export async function main(
           await bundle?.cleanup();
         },
       });
+    } catch (error) {
+      if (/^Backup (capture|cycle) cleanup failed$/.test(error.message)) {
+        runCleanupFailed = true;
+        process.exitCode = 1;
+        setImmediate(() => onStop());
+      }
+      throw error;
     } finally {
       maintenanceSignal?.removeEventListener("abort", abortDatabase);
-      if (fileLocked) await state.clearLock();
-      if (locked) {
-        await client.query("SELECT pg_advisory_unlock(726290)").catch(() => {});
+      try {
+        if (fileLocked)
+          await state.clearLock().catch(() => {
+            runCleanupFailed = true;
+            process.exitCode = 1;
+            setImmediate(() => onStop());
+          });
+        if (locked) await client.query("SELECT pg_advisory_unlock(726290)").catch(() => {});
+      } finally {
+        try {
+          await client.end();
+        } catch {
+          runCleanupFailed = true;
+          process.exitCode = 1;
+          setImmediate(() => onStop());
+        }
       }
-      await client.end();
     }
+    if (runCleanupFailed) throw Error("Backup database closure unresolved");
+    return result;
   };
   const tick = backupTick({
     state,
@@ -145,7 +184,7 @@ export async function main(
     onFatal: () => {
       process.exitCode = 1;
       setImmediate(() => {
-        void stop().catch(() => {});
+        onStop();
       });
     },
   });
@@ -155,28 +194,65 @@ export async function main(
       running = undefined;
     });
   };
-  const stop = async () => {
-    if (closing) return;
-    closing = true;
-    clearInterval(timer);
-    gateway.maintain();
-    controller.abort();
-    await running;
-    await next.stop();
-    gateway.server.closeAllConnections();
-    await new Promise((resolve) => gateway.server.close(resolve));
-    store.close();
-    for (const signal of ["SIGTERM", "SIGINT"]) process.removeListener(signal, onStop);
-  };
+  const shutdown = backupShutdown({
+    quiesce: () => {
+      closing = true;
+      clearInterval(timer);
+      gateway.maintain();
+    },
+    abort: () => controller.abort(),
+    waitRun: async () => {
+      await startupWrite;
+      await running;
+      if (runCleanupFailed) throw Error("Backup run closure unresolved");
+    },
+    stopNext: () => next.stop(),
+    closeGateway: async () => {
+      gateway.server.closeAllConnections();
+      if (gateway.server.listening)
+        await new Promise((resolve, reject) =>
+          gateway.server.close((error) => (error ? reject(error) : resolve())),
+        );
+    },
+    closeStore: () => store.close(),
+    removeSignals: () => {
+      for (const signal of ["SIGTERM", "SIGINT"]) process.removeListener(signal, onStop);
+    },
+  });
+  const stop = shutdown.stop;
+  let signalStopStarted = false;
   const onStop = () => {
-    void stop();
+    if (signalStopStarted) return;
+    signalStopStarted = true;
+    const notice = setTimeout(
+      () =>
+        console.error(JSON.stringify({ event: "backup_shutdown_pending", ...shutdown.snapshot() })),
+      10000,
+    );
+    notice.unref();
+    void stop()
+      .then(
+        (result) => console.log(JSON.stringify({ event: "backup_shutdown", ...result })),
+        () => {
+          process.exitCode = 1;
+          console.error(JSON.stringify({ event: "backup_shutdown", ...shutdown.snapshot() }));
+        },
+      )
+      .finally(() => clearTimeout(notice));
   };
-  for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, onStop);
+  for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, onStop);
   try {
     gateway.server.listen(port, bindHost);
     await once(gateway.server, "listening");
-    gateway.ready(await next.start());
-    await state.write({ ...(await state.read()), phase: "serving" });
+    if (closing) throw Error("Backup startup interrupted");
+    const target = await next.start();
+    if (closing) throw Error("Backup startup interrupted");
+    gateway.ready(target);
+    startupWrite = (async () => {
+      await state.write({ ...(await state.read()), phase: "serving" });
+    })();
+    await startupWrite;
+    if (closing) throw Error("Backup startup interrupted");
     if (env.TRIAL_BACKUP_RUN_ON_START === "true") dispatch();
     if (env.TRIAL_BACKUP_SCHEDULE_ENABLED === "true") {
       dispatch();
@@ -185,6 +261,8 @@ export async function main(
     console.log("Restricted backup supervisor ready; schedule " + (timer ? "enabled" : "disabled"));
     return {
       stop,
+      shutdownStatus: shutdown.snapshot,
+      observeShutdown: shutdown.observe,
       runOnce: async () => {
         dispatch(true);
         await running;
