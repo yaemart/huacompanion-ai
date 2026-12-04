@@ -44,10 +44,10 @@
 
 **Interfaces:** main仍默认原启动配置；选项可指定测试internalPort，生产默认不变。stop委托协调器；新增shutdownStatus／observeShutdown程序接口，无HTTP管理入口。SIGTERM／SIGINT重复加入同一收尾，10秒仍未结束只记去敏pending；终态输出closed或failed，非预期失败退出非零。运行清理失败须传到收尾结果，不因backupTick捕获而误判。
 
-- [ ] Step 1: RED：原stop在并发调用时提前返回；编写原生runner捕获中断／上传中断／不合作的挂起传输，以及信号重复测试，先观察旧接口／回执缺失失败。
-- [ ] Step 2: 接入协调器、信号回执及只读观察；显式防止closing后ready／新派发，保持原键／批次与最后成功指针，不手工改state。
-- [ ] Step 3: runner新建独占随机PG15最小虚构schema，实际事务／advisory锁、pg_dump或受控capture子进程、真实业务HTTP子进程；上传依赖仅本机／内存故障夹具。中断后核实进程、网关、PG锁／连接、旧成功回执未替换、未提交数据回滚。挂起先取得pending证明，再只清理自身fixture，不能把强制测试清理当正常收尾。
-- [ ] Step 4: 本地runner、完整备份专项、npm run check退出0；CI新步骤复用既有镜像虚构环境，不新增站点。中文操作卡列正常终态／failed／pending及后续F卡交接，B4实际保存／排队／运行配置另签认。
+- [x] Step 1: RED：原stop在并发调用时提前返回；编写原生runner捕获中断／上传中断／不合作的挂起传输，以及信号重复测试，先观察旧接口／回执缺失失败。
+- [x] Step 2: 接入协调器、信号回执及只读观察；显式防止closing后ready／新派发，保持原键／批次与最后成功指针，不手工改state。
+- [x] Step 3: runner新建独占随机PG15最小虚构schema，实际事务／advisory锁、pg_dump或受控capture子进程、真实业务HTTP子进程；上传依赖仅本机／内存故障夹具。中断后核实进程、网关、PG锁／连接、旧成功回执未替换及虚构内容不变；不扩大为客户写入回滚证明。挂起先取得pending证明，再只清理自身fixture，不能把强制测试清理当正常收尾。
+- [x] Step 4: 本地runner、完整备份专项、npm run check退出0；CI新步骤复用既有镜像虚构环境，不新增站点。中文操作卡列正常终态／failed／pending及后续F卡交接，B4实际保存／排队／运行配置另签认。最终精确SHA CI回执留PR。
 
 ## 交付收尾
 

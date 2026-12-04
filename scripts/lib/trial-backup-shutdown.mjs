@@ -8,6 +8,16 @@ const stages = [
   "removeSignals",
 ];
 
+export async function resumeBackupWhenOpen({ isClosing, stop, start, ready, record }) {
+  if (isClosing()) return;
+  await stop();
+  if (isClosing()) return;
+  const target = await start();
+  if (isClosing()) return;
+  ready(target);
+  await record();
+}
+
 export function backupShutdown(actions) {
   if (!actions || stages.some((name) => typeof actions[name] !== "function"))
     throw Error("Backup shutdown configuration rejected");

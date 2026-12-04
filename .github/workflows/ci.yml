@@ -279,6 +279,8 @@ jobs:
           persist-credentials: false
       - run: docker build --target backup-test -t hua-backup-test .
       - run: docker run --rm hua-backup-test
+      - name: Verify controlled backup shutdown in disposable PG15
+        run: docker run --rm --entrypoint node hua-backup-test tests/integration/trial-backup-fault.mjs
       - run: docker build --target runtime -t hua-backup-runtime .
       - name: Verify runtime tools and non-root user
         run: >-

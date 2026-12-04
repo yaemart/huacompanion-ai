@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
-import { backupShutdown } from "../scripts/lib/trial-backup-shutdown.mjs";
+import { backupShutdown, resumeBackupWhenOpen } from "../scripts/lib/trial-backup-shutdown.mjs";
 
 function fixture() {
   const events: string[] = [];
@@ -97,4 +97,61 @@ test("published snapshots cannot mutate future status or failed-stage records", 
   assert.equal(initial.phase, "idle");
   assert.equal(shutdown.snapshot().phase, "closed");
   assert.deepEqual(shutdown.snapshot().failedStages, []);
+});
+
+test("stopping while resume waits for stop or start never reopens forwarding", async () => {
+  for (const held of ["stop", "start"]) {
+    const gate = Promise.withResolvers<void>();
+    let closing = false;
+    let forwarded = false;
+    let starts = 0;
+    let recorded = 0;
+    const pending = resumeBackupWhenOpen({
+      isClosing: () => closing,
+      stop: async () => {
+        if (held === "stop") await gate.promise;
+      },
+      start: async () => {
+        starts++;
+        if (held === "start") await gate.promise;
+        return 12345;
+      },
+      ready: () => {
+        forwarded = true;
+      },
+      record: () => {
+        recorded++;
+      },
+    });
+    await setImmediate();
+    closing = true;
+    gate.resolve();
+    await pending;
+    assert.equal(forwarded, false);
+    assert.equal(recorded, 0);
+    assert.equal(starts, held === "stop" ? 0 : 1);
+  }
+});
+
+test("resume forwards and records only while open, and does nothing if already closing", async () => {
+  for (const closing of [false, true]) {
+    const events: string[] = [];
+    await resumeBackupWhenOpen({
+      isClosing: () => closing,
+      stop: () => {
+        events.push("stop");
+      },
+      start: () => {
+        events.push("start");
+        return 12345;
+      },
+      ready: (port: number) => {
+        events.push("forward " + port);
+      },
+      record: () => {
+        events.push("record");
+      },
+    });
+    assert.deepEqual(events, closing ? [] : ["stop", "start", "forward 12345", "record"]);
+  }
 });
