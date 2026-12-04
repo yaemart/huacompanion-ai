@@ -218,6 +218,15 @@ test("B0 records only the existing validated pointer and never downloads payload
   assert.equal("files" in result, false);
 });
 
+test("B0 rejects a non-string batch instead of accepting its string coercion", async () => {
+  const f = fixture();
+  f.objects.set(
+    "latest.json",
+    Buffer.from(JSON.stringify({ version: 1, batch: [batch], sha256: "a".repeat(64) })),
+  );
+  await assert.rejects(verifyBackupRead(f.store, { ...record, mode: "baseline" }, { now }));
+});
+
 test("B0 absence requires both NoSuchKey and HTTP404 and never hides authorization errors", async () => {
   const read = (name: string, status?: number) => ({
     async get() {

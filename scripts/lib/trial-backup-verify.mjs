@@ -15,6 +15,7 @@ function indexValue(bytes) {
   if (
     !keys(value, ["version", "batch", "sha256"]) ||
     value.version !== 1 ||
+    typeof value.batch !== "string" ||
     !BATCH_PATTERN.test(value.batch) ||
     !hex(value.sha256, 64)
   )
