@@ -100,3 +100,38 @@ test("raw body cap, symbol fields and actual JSON nulls cannot bypass capability
     null,
   );
 });
+
+test("create and revise require every draft field as an own non-undefined value", () => {
+  for (const action of ["create", "revise"]) {
+    const base = {
+      ...command(),
+      action,
+      ...(action === "revise" ? { id: 8, expectedRevision: 1 } : {}),
+    };
+    for (const key of Object.keys(draftFixture())) {
+      const missing = { ...draftFixture() };
+      Reflect.deleteProperty(missing, key);
+      assert.throws(
+        () => parseCapabilityCommand({ ...base, draft: missing }),
+        `missing ${action}.${key}`,
+      );
+      assert.throws(
+        () => parseCapabilityCommand({ ...base, draft: { ...draftFixture(), [key]: undefined } }),
+        `undefined ${action}.${key}`,
+      );
+    }
+    const explicit = {
+      ...draftFixture(),
+      provider: null,
+      backup: null,
+      qualificationBasis: null,
+      validFrom: null,
+      validUntil: null,
+      reviewDueAt: null,
+    };
+    assert.equal(
+      parseCapabilityCommand({ ...base, draft: explicit }).definition?.qualificationBasis,
+      null,
+    );
+  }
+});

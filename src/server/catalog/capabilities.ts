@@ -3,11 +3,8 @@ import type { Payload, CollectionSlug, TypedCollectionSelect, Where } from "payl
 import { isAdmin, isManager, relationID } from "../../cms/access";
 import { capabilityWriteToken } from "../../cms/catalog-pricing/capabilities";
 import { parseCapabilityCommand, type CapabilityReceipt } from "../../lib/capability-command";
-import {
-  capabilityFields,
-  normalizeCapability,
-  type CapabilityDefinition,
-} from "../../lib/provider-capabilities";
+import { capabilityFields, normalizeCapability } from "../../lib/provider-capabilities";
+import type { CapabilityDefinition } from "../../lib/provider-capabilities";
 import { CrmError } from "../../lib/crm";
 import { currentActor, type CrmActor } from "../crm/access";
 import { transactionSession } from "../db-types";
@@ -35,7 +32,7 @@ export async function providerCapabilityCommand(
   const transactionID = await p.db.beginTransaction({ isolationLevel: "read committed" });
   if (!transactionID) return fail(503);
   const req = { transactionID },
-    context = { capabilityWriteToken };
+    write = { req, depth: 0, context: { capabilityWriteToken } };
   try {
     for (const lock of [726271, 726281, 726272])
       await transactionSession(p, transactionID).db.execute(
@@ -157,12 +154,13 @@ export async function providerCapabilityCommand(
     const revision = i.expectedRevision + 1,
       data = { ...next, revision };
     const saved = before
-      ? await p.update({ collection: "provider-capabilities", id: before.id, data, req, context })
-      : await p.create({ collection: "provider-capabilities", data, req, context });
+      ? await p.update({ collection: "provider-capabilities", id: before.id, data, ...write })
+      : await p.create({ collection: "provider-capabilities", data, ...write });
     const result = { operationKey: i.operationKey, id: saved.id, revision, replayed: false };
+    const resultDigest = proof(result);
     await p.create({
       collection: "audit-events",
-      req,
+      ...write,
       data: {
         entity: "provider-capabilities",
         recordId: String(saved.id),
@@ -173,10 +171,9 @@ export async function providerCapabilityCommand(
         after: { ...next, revision, reason: i.reason },
       },
     });
-    await p.create({
+    const receipt = await p.create({
       collection: "capability-operations",
-      req,
-      context,
+      ...write,
       data: {
         key,
         actor: actor.id,
@@ -187,10 +184,22 @@ export async function providerCapabilityCommand(
         inputDigest,
         epoch,
         result: { ...result },
-        resultDigest: proof(result),
+        resultDigest,
       },
     });
     await p.db.commitTransaction(transactionID);
+    const committed = await p.findByID({
+      collection: "capability-operations",
+      id: receipt.id,
+      depth: 0,
+      disableErrors: true,
+    });
+    if (
+      !committed ||
+      committed.inputDigest !== inputDigest ||
+      committed.resultDigest !== resultDigest
+    )
+      return fail(503);
     return result;
   } catch (error) {
     await p.db.rollbackTransaction(transactionID);

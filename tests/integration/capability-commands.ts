@@ -159,6 +159,23 @@ try {
   assert.equal(revised.revision, 4);
   assert.equal((await load()).checkedBy, null);
   assert.equal((await load()).checkedAt, null);
+  const partialDraft = Object.fromEntries(
+    Object.entries(draft).filter(
+      ([key]) =>
+        ![
+          "qualificationBasis",
+          "validFrom",
+          "validUntil",
+          "reviewDueAt",
+          "backup",
+          "provider",
+        ].includes(key),
+    ),
+  );
+  await denied(
+    () => command(p, actor(manager), { ...action("revise", 4), draft: partialDraft }),
+    400,
+  );
   const oldVersionSnapshot = await databaseFingerprints(db);
   assert.deepEqual(await command(p, actor(manager), verifiedIntent), {
     ...verified,
@@ -207,6 +224,7 @@ try {
   for (const statement of [
     "UPDATE capability_operations SET action=action",
     "DELETE FROM capability_operations",
+    "TRUNCATE capability_operations",
   ]) {
     await assert.rejects(
       () => db.query(statement),
@@ -226,6 +244,12 @@ try {
   await (
     await import("../helpers/capability-command-races")
   ).capabilityRaces(p, db, admin, manager, operator, team.id, foreign.id, password);
+  await (
+    await import("../helpers/capability-command-review")
+  ).capabilityDepth(p, manager, operator.id, team.id);
+  await (
+    await import("../helpers/capability-command-review")
+  ).capabilityDeferredCommit(p, db, manager, operator.id, team.id);
   await finishMigration();
   console.log(
     "PASS capability real PG current authorization, five actions, immutable intent, historical replay, no partial denial and milliseconds",

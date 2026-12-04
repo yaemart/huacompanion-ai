@@ -14,7 +14,7 @@ Node依.nvmrc显式24.22.1；锁未变按规范保留既有依赖。基线完整
 
 任务1缺模块先目标RED，后实现parseCapabilityCommand与四字段CapabilityReceipt；原键绑定expectedActorID／teamID，严格动作、版本、draft白名单、数字关系、32KiB及reason界限。字段顺序／时区等价值规范化，不能客户端指定team嵌套／核实字段／可接状态。纯命令与旧能力／目录／报价专项先52/52通过，补原始正文／symbol／JSON null边界后完整check1407/1407实际退出0，lint0错误／440继承警告、类型／格式及源码行长通过；不是服务端身份／事务成功证明。
 
-任务2先在guarded随机库观察“capability operation migration must create the immutable receipt table”的目标RED，再注册capability-operations及新迁移；类型实际生成47行、importMap无变化。回执沿用能力Symbol只准内部创建，普通REST／GraphQL／CRUD／历史拒绝；SQL更新删除也拒绝，三关系RESTRICT，非空down保历史。能力、完整before/after审计和签名回执同事务，结果只有四字段。
+任务2先在guarded随机库观察“capability operation migration must create the immutable receipt table”的目标RED，再注册capability-operations及新迁移；类型实际生成47行、importMap无变化。回执沿用能力Symbol只准内部创建，普通REST／GraphQL／CRUD／历史拒绝；SQL更新删除及TRUNCATE也拒绝，三关系RESTRICT，非空down保历史。能力、完整before/after审计和签名回执同事务，结果只有四字段。
 
 首轮真实PG已通过五动作、当前角色／team范围、同键并发一次写、异正文409、同原正文换身份403、后续修改后的旧revision回放；审计／回执INSERT的真实SQL故障整体回滚后同键重试；新进程原正文原键读取及坏结果／epoch拒绝。丢应用响应是在实际提交后由测试主动丢弃返回值，不是新增HTTP产品成功，HTTP仅关闭路径验收。匿名内部调用曾实际得到TypeError的RED，补空身份守卫后403 GREEN；没有放宽正常权限。
 
@@ -26,7 +26,18 @@ Node依.nvmrc显式24.22.1；锁未变按规范保留既有依赖。基线完整
 
 新回执FK要求前批空能力表回退测试先回退空回执表，能力up后再up回执；只调虚构测试的依赖顺序，旧迁移文件／旧报价1/2解释不改。正向非零毫秒DB往返在新命令测试补齐；前批原因码、SQL空白依据及日志措辞轻微项仍保留，不冒充全解。
 
-复核前最终组合实测：Node24.22.1完整check1407/1407、lint0错误／440既有警告、typecheck／Prettier／1292源码文件行长通过；完整npm run test:crm退出0，之后顺序npm run test:modules退出0（先旧能力专库，再新命令专库，最后原模块，不污染fixture）。业务src/scripts增删385行、生成类型47行单列，无依赖／业务env变化。本地test:subscriptions未运行（缺.local/demo/state.json），Docker备份／runtime集成未本地运行，不把之后云端成功写成本地通过。一次fresh整批复核和最终SHA CI待按实际核销。
+复核前最终组合实测：Node24.22.1完整check1407/1407、lint0错误／440既有警告、typecheck／Prettier／1292源码文件行长通过；完整npm run test:crm退出0，之后顺序npm run test:modules退出0（先旧能力专库，再新命令专库，最后原模块，不污染fixture）。业务src/scripts增删385行、生成类型47行单列，无依赖／业务env变化。本地test:subscriptions未运行（缺.local/demo/state.json），Docker备份／runtime集成未本地运行，不把之后云端成功写成本地通过。复核前结果只作历史，最终修正组合与复核结论见下文；最终SHA CI在PR按实际核销。
+
+最终一次fresh整批复核给出0 Critical、4 Important、1 Minor，重要项在单轮TDD中修正，不再二次复核：
+
+- 完整draft：遗漏可空字段曾被当成清空，纯测试与真实DB先RED；全部可编辑字段必须自有且非undefined，明确null才允许清空，修改拒绝时全表指纹不变。
+- 提交持久化：真实延迟约束在COMMIT时失败曾误报成功，RED已复现；现按本次回执ID在事务外独立读回，并核输入／结果签名。回滚返回503且能力／审计／回执均零残留，原键可重试后只写一次。提交已成功但独立读回不可用同样503，属于结果未知，必须保留原正文原键，不能猜未写入。
+- 最小读取：真实create/revise过程中曾隐式展开完整staff/provider，观察器先RED；能力／审计／回执写后结果统一depth0，实际查询观察GREEN，不模拟结果。
+- 历史不可变：SQL TRUNCATE曾绕过行触发器，真实RED后补语句级不可变触发器，GREEN；旧更新／删除和非空down保护保留。
+
+本轮修正后专项guarded capability-commands退出0，完整check1408/1408、lint0错误／440既有警告、typecheck／格式／1293源码文件行长通过。第一次非提权check因既有本机网关端口测试EPERM失败，按原检查在允许回环端口的执行环境完整重跑退出0，没有删测试或静默跳过。业务src/scripts最终395行增删，生成类型47行单列。最终修正组合的完整npm run test:crm退出0，随后顺序npm run test:modules退出0；新命令真实延迟约束、最小读取、完整draft及TRUNCATE拒绝随modules再次通过。两套集成未并行，全部只删除各自runner拥有的虚构库。
+
+Minor明确延期：beginTransaction初始化失败尚未统一转换503，可能抛适配器错误；本批没有HTTP调用者，后续接口边界需处理。不把这一轻微项混成新增经营裁决。
 
 草稿[PR203](https://github.com/yaemart/huacompanion-ai/pull/203)已建立。最终提交及两套CI只在PR按精确SHA补实际回执，不预写通过或借用初始纯契约提交结果。
 
@@ -39,6 +50,6 @@ Node依.nvmrc显式24.22.1；锁未变按规范保留既有依赖。基线完整
 
 ## 环境、迁移与恢复
 
-计划新增capability-operations隐藏表及20261204_150000_capability_operations迁移，能力／主体／人员旧表不改行，回执非空不得down，审计不删除，unknown原键不清理。无新依赖／业务env／部署配置。空表回退、模拟旧版升级与完整回归只在本次随机虚构库；实际站点／用户库不迁移、不备份恢复。
+本批新增capability-operations隐藏表及20261204_150000_capability_operations迁移，能力／主体／人员旧表不改行，回执非空不得down，审计不删除，unknown原键不清理。无新依赖／业务env／部署配置。空表回退、模拟旧版升级与完整回归只在本次随机虚构库；实际站点／用户库不迁移、不备份恢复。
 
 原始日志、截图及技能工作区仅本机忽略归档，不上传Git；长期交接以本文、Git提交、PR与最终精确SHA实际CI回执为准。提交前CI尚无终态时只在PR补回执，避免为打勾生成新的未验证SHA。

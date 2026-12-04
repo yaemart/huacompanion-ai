@@ -16,7 +16,9 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     CREATE FUNCTION capability_operation_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN RAISE EXCEPTION 'Capability receipts are append-only' USING ERRCODE='23514'; END $$;
     CREATE TRIGGER capability_operation_immutable BEFORE UPDATE OR DELETE ON capability_operations
-      FOR EACH ROW EXECUTE FUNCTION capability_operation_immutable();`);
+      FOR EACH ROW EXECUTE FUNCTION capability_operation_immutable();
+    CREATE TRIGGER capability_operation_no_truncate BEFORE TRUNCATE ON capability_operations
+      FOR EACH STATEMENT EXECUTE FUNCTION capability_operation_immutable();`);
 }
 export async function down({ db }: MigrateDownArgs): Promise<void> {
   await db.execute(`LOCK TABLE capability_operations IN ACCESS EXCLUSIVE MODE;

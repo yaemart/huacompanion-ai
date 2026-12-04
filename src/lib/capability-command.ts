@@ -1,8 +1,5 @@
-import {
-  capabilityFields,
-  normalizeCapability,
-  type CapabilityDefinition,
-} from "./provider-capabilities.ts";
+import { capabilityFields, normalizeCapability } from "./provider-capabilities.ts";
+import type { CapabilityDefinition } from "./provider-capabilities.ts";
 
 const actions = ["create", "revise", "verify", "reject", "pause"] as const;
 export type CapabilityCommand = {
@@ -72,6 +69,8 @@ export function parseCapabilityCommand(input: unknown): CapabilityCommand {
   let definition: CapabilityDefinition | undefined;
   if (writesDraft) {
     const draft = object(row.draft, editable);
+    if (editable.some((key) => !Object.hasOwn(draft, key) || draft[key] === undefined))
+      return invalid();
     for (const key of ["staff", "provider", "owner", "backup"])
       if (draft[key] != null) id(draft[key]);
     definition = normalizeCapability({
