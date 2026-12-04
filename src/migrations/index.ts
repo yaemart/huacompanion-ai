@@ -1,3 +1,4 @@
+import * as migration_20261204_120000_provider_capabilities from "./20261204_120000_provider_capabilities";
 import * as migration_20261129_110000_customer_notification_targets from "./20261129_110000_customer_notification_targets";
 import * as migration_20261129_100000_customer_business_access from "./20261129_100000_customer_business_access";
 import * as migration_20261128_190000_crm_followup_cutover from "./20261128_190000_crm_followup_cutover";
@@ -387,6 +388,11 @@ export const migrations = [
     up: migration_20261129_110000_customer_notification_targets.up,
     down: migration_20261129_110000_customer_notification_targets.down,
     name: "20261129_110000_customer_notification_targets",
+  },
+  {
+    up: migration_20261204_120000_provider_capabilities.up,
+    down: migration_20261204_120000_provider_capabilities.down,
+    name: "20261204_120000_provider_capabilities",
   },
 ];
 import * as migration_20261120_110000_subscription_campaign_drafts from "./20261120_110000_subscription_campaign_drafts";

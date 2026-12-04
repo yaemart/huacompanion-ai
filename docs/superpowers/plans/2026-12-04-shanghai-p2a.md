@@ -78,6 +78,8 @@ P2a1合并后再逐批详细核对任务3–5的物理结构、事务及UI预算
 
 ## Task 3: 隐藏集合、能力资格与增量迁移（后续P2a）
 
+P2a2第一批能力基础按[独立详细计划](2026-12-04-shanghai-p2a2-capabilities.md)及[交接](../../handoffs/shanghai-p2a2-capabilities.md)实施；仅隐藏能力集合／纯资格／增量迁移及拒绝路径，原任务3尚有角色、锁内重读、原键命令／审计回执及价格成本集合未交付，以下整项不提前勾选。详细纯接口以该批设计为准，不把草案签名当已存在的命令。
+
 **Files（后续批核对后锁定）:** Create `src/cms/catalog-pricing/collections.ts`、`src/server/catalog/capabilities.ts`、`tests/integration/catalog-pricing-migration.ts`、`tests/integration/provider-capabilities.ts`；Modify `src/payload.config.ts`、`src/migrations/index.ts`、生成的`payload-types.ts`，新增当批真实编号迁移；Read `src/cms/collections.ts`、`src/server/provider-review.ts`、`src/server/catalog/eligibility.ts`。
 
 **Interfaces:** `CapabilityCommand`包含operationKey／expectedRevision、subjectType及恰一个staffID/providerID、team／productKey／actionCode及设计第4节能力字段；`CapabilityReceipt={operationKey,id,revision,replayed}`。`providerCapabilityCommand(p, actor, input: unknown): Promise<CapabilityReceipt>`；`capabilityUsable(capability, subject, requestedWindow, region, language)`仅返回判定和非敏感缺项代码，不创建客户授权。subject是最小staff或provider投影，不要求员工另建机构入驻档案。

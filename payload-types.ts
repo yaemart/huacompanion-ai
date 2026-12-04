@@ -81,6 +81,7 @@ export interface Config {
     'crm-clients': CrmClient;
     'crm-contacts': CrmContact;
     'crm-operations': CrmOperation;
+    'provider-capabilities': ProviderCapability;
     'inquiry-reply-templates': InquiryReplyTemplate;
     'content-drafts': ContentDraft;
     'content-published': ContentPublished;
@@ -166,6 +167,7 @@ export interface Config {
     'crm-clients': CrmClientsSelect<false> | CrmClientsSelect<true>;
     'crm-contacts': CrmContactsSelect<false> | CrmContactsSelect<true>;
     'crm-operations': CrmOperationsSelect<false> | CrmOperationsSelect<true>;
+    'provider-capabilities': ProviderCapabilitiesSelect<false> | ProviderCapabilitiesSelect<true>;
     'inquiry-reply-templates': InquiryReplyTemplatesSelect<false> | InquiryReplyTemplatesSelect<true>;
     'content-drafts': ContentDraftsSelect<false> | ContentDraftsSelect<true>;
     'content-published': ContentPublishedSelect<false> | ContentPublishedSelect<true>;
@@ -705,6 +707,42 @@ export interface CrmOperation {
     | number
     | boolean
     | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "provider-capabilities".
+ */
+export interface ProviderCapability {
+  id: number;
+  team: number | Team;
+  subjectType: 'staff' | 'provider';
+  staff?: (number | null) | Staff;
+  provider?: (number | null) | Provider;
+  owner: number | Staff;
+  productKey: string;
+  actionCode: string;
+  city: string;
+  languages:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  qualificationBasis?: string | null;
+  checkedBy?: (number | null) | Staff;
+  checkedAt?: string | null;
+  validFrom?: string | null;
+  validUntil?: string | null;
+  reviewDueAt?: string | null;
+  reviewState: 'draft' | 'verified' | 'rejected';
+  accepting: 'open' | 'paused';
+  backup?: (number | null) | ProviderCapability;
+  revision: number;
   updatedAt: string;
   createdAt: string;
 }
@@ -2782,6 +2820,33 @@ export interface CrmOperationsSelect<T extends boolean = true> {
   inputDigest?: T;
   epoch?: T;
   result?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "provider-capabilities_select".
+ */
+export interface ProviderCapabilitiesSelect<T extends boolean = true> {
+  team?: T;
+  subjectType?: T;
+  staff?: T;
+  provider?: T;
+  owner?: T;
+  productKey?: T;
+  actionCode?: T;
+  city?: T;
+  languages?: T;
+  qualificationBasis?: T;
+  checkedBy?: T;
+  checkedAt?: T;
+  validFrom?: T;
+  validUntil?: T;
+  reviewDueAt?: T;
+  reviewState?: T;
+  accepting?: T;
+  backup?: T;
+  revision?: T;
   updatedAt?: T;
   createdAt?: T;
 }

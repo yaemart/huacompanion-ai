@@ -32,11 +32,11 @@ Files：Modify `src/lib/catalog-pricing.ts`；Create `src/lib/provider-capabilit
 
 Interfaces：消费serviceProductMap／catalogLanguages和既有日期规范化；输出设计中的normalizeCapability、CapabilityDefinition、CapabilityCandidate、CapabilityRequest、capabilityUsable及命名导出的catalogInstant。无I/O、不读取当前环境或当前时间。
 
-- [ ] 写RED：0000／UTC跨9999拒绝、无损毫秒往返；员工／机构正例；状态／team／owner／scope／窗口／复核与所需替补反例；未知字段／语言重复／verified缺项。
-- [ ] 运行`node --experimental-strip-types --test tests/provider-capabilities.test.ts tests/catalog-pricing.test.ts`确认目标RED，不把环境错误当反例。
-- [ ] 实现白名单及首个原因码；不改旧quoteTime，不把当前时间藏在函数内。替补仅一层核确切引用及同team。
-- [ ] GREEN后运行旧catalog／quote-lines／quote-templates兼容与完整check，记录实际结果。
-- [ ] 提交纯契约与测试，尽早草稿PR；交接说明尚无真实资格或权限查验。
+- [x] 写RED：0000／UTC跨9999拒绝、无损毫秒往返；员工／机构正例；状态／team／owner／scope／窗口／复核与所需替补反例；未知字段／语言重复／verified缺项。
+- [x] 运行`node --experimental-strip-types --test tests/provider-capabilities.test.ts tests/catalog-pricing.test.ts`确认目标RED，不把环境错误当反例。
+- [x] 实现白名单及首个原因码；不改旧quoteTime，不把当前时间藏在函数内。替补仅一层核确切引用及同team。
+- [x] GREEN后运行旧catalog／quote-lines／quote-templates兼容与完整check，记录实际结果。
+- [x] 提交纯契约与测试，尽早草稿PR；交接说明尚无真实资格或权限查验。
 
 ## Task 2: 隐藏记录、迁移与隔离集成
 
@@ -44,11 +44,11 @@ Files：Create `src/cms/catalog-pricing/capabilities.ts`、`src/migrations/20261
 
 Interfaces：集合provider-capabilities字段及FK依设计；capabilityWriteToken为不可序列化Symbol，beforeChange必须持有，beforeDelete始终拒绝；可信fixture写入前复用Task1规范化。后续服务必须先锁内授权再使用令牌，本批不提供该服务。
 
-- [ ] 用现有runner的专用随机库先RED：新表不存在／未注册；所有角色、匿名、伪令牌及默认overrideLocalAPI拒绝；正常令牌fixture可存读；无普通HTTP入口。
-- [ ] 注册集合及增量迁移、同步关系RESTRICT元数据、生成类型；不seed、不改旧记录、报价、展示或开关。
-- [ ] 新模式先全部空库迁移；测试空表down/up及前版结构模拟升级、重复迁移器无重写、非空down拒绝。对staff/provider组合、坏language/日期/revision/自替补等做真实SQL约束负控，事务失败不残留。
-- [ ] 测试正常LocalAPI read/count/create/update/delete及不同角色／team／旧关系，真实Next HTTP关闭路径；核旧表指纹、旧报价值、字段投影与当前资格结果。
-- [ ] 运行guarded provider-capabilities、check、完整CRM、modules；新增集成随既有modules进入CI，不增加真实服务或漏掉迁移检查。失败先诊断，不改上限或删检查。
+- [x] 用现有runner的专用随机库先RED：新表不存在／未注册；所有角色、匿名、伪令牌及默认overrideLocalAPI拒绝；正常令牌fixture可存读；无普通HTTP入口。
+- [x] 注册集合及增量迁移、同步关系RESTRICT元数据、生成类型；不seed、不改旧记录、报价、展示或开关。
+- [x] 新模式先全部空库迁移；测试空表down/up及前版结构模拟升级、重复迁移器无重写、非空down拒绝。对staff/provider组合、坏language/日期/revision/自替补等做真实SQL约束负控，事务失败不残留。
+- [x] 测试正常LocalAPI read/count/create/update/delete及不同角色／team／旧关系，真实Next HTTP关闭路径；核旧表指纹、旧报价值、字段投影与当前资格结果。
+- [x] 运行guarded provider-capabilities、check、完整CRM、modules；新增集成随既有modules进入CI，不增加真实服务或漏掉迁移检查。失败先诊断，不改上限或删检查。
 - [ ] 一次fresh整批复核，重要单轮RED→GREEN；中文小结／交接、最终fetch与推送、草稿PR和最终SHA两套CI逐项核实。Git交付勾选不代CI证据，不自动合并。
 
 ## 兼容、恢复及收尾
