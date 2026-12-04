@@ -1,5 +1,10 @@
 # 上海首批订单分阶段实施计划
 
+> **2026-12-04当前进展：** PR199已合并；现位于P1本地核心验收后的业务闭环建设准备，P4技术就绪准备并行。
+> [当前实施位置与后续顺序](../../planning/shanghai-first-orders/13-implementation-position.md)、[P2a设计](../specs/2026-12-04-shanghai-p2a-design.md)、[P2a实施草案](2026-12-04-shanghai-p2a.md)。
+> 以下2026-12-02进展保留为历史，不再把PR171当最新基线；原复选框不是当前完成度统计。
+> P2a报价价格冻结需求保留，在P2b与责任格式／指纹同批接线；本次仅文档，尚未批准P2a业务实施或营业。
+
 > 2026-12-02：总体方案已确认；P1按[接续范围](../../crm-d1d-next-scope-summary.md)衔接PR170，D4仍另批。
 > 后续执行者：按阶段取得设计批准后，使用 superpowers:executing-plans 逐项执行；
 > 如用户另选子代理方式，再使用 superpowers:subagent-driven-development。本文仅供评审，不开始实施。
@@ -24,7 +29,7 @@
 - 每批先fetch、看dirty状态、从最新origin/main建codex分支，尽早草稿PR面向main；
   上一批由用户合并且包含关系核实后再开下一顺序批，不堆叠、不自动合并。
 - 源码Prettier目标100字符、最长200；每批业务改动预算沿既有任务约束细分，不放宽换交付。
-- 提交前npm run check和相关集成，实际结果进progress；每批交接、小结、迁移／环境说明。
+- 提交前npm run check和相关集成，实际结果进本任务独立docs/handoffs；公共progress仅由指定整合者串行补简短索引。每批交接、小结、迁移／环境说明。
 - 原始截图／报告仅本机忽略目录或PR附件／已核实CI产物，不提交Git。
 
 ## 复核重点
