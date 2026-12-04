@@ -52,3 +52,10 @@
 ## 交付收尾
 
 各任务提交后task-done验证；最终fetch检查main，一次fresh整体复核，重要问题单轮TDD修正、轻微登记延期；推送并实际核实精确最终SHA的两套CI全部作业及关键步骤。不自动合并，不把本机／CI证据当受限站或生产放行。最终CI回执写PR，避免自述成功再制造新SHA。
+
+## 整体复核后的单轮修正
+
+一次fresh只读复核发现1严重／4重要，均按实际影响接受；2轻微延期，不派第二轮复核。范围扩至既有trial-backup-bundle／cycle／state三个库，修正提前结束子进程等待及吞掉文件清理错误；另补child／fault-owner单测及fixture中断辅助文件，合计19文件。仍不改产品src、开关、schema、依赖或公共索引。
+子进程取消须等待真实close；启动状态写入纳入waitRun，返回后核closing再装定时器；文件清理仅ENOENT可幂等忽略，其余固定错误传至waitRun并退出1。runner持有本次postmaster句柄并绑定PID／启动时间／目录／systemID，捕获SIGINT/SIGTERM进入归属验证收尾；runtime父IPC断开亦收尾。
+回归从6扩至12场景，加入startup-write、capture-delayed、capture-cleanup-failure、parent-disconnect、lock-cleanup-failure、bundle-cleanup-failure，两项归属拒绝及外层SIGINT真实收尾。原生夹具分别等实际exit及输出流结束，避免主动断IPC后的close计数卡住；生产runPrivate仍等待实际close。修正前失败和一次旧fixture核验后人工收尾如实留本机，不当通过证据。
+轻微延期：永久pending上重复observe会保留then回调；全新检出需先有私有.local，当前操作卡列前提、CI已创建。无新增轮询入口，后续另批完善，不在本轮修饰。

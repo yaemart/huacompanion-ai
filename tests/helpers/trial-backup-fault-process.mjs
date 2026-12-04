@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
 import { readFile, writeFile, appendFile, lstat } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { spawn } from "node:child_process";
 import http from "node:http";
-import { setInterval } from "node:timers";
+import { setInterval, clearInterval } from "node:timers";
 import path from "node:path";
 import pg from "pg";
 import { fileURLToPath } from "node:url";
@@ -31,13 +33,32 @@ try {
     process.on("disconnect", stop);
   } else if (mode === "dump") {
     await writeFile(path.join(work, "capture-ready"), String(process.pid), { mode: 0o600 });
-    process.on("SIGTERM", () => process.exit(0));
+    process.on("SIGTERM", async () => {
+      if (marker.scenario === "capture-delayed") {
+        await writeFile(path.join(work, "capture-term"), "pending", { mode: 0o600 });
+        await new Promise((resolve) => {
+          const timer = setInterval(async () => {
+            if (
+              await fs.access(path.join(work, "release-capture")).then(
+                () => true,
+                () => false,
+              )
+            ) {
+              clearInterval(timer);
+              resolve();
+            }
+          }, 10);
+        });
+      }
+      process.exit(0);
+    });
     const parent = process.ppid;
     setInterval(() => {
       if (process.ppid !== parent) process.exit(0);
     }, 100);
   } else if (mode === "runtime") {
     assert.ok(process.connected);
+    process.channel?.unref();
     const owner = JSON.parse(await readFile(path.join(path.dirname(work), "owner.json"), "utf8"));
     assert.equal(owner.parentPID, process.ppid);
     assert.equal(owner.runID, runID);
@@ -82,6 +103,49 @@ try {
           : ended;
       };
     }
+    if (marker.scenario === "startup-write") {
+      const rename = fs.rename;
+      fs.rename = async (...args) => {
+        await rename(...args);
+        await writeFile(path.join(work, "startup-write-ready"), "held", { mode: 0o600 });
+        while (
+          !(await fs.access(path.join(work, "release-startup")).then(
+            () => true,
+            () => false,
+          ))
+        )
+          await new Promise((resolve) => setTimeout(resolve, 10));
+      };
+      syncBuiltinESMExports();
+    }
+    if (
+      ["lock-cleanup-failure", "bundle-cleanup-failure", "capture-cleanup-failure"].includes(
+        marker.scenario,
+      )
+    ) {
+      const unlink = fs.unlink;
+      const remove = fs.rm;
+      fs.unlink = async (...args) => {
+        if (marker.scenario === "lock-cleanup-failure" && String(args[0]).endsWith("/run.lock"))
+          throw Error("fictional secret unlink failure");
+        return unlink(...args);
+      };
+      fs.rm = async (...args) => {
+        if (
+          marker.scenario !== "lock-cleanup-failure" &&
+          String(args[0]).includes("/hua-trial-backup-")
+        )
+          throw Error("fictional secret bundle cleanup failure");
+        return remove(...args);
+      };
+      syncBuiltinESMExports();
+    }
+    let parentDisconnected = false;
+    process.on("disconnect", () => {
+      parentDisconnected = true;
+      process.exitCode = 1;
+      process.emit("SIGTERM");
+    });
     const app = await main(process.env, {
       bindHost: "127.0.0.1",
       internalPort: marker.internalPort,
@@ -130,6 +194,10 @@ try {
         },
       }),
     });
+    if (parentDisconnected) {
+      await app.stop();
+      throw Error("Owned fixture parent disconnected");
+    }
     checkpoint = "serving";
     process.on("message", async (message) => {
       if (message.runID !== runID) return;

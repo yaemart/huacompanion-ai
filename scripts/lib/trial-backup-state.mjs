@@ -67,7 +67,9 @@ export async function backupState(mediaRoot) {
       await file.close();
     },
     async clearLock() {
-      await unlink(path.join(directory, "run.lock")).catch(() => {});
+      await unlink(path.join(directory, "run.lock")).catch((error) => {
+        if (error.code !== "ENOENT") throw Error("Backup lock cleanup failed");
+      });
     },
   };
 }

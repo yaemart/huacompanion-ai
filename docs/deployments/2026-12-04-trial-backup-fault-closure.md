@@ -19,6 +19,8 @@ SIGTERM／SIGINT和恢复失败／非预期业务进程退出走同一路径，�
 
 取消请求不能撤销已提交的远端PUT，也不能凭丢响应推断对象／index未更新。本批虚构传输停在首个PUT，未覆盖所有远端提交时点；实际B3仍须按PR197独立读回原批次、manifest和index。结果不明保留未知并交接，不凭closed手改指针、重造批次或补写成功。
 
+捕获子进程接到TERM不等于已退出；监督器必须等待其实际close。启动状态写入也在waitRun内，停止后不能重装调度器或输出ready。诊断锁或转储临时目录删除失败（除已不存在）属于资源收尾失败，继续安全收尾但waitRun记failed，不以PG连接已关掩盖文件残留。
+
 ## 与F卡衔接
 
 - F0：必须重核无备份／恢复在途，不能只看到RUN_ON_START=false或一次stop调用返回就结束暂停。
@@ -31,6 +33,8 @@ SIGTERM／SIGINT和恢复失败／非预期业务进程退出走同一路径，�
 
 ## 专用本机虚构验收
 
-入口为node tests/integration/trial-backup-fault.mjs，需Node24.22.1及PG15工具；仅PG_BINDIR选择工具目录，不采用外部DATABASE_URL或旧集群。runner每次独占随机目录、新PG集群／数据库、角色、回环端口和虚构凭据，不读.env。停止PG前核对目录inode／owner、runID和实际data_directory／system_identifier，身份不明停止自动处置。
+入口为node tests/integration/trial-backup-fault.mjs，需Node24.22.1、PG15工具和既有私有.local目录；全新检出先核对该目录前提，缺失会拒绝，CI镜像已创建。仅PG_BINDIR选择工具目录，不采用外部DATABASE_URL或旧集群。runner每次独占随机目录、新PG集群／数据库、角色、回环端口和虚构凭据，不读.env。停止PG前核对目录inode／owner、runID、实际data_directory／system_identifier、原始PID及启动时间，只向本次创建的postmaster句柄发信号；身份不明停止自动处置。
 真实数据库只建最小虚构表；真实业务HTTP子进程承担启停／IPC隔离，不是实际Next页面。capture场景使用受控dump子进程验证SIGTERM；publish等场景用真实pg_dump／tar，传输仅注入本机内存故障，不访问R2。验收覆盖捕获中断、上传中断、挂起、恢复失败、store关闭失败及数据库清理拒绝；另验归属标记错误时拒绝停止集群。数据库清理用例先执行真实end，再注入拒绝，验证保守失败结论及自动接手，不故意破坏实际连接。核对PG连接／锁、进程／网关、最后成功时间和未改的虚构内容，没有产品客户写入回滚或65迁移／R1恢复结论。
 挂起场景先证明在途、PG锁和原状态仍保留，再只终止runner自己的ChildProcess做测试收尾；此强制测试清理没有正常closed回执，不能作为真实B单操作示范。子进程的IPC断开／父进程消失会自行退出，runner不查找或杀任意PID。所有新fixture及日志保留本机忽略目录；失败同样留证，不删除旧资料。CI复用backup-test镜像执行同一入口，保留全部既有检查。
+
+整批复核后原生回归扩为12场景：上述6种，加启动写入挂起、延迟捕获退出、捕获失败后清理拒绝、父IPC断开、诊断锁删除失败及成功生成转储的删除失败。归属nonce错误及postmaster启动身份替换均拒绝停止；外层进程对自建runner发SIGINT，核实runtime、HTTP端口及postmaster全部结束。捕获SIGINT／SIGTERM走finally，父IPC丢失触发runtime收尾，均不授权中断真实B单。独立观察仍只一次请求，不新增自动重复轮询；永久pending下反复调用observe的回调保留问题已登记轻微延期。

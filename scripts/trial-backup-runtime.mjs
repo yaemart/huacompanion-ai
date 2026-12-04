@@ -63,6 +63,7 @@ export async function main(
   const controller = new AbortController();
   let timer;
   let running;
+  let startupWrite;
   let closing = false;
   let runCleanupFailed = false;
   const connect = () =>
@@ -147,10 +148,22 @@ export async function main(
           await bundle?.cleanup();
         },
       });
+    } catch (error) {
+      if (/^Backup (capture|cycle) cleanup failed$/.test(error.message)) {
+        runCleanupFailed = true;
+        process.exitCode = 1;
+        setImmediate(() => onStop());
+      }
+      throw error;
     } finally {
       maintenanceSignal?.removeEventListener("abort", abortDatabase);
       try {
-        if (fileLocked) await state.clearLock();
+        if (fileLocked)
+          await state.clearLock().catch(() => {
+            runCleanupFailed = true;
+            process.exitCode = 1;
+            setImmediate(() => onStop());
+          });
         if (locked) await client.query("SELECT pg_advisory_unlock(726290)").catch(() => {});
       } finally {
         try {
@@ -189,6 +202,7 @@ export async function main(
     },
     abort: () => controller.abort(),
     waitRun: async () => {
+      await startupWrite;
       await running;
       if (runCleanupFailed) throw Error("Backup run closure unresolved");
     },
@@ -234,7 +248,11 @@ export async function main(
     const target = await next.start();
     if (closing) throw Error("Backup startup interrupted");
     gateway.ready(target);
-    await state.write({ ...(await state.read()), phase: "serving" });
+    startupWrite = (async () => {
+      await state.write({ ...(await state.read()), phase: "serving" });
+    })();
+    await startupWrite;
+    if (closing) throw Error("Backup startup interrupted");
     if (env.TRIAL_BACKUP_RUN_ON_START === "true") dispatch();
     if (env.TRIAL_BACKUP_SCHEDULE_ENABLED === "true") {
       dispatch();

@@ -1,10 +1,63 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, lstat, realpath, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, lstat, realpath, readFile, writeFile, open } from "node:fs/promises";
+import { once } from "node:events";
 import http from "node:http";
 import path from "node:path";
 import pg from "pg";
+
+/** @param {Pick<import('node:events').EventEmitter, 'on' | 'removeListener'>} [host] */
+export function faultInterruption(host = process) {
+  const controller = new AbortController();
+  const stop = () => controller.abort(Error("Owned fault runner interrupted"));
+  for (const signal of ["SIGINT", "SIGTERM"]) host.on(signal, stop);
+  return {
+    signal: controller.signal,
+    close: () => {
+      for (const signal of ["SIGINT", "SIGTERM"]) host.removeListener(signal, stop);
+    },
+  };
+}
+
+export function faultChildExit(child) {
+  const exited =
+    child.exitCode !== null || child.signalCode !== null
+      ? Promise.resolve([child.exitCode, child.signalCode])
+      : once(child, "exit");
+  return Promise.all([
+    exited,
+    ...[child.stdout, child.stderr]
+      .filter((stream) => stream && !stream.readableEnded && !stream.destroyed)
+      .map((stream) => once(stream, "end")),
+  ]).then(([result]) => result);
+}
+
+export async function stopFaultChild(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const closed = faultChildExit(child);
+  if (child.connected) child.disconnect();
+  child.kill("SIGTERM");
+  let timer;
+  const graceful = await Promise.race([
+    closed.then(() => true),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(false), 2000);
+    }),
+  ]).finally(() => clearTimeout(timer));
+  if (!graceful) {
+    child.kill("SIGKILL");
+    await closed;
+  }
+}
+
+export function assertFaultPostmaster(expected, current) {
+  assert.ok(Number.isSafeInteger(expected.pid) && expected.pid > 1);
+  assert.match(expected.epoch, /^[0-9]+$/);
+  assert.equal(current.pid, expected.pid);
+  assert.equal(current.epoch, expected.epoch);
+  assert.equal(current.started, expected.started);
+}
 
 export async function freeFaultPort() {
   for (;;) {
@@ -43,6 +96,9 @@ export async function faultCluster(root) {
   const url = (database = "postgres") =>
     `postgresql://${role}@127.0.0.1:${port}/${database}?sslmode=disable`;
   let systemID;
+  let postmaster;
+  let postmasterClosed;
+  let postmasterIdentity;
   const client = async (database = "postgres") => {
     const c = new pg.Client({
       connectionString: url(database),
@@ -69,19 +125,35 @@ export async function faultCluster(root) {
       exists = false;
     }
     if (!exists) return;
+    assert.ok(postmasterIdentity && postmaster.exitCode === null && postmaster.signalCode === null);
+    const pidfile = (await readFile(path.join(pgdata, "postmaster.pid"), "utf8")).split("\n");
     const c = await client();
     try {
       const r = (
         await c.query(
-          "SELECT current_setting('data_directory') AS dir, system_identifier::text AS id FROM pg_control_system()",
+          "SELECT current_setting('data_directory') AS dir, system_identifier::text AS id, pg_postmaster_start_time() AS started FROM pg_control_system()",
         )
       ).rows[0];
       assert.equal(r.dir, pgdata);
       assert.equal(r.id, systemID);
+      assert.equal(pidfile[1], pgdata);
+      assertFaultPostmaster(postmasterIdentity, {
+        pid: Number(pidfile[0]),
+        epoch: pidfile[2],
+        started: r.started.toISOString(),
+      });
     } finally {
       await c.end();
     }
-    run("pg_ctl", ["-D", pgdata, "-m", "fast", "-w", "stop"]);
+    // Signal only the ChildProcess started here, never a PID read from disk.
+    postmaster.kill("SIGINT");
+    let timer;
+    await Promise.race([
+      postmasterClosed,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error("Owned postmaster stop pending")), 10000);
+      }),
+    ]).finally(() => clearTimeout(timer));
   };
   try {
     run("initdb", ["-D", pgdata, "-U", role, "-A", "trust", "--no-locale", "-E", "UTF8"]);
@@ -94,19 +166,49 @@ export async function faultCluster(root) {
       JSON.stringify({ runID, pgdata, port, role, systemID, parentPID: process.pid }),
       { flag: "wx", mode: 0o600 },
     );
-    run("pg_ctl", [
-      "-D",
-      pgdata,
-      "-l",
-      path.join(work, "pg.log"),
-      "-o",
-      `-h 127.0.0.1 -p ${port} -k ${socket}`,
-      "-w",
-      "start",
-    ]);
+    const log = await open(path.join(work, "pg.log"), "wx", 0o600);
+    try {
+      postmaster = spawn(
+        path.join(bin, "postgres"),
+        ["-D", pgdata, "-h", "127.0.0.1", "-p", String(port), "-k", socket],
+        { env, stdio: ["ignore", log.fd, log.fd] },
+      );
+      postmasterClosed = once(postmaster, "close");
+      postmasterClosed.catch(() => {});
+    } finally {
+      await log.close();
+    }
+    await untilFault(async () => {
+      if (postmaster.exitCode !== null) throw Error("Owned postmaster startup failed");
+      const c = await client().catch(() => undefined);
+      if (!c) return false;
+      try {
+        const r = (
+          await c.query(
+            "SELECT current_setting('data_directory') AS dir, system_identifier::text AS id, pg_postmaster_start_time() AS started FROM pg_control_system()",
+          )
+        ).rows[0];
+        assert.equal(r.dir, pgdata);
+        assert.equal(r.id, systemID);
+        const pidfile = (await readFile(path.join(pgdata, "postmaster.pid"), "utf8")).split("\n");
+        assert.equal(Number(pidfile[0]), postmaster.pid);
+        postmasterIdentity = {
+          pid: postmaster.pid,
+          epoch: pidfile[2],
+          started: r.started.toISOString(),
+        };
+        return true;
+      } finally {
+        await c.end();
+      }
+    });
     return { work, runID, role, port, pgdata, systemID, url, client, stop, bin };
   } catch {
-    if (systemID) await stop();
+    if (postmasterIdentity) await stop();
+    else if (postmaster && postmaster.exitCode === null && postmaster.signalCode === null) {
+      postmaster.kill("SIGINT");
+      await postmasterClosed;
+    }
     throw Error("Disposable fault cluster failed");
   }
 }
