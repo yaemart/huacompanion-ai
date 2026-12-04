@@ -1,5 +1,6 @@
 import { crmCollections } from "./cms/crm/collections";
 import { providerCapabilities } from "./cms/catalog-pricing/capabilities";
+import { capabilityOperations } from "./cms/catalog-pricing/operations";
 import { applyStaffDateColumns } from "./cms/staff-date-columns";
 import { PublicCompanySettings } from "./cms/company";
 import { businessCollections } from "./cms/business/collections";
@@ -54,6 +55,8 @@ export default buildConfig({
           adapter.rawTables[table].columns.serviceCase.reference!.onDelete = "restrict";
         for (const field of ["team", "staff", "provider", "owner", "checkedBy", "backup"])
           adapter.rawTables.provider_capabilities.columns[field].reference!.onDelete = "restrict";
+        for (const field of ["actor", "team", "capability"])
+          adapter.rawTables.capability_operations.columns[field].reference!.onDelete = "restrict";
         return schema;
       },
     ],
@@ -72,6 +75,7 @@ export default buildConfig({
     ...collections,
     ...crmCollections,
     providerCapabilities,
+    capabilityOperations,
     inquiryReplyTemplates,
     ...contentCollections,
     ImmigrationPolicies,

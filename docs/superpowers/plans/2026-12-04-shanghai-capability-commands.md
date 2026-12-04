@@ -42,11 +42,11 @@
 
 **Interfaces:** 产出`providerCapabilityCommand(p: Payload,user: CrmActor,input: unknown): Promise<CapabilityReceipt>`，按设计五动作／不可改绑字段、当前最小staff/provider投影、scope与原回执顺序。新增capability-operations字段／HMAC／不可变SQL／增量迁移均依设计。复用既有Symbol，不修改其他回执或产品开关。新增runner mode `capability-commands`，先独立随机库运行再进入modules，不把fixture带给原模块。
 
-- [ ] 先写DB RED：receipt表不存在；角色／范围／默认写拒绝，create→revise→verify→pause及reject，副本当前资料与返回回执白名单断言。Expected：新表缺失的目标失败，不以端口／依赖问题当业务RED。
-- [ ] 注册隐藏回执／迁移／类型，再实现锁内服务；同一req穿透重认证、引用查找、能力、审计、回执。create1，其余递增；verify自身拒绝、核实人／时间服务端派生，未来有效期不代表资源确认。Expected：真实PG正反例通过。
-- [ ] 同键并发一次写、异正文409、跨身份原正文403、跨team已知／未知404；编辑后旧键返回原revision且全表不变；另进程读回原键模拟提交后响应丢失。Expected：回执有界，不回传依据／资料。
-- [ ] 审计／回执末步注入失败全表回滚；原生认证换号／logout、锁内停用／角色／team变更、provider暂停及资格核实竞争；SQL不可变、坏回执503、secret epoch变化409。Expected：无越权、无重复／半笔记录。
-- [ ] 空表down/up、有PR202旧行模拟升级、重复migrate及旧表／旧quote1/2指纹；真实HTTP capability及receipt关闭；正向偏移非零毫秒读回。Expected：完整兼容，非空down拒绝，只处理本次随机库。
+- [x] 先写DB RED：receipt表不存在；角色／范围／默认写拒绝，create→revise→verify→pause及reject，副本当前资料与返回回执白名单断言。Expected：新表缺失的目标失败，不以端口／依赖问题当业务RED。
+- [x] 注册隐藏回执／迁移／类型，再实现锁内服务；同一req穿透重认证、引用查找、能力、审计、回执。create1，其余递增；verify自身拒绝、核实人／时间服务端派生，未来有效期不代表资源确认。Expected：真实PG正反例通过。
+- [x] 同键并发一次写、异正文409、跨身份原正文403、跨team已知／未知404；编辑后旧键返回原revision且全表不变；另进程读回原键模拟提交后响应丢失。Expected：回执有界，不回传依据／资料。
+- [x] 审计／回执末步注入失败全表回滚；原生认证换号／logout、锁内停用／角色／team变更、provider暂停及资格核实竞争；SQL不可变、坏回执503、secret epoch变化409。Expected：无越权、无重复／半笔记录。
+- [x] 空表down/up、有PR202旧行模拟升级、重复migrate及旧表／旧quote1/2指纹；真实HTTP capability及receipt关闭；正向偏移非零毫秒读回。Expected：完整兼容，非空down拒绝，只处理本次随机库。
 - [ ] Run guarded `capability-commands`、完整check、顺序test:crm／test:modules；Expected：退出0；一次fresh整批复核，重要问题单轮RED→GREEN及全套GREEN，轻微延期留档。
 - [ ] 中文一页小结／独立交接、最终fetch／推送／草稿PR，精确SHA的push及pull_request CI逐项核实；提交前CI未出结果时只在PR补回执，不在Git预打勾。不开下一批、不合并。
 

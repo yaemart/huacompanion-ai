@@ -82,6 +82,7 @@ export interface Config {
     'crm-contacts': CrmContact;
     'crm-operations': CrmOperation;
     'provider-capabilities': ProviderCapability;
+    'capability-operations': CapabilityOperation;
     'inquiry-reply-templates': InquiryReplyTemplate;
     'content-drafts': ContentDraft;
     'content-published': ContentPublished;
@@ -168,6 +169,7 @@ export interface Config {
     'crm-contacts': CrmContactsSelect<false> | CrmContactsSelect<true>;
     'crm-operations': CrmOperationsSelect<false> | CrmOperationsSelect<true>;
     'provider-capabilities': ProviderCapabilitiesSelect<false> | ProviderCapabilitiesSelect<true>;
+    'capability-operations': CapabilityOperationsSelect<false> | CapabilityOperationsSelect<true>;
     'inquiry-reply-templates': InquiryReplyTemplatesSelect<false> | InquiryReplyTemplatesSelect<true>;
     'content-drafts': ContentDraftsSelect<false> | ContentDraftsSelect<true>;
     'content-published': ContentPublishedSelect<false> | ContentPublishedSelect<true>;
@@ -743,6 +745,33 @@ export interface ProviderCapability {
   accepting: 'open' | 'paused';
   backup?: (number | null) | ProviderCapability;
   revision: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "capability-operations".
+ */
+export interface CapabilityOperation {
+  id: number;
+  key: string;
+  actor: number | Staff;
+  team: number | Team;
+  capability: number | ProviderCapability;
+  operationKey: string;
+  action: string;
+  inputDigest: string;
+  epoch: string;
+  resultDigest: string;
+  result:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2847,6 +2876,24 @@ export interface ProviderCapabilitiesSelect<T extends boolean = true> {
   accepting?: T;
   backup?: T;
   revision?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "capability-operations_select".
+ */
+export interface CapabilityOperationsSelect<T extends boolean = true> {
+  key?: T;
+  actor?: T;
+  team?: T;
+  capability?: T;
+  operationKey?: T;
+  action?: T;
+  inputDigest?: T;
+  epoch?: T;
+  resultDigest?: T;
+  result?: T;
   updatedAt?: T;
   createdAt?: T;
 }

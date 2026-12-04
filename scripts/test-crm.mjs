@@ -13,6 +13,7 @@ if (
     "test",
     "types",
     "provider-capabilities",
+    "capability-commands",
     "customer-access-restore",
     "customer-access-upgrade",
     "customer-access-acceptance",
@@ -53,6 +54,11 @@ if (
 const privateMode = ["customer-access-acceptance", "trial-readiness"].includes(mode);
 if (mode === "modules")
   execFileSync(process.execPath, ["scripts/test-crm.mjs", "provider-capabilities"], {
+    stdio: "inherit",
+    timeout: 600000,
+  });
+if (mode === "modules")
+  execFileSync(process.execPath, ["scripts/test-crm.mjs", "capability-commands"], {
     stdio: "inherit",
     timeout: 600000,
   });
@@ -201,7 +207,9 @@ try {
     }
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
-    if (mode === "provider-capabilities")
+    if (mode === "capability-commands")
+      run(["--import", "tsx", "tests/integration/capability-commands.ts"]);
+    else if (mode === "provider-capabilities")
       run(["--import", "tsx", "tests/integration/provider-capabilities.ts"]);
     else if (mode === "build") run(["node_modules/next/dist/bin/next", "build", "--webpack"]);
     else if (mode === "customer-access-http") {
