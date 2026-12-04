@@ -1,3 +1,6 @@
+import { normalizeVersionRecord } from "../../src/lib/catalog-version-storage";
+import { versionStorageToken } from "../../src/cms/catalog-pricing/versions";
+import { versionDraft, versionRecord } from "./version-storage-fixtures";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { Payload } from "payload";
@@ -59,12 +62,32 @@ export async function capabilityHTTP(
     })
   ).docs[0];
   assert.ok(receipt);
+  const versions: (readonly ["catalog-price-versions" | "catalog-cost-versions", number])[] = [];
+  for (const kind of ["price", "cost"] as const) {
+    const collection = `catalog-${kind}-versions` as const;
+    const saved = await p.create({
+      collection,
+      context: { versionStorageToken },
+      depth: 0,
+      data: normalizeVersionRecord(kind, {
+        ...versionRecord(kind),
+        owner: refs.staff,
+        definition: {
+          ...versionDraft(kind, refs.team, refs.staff, row.id),
+          productKey: data.productKey,
+          actionCode: data.actionCode,
+        },
+      }),
+    });
+    versions.push([collection, saved.id] as const);
+  }
   const pool = (p.db as unknown as PostgresAdapter).pool;
   const before = await databaseFingerprints(pool);
   for (const headers of [{}, ...sessions]) {
     for (const [collection, id] of [
       ["provider-capabilities", row.id],
       ["capability-operations", receipt.id],
+      ...versions,
     ] as const) {
       for (const [path, method] of [
         ["?depth=2&where[qualificationBasis][contains]=Fictional", "GET"],
@@ -89,5 +112,7 @@ export async function capabilityHTTP(
     }
   }
   assert.deepEqual(await databaseFingerprints(pool), before, "HTTP refusal writes nothing");
-  console.log("PASS capability real HTTP closed for anonymous and all staff sessions");
+  console.log(
+    "PASS capability/receipt and separate price/cost real HTTP501 for anonymous and all staff roles",
+  );
 }

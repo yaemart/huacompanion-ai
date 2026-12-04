@@ -14,6 +14,14 @@ Node依.nvmrc24.22.1，锁未变按多电脑规范保留既有依赖；基线完
 
 任务1缺模块先目标RED，后新存储及旧纯价格／能力／报价专项46/46。规范definition必须来自validateVersionDraft完整输出，深比较拒绝缺字段、伪造派生值与跨kind；未知null与0分开。状态及revision、不可改绑、禁止自审、审核只读和退役保原审核记录均补测试。Task1完整check1414/1414、lint0错误／440继承警告、类型／格式／1296文件行长退出0。第一次typecheck发现测试未收窄price/cost联合类型，仅修正测试断言后完整重跑通过；没有放宽类型。数据库结果后补，不能以纯测试当持久化完成。
 
+任务2已实际生成130行类型，importMap无变化；新集合beforeValidate派生索引，beforeOperation在Payload转换关系对象前拒绝非法ID。两个表及元数据／投影／状态历史约束、RESTRICT外键、NULLS NOT DISTINCT唯一索引与不可删除／TRUNCATE保护已注册。普通业务未挂载，没有正式价格seed。
+
+目标RED为两新表不存在。真实集成另发现安装版create传空originalDoc，改用operation识别创建后GREEN；关系对象会被框架转换，补前置ID边界的真实RED→GREEN。SQL删除必需kind曾因CHECK的NULL语义通过，真实RED后使用IS TRUE，相关负控明确23514，不用SQL语法错误充当业务拒绝。Payload/SQL拒绝均核全表指纹不变。
+
+专用catalog-version-storage最终退出0：两类规范定义／毫秒读回、各员工角色、跨团队主管及匿名普通LocalAPI拒绝、完整状态动作路径、审核只读／退役保历史、并发同版本只一条、未知scenario唯一、0与null、FK保护、空表down/up两次、有PR203能力与原回执的升级／重放、重复migrate与非空down拒绝均通过。生命周期测试用内部Symbol仅构造虚构结构，不代表经营批准或维护权限服务完成。首轮断言结束仍有运行时句柄未退出，只停止已核本批子进程使父runner清理，再沿既有集成模式finally关闭并显式退出后完整重跑退出0。
+
+旧能力空表回退测试仅先卸新版本空依赖再走原序，随后恢复新表；旧迁移文件不改，旧quote1/2及历史指纹随完整modules核销。业务src/scripts当前358行增删，生成类型130行单列，无源码压缩／搬移／上限调整。完整npm run test:crm退出0，随后顺序npm run test:modules退出0；后者在独立子库依次验证旧能力（含旧quote1/2及空表依赖回退）、原键维护、新版本存储，最后原模块。最终候选完整check1414/1414、lint0错误／440继承警告、类型／格式／1300文件行长通过。HTTP对匿名及admin/manager/operations/editor/reviewer逐请求501，四集合共192请求，全表不变。本地test:subscriptions未运行（当前实核.local/demo/state.json不存在），Docker备份/runtime集成未本地运行；云端结果另记。一次fresh整批复核与最终精确SHA CI待按实际核销。
+
 ## 实现裁决及成本
 
 1. 隐藏存储与完整维护命令拆批：在400行业务增删上限内完成可独立验收的Task3；代价是经营人员可维护价格前还需要顺序PR，本批不具备营业放行能力。
@@ -22,6 +30,8 @@ Node依.nvmrc24.22.1，锁未变按多电脑规范保留既有依赖；基线完
 
 ## 迁移、恢复及未完成
 
-计划新增20261205_090000_catalog_versions及两个隐藏表；仅runner随机虚构库执行。无依赖／业务env变化，不改旧报价／provider／能力行。非空down拒绝，保留旧原键、审计和历史，不猜失败或清表。后续维护授权事务、公开白名单、区间互斥及报价接线均未交付；经营待确认项仍按手册，不填假批准。
+本批新增20261205_090000_catalog_versions及两个隐藏表；仅runner随机虚构库执行。无依赖／业务env变化，不改旧报价／provider／能力行。非空down拒绝，保留旧原键、审计和历史，不猜失败或清表。后续维护授权事务、公开白名单、区间互斥及报价接线均未交付；经营待确认项仍按手册，不填假批准。
 
 原始日志／截图与技能工作区仅本机忽略归档，未上传；长期交接以Git文档、草稿PR及最终精确SHA实际CI回执为准。
+
+草稿[PR204](https://github.com/yaemart/huacompanion-ai/pull/204)已建立；最终源提交、远端一致性与两套CI只在PR按实际SHA核销，不预写成功或借初始纯契约提交的绿色。

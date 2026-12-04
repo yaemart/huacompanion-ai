@@ -77,6 +77,17 @@ try {
       team: team.id,
     },
   });
+  const reviewer = await p.create({
+    collection: "staff",
+    req: { ...req },
+    data: {
+      name: "Virtual storage reviewer",
+      email: `${randomUUID()}@example.invalid`,
+      password,
+      role: "reviewer",
+      team: team.id,
+    },
+  });
   const client = await crmAction(p, user, {
     action: "createClient",
     operationKey: randomUUID(),
@@ -218,7 +229,8 @@ try {
     const adminHeaders = await login(email),
       opHeaders = await login(operator.email),
       editorHeaders = await login(editor.email),
-      managerHeaders = await login(manager.email);
+      managerHeaders = await login(manager.email),
+      reviewerHeaders = await login(reviewer.email);
     await (
       await import("../helpers/provider-capability-http")
     ).capabilityHTTP(p, base, { team: team.id, staff: operator.id, admin: admin.id }, [
@@ -226,6 +238,7 @@ try {
       opHeaders,
       editorHeaders,
       managerHeaders,
+      reviewerHeaders,
     ]);
     await (
       await import("../helpers/customer-imported-revoke-http")

@@ -25,6 +25,7 @@ try {
     "capability migration must create the hidden table",
   );
   const { up, down } = await import("../../src/migrations/20261204_120000_provider_capabilities");
+  const versions = await import("../../src/migrations/20261205_090000_catalog_versions");
   const operations = await import("../../src/migrations/20261204_150000_capability_operations");
   const { capabilityWriteToken } = await import("../../src/cms/catalog-pricing/capabilities");
   const { getPayload } = await import("payload");
@@ -123,12 +124,14 @@ try {
   const legacy = (await databaseFingerprints(db)).filter(
     (v) => v.table !== "provider_capabilities",
   );
+  await versions.down(args);
   await operations.down(args);
   await down(args);
   await up(args);
   await down(args);
   await up(args);
   await operations.up(args);
+  await versions.up(args);
   assert.deepEqual(await databaseFingerprints(db, legacy), legacy, "DDL preserves existing rows");
   for (let i = 0; i < quotes.length; i++) {
     const value: ServiceQuote = await p.findByID({

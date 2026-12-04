@@ -83,6 +83,8 @@ export interface Config {
     'crm-operations': CrmOperation;
     'provider-capabilities': ProviderCapability;
     'capability-operations': CapabilityOperation;
+    'catalog-price-versions': CatalogPriceVersion;
+    'catalog-cost-versions': CatalogCostVersion;
     'inquiry-reply-templates': InquiryReplyTemplate;
     'content-drafts': ContentDraft;
     'content-published': ContentPublished;
@@ -170,6 +172,8 @@ export interface Config {
     'crm-operations': CrmOperationsSelect<false> | CrmOperationsSelect<true>;
     'provider-capabilities': ProviderCapabilitiesSelect<false> | ProviderCapabilitiesSelect<true>;
     'capability-operations': CapabilityOperationsSelect<false> | CapabilityOperationsSelect<true>;
+    'catalog-price-versions': CatalogPriceVersionsSelect<false> | CatalogPriceVersionsSelect<true>;
+    'catalog-cost-versions': CatalogCostVersionsSelect<false> | CatalogCostVersionsSelect<true>;
     'inquiry-reply-templates': InquiryReplyTemplatesSelect<false> | InquiryReplyTemplatesSelect<true>;
     'content-drafts': ContentDraftsSelect<false> | ContentDraftsSelect<true>;
     'content-published': ContentPublishedSelect<false> | ContentPublishedSelect<true>;
@@ -764,6 +768,78 @@ export interface CapabilityOperation {
   epoch: string;
   resultDigest: string;
   result:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "catalog-price-versions".
+ */
+export interface CatalogPriceVersion {
+  id: number;
+  team: number | Team;
+  owner: number | Staff;
+  reviewedBy?: (number | null) | Staff;
+  productKey: string;
+  actionCode: string;
+  currency: string;
+  unit: string;
+  version: number;
+  revision: number;
+  state: 'draft' | 'review' | 'effective' | 'retired';
+  validFrom?: string | null;
+  validUntil?: string | null;
+  reviewedAt?: string | null;
+  scopeRevision?: string | null;
+  reviewReason?: string | null;
+  retireReason?: string | null;
+  definition:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "catalog-cost-versions".
+ */
+export interface CatalogCostVersion {
+  id: number;
+  team: number | Team;
+  owner: number | Staff;
+  reviewedBy?: (number | null) | Staff;
+  staff?: (number | null) | Staff;
+  provider?: (number | null) | Provider;
+  capability?: (number | null) | ProviderCapability;
+  productKey: string;
+  actionCode: string;
+  currency: string;
+  unit: string;
+  version: number;
+  revision: number;
+  state: 'draft' | 'review' | 'effective' | 'retired';
+  validFrom?: string | null;
+  validUntil?: string | null;
+  reviewedAt?: string | null;
+  scopeRevision?: string | null;
+  scenarioKey?: string | null;
+  reviewReason?: string | null;
+  retireReason?: string | null;
+  definition:
     | {
         [k: string]: unknown;
       }
@@ -2894,6 +2970,60 @@ export interface CapabilityOperationsSelect<T extends boolean = true> {
   epoch?: T;
   resultDigest?: T;
   result?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "catalog-price-versions_select".
+ */
+export interface CatalogPriceVersionsSelect<T extends boolean = true> {
+  team?: T;
+  owner?: T;
+  reviewedBy?: T;
+  productKey?: T;
+  actionCode?: T;
+  currency?: T;
+  unit?: T;
+  version?: T;
+  revision?: T;
+  state?: T;
+  validFrom?: T;
+  validUntil?: T;
+  reviewedAt?: T;
+  scopeRevision?: T;
+  reviewReason?: T;
+  retireReason?: T;
+  definition?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "catalog-cost-versions_select".
+ */
+export interface CatalogCostVersionsSelect<T extends boolean = true> {
+  team?: T;
+  owner?: T;
+  reviewedBy?: T;
+  staff?: T;
+  provider?: T;
+  capability?: T;
+  productKey?: T;
+  actionCode?: T;
+  currency?: T;
+  unit?: T;
+  version?: T;
+  revision?: T;
+  state?: T;
+  validFrom?: T;
+  validUntil?: T;
+  reviewedAt?: T;
+  scopeRevision?: T;
+  scenarioKey?: T;
+  reviewReason?: T;
+  retireReason?: T;
+  definition?: T;
   updatedAt?: T;
   createdAt?: T;
 }

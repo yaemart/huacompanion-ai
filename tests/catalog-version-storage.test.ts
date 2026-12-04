@@ -19,6 +19,18 @@ test("separate canonical price/cost persistence derives only its own projections
   assert.equal(cost.staff, 2);
   assert.equal(cost.provider, null);
   assert.equal(cost.capability, 3);
+  const supplier = normalize("cost", {
+    ...versionRecord("cost"),
+    definition: {
+      ...cost.definition,
+      fulfillment: "supplier",
+      subjectType: "provider",
+      subjectID: 7,
+      scenarioKey: "supplier:provider:7:3",
+    },
+  });
+  assert.equal(supplier.provider, 7);
+  assert.equal(supplier.staff, null);
 });
 
 test("storage rejects missing, extra, undefined and forged derived definition fields", () => {

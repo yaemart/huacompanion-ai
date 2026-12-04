@@ -42,9 +42,9 @@
 
 **Interfaces:** 两集合用独立表和模块Symbol，beforeValidate调用任务1，所有普通入口拒绝；元数据／JSON／派生字段与FK按设计。新增runner mode `catalog-version-storage`，modules在独立子库运行该模式，原模块fixture不混用；旧能力回退仅调空依赖次序。
 
-- [ ] DB RED：运行专用mode，Expected两表不存在断言失败。注册集合／迁移／实际类型，再验真实创建及完整往返。
-- [ ] PG GREEN：两个集合CRUD/readVersions全角色拒绝、原生HTTP逐请求501；伪造Symbol／字段、SQL身份／状态／历史／TRUNCATE、FK限制、并发唯一与NULL scenario；每个拒绝全表零写入。
-- [ ] 空表down/up两次、有PR203能力和回执行及旧quote1/2模拟升级、重复migrate、非空down拒绝；旧表指纹及原回执不变。
+- [x] DB RED：运行专用mode，Expected两表不存在断言失败。注册集合／迁移／实际类型，再验真实创建及完整往返。
+- [x] PG GREEN：两个集合CRUD/readVersions全角色拒绝、原生HTTP逐请求501；伪造Symbol／字段、SQL身份／状态／历史／TRUNCATE、FK限制、并发唯一与NULL scenario；每个拒绝全表零写入。
+- [x] 空表down/up两次、有PR203能力和回执行及旧quote1/2模拟升级、重复migrate、非空down拒绝；旧表指纹及原回执不变。
 - [ ] 完整check、完整test:crm后顺序test:modules退出0；一次fresh整批复核，重要项单轮TDD与全套GREEN，轻微延期留档。
 - [ ] 中文小结／独立交接／总计划指针、最终fetch／推送／草稿PR，核最终精确SHA push及pull_request CI。不为预记CI成功生成新SHA；最终核销留PR。
 
