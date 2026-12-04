@@ -50,7 +50,7 @@ P2a1合并后再逐批详细核对任务3–5的物理结构、事务及UI预算
 - `serviceProductMap`只含设计第3节的三个productKey、原category及动作代码；保持arrival／transport路由，不修改serviceSlugs。
 - `validateVersionDraft(kind: VersionKind, value: unknown, complete: boolean): VersionDraft`；VersionDraft是区分kind的价格／成本结构，字段和边界严格依设计第4节。一个版本对应单个actionCode＋unit，不做组合引擎；价格按team分组，成本另有scopeRevision及根据交付方式／主体／能力构造的scenarioKey，拒绝客户端直接传scenarioKey。complete=false允许未知值null；complete=true拒绝必需项缺失。时间均转有效UTC ISO，拒绝无偏移的歧义输入／无效日历／start≥end。team／主体／能力引用在本纯函数只做形状检查，真实范围必须由后续服务验证。
 
-- [ ] **Step 1: 写失败断言。** 测试“create draft keeps unknown price as null”“price cannot carry cost fields”“unknown product/action rejected”“one version selects exactly one action”“cost scenario and scope reference required”“version input rejects unknown keys”“expiry calendar and offset boundary”“legacy service categories unchanged”。虚构价格10000、币种CNY仅用于测试；不得生成种子或公开常量。
+- [ ] **Step 1: 写失败断言。** 测试“create draft keeps unknown price as null”“price cannot carry cost fields”“unknown product/action rejected”“one version selects exactly one action”“from price requires conditions”“cost scenario and scope reference required”“version input rejects unknown keys”“expiry calendar and offset boundary”“legacy service categories unchanged”。虚构价格10000、币种CNY仅用于测试；不得生成种子或公开常量。
 - [ ] **Step 2: 运行并确认目标RED。** `node --experimental-strip-types --test tests/catalog-pricing.test.ts`；应因目标导出缺失或对应行为未实现而失败，不能把配置／秘密缺失当行为RED。
 - [ ] **Step 3: 实现上述纯接口。** 明确draft与complete校验，沿现有币种及金额上限；quantity1–10000、最多30行，总额与乘法结果都校验，不依赖浮点金额。
 - [ ] **Step 4: 验证GREEN及兼容。** 同专项命令，另运行`node --experimental-strip-types --test tests/catalog.test.ts tests/quote-lines.test.ts tests/quote-templates.test.ts`；旧路径与报价解释完全不变。
