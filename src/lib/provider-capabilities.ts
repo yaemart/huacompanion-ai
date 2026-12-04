@@ -66,9 +66,10 @@ export function normalizeCapability(value: unknown) {
     return invalid();
   if (!Array.isArray(row.languages) || !row.languages.length || row.languages.length > 7)
     return invalid();
-  const languages = row.languages.map((v) =>
+  const languageValues = row.languages;
+  const languages = Array.from({ length: languageValues.length }, (_, index) =>
     choice(
-      v,
+      languageValues[index],
       catalogLanguages.map((l) => l.code),
     ),
   );
@@ -140,7 +141,13 @@ export function capabilityUsable(candidate: unknown, request: unknown, backup?: 
   const denied = (reason: string) => ({ eligible: false, reasons: [reason] });
   try {
     const req = object(request);
-    if (typeof req.requireBackup !== "boolean") return denied("invalid");
+    if (
+      typeof req.requireBackup !== "boolean" ||
+      ["productKey", "actionCode", "city", "language"].some(
+        (key) => typeof req[key] !== "string" || !req[key],
+      )
+    )
+      return denied("invalid");
     const now = catalogInstant(req.now),
       start = catalogInstant(req.startsAt),
       end = catalogInstant(req.endsAt);
@@ -186,11 +193,14 @@ export function capabilityUsable(candidate: unknown, request: unknown, backup?: 
     if (req.requireBackup) {
       const c = object(candidate),
         d = normalizeCapability(c.definition),
-        b = object(backup);
+        b = object(backup),
+        bd = normalizeCapability(b.definition);
       if (
         id(b.id) !== d.backup ||
         b.id === c.id ||
-        normalizeCapability(b.definition).team !== d.team ||
+        bd.team !== d.team ||
+        (bd.subjectType === d.subjectType &&
+          (bd.staff ?? bd.provider) === (d.staff ?? d.provider)) ||
         check(b)
       )
         return denied("backup");

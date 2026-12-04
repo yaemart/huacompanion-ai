@@ -28,9 +28,9 @@
 
 真实HTTP首次命中新断言时得到501而非误写的404；查安装版Payload handleEndpoints及既有crm-http同类用例，endpoints:false规范就是501。仅将新测试绑定精确501，继续检查正文和全表零写入，不改产品路由或放宽门禁；原始失败日志保留于本机忽略归档。
 
-最终本地组合：Node24.22.1完整check1400/1400，lint0错误／440既有警告，typecheck、Prettier及1281个源码文件行长通过。完整npm run test:crm实际退出0（含真实D4c局部放行的既有隔离验收、旧升级／恢复及新增HTTP精确501／正文／全表零写入）；之后顺序npm run test:modules实际退出0，新增provider-capabilities先在独立随机库通过再运行旧模块，不共用其fixture。src/scripts相对基线总增删362行，生成payload-types65行单列；无压缩、搬源码或检查豁免。
+复核前本地组合：Node24.22.1完整check1400/1400，lint0错误／440既有警告，typecheck、Prettier及1281个源码文件行长通过。完整npm run test:crm实际退出0（含真实D4c局部放行的既有隔离验收、旧升级／恢复及新增HTTP精确501／正文／全表零写入）；之后顺序npm run test:modules实际退出0，新增provider-capabilities先在独立随机库通过再运行旧模块，不共用其fixture。src/scripts相对基线总增删362行，生成payload-types65行单列；无压缩、搬源码或检查豁免。
 
-本地未运行test:subscriptions（缺.local/demo/state.json），也未运行Docker备份镜像集成；后续只以最终SHA的CI实际回执核销这些云端检查，不把本地未执行写成已通过。草稿[PR202](https://github.com/yaemart/huacompanion-ai/pull/202)，整批fresh复核及最终提交CI尚待收尾，按实际追加。
+本地未运行test:subscriptions（缺.local/demo/state.json），也未运行Docker备份镜像集成；后续只以最终SHA的CI实际回执核销这些云端检查，不把本地未执行写成已通过。草稿[PR202](https://github.com/yaemart/huacompanion-ai/pull/202)，一次整批fresh复核结果见后文；最终提交的推送与两套CI只在PR按实际补精确SHA回执，本文不为回填CI结果产生新的未验证SHA。
 
 ## 裁决与仍待实施
 
@@ -39,6 +39,16 @@
 3. 新catalog时间只支持规范化后UTC0001–9999，保证存取往返及PG兼容；极端年份被拒绝，旧报价时间不迁移。
 
 实际主体、角色和team范围查找、并发撤权／审批、原键回执、资格审核服务和资源确认留后续；当前无普通业务写入口。具体经营值、材料／资质保管与支付渠道仍待各自批准，不补造人名或价格。
+
+## 一次整批复核与修正
+
+gpt-6.2-astra/high fresh只读复核f3cd38f..5c76d47，无Critical、两Important、三组Minor；复核者独立纯测试30/30并复现错误，不运行DB／HTTP、不干扰端口，无额外搁置判断。两项重要各自先增加回归并观察true!==false的RED，再修正：同执行主体的不同能力记录不得当替补（员工／机构均覆盖），不同执行主体共用负责人仍可；稀疏语言逐位置校验，请求四范围字段必须非空字符串。专项及旧兼容48/48 GREEN，完整组合重跑后以实际追加，不以旧结果替代。无第二轮复核。
+
+第四项裁决：需要替补即需要不同执行主体，而非另一条记录，防止同一资源冒充两份；错误成本是同机构多成员在未细分资源模型前不能仅以同provider的两条记录证明独立容量。未来成员／资源模型另审，本批不发明容量或人员。
+
+轻微延期三组（不改拒绝门禁）：①缺必需替补仍为invalid、自引用可优先于qualification，后续按命令／读取契约细化原因码；②SQL trim可存制表／换行空白依据，JS规范化拒绝，普通／令牌写先规范化且资格判定拒绝坏行，后续用增量迁移统一空白规则；③正向数据库往返尚无非零毫秒fixture（纯偏移／非零毫秒及LocalAPI有损拒绝已覆盖），后续补精确DB往返，并把HTTP成功日志措辞收紧至实际四角色（reviewer已在LocalAPI覆盖）。未将这些写成已完成。
+
+修正后的最终实测：完整check1402/1402（0错误／440既有警告、typecheck／Prettier／1281文件行长通过），完整test:crm退出0，之后顺序test:modules退出0（内含单独随机库能力集成）。两个新回归先各自RED再GREEN，最终src/scripts总增删372行，生成类型65行单列；复核用稀疏字面量被lint拦下后改用显式删除数组位置构造同一空槽反例，不关闭规则。所有本任务进程使用新config启动；未复用热重载CMS进程。最终fetch的main仍f3cd38f，整合范围未变，原分支及worktree保留。
 
 ## 环境、数据与恢复
 

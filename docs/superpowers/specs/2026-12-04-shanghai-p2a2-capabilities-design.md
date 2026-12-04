@@ -24,7 +24,9 @@
 - subject：主体种类／ID吻合；staff明确active=true，provider当前status为verified/contracted；owner明确active=true且ID吻合；主体／owner／能力同team。
 - scope：动作与产品匹配、上海、语言匹配。
 - window：now≤startsAt<endsAt，validFrom≤startsAt，endsAt严格早于validUntil和reviewDueAt。到期和复核到期边界拒绝。只用于承接未来动作，不用来重新判断已履约历史。
-- backup：若requireBackup=true，必须提供与backup引用ID一致、非自身、在同team且对同一请求前四项也合格的备选；只核一层实际替补，不递归追替补的替补。没有替补时不假定可用；供应商接受仍不等于资源确认。
+- backup：若requireBackup=true，必须提供与backup引用ID一致、非自身记录及执行主体（种类＋staff/provider ID）、在同team且对同一请求前四项也合格的备选；不同执行主体可共用同一华伴负责人。只核一层实际替补，不递归追替补的替补。没有替补时不假定可用；供应商接受仍不等于资源确认。同机构多成员的独立容量需后续细分资源模型，不能复制同一provider记录当替补。
+
+语言数组每个位置都必须有合法代码，稀疏空槽也拒绝；请求productKey／actionCode／city／language必须是非空字符串，再进行范围匹配。错误输入不因缺字段／空槽而放行。
 
 将P2a1的时间规范化命名导出为`catalogInstant`供同域复用；保持已有亚毫秒无损规则。统一只支持规范化后UTC年份0001–9999，越界拒绝，不输出本库无法重读或PG不接受的年份。旧quoteTime与旧报价格式不改、不迁移历史日期；这是存储往返所需收口，不放宽任何开关。
 

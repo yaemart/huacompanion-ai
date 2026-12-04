@@ -49,7 +49,8 @@ Interfaces：集合provider-capabilities字段及FK依设计；capabilityWriteTo
 - [x] 新模式先全部空库迁移；测试空表down/up及前版结构模拟升级、重复迁移器无重写、非空down拒绝。对staff/provider组合、坏language/日期/revision/自替补等做真实SQL约束负控，事务失败不残留。
 - [x] 测试正常LocalAPI read/count/create/update/delete及不同角色／team／旧关系，真实Next HTTP关闭路径；核旧表指纹、旧报价值、字段投影与当前资格结果。
 - [x] 运行guarded provider-capabilities、check、完整CRM、modules；新增集成随既有modules进入CI，不增加真实服务或漏掉迁移检查。失败先诊断，不改上限或删检查。
-- [ ] 一次fresh整批复核，重要单轮RED→GREEN；中文小结／交接、最终fetch与推送、草稿PR和最终SHA两套CI逐项核实。Git交付勾选不代CI证据，不自动合并。
+- [x] 一次fresh整批复核，两重要单轮RED→GREEN、三组轻微延期；修正后完整check1402／CRM及顺序modules通过，中文小结／交接、最终fetch完成，草稿PR202已建。
+- [ ] 最终提交推送与两套CI逐项核实：提交时尚无该SHA的终态回执，只在[PR202](https://github.com/yaemart/huacompanion-ai/pull/202)回填精确SHA／链接／作业及步骤结果，不为打勾再产生新SHA。Git勾选不代CI证据，不自动合并。
 
 ## 兼容、恢复及收尾
 

@@ -162,6 +162,51 @@ test("required backup matches its exact reference and qualifies for the same req
     assert.equal(capabilityUsable(candidate(), req, value).eligible, false);
 });
 
+test("required backup cannot be another record for the same executing staff or provider", () => {
+  const req = { ...request(), requireBackup: true };
+  const primary = candidate();
+  const backup = {
+    ...primary,
+    id: 9,
+    definition: { ...primary.definition, backup: null },
+  };
+  assert.equal(capabilityUsable(primary, req, backup).eligible, false);
+  const provider = (value: typeof primary | typeof backup, id = 6) => ({
+    ...value,
+    definition: { ...value.definition, subjectType: "provider", staff: null, provider: id },
+    subject: { kind: "provider", id, team: 1, status: "verified" },
+  });
+  assert.equal(capabilityUsable(provider(primary), req, provider(backup)).eligible, false);
+  assert.equal(capabilityUsable(provider(primary), req, provider(backup, 7)).eligible, true);
+  assert.equal(
+    capabilityUsable(primary, req, {
+      ...backup,
+      definition: { ...backup.definition, staff: 5 },
+      subject: { ...backup.subject, id: 5 },
+    }).eligible,
+    true,
+    "distinct executors may share the same Hua owner",
+  );
+});
+
+test("sparse languages and missing or malformed request scope never qualify", () => {
+  const languages = ["en", "fr", "zh"];
+  Reflect.deleteProperty(languages, 1);
+  assert.equal(
+    capabilityUsable(
+      { ...candidate(), definition: { ...capabilityFixture(), languages } },
+      { ...request(), language: undefined },
+    ).eligible,
+    false,
+  );
+  assert.throws(() => normalizeCapability({ ...capabilityFixture(), languages }));
+  for (const key of ["productKey", "actionCode", "city", "language"]) {
+    for (const value of [undefined, null, 1, ""]) {
+      assert.equal(capabilityUsable(candidate(), { ...request(), [key]: value }).eligible, false);
+    }
+  }
+});
+
 test("catalog timestamps reject non-round-trippable UTC years and retain lossless milliseconds", () => {
   const common = {
     productKey: "sh-driving-assistance",
