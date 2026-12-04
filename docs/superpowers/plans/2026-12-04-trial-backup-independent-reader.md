@@ -44,13 +44,18 @@
 
 **Files:** Create scripts/lib/trial-backup-reader-config.mjs、scripts/trial-backup-verify.mjs、tests/trial-backup-reader-cli.test.ts、docs/trial-backup-independent-reader-summary.md、docs/handoffs/trial-backup-independent-reader.md；Modify仅本计划勾选状态。
 
+使用说明随入口保存到docs/deployments/2026-12-04-trial-backup-reader.md；小结及交接已在任务1按AGENTS提前创建，本任务补最终结果。
+
 **Interfaces:** readerConfig(env,record)先严格验证record再复用backupConfig，比较规范https origin+根路径及bucket，返回config；CLI main({args,env,makeStore,now,write})供真实入口和无网络集成共同消费。参数仅--approval <absolute-file>；文件≤16KiB、普通非链接，内容含version=1、mode=baseline|verify、operationID、endpoint、bucket、sourceSHA。verify另必须b0、previousBatch(null或合法批次)、lastSuccess；未知字段拒绝。
 
-- [ ] Step 1: RED：错误账户／桶、Web／执行器秘密、DRILL_ID、无效批准记录与参数时makeStore调用0；有效输入容许endpoint尾部斜杠规范化。
-- [ ] Step 2: 实现记录校验和CLI；普通启动不挂载、不读取dotenv；成功在close后输出摘要，错误只给固定消息，信号取消及客户端close在所有分支执行。
-- [ ] Step 3: RED→GREEN：B0仅NoSuchKey且HTTP404记无；403／其他404／网络错误失败；verify重放仍用record原batch／时间条件，不重写记录；主程序子进程坏输入退出非0、无秘密／正文输出。
-- [ ] Step 4: 完整专项、npm run check，task-done按实际结果记录；中文小结说明新增手动入口及CHECK凭据沿用、实际env/schema零变化、未实现落盘／故障恢复／R1。
-- [ ] Step 5: 最终fetch检查main，单次fresh整体复核，重要问题单轮RED→GREEN；草稿PR推送并按精确最终SHA核实两套CI全部作业及关键步骤，不自动合并。
+- [x] Step 1: RED：错误账户／桶、Web／执行器秘密、DRILL_ID、无效批准记录与参数时makeStore调用0；有效输入容许endpoint尾部斜杠规范化。
+- [x] Step 2: 实现记录校验和CLI；普通启动不挂载、不读取dotenv；成功在close后输出摘要，错误只给固定消息，信号取消及客户端close在所有分支执行。
+- [x] Step 3: RED→GREEN：B0仅NoSuchKey且HTTP404记无；403／其他404／网络错误失败；verify重放仍用record原batch／时间条件，不重写记录；主程序子进程坏输入退出非0、无秘密／正文输出。
+- [x] Step 4: 完整专项、npm run check，task-done按实际结果记录；中文小结说明新增手动入口及CHECK凭据沿用、实际env/schema零变化、未实现落盘／故障恢复／R1。
+
+## 交付收尾
+
+任务1/2的代码及提交后检查完成后，最终fetch检查main，单次fresh整体复核，重要问题单轮RED→GREEN；草稿PR推送并按精确最终SHA核实两套CI全部作业及关键步骤，不自动合并。最终CI状态记PR实际回执，避免为了自述CI成功再制造一个未验证的新SHA。
 
 ## 默认技术取舍与交付界限
 
