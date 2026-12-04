@@ -5,6 +5,7 @@ import {
   validateVersionDraft,
   type VersionKind,
   type VersionState,
+  type VersionDraft,
 } from "./catalog-pricing.ts";
 const states = ["draft", "review", "effective", "retired"] as const;
 function invalid(): never {
@@ -94,6 +95,12 @@ export function normalizeVersionRecord(
     reviewReason,
     retireReason,
     definition,
+    ...versionStorageProjection(definition),
+  };
+}
+
+export function versionStorageProjection(definition: VersionDraft) {
+  return {
     team: definition.teamID,
     productKey: definition.productKey,
     actionCode: definition.actionCode,

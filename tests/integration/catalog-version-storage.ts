@@ -274,6 +274,38 @@ try {
   await (
     await import("../helpers/version-storage-negative")
   ).versionStorageNegative(p, db, { team: team.id, owner: owner.id, capability: receipt.id });
+  await (
+    await import("../helpers/version-storage-review")
+  ).reviewDrafts(p, db, {
+    team: team.id,
+    owner: owner.id,
+    capability: receipt.id,
+    admin: admin.id,
+  });
+  await (
+    await import("../helpers/version-storage-review")
+  ).reviewNumbers(p, db, {
+    team: team.id,
+    owner: owner.id,
+    capability: receipt.id,
+    admin: admin.id,
+  });
+  await (
+    await import("../helpers/version-storage-review")
+  ).reviewIdentity(p, db, {
+    team: team.id,
+    owner: owner.id,
+    capability: receipt.id,
+    admin: admin.id,
+  });
+  await (
+    await import("../helpers/version-storage-review")
+  ).reviewReasons(p, db, {
+    team: team.id,
+    owner: owner.id,
+    capability: receipt.id,
+    admin: admin.id,
+  });
   const fingerprint = await databaseFingerprints(db);
   execFileSync(process.execPath, ["node_modules/payload/bin.js", "migrate"], {
     env: { ...process.env, APP_ENV: "migration-test" },

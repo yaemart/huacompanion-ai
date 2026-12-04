@@ -1,8 +1,13 @@
 import { APIError, type CollectionConfig, type Field } from "payload";
 import { isDeepStrictEqual } from "node:util";
-import { normalizeVersionRecord } from "../../lib/catalog-version-storage";
+import {
+  normalizeVersionRecord,
+  versionStorageProjection,
+} from "../../lib/catalog-version-storage";
+import type { VersionDraft } from "../../lib/catalog-pricing";
 export const versionStorageToken = Symbol("catalog-version-storage");
 const deny = () => false;
+const ids = ["team", "owner", "reviewedBy", "staff", "provider", "capability"];
 const projection = [
   "team",
   "productKey",
@@ -48,18 +53,35 @@ export const catalogVersions: CollectionConfig[] = (["price", "cost"] as const).
   hooks: {
     beforeOperation: [
       ({ args, req }) => {
-        if (req.context.versionStorageToken === versionStorageToken && "data" in args && args.data)
-          for (const key of ["team", "owner", "reviewedBy", "staff", "provider", "capability"]) {
+        if (
+          req.context.versionStorageToken === versionStorageToken &&
+          "data" in args &&
+          args.data
+        ) {
+          const input = args.data;
+          const keys = projection.filter((key) => Object.hasOwn(input, key));
+          if (keys.length) {
+            const definition = Reflect.get(input, "definition");
+            if (!definition || typeof definition !== "object")
+              throw new APIError("版本投影需要完整正文", 400);
+            const expected = versionStorageProjection(definition as VersionDraft);
+            for (const key of keys)
+              if (!isDeepStrictEqual(Reflect.get(input, key), Reflect.get(expected, key)))
+                throw new APIError("版本投影与正文不一致", 400);
+          }
+          for (const key of [...ids, "version", "revision"]) {
             const value = Reflect.get(args.data, key);
             if (
               value != null &&
               (typeof value !== "number" ||
-                !Number.isInteger(value) ||
+                !Number.isSafeInteger(value) ||
                 value < 1 ||
-                value > 2147483647)
+                value >
+                  (["version", "revision"].includes(key) ? Number.MAX_SAFE_INTEGER : 2147483647))
             )
-              throw new APIError("版本关系必须使用有效数字ID", 400);
+              throw new APIError("版本数字或ID无效", 400);
           }
+        }
         return args;
       },
     ],
@@ -73,12 +95,6 @@ export const catalogVersions: CollectionConfig[] = (["price", "cost"] as const).
             { ...originalDoc, ...data },
             operation === "update" ? originalDoc : undefined,
           );
-          for (const key of projection)
-            if (
-              data?.[key] !== undefined &&
-              !isDeepStrictEqual(data[key], Reflect.get(normalized, key))
-            )
-              throw new Error("Contradictory projection");
           return { ...data, ...normalized };
         } catch {
           throw new APIError("版本存储内容无效", 400);

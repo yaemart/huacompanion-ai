@@ -3,6 +3,11 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(`CREATE FUNCTION catalog_version_time(v timestamptz) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
     SELECT v IS NULL OR (isfinite(v) AND v>='0001-01-01T00:00:00Z'::timestamptz
       AND v<'10000-01-01T00:00:00Z'::timestamptz) $$;
+    CREATE FUNCTION catalog_version_reason(v text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+      SELECT v IS NULL OR length(btrim(v,
+        U&'\\0009\\000A\\000B\\000C\\000D\\0020\\00A0\\1680' ||
+        U&'\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A' ||
+        U&'\\2028\\2029\\202F\\205F\\3000\\FEFF'))>0 $$;
     CREATE FUNCTION catalog_version_history() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
       IF TG_OP IN ('DELETE','TRUNCATE') THEN RAISE EXCEPTION 'Preserve catalog version history' USING ERRCODE='23514'; END IF;
       IF TG_OP='INSERT' THEN
@@ -10,8 +15,8 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
           RAISE EXCEPTION 'New catalog versions must be drafts' USING ERRCODE='23514'; END IF;
       ELSE
         IF OLD.state='retired' OR NEW.revision<>OLD.revision+1
-          OR ROW(NEW.team_id,NEW.owner_id,NEW.product_key,NEW.action_code,NEW.currency,NEW.unit,NEW.version,NEW.created_at)
-            IS DISTINCT FROM ROW(OLD.team_id,OLD.owner_id,OLD.product_key,OLD.action_code,OLD.currency,OLD.unit,OLD.version,OLD.created_at)
+          OR ROW(NEW.id,NEW.team_id,NEW.owner_id,NEW.product_key,NEW.action_code,NEW.currency,NEW.unit,NEW.version,NEW.created_at)
+            IS DISTINCT FROM ROW(OLD.id,OLD.team_id,OLD.owner_id,OLD.product_key,OLD.action_code,OLD.currency,OLD.unit,OLD.version,OLD.created_at)
           OR NOT ((OLD.state='draft' AND NEW.state IN ('draft','review'))
             OR (OLD.state='review' AND NEW.state IN ('draft','effective'))
             OR (OLD.state='effective' AND NEW.state='retired'))
@@ -43,8 +48,8 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
         valid_until timestamptz(3) CHECK(catalog_version_time(valid_until)),
         reviewed_at timestamptz(3) CHECK(catalog_version_time(reviewed_at)),
         scope_revision varchar(64) CHECK(scope_revision IS NULL OR scope_revision~'^[a-f0-9]{64}$'),
-        review_reason varchar(2000) CHECK(review_reason IS NULL OR length(trim(review_reason))>0),
-        retire_reason varchar(2000) CHECK(retire_reason IS NULL OR length(trim(retire_reason))>0),
+        review_reason varchar(2000) CHECK(catalog_version_reason(review_reason)),
+        retire_reason varchar(2000) CHECK(catalog_version_reason(retire_reason)),
         definition jsonb NOT NULL CHECK((jsonb_typeof(definition)='object' AND definition->>'kind'='${kind}') IS TRUE),
         ${
           kind === "cost"
@@ -87,5 +92,5 @@ export async function down({ db }: MigrateDownArgs): Promise<void> {
       RAISE EXCEPTION 'Preserve catalog versions before rollback'; END IF; END $$;
     DROP TABLE catalog_cost_versions,catalog_price_versions;
     DROP TYPE enum_catalog_price_versions_state,enum_catalog_cost_versions_state;
-    DROP FUNCTION catalog_version_history(),catalog_version_time(timestamptz);`);
+    DROP FUNCTION catalog_version_history(),catalog_version_time(timestamptz),catalog_version_reason(text);`);
 }

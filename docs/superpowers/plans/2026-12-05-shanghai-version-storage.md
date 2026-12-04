@@ -45,8 +45,12 @@
 - [x] DB RED：运行专用mode，Expected两表不存在断言失败。注册集合／迁移／实际类型，再验真实创建及完整往返。
 - [x] PG GREEN：两个集合CRUD/readVersions全角色拒绝、原生HTTP逐请求501；伪造Symbol／字段、SQL身份／状态／历史／TRUNCATE、FK限制、并发唯一与NULL scenario；每个拒绝全表零写入。
 - [x] 空表down/up两次、有PR203能力和回执行及旧quote1/2模拟升级、重复migrate、非空down拒绝；旧表指纹及原回执不变。
-- [ ] 完整check、完整test:crm后顺序test:modules退出0；一次fresh整批复核，重要项单轮TDD与全套GREEN，轻微延期留档。
+- [x] 完整check、完整test:crm后顺序test:modules退出0；一次fresh整批复核，重要项单轮TDD与全套GREEN，轻微延期留档。
 - [ ] 中文小结／独立交接／总计划指针、最终fetch／推送／草稿PR，核最终精确SHA push及pull_request CI。不为预记CI成功生成新SHA；最终核销留PR。
+
+## 最终复核与单轮修正
+
+一次fresh复核0 Critical／4 Important／2 Minor。四重要项：合法definition-only修改、原始数字字符串、SQL主键历史、空白理由；各自真实RED→GREEN后重跑全套。Minor延期：HTTP正文缺单独price/cost泄露标记；审核历史SQL负控尚未独立隔离合法退役上下文。无二次复核，后续实际结果见交接与最终SHA PR。
 
 ## 停止、恢复及后续
 

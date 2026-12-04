@@ -16,7 +16,7 @@
 
 effective及retired需要非owner审核人、规范UTC审核时间与非空≤2000字理由；retired另需非空退役理由。退役不改原审核字段。draft/review审核字段均明确null。这里只验证结构，不把记录字段或测试fixture当实际经营批准；当前没有业务调用者可写入。后续服务必须锁内当前认证、角色／团队核验、正式经营批准、理由／审计／回执同事务和COMMIT后证据。
 
-服务端派生并保存索引投影：team、productKey/actionCode、currency/unit、validFrom/validUntil、scopeRevision。成本另有scenarioKey、staff/provider（按主体恰一或未知）、capability。全部由definition映射，显式提供的矛盾投影拒绝；价格集合不注册任何成本字段。关系仅用于完整性，不能代表当前资质或客户资料授权。外键team/owner/reviewedBy、成本staff/provider/capability均RESTRICT；团队与实际能力匹配在后续命令锁内重核，本批不实现接单选择。
+服务端派生并保存索引投影：team、productKey/actionCode、currency/unit、validFrom/validUntil、scopeRevision。成本另有scenarioKey、staff/provider（按主体恰一或未知）、capability。全部由definition映射，原始输入中显式提供投影须同时给完整definition且一致，裸投影修改拒绝；只提交definition时忽略框架回填的旧投影并重建新值。数字ID及version/revision在框架类型转换前校验，数字字符串不接受；价格集合不注册任何成本字段。关系仅用于完整性，不能代表当前资质或客户资料授权。外键team/owner/reviewedBy、成本staff/provider/capability均RESTRICT；团队与实际能力匹配在后续命令锁内重核，本批不实现接单选择。
 
 version按价格键（team＋product/action＋币种＋单位）唯一；成本加scenarioKey，PG15 NULLS NOT DISTINCT避免未知scenario重复同版本。草稿scenario补全可能与既有版本冲突，拒绝并由后续命令显式创建合适版本，不自动重排。effective时间重叠／业务版本分配由后续锁内服务负责，本批不声称审批并发契约已完成。
 
@@ -24,9 +24,9 @@ version按价格键（team＋product/action＋币种＋单位）唯一；成本�
 
 两个集合admin hidden、REST/endpoints false、GraphQL false、CRUD/readVersions全拒绝。普通LocalAPI即使默认overrideAccess也不能写；仅本模块Symbol允许内部持久化，业务代码不调用，仅runner fixture使用。beforeValidate重建规范存储，beforeDelete拒绝；无导出、附件、历史或公开选项。
 
-新迁移20261205_090000_catalog_versions：只新增两表、索引、FK及保护函数／触发器。SQL验证版本元数据整数、时间／区间、派生投影一致、JSON基础结构及kind、状态与审核元数据；UPDATE校验身份、revision、状态边、只读正文与审核历史。SQL删除／TRUNCATE拒绝。复杂JSON的语义仍由纯校验边界执行，未来读取服务须再次验证后逐字段投影，不能把任意SQL写入当可信对象。owner及审核人当前权限／团队、成本资格、区间重叠不是本批数据库声明。
+新迁移20261205_090000_catalog_versions：只新增两表、索引、FK及保护函数／触发器。SQL验证版本元数据整数、时间／区间、派生投影一致、JSON基础结构及kind、状态与审核元数据；UPDATE校验主键ID及业务身份、revision、状态边、只读正文与审核历史。审核／退役理由的SQL非空白规则与JS trim空白集合一致，拒绝制表符、换行、NBSP及BOM等纯空白。SQL删除／TRUNCATE拒绝。复杂JSON的语义仍由纯校验边界执行，未来读取服务须再次验证后逐字段投影，不能把任意SQL写入当可信对象。owner及审核人当前权限／团队、成本资格、区间重叠不是本批数据库声明。
 
-非空表down拒绝，不能清记录猜失败；空表可逆仅在虚构库测试。注册后旧能力空表down测试先卸本次空版本表，再沿原顺序回退能力及回执，再恢复依赖，旧迁移文件不改。保留旧行、原键、contentKey／URL、报价lineFormat1/2解释及已确认历史。
+上述手写触发器／函数和NULLS NOT DISTINCT只由已注册迁移安装；schema-push-only库不会具备全部保证，不得用于验收／放行。非空表down拒绝，不能清记录猜失败；空表可逆仅在虚构库测试。注册后旧能力空表down测试先卸本次空版本表，再沿原顺序回退能力及回执，再恢复依赖，旧迁移文件不改。保留旧行、原键、contentKey／URL、报价lineFormat1/2解释及已确认历史。
 
 ## 验收与停止
 
