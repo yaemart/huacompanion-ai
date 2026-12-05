@@ -7,7 +7,7 @@ import { parseCatalogIntent, type VersionReceipt } from "../../lib/catalog-versi
 import { nextVersionState, type VersionDraft, type VersionKind } from "../../lib/catalog-pricing";
 import { normalizeVersionRecord } from "../../lib/catalog-version-storage";
 import { CrmError } from "../../lib/crm";
-import { currentActor, type CrmActor } from "../crm/access";
+import { currentActor, currentNativeActor, type CrmActor } from "../crm/access";
 import { transactionSession } from "../db-types";
 function fail(status: number): never {
   throw new CrmError("版本或请求不可用，请保留原请求核对", status);
@@ -45,7 +45,7 @@ export async function catalogVersionCommand(
       await transactionSession(p, transactionID).db.execute(
         `SELECT pg_advisory_xact_lock(${lock})`,
       );
-    const actor = await currentActor(p, user, req);
+    const actor = await (c.action === "retire" ? currentNativeActor : currentActor)(p, user, req);
     if (!isManager(actor) || actor.id !== intent.expectedActorID) return fail(403);
     if (!isAdmin(actor) && relationID(actor.team) !== teamID) return fail(404);
     const one = async <T extends CollectionSlug>(
@@ -114,6 +114,7 @@ export async function catalogVersionCommand(
     await references(before?.definition ?? c.draft!);
     if (prior) {
       if (prior.inputDigest !== inputDigest || prior.epoch !== epoch) return fail(409);
+      if (c.action === "retire" && (prior.kind !== c.kind || target !== c.target)) return fail(503);
       if (c.draft) await references(c.draft, true);
       const r = prior.result as VersionReceipt;
       if (
@@ -126,7 +127,12 @@ export async function catalogVersionCommand(
         r.replayed !== false ||
         !Number.isSafeInteger(r.revision) ||
         r.revision !== c.expectedRevision + 1 ||
-        r.state !== (c.action === "submit" ? "review" : "draft") ||
+        r.state !==
+          (c.action === "retire" ? "retired" : c.action === "submit" ? "review" : "draft") ||
+        (c.action === "retire" &&
+          (before?.state !== "retired" ||
+            before.revision !== r.revision ||
+            before.retireReason !== c.reason)) ||
         prior.resultDigest !== proof(r) ||
         relationID(prior.actor) !== actor.id ||
         relationID(prior.team) !== teamID ||
@@ -136,12 +142,12 @@ export async function catalogVersionCommand(
       await p.db.commitTransaction(transactionID);
       return { ...r, replayed: true };
     }
-    if (c.action === "approve" || c.action === "retire") return fail(503);
+    if (c.action === "approve") return fail(503);
     if ((before?.revision ?? 0) !== c.expectedRevision) return fail(409);
     if (c.action === "reject" && before?.owner === actor.id) return fail(403);
     const d = c.draft ?? before!.definition;
-    await references(d, c.action !== "reject");
-    if (d.kind === "cost" && d.scopeRevision && c.action !== "reject") {
+    await references(d, c.action !== "reject" && c.action !== "retire");
+    if (d.kind === "cost" && d.scopeRevision && !["reject", "retire"].includes(c.action)) {
       const price = await one("catalog-price-versions", {
         ...group(d, false),
         scopeRevision: { equals: d.scopeRevision },
@@ -152,7 +158,10 @@ export async function catalogVersionCommand(
     }
     const and: Where[] = [group(d, !!before)];
     if (before) and.push({ id: { not_equals: row!.id } }, { version: { equals: before.version } });
-    const latest = await one(collection, { and }, { version: true }, "-version");
+    const latest =
+      c.action === "retire"
+        ? undefined
+        : await one(collection, { and }, { version: true }, "-version");
     if (before && c.action === "revise-draft" && latest) return fail(409);
     let data;
     try {
@@ -165,6 +174,7 @@ export async function catalogVersionCommand(
           revision: c.expectedRevision + 1,
           state: before ? nextVersionState(before.state, c.action) : "draft",
           definition: d,
+          ...(c.action === "retire" ? { retireReason: c.reason } : {}),
         },
         before,
       );
