@@ -38,6 +38,11 @@ export async function currentActor(p: Payload, user: CrmActor, req: Partial<Payl
   if (!isOperator(actor)) throw new CrmError("需要现职业务权限", 403);
   return actor;
 }
+/** Native-only entry for new readers; existing command contracts stay unchanged. */
+export async function currentNativeActor(p: Payload, user: CrmActor, req: Partial<PayloadRequest>) {
+  if (!sessions.has(user)) throw new CrmError("员工登录已失效，请重新登录", 401);
+  return currentActor(p, user, req);
+}
 export function clientScope(actor: CrmActor): Where {
   if (isAdmin(actor)) return {};
   const team = relationID(actor.team);
