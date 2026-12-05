@@ -32,7 +32,6 @@ try {
     process.on("SIGTERM", stop);
     process.on("disconnect", stop);
   } else if (mode === "dump") {
-    await writeFile(path.join(work, "capture-ready"), String(process.pid), { mode: 0o600 });
     process.on("SIGTERM", async () => {
       if (marker.scenario === "capture-delayed") {
         await writeFile(path.join(work, "capture-term"), "pending", { mode: 0o600 });
@@ -52,6 +51,7 @@ try {
       }
       process.exit(0);
     });
+    await writeFile(path.join(work, "capture-ready"), String(process.pid), { mode: 0o600 });
     const parent = process.ppid;
     setInterval(() => {
       if (process.ppid !== parent) process.exit(0);
