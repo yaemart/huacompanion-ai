@@ -37,11 +37,11 @@
 - [x] native PG两类退役与私有scope/角色/当前creator、复本/JSON401、暂停/过期及price先停cost、各状态/原因/坏回执拒绝，完整全表零写负控。
 - [x] 真PG双连接：同键一笔/异键一409，撤权/team/logout两序；独立进程真实提交丢响应原键回放；事件/审计/延迟COMMIT整体回滚，独立读回丢失和损坏503。
 - [x] 迁移空库/旧虚构事件up及重复runner、down拒绝/触发器不可删/approve SQL拒绝；old commands/read及quote1/2/HTTP501兼容。
-- [ ] 完整check、CRM后modules退出0，提交；task-done复跑新mode退出0后记完成。
+- [x] 完整check、CRM后modules退出0，提交；task-done复跑新mode退出0后记完成。
 
 ## 最终门禁与恢复
 
-- [ ] 一次fresh整批复核，重要单轮TDD修正且全套GREEN，无第二次复核。
+- [x] 一次fresh整批复核，重要单轮TDD修正且全套GREEN，无第二次复核。
 - [ ] 中文小结/独立交接/总任务4指针、推送/fetch一致、草稿PR、最终SHA两套CI实核；CI回执在PR核销，不预填未来成功。
 - [ ] 本机原始日志哈希归档后仅删除本任务SDD，保留其他任务/worktree。
 

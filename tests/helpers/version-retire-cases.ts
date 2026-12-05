@@ -54,7 +54,7 @@ export async function retireCases(p: Payload, db: pg.Client, x: RetireFixture) {
     () => command(p, actor, { ...body, command: { ...body.command, action: "approve" } }),
     503,
   );
-  for (const row of [x.prices[0], x.prices[2], x.prices[3]])
+  for (const row of [x.prices[0], x.prices[2], x.prices[4]])
     await denied(
       () =>
         command(p, actor, {

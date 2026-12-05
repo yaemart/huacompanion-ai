@@ -46,6 +46,7 @@ try {
   const finishMigration = await (
     await import("../helpers/version-retire-migration")
   ).retireMigration(p, db, x);
+  await (await import("../helpers/version-retire-review")).retireBindings(p, db, x);
   const target = await x.fresh(),
     body = x.intent(target);
   const before = await p.findByID({

@@ -114,6 +114,7 @@ export async function catalogVersionCommand(
     await references(before?.definition ?? c.draft!);
     if (prior) {
       if (prior.inputDigest !== inputDigest || prior.epoch !== epoch) return fail(409);
+      if (c.action === "retire" && (prior.kind !== c.kind || target !== c.target)) return fail(503);
       if (c.draft) await references(c.draft, true);
       const r = prior.result as VersionReceipt;
       if (
