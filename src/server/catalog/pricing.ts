@@ -1,0 +1,237 @@
+import { createHmac } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import type { Payload, CollectionSlug, TypedCollectionSelect, Where } from "payload";
+import { isAdmin, isManager, relationID } from "../../cms/access";
+import { versionStorageToken } from "../../cms/catalog-pricing/versions";
+import { parseCatalogIntent, type VersionReceipt } from "../../lib/catalog-version-command";
+import { nextVersionState, type VersionDraft, type VersionKind } from "../../lib/catalog-pricing";
+import { normalizeVersionRecord } from "../../lib/catalog-version-storage";
+import { CrmError } from "../../lib/crm";
+import { currentActor, type CrmActor } from "../crm/access";
+import { transactionSession } from "../db-types";
+function fail(status: number): never {
+  throw new CrmError("版本或请求不可用，请保留原请求核对", status);
+}
+function stored(kind: VersionKind, row: Record<string, unknown>) {
+  try {
+    const result = normalizeVersionRecord(kind, row, "read");
+    if (Object.entries(result).some(([key, value]) => !isDeepStrictEqual(row[key], value)))
+      return fail(503);
+    return result;
+  } catch {
+    return fail(503);
+  }
+}
+export async function catalogVersionCommand(
+  p: Payload,
+  user: CrmActor,
+  input: unknown,
+): Promise<VersionReceipt> {
+  let intent;
+  try {
+    intent = parseCatalogIntent(input);
+  } catch {
+    return fail(400);
+  }
+  if (user?.collection !== "staff") return fail(403);
+  const { teamID, command: c } = intent;
+  let transactionID: string | number | null = null;
+  try {
+    transactionID = await p.db.beginTransaction({ isolationLevel: "read committed" });
+    if (!transactionID) return fail(503);
+    const req = { transactionID },
+      write = { req, depth: 0, context: { versionStorageToken } };
+    for (const lock of [726271, 726281, 726272])
+      await transactionSession(p, transactionID).db.execute(
+        `SELECT pg_advisory_xact_lock(${lock})`,
+      );
+    const actor = await currentActor(p, user, req);
+    if (!isManager(actor) || actor.id !== intent.expectedActorID) return fail(403);
+    if (!isAdmin(actor) && relationID(actor.team) !== teamID) return fail(404);
+    const one = async <T extends CollectionSlug>(
+      collection: T,
+      where: Where,
+      select?: TypedCollectionSelect[T],
+      sort = "id",
+    ) => (await p.find({ collection, req, depth: 0, limit: 1, select, where, sort })).docs[0];
+    const scope = (id: number): Where => ({
+      and: [{ id: { equals: id } }, { team: { equals: teamID } }],
+    });
+    const references = async (d: VersionDraft, strict = false) => {
+      if (d.kind !== "cost") return;
+      if (
+        d.subjectType &&
+        d.subjectID &&
+        !(await one(d.subjectType === "staff" ? "staff" : "providers", scope(d.subjectID), {
+          team: true,
+        }))
+      )
+        return fail(404);
+      if (d.capabilityID) {
+        const cap = await one("provider-capabilities", scope(d.capabilityID), {
+          team: true,
+          productKey: true,
+          actionCode: true,
+          subjectType: true,
+          staff: true,
+          provider: true,
+        });
+        if (!cap) return fail(404);
+        if (
+          strict &&
+          (cap.productKey !== d.productKey ||
+            cap.actionCode !== d.actionCode ||
+            cap.subjectType !== d.subjectType ||
+            relationID(cap.staff ?? cap.provider) !== d.subjectID)
+        )
+          return fail(409);
+      }
+    };
+    const group = (d: VersionDraft, scenario = true): Where => {
+      const keys = ["productKey", "actionCode", "currency", "unit"];
+      if (scenario && d.kind === "cost") keys.push("scenarioKey");
+      return {
+        and: [
+          { team: { equals: teamID } },
+          ...keys.map((key) => ({ [key]: { equals: Reflect.get(d, key) } })),
+        ],
+      };
+    };
+    const hash = (value: string) => createHmac("sha256", p.secret).update(value).digest("hex");
+    const receiptKeys = ["operationKey", "kind", "id", "revision", "state", "replayed"] as const;
+    const proof = (r: VersionReceipt) =>
+      hash("catalog-result-v1:" + JSON.stringify(receiptKeys.map((key) => r[key])));
+    const key = `${actor.id}:${c.operationKey}`,
+      inputDigest = hash("catalog-input-v1:" + JSON.stringify(intent)),
+      epoch = hash("catalog-epoch-v1");
+    const prior = await one("catalog-version-events", { key: { equals: key } });
+    if (prior && prior.kind !== "price" && prior.kind !== "cost") return fail(503);
+    const kind = (prior?.kind ?? c.kind) as VersionKind;
+    const collection = `catalog-${kind}-versions` as const;
+    const target = prior ? Number(relationID(prior[kind])) : c.target;
+    const row = target ? ((await one(collection, scope(target))) ?? fail(404)) : undefined;
+    const before = row ? stored(kind, { ...row }) : undefined;
+    await references(before?.definition ?? c.draft!);
+    if (prior) {
+      if (prior.inputDigest !== inputDigest || prior.epoch !== epoch) return fail(409);
+      if (c.draft) await references(c.draft, true);
+      const r = prior.result as VersionReceipt;
+      if (
+        !r ||
+        Array.isArray(r) ||
+        Object.keys(r).sort().join() !== "id,kind,operationKey,replayed,revision,state" ||
+        r.id !== target ||
+        r.kind !== c.kind ||
+        r.operationKey !== c.operationKey ||
+        r.replayed !== false ||
+        !Number.isSafeInteger(r.revision) ||
+        r.revision !== c.expectedRevision + 1 ||
+        r.state !== (c.action === "submit" ? "review" : "draft") ||
+        prior.resultDigest !== proof(r) ||
+        relationID(prior.actor) !== actor.id ||
+        relationID(prior.team) !== teamID ||
+        prior.action !== c.action
+      )
+        return fail(503);
+      await p.db.commitTransaction(transactionID);
+      return { ...r, replayed: true };
+    }
+    if (c.action === "approve" || c.action === "retire") return fail(503);
+    if ((before?.revision ?? 0) !== c.expectedRevision) return fail(409);
+    if (c.action === "reject" && before?.owner === actor.id) return fail(403);
+    const d = c.draft ?? before!.definition;
+    await references(d, c.action !== "reject");
+    if (d.kind === "cost" && d.scopeRevision && c.action !== "reject") {
+      const price = await one("catalog-price-versions", {
+        ...group(d, false),
+        scopeRevision: { equals: d.scopeRevision },
+        state: { not_equals: "retired" },
+      });
+      if (!price) return fail(409);
+      stored("price", { ...price });
+    }
+    const and: Where[] = [group(d, !!before)];
+    if (before) and.push({ id: { not_equals: row!.id } }, { version: { equals: before.version } });
+    const latest = await one(collection, { and }, { version: true }, "-version");
+    if (before && c.action === "revise-draft" && latest) return fail(409);
+    let data;
+    try {
+      data = normalizeVersionRecord(
+        kind,
+        {
+          ...before,
+          owner: before?.owner ?? actor.id,
+          version: before?.version ?? (latest?.version ?? 0) + 1,
+          revision: c.expectedRevision + 1,
+          state: before ? nextVersionState(before.state, c.action) : "draft",
+          definition: d,
+        },
+        before,
+      );
+    } catch {
+      return fail(409);
+    }
+    const saved = row
+      ? await p.update({ collection, id: row.id, data, ...write })
+      : await p.create({ collection, data, ...write });
+    const result: VersionReceipt = {
+      operationKey: c.operationKey,
+      kind,
+      id: saved.id,
+      revision: data.revision,
+      state: data.state,
+      replayed: false,
+    };
+    await p.create({
+      collection: "audit-events",
+      ...write,
+      data: {
+        entity: collection,
+        recordId: String(saved.id),
+        actor: actor.id,
+        action: `catalog:${c.action}`,
+        fields: Object.keys(data).join(","),
+        before: before ?? null,
+        after: { ...data, reason: c.reason },
+      },
+    });
+    const evidence = {
+      key,
+      actor: actor.id,
+      team: teamID,
+      kind,
+      action: c.action,
+      operationKey: c.operationKey,
+      price: kind === "price" ? saved.id : null,
+      cost: kind === "cost" ? saved.id : null,
+      inputDigest,
+      epoch,
+      resultDigest: proof(result),
+      result: { ...result },
+    };
+    const receipt = await p.create({
+      collection: "catalog-version-events",
+      ...write,
+      data: structuredClone(evidence),
+    });
+    await p.db.commitTransaction(transactionID);
+    const committed = await p.findByID({
+      collection: "catalog-version-events",
+      id: receipt.id,
+      depth: 0,
+      disableErrors: true,
+    });
+    if (
+      !committed ||
+      Object.entries(evidence).some(
+        ([field, value]) => !isDeepStrictEqual(Reflect.get(committed, field), value),
+      )
+    )
+      return fail(503);
+    return result;
+  } catch (error) {
+    if (transactionID) await p.db.rollbackTransaction(transactionID);
+    if (error instanceof CrmError) throw error;
+    return fail(503);
+  }
+}

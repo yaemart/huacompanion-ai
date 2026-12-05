@@ -99,9 +99,12 @@ try {
   const old = (await databaseFingerprints(db)).filter(
     (v) => !v.table.startsWith("catalog_") || !v.table.endsWith("_versions"),
   );
+  const events = await import("../../src/migrations/20261205_110000_catalog_version_events");
   for (let i = 0; i < 2; i++) {
+    await events.down(args);
     await down(args);
     await up(args);
+    await events.up(args);
   }
   assert.deepEqual(await databaseFingerprints(db, old), old, "new tables preserve PR203 old rows");
   assert.deepEqual(

@@ -233,13 +233,12 @@ try {
       reviewerHeaders = await login(reviewer.email);
     await (
       await import("../helpers/provider-capability-http")
-    ).capabilityHTTP(p, base, { team: team.id, staff: operator.id, admin: admin.id }, [
-      adminHeaders,
-      opHeaders,
-      editorHeaders,
-      managerHeaders,
-      reviewerHeaders,
-    ]);
+    ).capabilityHTTP(
+      p,
+      base,
+      { team: team.id, staff: operator.id, admin: admin.id, manager: manager.id },
+      [adminHeaders, opHeaders, editorHeaders, managerHeaders, reviewerHeaders],
+    );
     await (
       await import("../helpers/customer-imported-revoke-http")
     ).importedRevokeHTTP(p, admin, base, { admin: adminHeaders, op: opHeaders });

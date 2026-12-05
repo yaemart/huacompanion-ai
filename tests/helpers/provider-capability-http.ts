@@ -8,12 +8,14 @@ import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { capabilityWriteToken } from "../../src/cms/catalog-pricing/capabilities";
 import { capabilityFixture } from "./capability-fixtures";
 import { databaseFingerprints } from "./database-fingerprints";
+import { catalogVersionCommand } from "../../src/server/catalog/pricing";
+import { versionIntent } from "./version-command-fixtures";
 import { providerCapabilityCommand } from "../../src/server/catalog/capabilities";
 
 export async function capabilityHTTP(
   p: Payload,
   base: string,
-  refs: { team: number; staff: number; admin: number },
+  refs: { team: number; staff: number; admin: number; manager: number },
   sessions: Record<string, string>[],
 ) {
   const secret = "Fictional hidden qualification evidence";
@@ -81,6 +83,22 @@ export async function capabilityHTTP(
     });
     versions.push([collection, saved.id] as const);
   }
+  const body = versionIntent("price", refs.team, refs.manager);
+  body.command.operationKey = randomUUID();
+  const catalogReceipt = await catalogVersionCommand(
+    p,
+    { id: refs.manager, collection: "staff" },
+    body,
+  );
+  const event = (
+    await p.find({
+      collection: "catalog-version-events",
+      depth: 0,
+      limit: 1,
+      where: { key: { equals: `${refs.manager}:${catalogReceipt.operationKey}` } },
+    })
+  ).docs[0];
+  assert.ok(event);
   const pool = (p.db as unknown as PostgresAdapter).pool;
   const before = await databaseFingerprints(pool);
   for (const headers of [{}, ...sessions]) {
@@ -88,6 +106,7 @@ export async function capabilityHTTP(
       ["provider-capabilities", row.id],
       ["capability-operations", receipt.id],
       ...versions,
+      ["catalog-version-events", event.id],
     ] as const) {
       for (const [path, method] of [
         ["?depth=2&where[qualificationBasis][contains]=Fictional", "GET"],
@@ -113,6 +132,6 @@ export async function capabilityHTTP(
   }
   assert.deepEqual(await databaseFingerprints(pool), before, "HTTP refusal writes nothing");
   console.log(
-    "PASS capability/receipt and separate price/cost real HTTP501 for anonymous and all staff roles",
+    "PASS capability/receipt, separate price/cost and catalog event real HTTP501: 240 requests, anonymous and all staff roles",
   );
 }
