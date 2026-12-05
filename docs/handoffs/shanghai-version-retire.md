@@ -1,5 +1,38 @@
 # P2a任务4C退役交接
 
+## 福冈→上海换电脑交接（2026-12-05，东京时间）
+
+仓库：https://github.com/yaemart/huacompanion-ai.git；当前任务分支codex/shanghai-version-retire。开始时工作区干净、HEAD与远端均42f3ec32ef3f3767dda923fd1bfb6bb69b50cb28；无未提交任务文件需搬运，其他分支/worktree和忽略资料均保留。
+
+重新fetch及GitHub实核PR207已合并，合并提交6e93846a29a790ccd433feeacba5d5f6fe3b2396包含上述源提交，当前main与源提交业务树完全相同。当前分支只做ff-only快进到该main后补本次文档；不实施下一批，不重开PR207，不再把它称为草稿。交接文档另建面向main的草稿PR，新提交的完整SHA、push/pull_request两套CI及推送一致性在该PR最终回执核销，不能沿用42f3ec3的绿色。
+
+本轮经用户指定，由当前分支作为公共索引唯一串行整合者；仅在handoff/progress开头加简短链接，双方既有历史不搬迁、不覆盖。没有业务代码、依赖、配置、开关或新迁移变化。换电脑复检与本机进程状态见本节收尾实际补记；未完成不冒称通过。
+
+### 本轮复检与停机实际结果
+
+Node24.22.1：npm run check退出0，1426/1426，lint0错误／440既有警告，类型／Prettier／1330源码文件行长通过；node scripts/test-crm.mjs catalog-version-retire退出0，真实PG原生身份／范围、同键与异键并发、原正文原键独立进程恢复、审计／事件／deferred COMMIT整笔回滚、旧事件升级和非空down拒绝均通过，运行器确认仅删除本轮自建随机库。修改文档后另核四份文档格式及git diff --check。
+
+本轮仅文档，业务源码及前置迁移与已合并4C完全相同，未再次运行完整CRM/modules/HTTP、独立subscriptions或Docker；它们上一源提交的实际通过记录见下文和PR207，不能混称本次全部本机重跑。独立subscriptions本机缺.local/demo/state.json；未创建demo或改用真实库补验。上海新机尚未验证，须独立准备环境。
+
+已核专用集群PG15.20／crm_owner／127.0.0.1:55443及真实目录，其他客户端0；正常smart停止成功，不强杀、不删目录。集群有3个随机名称测试库未核归属，全部保留；不把它们当本轮自建库清理。目录仍在福冈crm-phase-a-core worktree的.local/crm/pgdata。本轮未发现项目Next、业务worker或测试Chrome残留；3100/3201/55442/55443无监听。个人Postgres.app18／5432属于其他本机应用，保持运行、未连接或操作。原始测试日志、进程回执和分支清单仅本机.local/shanghai-version-retire忽略目录，不上传；本轮没有数据导出、恢复或媒体迁移。
+
+### 后续任务位置
+
+任务4A草稿事务／原键、4B维护分页读取、4C显式退役已交付；4C保留原定义、审核人／时间／原因和旧报价。内部approve仍503，普通维护API仍501，产品开关关闭；任务4整项、任务5和P2b均未完成。此前最终42f3ec3本机完整check1426/1426、CRM后modules及HTTP退出0；其push CI47484199403与pull_request CI47484203772均已实际核实同SHA attempt1成功、各4作业12关键步骤，含云端订阅和备份。它们是历史源提交证据，不代表本次交接文档新提交已通过；main合并CI47487007327起查仍在运行。
+
+上海Agent先读本交接和总计划docs/superpowers/plans/2026-12-04-shanghai-p2a.md及对应设计，核实远端SHA、PR与最新main，完成新机环境及随机虚构库复检。下一技术任务是核对并细化任务4剩余的批准、当前能力资格、生效区间／重叠和运营可选版本契约，先提出最小下一批范围及验收，不跳到任务5 UI或P2b，不猜经营金额／批准／责任。当前只授权换电脑交接；后续实施依用户指示和顺序合并规则，从届时最新origin/main另建任务分支。交接文档未合并时先在本分支核验，不把文档分支当下一批业务分支。
+
+尚未完成的5项轻微：原JWT跨进程复用专项（目前实际为同账号新登录）；持锁成本引用重复查询；PR204独立价／成本私密标记；PR204合法退役下旧审核字段SQL单项负控；PR206普通对象kind访问器多次读取。完整原因／代价及裁决见下方，未在搬机时顺带修改。
+
+### 新机环境、迁移与恢复要求
+
+- Node以.nvmrc为准：24.22.1，nvm install及nvm use；新机npm ci按锁安装，不升级依赖。当前机器锁未变，复用已装依赖。每机独立.env／密码／数据库，不能复制本机node_modules、.next或运行中的.local目录。
+- CRM runner仅允许PG15、crm_owner、127.0.0.1:55443、真实data_directory等于新机.local/crm/pgdata，使用本机.local/crm/pg-password；每次自建hua_crm_test_<32hex>随机虚构库。新机按守卫配置独立PG15及客户端／Chrome，不改runner去连接普通55438或Postgres.app5432，不导入真实用户资料。缺环境时记录未运行，不伪装GITHUB_ACTIONS或绕过身份／目录核验。
+- 福冈.local/crm是跨旧worktree的本机符号链接，真实目录在crm-phase-a-core工作区；该链接和绝对路径不能搬到上海或假设已存在。新机建立自己的目录、凭据和测试环境。原始日志、截图和26份SDD／8份CI定位补充证据仅本机忽略归档，未上传；临时目录可能丢失，长期依据为Git文档及PR/CI。
+- 本次文档无新增迁移；但换到4C代码必须包含src/migrations/20261205_140000_catalog_version_retirement.ts及index注册，并按序运行已有前置迁移。不要只拷单个迁移，不把local自动schema push当迁移验收；只在专用runner随机虚构库测试。旧真实库的备份、迁移、部署另批授权，本次不执行。
+- 该迁移只扩事件动作CHECK；已有retire事件禁止down，不能删回执、审计或退役记录来降级。停止新调用并保原正文／原键，旧应用不能确认新退役回执时恢复兼容代码后再核原回执，不能换键或只凭状态当成功。
+- 不合并、不部署、不开放产品，不调用真实邮件／支付／供应商，不操作用户库。不要通过网盘同步.git或运行中的数据库；需迁移业务内容时另做配套数据库与媒体备份，先备份接收端，不在本次复制或恢复。
+
 ## 最终CI暴露的既有浏览器竞态
 
 06a093b的push CI47482215282已实核4作业成功；pull_request CI47482219435的CRM作业145555567741在customer-cutover-recovery-http.ts:236失败：Page.navigate后document.body暂缺，直接innerText使until抛TypeError，后续modules跳过，不能写成全绿。受控故障取消日志属于已通过SIGTERM负控，不是失败根因。
