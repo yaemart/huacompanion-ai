@@ -46,3 +46,9 @@ Node24.22.1先完整npm run check，数据库只顺序运行npm run test:crm、n
 ## 最终交付核销
 
 草稿[PR205](https://github.com/yaemart/huacompanion-ai/pull/205)，分支codex/shanghai-version-commands；技术提交55eb010后完成上述单轮修正。最终推送SHA、HEAD与远端一致、最新main组合及push/pull_request两套CI由PR正文的精确回执核销，Git提交前不预填自身SHA的未来CI结果。公共handoff/progress历史保持不变，本任务只维护独立交接和小结，整合索引留指定整合分支顺序补。
+
+## 最终CI限时修正
+
+4bfa295两套CI（push47457843354、pull_request47457847069）不能记通过：CRM作业从东京09:55:27/29运行到10:20:42/44后cancelled，与既有25分钟上限吻合。两套完整test:crm步骤均success；push的新catalog-version-commands含R1–R5均PASS并退出，随后模块尾段取消；pull_request仍在新维护专项时取消。日志未见目标断言失败，数据库故障日志为预设负控。PR数据库作业含订阅success，单元/备份success，也不能替代整个CI通过。日志摘录本机忽略归档，完整原日志保留在对应GitHub作业。
+
+仅将.github/workflows/ci.yml的CRM timeout-minutes从25改30，原命令、顺序、隔离和全部检查保持原样；没有应用源码、测试、runner、依赖、业务环境键、迁移或产品开关追加变化。额外本地完整check按实际复跑；此前完整CRM/modules与本次相同应用及测试源码，不为限时元数据重复本地数据库全套；最终新SHA云端仍须两套全跑并核实。代价是挂起CRM job最多多占5分钟，不把旧取消或其他绿色作业借作最终成功。此为CI交付修正，不派第二次代码复核。

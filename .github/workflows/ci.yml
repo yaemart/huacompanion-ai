@@ -241,7 +241,7 @@ jobs:
   crm:
     name: CRM isolated PostgreSQL regression
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     services:
       crm-postgres:
         image: postgres:15
