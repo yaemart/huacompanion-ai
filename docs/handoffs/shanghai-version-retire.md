@@ -1,5 +1,11 @@
 # P2a任务4C退役交接
 
+## 最终CI暴露的既有浏览器竞态
+
+06a093b的push CI47482215282已实核4作业成功；pull_request CI47482219435的CRM作业145555567741在customer-cutover-recovery-http.ts:236失败：Page.navigate后document.body暂缺，直接innerText使until抛TypeError，后续modules跳过，不能写成全绿。受控故障取消日志属于已通过SIGTERM负控，不是失败根因。
+
+真实Chrome执行原text表达式，主动移除body确定性复现同栈RED；只改该既有测试helper，复用entryBodyText(evaluate,true)，新增主动缺body断言后GREEN，独立核验ready文本及意外异常继续报错。不吞其他异常、不放宽timeout或状态码，不改产品。这是最终CI定位后的测试修复，不是第二次整批复核。新check1426/1426及完整随机虚构库HTTP专项均退出0。本机完整CRM复跑及最终SHA两套CI以PR后续实际核销。src/scripts仍56行，业务实现、迁移、开关不变；上轮modules覆盖路径未变。
+
 2026-12-05东京。[小结](../shanghai-version-retire-summary.md)、[设计](../superpowers/specs/2026-12-05-shanghai-version-retire-design.md)、[计划](../superpowers/plans/2026-12-05-shanghai-version-retire.md)。
 
 ## 基线与边界

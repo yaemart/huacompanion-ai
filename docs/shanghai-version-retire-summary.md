@@ -1,5 +1,7 @@
 # P2a任务4C退役小结
 
+最终CI在既有转换恢复浏览器用例发现导航缺body竞态：原表达式真实Chrome先RED，复用既有安全等待helper并补缺body断言后GREEN。仅测试helper修正，不改产品；完整HTTP及新精确SHA CI在PR实际核销，旧06a093b的push绿色不代替新结果。
+
 2026-12-05东京。[设计](superpowers/specs/2026-12-05-shanghai-version-retire-design.md)、[计划](superpowers/plans/2026-12-05-shanghai-version-retire.md)、[交接](handoffs/shanghai-version-retire.md)。
 
 PR206实际合并71c1239包含c89882a，fetch最新main一致；从该main新建codex/shanghai-version-retire，其他任务保留。合并CI47478130919已实核同71c1239 completed/success，4/4作业与12关键步骤通过。

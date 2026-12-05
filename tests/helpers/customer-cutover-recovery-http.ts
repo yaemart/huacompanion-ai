@@ -6,7 +6,7 @@ import type { Staff } from "../../payload-types";
 import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { cutoverFixture } from "./customer-cutover-fixture";
 import { databaseFingerprints } from "./database-fingerprints";
-import { entryBrowserDriver } from "./inquiry-entry-browser-driver";
+import { entryBodyText, entryBrowserDriver } from "./inquiry-entry-browser-driver";
 import { buildCutoverIntent, cutoverIntegrity } from "../../src/components/customer/cutover-draft";
 import { beginAccessDraft } from "../../src/components/customer/access-draft";
 import {
@@ -106,7 +106,10 @@ export async function cutoverRecoveryHTTP(
     assert.deepEqual(await databaseFingerprints(pool), before);
     await entryBrowserDriver(async ({ send, evaluate, until, click }) => {
       const key = JSON.stringify(accessRecoveryKey),
-        text = async () => String(await evaluate("document.body.innerText"));
+        text = () => entryBodyText(evaluate, true);
+      await until(async () => (await evaluate("!!document.body")) === true);
+      await evaluate("document.body.remove()");
+      assert.equal(await text(), "", "Missing body must leave navigation polling pending");
       const receipt = {
         customerID: f.customer.id,
         cutoverID: 10,
