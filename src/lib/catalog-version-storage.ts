@@ -25,7 +25,7 @@ function reason(value: unknown): string | null {
 export function normalizeVersionRecord(
   kind: VersionKind,
   row: Record<string, unknown>,
-  original?: Record<string, unknown>,
+  original?: Record<string, unknown> | "read",
 ) {
   const state = states.find((v) => v === row.state) ?? invalid();
   if (!row.definition || typeof row.definition !== "object") return invalid();
@@ -56,7 +56,7 @@ export function normalizeVersionRecord(
   if (state === "retired" ? !retireReason : retireReason !== null) return invalid();
   const identity = (d: typeof definition) =>
     JSON.stringify([d.teamID, d.productKey, d.actionCode, d.currency, d.unit]);
-  if (original) {
+  if (original && original !== "read") {
     const old = original.definition as typeof definition;
     if (
       owner !== original.owner ||
@@ -84,7 +84,7 @@ export function normalizeVersionRecord(
       ["reviewedBy", "reviewedAt", "reviewReason"].some((key) => row[key] !== original[key])
     )
       return invalid();
-  } else if (state !== "draft" || revision !== 1) return invalid();
+  } else if (original !== "read" && (state !== "draft" || revision !== 1)) return invalid();
   return {
     owner,
     version,
