@@ -11,6 +11,7 @@ import { normalizeVersionRecord } from "../../src/lib/catalog-version-storage";
 import { versionStorageToken } from "../../src/cms/catalog-pricing/versions";
 import { providerCapabilityCommand } from "../../src/server/catalog/capabilities";
 import { up, down } from "../../src/migrations/20261205_110000_catalog_version_events";
+import { up as approvalUp } from "../../src/migrations/20261205_160000_catalog_version_approval";
 export async function versionCommandMigration(
   p: Payload,
   db: pg.Client,
@@ -72,6 +73,7 @@ export async function versionCommandMigration(
   for (let i = 0; i < 2; i++) {
     await down(args);
     await up(args);
+    await approvalUp(args);
   }
   assert.deepEqual(
     await databaseFingerprints(db),
@@ -109,6 +111,7 @@ export async function versionCommandMigration(
       stdio: "pipe",
       timeout: 120000,
     });
+    await approvalUp(args);
     assert.deepEqual(
       await databaseFingerprints(db),
       before,

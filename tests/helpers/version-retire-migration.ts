@@ -5,6 +5,7 @@ import type { Payload } from "payload";
 import type pg from "pg";
 import type { MigrateUpArgs } from "@payloadcms/db-postgres";
 import { up, down } from "../../src/migrations/20261205_140000_catalog_version_retirement";
+import { up as approvalUp } from "../../src/migrations/20261205_160000_catalog_version_approval";
 import { catalogVersionCommand as command } from "../../src/server/catalog/pricing";
 import { versionIntent } from "./version-command-fixtures";
 import { databaseFingerprints } from "./database-fingerprints";
@@ -59,6 +60,7 @@ export async function retireMigration(p: Payload, db: pg.Client, x: RetireFixtur
     assert.deepEqual(await databaseFingerprints(db), before);
     const target = await x.fresh();
     assert.equal((await command(p, actor, x.intent(target))).state, "retired");
+    await approvalUp(args);
     console.log(
       "PASS retirement empty/old-event upgrade, SQL action guards, historical ACK, nonempty down refusal and repeated migration",
     );

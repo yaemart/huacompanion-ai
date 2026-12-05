@@ -7,6 +7,7 @@ import { parseCatalogIntent, type VersionReceipt } from "../../lib/catalog-versi
 import { nextVersionState, type VersionDraft, type VersionKind } from "../../lib/catalog-pricing";
 import { normalizeVersionRecord } from "../../lib/catalog-version-storage";
 import { CrmError } from "../../lib/crm";
+import { capabilityFields, normalizeCapability } from "../../lib/provider-capabilities";
 import { currentActor, currentNativeActor, type CrmActor } from "../crm/access";
 import { transactionSession } from "../db-types";
 function fail(status: number): never {
@@ -45,7 +46,9 @@ export async function catalogVersionCommand(
       await transactionSession(p, transactionID).db.execute(
         `SELECT pg_advisory_xact_lock(${lock})`,
       );
-    const actor = await (c.action === "retire" ? currentNativeActor : currentActor)(p, user, req);
+    const actor = await (
+      c.action === "retire" || c.action === "approve" ? currentNativeActor : currentActor
+    )(p, user, req);
     if (!isManager(actor) || actor.id !== intent.expectedActorID) return fail(403);
     if (!isAdmin(actor) && relationID(actor.team) !== teamID) return fail(404);
     const one = async <T extends CollectionSlug>(
@@ -97,6 +100,99 @@ export async function catalogVersionCommand(
         ],
       };
     };
+    const approvalEvidence = async (d: VersionDraft) => {
+      const start = Date.parse(d.validFrom!),
+        end = Date.parse(d.validUntil!),
+        now = Date.now();
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) return fail(409);
+      const overlapping = await one(collection, {
+        and: [
+          group(d),
+          { state: { equals: "effective" } },
+          { validFrom: { less_than: d.validUntil! } },
+          { validUntil: { greater_than: d.validFrom! } },
+        ],
+      });
+      if (overlapping) return fail(409);
+      const candidates = await p.find({
+        collection: "provider-capabilities",
+        req,
+        depth: 0,
+        limit: 1000,
+        where: {
+          and: [
+            { team: { equals: teamID } },
+            { productKey: { equals: d.productKey } },
+            { actionCode: { equals: d.actionCode } },
+            { city: { equals: "shanghai" } },
+            { reviewState: { equals: "verified" } },
+            { accepting: { equals: "open" } },
+            { validFrom: { less_than: d.validUntil! } },
+            { validUntil: { greater_than: d.validFrom! } },
+            { reviewDueAt: { greater_than: d.validFrom! } },
+          ],
+        },
+        select: Object.fromEntries(capabilityFields.map((field) => [field, true])),
+      });
+      let matched = false;
+      for (const candidate of candidates.docs) {
+        if (d.kind === "cost" && d.capabilityID && candidate.id !== d.capabilityID) continue;
+        let capability;
+        try {
+          capability = normalizeCapability(
+            Object.fromEntries(capabilityFields.map((field) => [field, candidate[field]])),
+          );
+        } catch {
+          continue;
+        }
+        const checkedAt = capability.checkedAt ? Date.parse(capability.checkedAt) : NaN,
+          validFrom = capability.validFrom ? Date.parse(capability.validFrom) : NaN,
+          validUntil = capability.validUntil ? Date.parse(capability.validUntil) : NaN,
+          reviewDueAt = capability.reviewDueAt ? Date.parse(capability.reviewDueAt) : NaN;
+        if (
+          capability.team !== teamID ||
+          capability.productKey !== d.productKey ||
+          capability.actionCode !== d.actionCode ||
+          !capability.qualificationBasis?.trim() ||
+          !capability.checkedBy ||
+          !Number.isFinite(checkedAt) ||
+          checkedAt > now ||
+          !Number.isFinite(validFrom) ||
+          !Number.isFinite(validUntil) ||
+          !Number.isFinite(reviewDueAt) ||
+          validFrom >= end ||
+          validUntil <= start ||
+          reviewDueAt <= now ||
+          reviewDueAt <= start
+        )
+          continue;
+        const owner = await one("staff", scope(capability.owner), { active: true });
+        const reviewer = await one("staff", scope(capability.checkedBy), { active: true });
+        const subject =
+          capability.subjectType === "staff"
+            ? await one("staff", scope(capability.staff!), { active: true })
+            : await one("providers", scope(capability.provider!), { status: true });
+        const subjectReady =
+          capability.subjectType === "staff"
+            ? !!subject && "active" in subject && subject.active === true
+            : !!subject &&
+              "status" in subject &&
+              ["verified", "contracted"].includes(subject.status as string);
+        if (owner?.active !== true || reviewer?.active !== true || !subjectReady) continue;
+        if (
+          d.kind === "cost" &&
+          d.capabilityID &&
+          (capability.subjectType !== d.subjectType ||
+            (capability.staff ?? capability.provider) !== d.subjectID)
+        )
+          return fail(409);
+        if (d.kind === "price" || (d.kind === "cost" && d.capabilityID === candidate.id))
+          matched = true;
+        if (matched) break;
+      }
+      if (d.kind === "price" && !matched) return fail(409);
+      if (d.kind === "cost" && d.capabilityID && !matched) return fail(409);
+    };
     const hash = (value: string) => createHmac("sha256", p.secret).update(value).digest("hex");
     const receiptKeys = ["operationKey", "kind", "id", "revision", "state", "replayed"] as const;
     const proof = (r: VersionReceipt) =>
@@ -128,7 +224,13 @@ export async function catalogVersionCommand(
         !Number.isSafeInteger(r.revision) ||
         r.revision !== c.expectedRevision + 1 ||
         r.state !==
-          (c.action === "retire" ? "retired" : c.action === "submit" ? "review" : "draft") ||
+          (c.action === "retire"
+            ? "retired"
+            : c.action === "submit"
+              ? "review"
+              : c.action === "approve"
+                ? "effective"
+                : "draft") ||
         (c.action === "retire" &&
           (before?.state !== "retired" ||
             before.revision !== r.revision ||
@@ -142,11 +244,22 @@ export async function catalogVersionCommand(
       await p.db.commitTransaction(transactionID);
       return { ...r, replayed: true };
     }
-    if (c.action === "approve") return fail(503);
     if ((before?.revision ?? 0) !== c.expectedRevision) return fail(409);
     if (c.action === "reject" && before?.owner === actor.id) return fail(403);
+    if (c.action === "approve" && before?.owner === actor.id) return fail(403);
     const d = c.draft ?? before!.definition;
     await references(d, c.action !== "reject" && c.action !== "retire");
+    if (c.action === "approve") {
+      if (
+        !before ||
+        before.state !== "review" ||
+        !/(?:https?:\/\/\S+|(?:qualification|pricing|source|basis)\s*[=:]\s*[A-Za-z0-9][A-Za-z0-9._:/#-]*)/i.test(
+          c.reason ?? "",
+        )
+      )
+        return fail(409);
+      await approvalEvidence(d);
+    }
     if (d.kind === "cost" && d.scopeRevision && !["reject", "retire"].includes(c.action)) {
       const price = await one("catalog-price-versions", {
         ...group(d, false),
@@ -174,6 +287,9 @@ export async function catalogVersionCommand(
           revision: c.expectedRevision + 1,
           state: before ? nextVersionState(before.state, c.action) : "draft",
           definition: d,
+          ...(c.action === "approve"
+            ? { reviewedBy: actor.id, reviewedAt: new Date().toISOString(), reviewReason: c.reason }
+            : {}),
           ...(c.action === "retire" ? { retireReason: c.reason } : {}),
         },
         before,
