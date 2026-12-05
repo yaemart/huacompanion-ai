@@ -124,6 +124,8 @@ try {
   const legacy = (await databaseFingerprints(db)).filter(
     (v) => v.table !== "provider_capabilities",
   );
+  const events = await import("../../src/migrations/20261205_110000_catalog_version_events");
+  await events.down(args);
   await versions.down(args);
   await operations.down(args);
   await down(args);
@@ -132,6 +134,7 @@ try {
   await up(args);
   await operations.up(args);
   await versions.up(args);
+  await events.up(args);
   assert.deepEqual(await databaseFingerprints(db, legacy), legacy, "DDL preserves existing rows");
   for (let i = 0; i < quotes.length; i++) {
     const value: ServiceQuote = await p.findByID({

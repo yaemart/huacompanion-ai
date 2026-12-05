@@ -92,6 +92,8 @@ PR202的能力基础按[独立详细计划](2026-12-04-shanghai-p2a2-capabilitie
 
 ## Task 4: 价格／成本版本事务服务（后续P2a）
 
+2026-12-05用户确认后，按[任务4A详细计划](2026-12-05-shanghai-version-commands.md)和[独立交接](../../handoffs/shanghai-version-commands.md)先接续四动作草稿事务与原键回执，草稿PR205。仍以该批实际测试／最终SHA CI为准；批准／退役、经营证据及当前可售资格／区间、安全分页读取属任务4后续批，任务5 UI和P2b仍未实施。本项完整勾选须等后续契约全部验收，不能把内部review当正式批准。
+
 **Files:** Create `src/server/catalog/pricing.ts`、`src/server/catalog/pricing-read.ts`、`tests/integration/catalog-pricing.ts`；Modify任务3集合及迁移（需要时）、`scripts/test-crm.mjs`和相应CI注册；Test `tests/catalog-pricing.test.ts`及权限专项。
 
 **Interfaces:** 消费任务1–2；`catalogVersionCommand(p, actor, input: unknown): Promise<VersionReceipt>`，Receipt=`{operationKey,kind,id,revision,state,replayed}`；`catalogVersionRead(p, actor, input: unknown): Promise<VersionPage>`，Page=`{docs,totalDocs,page,hasNextPage}`，页长默认20、范围1–50，稳定id排序。price／cost分别列白名单，公开价格数据不含成本ID或指纹。

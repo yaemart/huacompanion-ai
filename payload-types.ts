@@ -85,6 +85,7 @@ export interface Config {
     'capability-operations': CapabilityOperation;
     'catalog-price-versions': CatalogPriceVersion;
     'catalog-cost-versions': CatalogCostVersion;
+    'catalog-version-events': CatalogVersionEvent;
     'inquiry-reply-templates': InquiryReplyTemplate;
     'content-drafts': ContentDraft;
     'content-published': ContentPublished;
@@ -174,6 +175,7 @@ export interface Config {
     'capability-operations': CapabilityOperationsSelect<false> | CapabilityOperationsSelect<true>;
     'catalog-price-versions': CatalogPriceVersionsSelect<false> | CatalogPriceVersionsSelect<true>;
     'catalog-cost-versions': CatalogCostVersionsSelect<false> | CatalogCostVersionsSelect<true>;
+    'catalog-version-events': CatalogVersionEventsSelect<false> | CatalogVersionEventsSelect<true>;
     'inquiry-reply-templates': InquiryReplyTemplatesSelect<false> | InquiryReplyTemplatesSelect<true>;
     'content-drafts': ContentDraftsSelect<false> | ContentDraftsSelect<true>;
     'content-published': ContentPublishedSelect<false> | ContentPublishedSelect<true>;
@@ -840,6 +842,35 @@ export interface CatalogCostVersion {
   reviewReason?: string | null;
   retireReason?: string | null;
   definition:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "catalog-version-events".
+ */
+export interface CatalogVersionEvent {
+  id: number;
+  key: string;
+  actor: number | Staff;
+  team: number | Team;
+  price?: (number | null) | CatalogPriceVersion;
+  cost?: (number | null) | CatalogCostVersion;
+  kind: string;
+  action: string;
+  operationKey: string;
+  inputDigest: string;
+  epoch: string;
+  resultDigest: string;
+  result:
     | {
         [k: string]: unknown;
       }
@@ -3024,6 +3055,26 @@ export interface CatalogCostVersionsSelect<T extends boolean = true> {
   reviewReason?: T;
   retireReason?: T;
   definition?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "catalog-version-events_select".
+ */
+export interface CatalogVersionEventsSelect<T extends boolean = true> {
+  key?: T;
+  actor?: T;
+  team?: T;
+  price?: T;
+  cost?: T;
+  kind?: T;
+  action?: T;
+  operationKey?: T;
+  inputDigest?: T;
+  epoch?: T;
+  resultDigest?: T;
+  result?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -42,11 +42,15 @@
 
 **Interfaces:** `catalogVersionCommand(p:Payload,user:CrmActor,input:unknown):Promise<VersionReceipt>`；四动作、当前范围、成本引用与新scope匹配、服务器业务version分配、read校验、按设计签名／独立读回。事件只有一price或cost FK，无正文，audit-events保存私有变更。
 
-- [ ] 先注册guarded `catalog-version-commands`模式，DB目标RED为新事件表缺失；注册schema／迁移／实际类型后真实写GREEN。
-- [ ] 授权／四动作／只读字段／version分配及NULL场景／场景改绑冲突／成本范围／主体匹配；跨角色/机构/team、额外身份、撤权及native身份重查；approve/retire503、每拒绝全表不变。
-- [ ] 同原键并发、异正文／跨kind／换账号、后续revision历史ACK、跨进程真实丢响应恢复；审计／事件／延迟COMMIT故障原子回滚；密钥变化与坏ACK闭门；实际锁等待两序覆盖角色/team/引用与原生logout。
-- [ ] 旧PR204版本／PR203原键及quote1/2指纹、空事件down/up、重复migrate、四RESTRICT FK、SQL不可变／非空down；普通LocalAPI/HTTP继续关闭，新mode顺序挂modules独立库。
-- [ ] 完整check、完整CRM后顺序modules退出0；一次fresh整批复核，重要问题单轮RED→GREEN并全套GREEN，轻微延期留档。
+- [x] 先注册guarded `catalog-version-commands`模式，DB目标RED为新事件表缺失；注册schema／迁移／实际类型后真实写GREEN。
+- [x] 授权／四动作／只读字段／version分配及NULL场景／场景改绑冲突／成本范围／主体匹配；跨角色/机构/team、额外身份、撤权及native身份重查；approve/retire503、每拒绝全表不变。
+- [x] 同原键并发、异正文／跨kind／换账号、后续revision历史ACK、跨进程真实丢响应恢复；审计／事件／延迟COMMIT故障原子回滚；密钥变化与坏ACK闭门；实际锁等待两序覆盖角色/team/引用与原生logout。
+- [x] 旧PR204版本／PR203原键及quote1/2指纹、空事件down/up、重复migrate、四RESTRICT FK、SQL不可变／非空down；普通LocalAPI/HTTP继续关闭，新mode顺序挂modules独立库。
+- [x] 完整check、完整CRM后顺序modules退出0；技术任务提交后运行task-done，整批复核和精确最终CI按下面交付门禁独立核销。
+
+## 整批交付门禁（技术任务完成后）
+
+- [ ] 一次fresh整批复核；重要问题单轮RED→GREEN并全套GREEN，轻微延期留档，不派第二次复核。
 - [ ] 中文小结／独立交接／总计划任务4指针、提交／推送／fetch一致、草稿PR及最终SHA push/pull_request CI实核。提交前不预填CI成功，最终核销留PR。
 
 ## 停止及恢复
