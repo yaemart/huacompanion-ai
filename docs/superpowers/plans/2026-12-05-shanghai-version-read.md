@@ -4,7 +4,7 @@
 
 **Goal:** 提供当前授权下独立分页的price/cost维护DTO，为后续员工维护准备只读边界。
 
-**Architecture:** 严格标量查询和规范DTO；currentActor/原生身份、271→281→272 shared锁和READ ONLY，数据库where先做team及成本实际引用范围，选白名单并校验分页结果。
+**Architecture:** 严格标量查询和规范DTO；currentNativeActor薄包装currentActor/强制原生身份、271→281→272 shared锁和READ ONLY，数据库where先做team及成本实际引用范围，选白名单并校验分页结果。
 
 **Tech Stack:** Node24.22.1、TypeScript、Payload3／PG15，既有Next，无新依赖。
 
@@ -49,8 +49,9 @@
 
 ## 最终交付门禁
 
-- [ ] 一次fresh整批复核，重要反例单轮RED→GREEN并全套GREEN，轻微延期；不派第二次复核。
-- [ ] 中文小结/独立交接/总计划指针、提交推送/fetch一致、草稿PR和最终SHA push/pull_request CI实核，提交前不预填未来成功，PR回执核销。
+- [x] 一次fresh整批复核，重要反例单轮RED→GREEN并全套GREEN，轻微延期；不派第二次复核。
+- [x] 中文小结/独立交接/总计划指针，早期草稿PR206。
+- [ ] 最终提交推送/fetch一致、精确SHA push/pull_request CI实核：以PR206最终实际回执核销，Git记录不预填未来成功。
 - [ ] 原始日志/技能记录仅本机忽略归档，核哈希后只清本任务工作区，保留兄弟任务和worktree。
 
 ## 停止与恢复

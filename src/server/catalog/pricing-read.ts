@@ -2,7 +2,7 @@ import type { Payload, Where } from "payload";
 import { isAdmin, isManager, relationID } from "../../cms/access";
 import { parseVersionRead, projectCatalogVersion } from "../../lib/catalog-version-read";
 import { CrmError } from "../../lib/crm";
-import { currentActor, type CrmActor } from "../crm/access";
+import { currentNativeActor, type CrmActor } from "../crm/access";
 import { transactionSession } from "../db-types";
 function fail(status: number): never {
   throw new CrmError("版本维护资料不可用", status);
@@ -25,7 +25,7 @@ export async function catalogVersionRead(p: Payload, user: CrmActor, input: unkn
     await db.execute("SET TRANSACTION READ ONLY");
     for (const lock of [726271, 726281, 726272])
       await db.execute(`SELECT pg_advisory_xact_lock_shared(${lock})`);
-    const actor = await currentActor(p, user, req);
+    const actor = await currentNativeActor(p, user, req);
     if (!isManager(actor) || actor.id !== q.expectedActorID) return fail(403);
     if (!isAdmin(actor) && relationID(actor.team) !== q.teamID) return fail(404);
     authorized = true;
@@ -76,11 +76,17 @@ export async function catalogVersionRead(p: Payload, user: CrmActor, input: unkn
       page !== q.page ||
       result.limit !== q.limit ||
       hasNextPage !== q.page * q.limit < totalDocs ||
+      !Array.isArray(docs) ||
       docs.length !== Math.min(q.limit, Math.max(0, totalDocs - (q.page - 1) * q.limit))
     )
       return fail(503);
-    const projected = docs.map((row, index) => {
-      if (relationID(row.team) !== q.teamID || (index > 0 && row.id <= docs[index - 1].id))
+    const projected = Array.from(docs, (row, index) => {
+      if (
+        !Object.hasOwn(docs, index) ||
+        !row ||
+        relationID(row.team) !== q.teamID ||
+        (index > 0 && row.id <= docs[index - 1].id)
+      )
         return fail(503);
       return projectCatalogVersion(q.kind, { ...row });
     });

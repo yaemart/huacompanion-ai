@@ -1,3 +1,4 @@
+import { authenticateCrm, type CrmActor } from "../../src/server/crm/access";
 import { randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import type { Staff } from "../../payload-types";
@@ -195,7 +196,16 @@ export async function versionReadFixture(p: Payload) {
     data: { state: "review", revision: 2 },
   });
   await lifecycle("catalog-cost-versions", costs[3].id, true);
+  const actors = new Map<number, CrmActor>();
+  for (const employee of [admin, manager, operator, outsider, multi]) {
+    const login = await p.login({ collection: "staff", data: { email: employee.email, password } });
+    actors.set(
+      employee.id,
+      await authenticateCrm(p, new Headers({ authorization: `JWT ${login.token}` })),
+    );
+  }
   return {
+    actors,
     password,
     team,
     foreign,

@@ -16,7 +16,7 @@ projectCatalogVersion(kind,row)复用normalizeVersionRecord(kind,row,"read")验�
 
 ## 当前权限及可见范围
 
-catalogVersionRead(p:Payload,user:CrmActor,input:unknown)复用currentActor及原生authenticateCrm对象，不能从网络JSON拼接user。固定READ COMMITTED且SET TRANSACTION READ ONLY，按271→281→272取得现有锁的shared事务锁，随后原生身份及当前角色重核。管理员跨team必须显式范围；主管只能自己当前team；expectedActorID绑定当前账号，换账号403、原生失效401、跨team404，其余不合角色403。
+catalogVersionRead(p:Payload,user:CrmActor,input:unknown)通过currentNativeActor薄包装复用currentActor，只接受authenticateCrm登记的原生对象；副本、反序列化或未绑定员工对象401，不从网络JSON拼接身份。本批不改其他既有命令的currentActor契约。固定READ COMMITTED且SET TRANSACTION READ ONLY，按271→281→272取得现有锁的shared事务锁，随后原生身份及当前角色重核。管理员跨team必须显式范围；主管只能自己当前team；expectedActorID绑定当前账号，换账号403、原生失效401、跨team404，已认证但当前权限不足403；既有员工权限字段变更会清空会话，旧JWT在等锁后应401，恢复后须重新登录。
 
 数据库where先限version.team；cost再限实际staff/provider/capability外键：空关系或该关系当前team等于请求team。数量和分页均在该where中完成，不能拿全表后删行。候选暂停/未核实不影响维护读取，不推定接单资格。遗留无类型subjectID只保留未解决数值，不按它猜人员或供应商；实际外键仍需在范围内。owner/reviewer仅历史数字ID，不作授权、不populate其人事资料。因实际关系迁出而隐藏的历史仍保留，后续完整历史须独立脱敏契约，不强行扩大本次读取。
 
@@ -26,7 +26,7 @@ catalogVersionRead(p:Payload,user:CrmActor,input:unknown)复用currentActor及�
 
 共享锁覆盖现有正式版本/能力命令和人员/供应商/会话变更的锁序，多个读取可并行。受支持写路径先拿相同exclusive锁，读取期间不会发生count/正文分裂；原生锁等待后重查身份，不采用等锁前的repeatable-read权限快照。可信Symbol/SQL仅用于受控夹具与故障注入，不作为产品写入口。
 
-对依赖返回的page/limit、非负安全totalDocs、hasNextPage、预期数量、稳定唯一正整数id及team做校验；适配器截断/错页/越范围/错误一律503，不扫描全库拼页或伪造count。部署配置须容纳请求的至多50条；故障调用方可降低limit或由维护人员修配置。所有依赖错误隐藏原文；READ ONLY拒绝意外写入，成功和拒绝均用全表指纹证明无写。
+对依赖返回的page/limit、非负安全totalDocs、hasNextPage、预期数量、真实稠密数组、逐索引行、稳定唯一正整数id及team做校验；适配器截断/错页/越范围/错误一律503，不扫描全库拼页或伪造count。部署配置须容纳请求的至多50条；故障调用方可降低limit或由维护人员修配置。所有依赖错误隐藏原文；READ ONLY拒绝意外写入，成功和拒绝均用全表指纹证明无写。
 
 不增加schema、迁移、依赖、业务env、路由、页面、导出或下载；不改原键写入服务、原回执、报价1/2、客户门户或产品门禁。测试只经runner新建随机虚构PG15；不部署、不调用真实业务服务、不操作用户库、不自动合并。
 

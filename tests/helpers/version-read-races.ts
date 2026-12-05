@@ -10,7 +10,14 @@ import { versionIntent } from "./version-command-fixtures";
 import { waitForWorkerCondition as wait } from "./worker-result-barrier";
 import type { VersionReadFixture } from "./version-read-fixture";
 export async function versionReadRaces(p: Payload, db: pg.Client, x: VersionReadFixture) {
-  const actor = { ...x.manager, collection: "staff" as const };
+  let actor = x.actors.get(x.manager.id)!;
+  const freshManager = async () => {
+    const login = await p.login({
+      collection: "staff",
+      data: { email: x.manager.email, password: x.password },
+    });
+    actor = await authenticateCrm(p, new Headers({ authorization: `JWT ${login.token}` }));
+  };
   const q = { expectedActorID: actor.id, teamID: x.team.id, kind: "cost" };
   const queued = versionCommandQueue(p, db);
   const status = (e: unknown) => (e as { status: number }).status;
@@ -86,15 +93,17 @@ export async function versionReadRaces(p: Payload, db: pg.Client, x: VersionRead
       726281,
     );
     assert.ok("value" in result.writer && "error" in result.follower);
-    assert.equal(status(result.follower.error), "team" in change ? 404 : 403);
+    assert.equal(status(result.follower.error), 401);
     await reset();
+    await freshManager();
     const reverse = await readFirst(() => read(p, actor, q), writer, 726281);
     assert.equal((reverse.reader as { totalDocs: number }).totalDocs, 51);
     await assert.rejects(
       () => read(p, actor, q),
-      (e) => status(e) === ("team" in change ? 404 : 403),
+      (e) => status(e) === 401,
     );
     await reset();
+    await freshManager();
   }
   const move = () =>
     p.update({
@@ -134,7 +143,7 @@ export async function versionReadRaces(p: Payload, db: pg.Client, x: VersionRead
   );
   assert.equal((concurrent.reader as { totalDocs: number }).totalDocs, 51);
   assert.equal((concurrent.follower as { totalDocs: number }).totalDocs, 51);
-  const body = versionIntent("price", x.team.id, actor.id);
+  const body = versionIntent("price", x.team.id, x.manager.id);
   const priceQ = { ...q, kind: "price", page: 6 };
   const coherent = await readFirst(
     () => read(p, actor, priceQ),
@@ -186,6 +195,10 @@ export async function versionReadRaces(p: Payload, db: pg.Client, x: VersionRead
       assert.ok("error" in result);
       assert.equal(status(result.error), 401);
     }
+    await assert.rejects(
+      () => read(p, { ...native }, q),
+      (e) => status(e) === 401,
+    );
     await assert.rejects(
       () => read(p, native, q),
       (e) => status(e) === 401,

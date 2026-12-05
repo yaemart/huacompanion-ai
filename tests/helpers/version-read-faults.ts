@@ -7,7 +7,7 @@ import { CrmError } from "../../src/lib/crm";
 import { databaseFingerprints } from "./database-fingerprints";
 import type { VersionReadFixture } from "./version-read-fixture";
 export async function versionReadFaults(p: Payload, db: pg.Client, x: VersionReadFixture) {
-  const actor = { ...x.manager, collection: "staff" as const };
+  const actor = x.actors.get(x.manager.id)!;
   const q = { expectedActorID: actor.id, teamID: x.team.id, kind: "price" };
   const denied = async (target: Payload) => {
     const before = await databaseFingerprints(db);
@@ -23,6 +23,11 @@ export async function versionReadFaults(p: Payload, db: pg.Client, x: VersionRea
   };
   type Page = Awaited<ReturnType<Payload["find"]>>;
   const mutations: Array<(r: Page) => Page> = [
+    (r) => {
+      const docs = r.docs.slice();
+      delete docs[docs.length - 1];
+      return { ...r, docs };
+    },
     (r) => ({ ...r, docs: r.docs.slice(0, 1) }),
     (r) => ({ ...r, page: 2 }),
     (r) => ({ ...r, totalDocs: Number.MAX_SAFE_INTEGER + 1 }),

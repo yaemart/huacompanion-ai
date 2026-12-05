@@ -17,7 +17,7 @@ try {
   }));
   const { catalogVersionRead: read } = await import("../../src/server/catalog/pricing-read");
   const x = await versionReadFixture(p);
-  const actor = (s = x.manager) => ({ ...s, collection: "staff" as const });
+  const actor = (s = x.manager) => x.actors.get(s.id) ?? { ...s, collection: "staff" as const };
   const query = (kind = "price", s = x.manager) => ({
     expectedActorID: s.id,
     teamID: x.team.id,
@@ -80,8 +80,11 @@ try {
     before,
     "all maintenance reads have zero writes",
   );
-  for (const s of [x.operator, x.editor, x.reviewer])
-    await denied(() => read(p, actor(s), query("cost", s)), 403);
+  await denied(() => read(p, { ...actor() }, query()), 401);
+  await denied(() => read(p, JSON.parse(JSON.stringify(actor())), query("cost")), 401);
+  for (const s of [x.operator]) await denied(() => read(p, actor(s), query("cost", s)), 403);
+  for (const s of [x.editor, x.reviewer])
+    await denied(() => read(p, actor(s), query("cost", s)), 401);
   await denied(
     () => read(p, { ...actor(x.admin), collection: "customers" }, query("price", x.admin)),
     403,
@@ -95,7 +98,7 @@ try {
     user: x.admin,
     data: { additionalRoles: [] },
   });
-  await denied(() => read(p, actor(x.multi), query("cost", x.multi)), 403);
+  await denied(() => read(p, actor(x.multi), query("cost", x.multi)), 401);
   await p.update({
     collection: "staff",
     id: x.operator.id,

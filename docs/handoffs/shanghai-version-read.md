@@ -21,8 +21,22 @@ Node24.22.1，锁未变化依多电脑规范复用已安装依赖，未npm安装
 
 任务1缺模块RED后新旧纯专项47/47；基线check1420/1420，任务1及任务2check1425/1425，lint0错误/440既有警告，类型/格式/1321源码文件行长通过。任务2先注册模式并实跑缺服务RED，再实现读取；真实PG专项退出0：101/51独立页与超尾页、管理员跨team及主管范围、多角色撤权、创建人不派生权限、暂停仍可维护与实际人员/供应商/能力外键SQL过滤、旧不完整稿、历史四状态及无populate、全表指纹零写；真实锁等待角色/active/team、供应商迁队与原生logout两序、双读并行及写入排队保持count/正文一致。依赖降限/错元数据/重复乱序/错team/错投影、真实SQL坏JSON整页503；只读负控的SQLSTATE在服务外断言25006，错误文案不带私有原因。首次类型检查发现查询kind返回被推宽，显式保持VersionKind类型后完整check通过；不改变运行协议。
 
-完整npm run test:crm已退出0，含既有D4虚构副本真实成功/丢响应/并发、旧客户门户/员工授权浏览器及报价1/2兼容，240次隐藏集合HTTP501不变；随后完整npm run test:modules已退出0，包含旧能力/版本四动作原键与本批catalog-version-read独立随机库，SQLSTATE25006服务外断言也通过。24f8f34技术提交后task-done已在新随机库复跑catalog-version-read退出0；一次fresh复核及最终SHA CI仍须实际核销，不预记通过。src/scripts对9e2576f总增删151行，无生成类型变化。本地subscriptions因.local/demo/state.json不存在未运行；本地Docker备份集成未运行，不混入本地通过；云端另按精确SHA实核。两项PR204旧轻微（拒绝正文独立价格/成本标记、合法退役下旧审核字段SQL单独负控）本批不混入、不宣称解决。
+完整npm run test:crm已退出0，含既有D4虚构副本真实成功/丢响应/并发、旧客户门户/员工授权浏览器及报价1/2兼容，240次隐藏集合HTTP501不变；随后完整npm run test:modules已退出0，包含旧能力/版本四动作原键与本批catalog-version-read独立随机库，SQLSTATE25006服务外断言也通过。24f8f34技术提交后task-done已在新随机库复跑catalog-version-read退出0；一次fresh复核及最终SHA CI仍须实际核销，不预记通过。复核前src/scripts对9e2576f总增删151行，无生成类型变化。本地subscriptions因.local/demo/state.json不存在未运行；本地Docker备份集成未运行，不混入本地通过；云端另按精确SHA实核。两项PR204旧轻微（拒绝正文独立价格/成本标记、合法退役下旧审核字段SQL单独负控）本批不混入、不宣称解决。
 
 无schema/迁移/类型生成/依赖/业务env变化；数据库只用guarded runner新随机虚构库，生产/托管/普通产品入口保持关闭。公共handoff/progress历史保留，独立交接及PR链接供指定整合分支串行索引。
 
 日志/截图/技能记录仅本机忽略归档，未上传；长期记录以Git文档、PR及精确SHA实核CI为准。
+
+## 一次整批复核与单轮修正
+
+一次fresh gpt-6.2-astra high只读9e2576f..3d8e3ab，0严重/2重要/1轻微；两重要按实际影响保留并逐一TDD。R1真实登录后全表指纹读取，员工副本/JSON身份应401的断言先Missing expected rejection RED，再仅本读取使用currentNativeActor薄包装强制WeakMap原生对象，既有命令currentActor契约不改。新夹具全部正向读取用原生对象；既有guardStaffChange修改role/active/team/additionalRoles会清空sessions，因此等锁后旧JWT断言精确401，恢复后重新登录；有效普通运营403、当前外队主管404仍分别验证。R2真实查询后删除页尾索引但保留length的503断言先RED，再校验真实数组并逐索引访问/校验，防止map跳空槽返回null。修正后最终npm run check1425/1425退出0，lint0错误/440继承警告，类型/格式/1321文件行长通过；完整npm run test:crm后顺序npm run test:modules均退出0，新原生身份与稠密页反例在新随机库再次通过。src/scripts最终总增删162行，无生成类型变化；无第二次复核。
+
+本轮轻微延期：parseVersionRead多次读取访问器kind，普通JSON不触发，当前两kind维护权限相同且无HTTP入口；后续自有数据属性/一次取值另批处理，不混入本轮修正。
+
+复核未判部分逐项裁决（接前述4项，按发生顺序）：5.HTTP/UI/经营选价/批准退役仍后置，因为本批没有该运行入口；代价是整个任务4和营业仍需后续门禁。6.不加入跨页冻结数据集，契约是每次请求count/正文一致的动态分页；代价是后续增删可能改变后页位置，调用方不能当固定导出。7.直接SQL并发绕过不纳入共享锁保证，已核正式写路径加锁，SQL仅可信夹具/故障注入；代价是未来新写路径必须遵守同锁或另提一致性方案。
+
+## 最终收尾与核销位置
+
+分支codex/shanghai-version-read，草稿[PR206](https://github.com/yaemart/huacompanion-ai/pull/206)，base9e2576f。最终fetch仍同main，无需整合；没有改公共handoff/progress，由独立交接与PR链接供后续指定整合者串行补索引，本分支只负责总计划任务4指针。整个任务4、任务5与P2b不提前完成，价格批准/退役、经营证据、资格/区间、运营安全选价及UI/受控HTTP仍后续。
+
+此Git记录在最终推送及CI前形成；最终HEAD、与远端一致性、该SHA push/pull_request两套CI和订阅/隔离备份步骤必须以PR206的实际回执核销，不把3d8e3ab、任务1或基线绿色代替最终提交。开关继续关闭，不部署、不调用真实业务服务、不操作用户库、不自动合并；worktree及其他任务保留。
