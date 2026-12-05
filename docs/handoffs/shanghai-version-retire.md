@@ -41,3 +41,5 @@ GitHub实核PR206 merged71c12393f07b336f833b421a320df3eaf6ad323e，源c89882aab2
 最终check沙箱下有6个既有loopback监听用例因EPERM失败（1420/1426），未改代码，以本机权限重跑同一check实际1426/1426退出0；两日志保留。无真实外部服务调用。
 
 交付：草稿[PR207](https://github.com/yaemart/huacompanion-ai/pull/207)，分支codex/shanghai-version-retire。最终精确SHA、push/pull_request两套实际CI、推送一致性及合并状态在PR收尾回执核销，Git文档不预记未来结果。独立交接由本分支维护，公共索引由后续指定整合者串行更新。
+
+重要修正提交93c9aadfd0cba036c5a68a9e7a9583817b11d44e。本任务SDD共26份证据逐一SHA256复核后归档至本机忽略目录.local/shanghai-version-retire/sdd-archive-93c9aad，仅删除本任务SDD；其他任务和worktree保留，未上传原始日志/截图。本地独立subscriptions因缺.local/demo/state.json未运行，Docker备份集成本地未运行，不能混为本地通过；最终云端步骤须逐项实际核实。
