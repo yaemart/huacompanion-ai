@@ -21,7 +21,7 @@ Node24.22.1，锁未变化依多电脑规范复用已安装依赖，未npm安装
 
 任务1缺模块RED后新旧纯专项47/47；基线check1420/1420，任务1及任务2check1425/1425，lint0错误/440既有警告，类型/格式/1321源码文件行长通过。任务2先注册模式并实跑缺服务RED，再实现读取；真实PG专项退出0：101/51独立页与超尾页、管理员跨team及主管范围、多角色撤权、创建人不派生权限、暂停仍可维护与实际人员/供应商/能力外键SQL过滤、旧不完整稿、历史四状态及无populate、全表指纹零写；真实锁等待角色/active/team、供应商迁队与原生logout两序、双读并行及写入排队保持count/正文一致。依赖降限/错元数据/重复乱序/错team/错投影、真实SQL坏JSON整页503；只读负控的SQLSTATE在服务外断言25006，错误文案不带私有原因。首次类型检查发现查询kind返回被推宽，显式保持VersionKind类型后完整check通过；不改变运行协议。
 
-完整npm run test:crm已退出0，含既有D4虚构副本真实成功/丢响应/并发、旧客户门户/员工授权浏览器及报价1/2兼容，240次隐藏集合HTTP501不变；随后完整npm run test:modules已退出0，包含旧能力/版本四动作原键与本批catalog-version-read独立随机库，SQLSTATE25006服务外断言也通过。新专项提交后复跑、一次fresh复核及最终SHA CI仍须实际核销，不预记通过。src/scripts对9e2576f总增删151行，无生成类型变化。本地subscriptions因.local/demo/state.json不存在未运行；本地Docker备份集成未运行，不混入本地通过；云端另按精确SHA实核。两项PR204旧轻微（拒绝正文独立价格/成本标记、合法退役下旧审核字段SQL单独负控）本批不混入、不宣称解决。
+完整npm run test:crm已退出0，含既有D4虚构副本真实成功/丢响应/并发、旧客户门户/员工授权浏览器及报价1/2兼容，240次隐藏集合HTTP501不变；随后完整npm run test:modules已退出0，包含旧能力/版本四动作原键与本批catalog-version-read独立随机库，SQLSTATE25006服务外断言也通过。24f8f34技术提交后task-done已在新随机库复跑catalog-version-read退出0；一次fresh复核及最终SHA CI仍须实际核销，不预记通过。src/scripts对9e2576f总增删151行，无生成类型变化。本地subscriptions因.local/demo/state.json不存在未运行；本地Docker备份集成未运行，不混入本地通过；云端另按精确SHA实核。两项PR204旧轻微（拒绝正文独立价格/成本标记、合法退役下旧审核字段SQL单独负控）本批不混入、不宣称解决。
 
 无schema/迁移/类型生成/依赖/业务env变化；数据库只用guarded runner新随机虚构库，生产/托管/普通产品入口保持关闭。公共handoff/progress历史保留，独立交接及PR链接供指定整合分支串行索引。
 
