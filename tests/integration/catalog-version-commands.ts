@@ -199,6 +199,9 @@ try {
   await (
     await import("../helpers/version-command-races")
   ).versionCommandRaces(p, db, admin, manager, team.id, foreign.id, password);
+  await (
+    await import("../helpers/version-command-review")
+  ).versionCommandReview(p, db, admin, manager);
   await finishMigration();
   console.log(
     "PASS catalog commands: current authorization, price/cost lifecycle, business versions, exact ACK, concurrency and no partial denial",

@@ -7,6 +7,10 @@ import { catalogVersionCommand as command } from "../../src/server/catalog/prici
 import { providerCapabilityCommand } from "../../src/server/catalog/capabilities";
 import { versionIntent } from "./version-command-fixtures";
 import { draftFixture } from "./capability-command-fixtures";
+import { normalizeVersionRecord } from "../../src/lib/catalog-version-storage";
+import { validateVersionDraft } from "../../src/lib/catalog-pricing";
+import { versionStorageToken } from "../../src/cms/catalog-pricing/versions";
+import { versionRecord } from "./version-storage-fixtures";
 import { versionCommandQueue } from "./version-command-races";
 import { databaseFingerprints } from "./database-fingerprints";
 export async function versionCommandReferences(
@@ -93,7 +97,15 @@ export async function versionCommandReferences(
     subjectID: other.id,
     capabilityID: null,
   });
-  const secondResult = await command(p, actor, second);
+  const secondResult = await p.create({
+    collection: "catalog-cost-versions",
+    context: { versionStorageToken },
+    data: normalizeVersionRecord("cost", {
+      ...versionRecord("cost"),
+      owner: manager.id,
+      definition: validateVersionDraft("cost", second.command.draft, false),
+    }),
+  });
   // NULL scenario version1 already exists; filling it with complete scenario version1 cannot silently renumber.
   await denied(
     () =>

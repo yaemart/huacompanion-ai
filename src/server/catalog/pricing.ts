@@ -57,10 +57,10 @@ export async function catalogVersionCommand(
     const scope = (id: number): Where => ({
       and: [{ id: { equals: id } }, { team: { equals: teamID } }],
     });
-    const references = async (d: VersionDraft, owner: number) => {
-      if (!(await one("staff", scope(owner), { team: true }))) return fail(404);
+    const references = async (d: VersionDraft, strict = false) => {
       if (d.kind !== "cost") return;
       if (
+        d.subjectType &&
         d.subjectID &&
         !(await one(d.subjectType === "staff" ? "staff" : "providers", scope(d.subjectID), {
           team: true,
@@ -78,10 +78,11 @@ export async function catalogVersionCommand(
         });
         if (!cap) return fail(404);
         if (
-          cap.productKey !== d.productKey ||
-          cap.actionCode !== d.actionCode ||
-          cap.subjectType !== d.subjectType ||
-          relationID(cap.staff ?? cap.provider) !== d.subjectID
+          strict &&
+          (cap.productKey !== d.productKey ||
+            cap.actionCode !== d.actionCode ||
+            cap.subjectType !== d.subjectType ||
+            relationID(cap.staff ?? cap.provider) !== d.subjectID)
         )
           return fail(409);
       }
@@ -110,9 +111,10 @@ export async function catalogVersionCommand(
     const target = prior ? Number(relationID(prior[kind])) : c.target;
     const row = target ? ((await one(collection, scope(target))) ?? fail(404)) : undefined;
     const before = row ? stored(kind, { ...row }) : undefined;
-    await references(before?.definition ?? c.draft!, before?.owner ?? actor.id);
+    await references(before?.definition ?? c.draft!);
     if (prior) {
       if (prior.inputDigest !== inputDigest || prior.epoch !== epoch) return fail(409);
+      if (c.draft) await references(c.draft, true);
       const r = prior.result as VersionReceipt;
       if (
         !r ||
@@ -138,23 +140,20 @@ export async function catalogVersionCommand(
     if ((before?.revision ?? 0) !== c.expectedRevision) return fail(409);
     if (c.action === "reject" && before?.owner === actor.id) return fail(403);
     const d = c.draft ?? before!.definition;
-    await references(d, before?.owner ?? actor.id);
+    await references(d, c.action !== "reject");
     if (d.kind === "cost" && d.scopeRevision && c.action !== "reject") {
       const price = await one("catalog-price-versions", {
-        and: [
-          group(d, false),
-          { scopeRevision: { equals: d.scopeRevision } },
-          { state: { not_equals: "retired" } },
-        ],
+        ...group(d, false),
+        scopeRevision: { equals: d.scopeRevision },
+        state: { not_equals: "retired" },
       });
       if (!price) return fail(409);
       stored("price", { ...price });
     }
-    const and: Where[] = [group(d)];
+    const and: Where[] = [group(d, !!before)];
     if (before) and.push({ id: { not_equals: row!.id } }, { version: { equals: before.version } });
     const latest = await one(collection, { and }, { version: true }, "-version");
     if (before && c.action === "revise-draft" && latest) return fail(409);
-    const version = before?.version ?? (latest?.version ?? 0) + 1;
     let data;
     try {
       data = normalizeVersionRecord(
@@ -162,7 +161,7 @@ export async function catalogVersionCommand(
         {
           ...before,
           owner: before?.owner ?? actor.id,
-          version,
+          version: before?.version ?? (latest?.version ?? 0) + 1,
           revision: c.expectedRevision + 1,
           state: before ? nextVersionState(before.state, c.action) : "draft",
           definition: d,
@@ -183,7 +182,6 @@ export async function catalogVersionCommand(
       state: data.state,
       replayed: false,
     };
-    const resultDigest = proof(result);
     await p.create({
       collection: "audit-events",
       ...write,
@@ -197,23 +195,24 @@ export async function catalogVersionCommand(
         after: { ...data, reason: c.reason },
       },
     });
+    const evidence = {
+      key,
+      actor: actor.id,
+      team: teamID,
+      kind,
+      action: c.action,
+      operationKey: c.operationKey,
+      price: kind === "price" ? saved.id : null,
+      cost: kind === "cost" ? saved.id : null,
+      inputDigest,
+      epoch,
+      resultDigest: proof(result),
+      result: { ...result },
+    };
     const receipt = await p.create({
       collection: "catalog-version-events",
       ...write,
-      data: {
-        key,
-        actor: actor.id,
-        team: teamID,
-        kind,
-        action: c.action,
-        operationKey: c.operationKey,
-        price: kind === "price" ? saved.id : null,
-        cost: kind === "cost" ? saved.id : null,
-        inputDigest,
-        epoch,
-        resultDigest,
-        result: { ...result },
-      },
+      data: structuredClone(evidence),
     });
     await p.db.commitTransaction(transactionID);
     const committed = await p.findByID({
@@ -224,8 +223,9 @@ export async function catalogVersionCommand(
     });
     if (
       !committed ||
-      committed.inputDigest !== inputDigest ||
-      committed.resultDigest !== resultDigest
+      Object.entries(evidence).some(
+        ([field, value]) => !isDeepStrictEqual(Reflect.get(committed, field), value),
+      )
     )
       return fail(503);
     return result;
