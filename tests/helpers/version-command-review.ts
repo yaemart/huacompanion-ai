@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import type { MigrateUpArgs } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 import type pg from "pg";
 import type { Staff } from "../../payload-types";
@@ -12,6 +13,11 @@ import { versionIntent } from "./version-command-fixtures";
 import { versionRecord } from "./version-storage-fixtures";
 import { draftFixture } from "./capability-command-fixtures";
 import { databaseFingerprints } from "./database-fingerprints";
+import { authenticateCrm } from "../../src/server/crm/access";
+import {
+  up as approvalMigrationUp,
+  down as approvalMigrationDown,
+} from "../../src/migrations/20261205_160000_catalog_version_approval";
 export async function versionCommandReview(
   p: Payload,
   db: pg.Client,
@@ -25,6 +31,7 @@ export async function versionCommandReview(
       data: { name: "Fictional final review " + randomUUID() },
     });
     const people = [];
+    const managerPassword = randomUUID();
     for (const role of ["manager", "operations", "operations"] as const)
       people.push(
         await p.create({
@@ -33,7 +40,7 @@ export async function versionCommandReview(
           data: {
             name: "Fictional review " + role,
             email: randomUUID() + "@example.invalid",
-            password: randomUUID(),
+            password: role === "manager" ? managerPassword : randomUUID(),
             active: true,
             role,
             team: team.id,
@@ -70,7 +77,7 @@ export async function versionCommandReview(
         draft,
       },
     });
-    return { team, manager, a, b, body, revise };
+    return { team, manager, managerPassword, a, b, body, revise };
   };
   const denied = async (run: () => Promise<unknown>, status: number) => {
     const before = await databaseFingerprints(db);
@@ -391,6 +398,484 @@ export async function versionCommandReview(
           ).totalDocs,
           1,
         );
+      },
+    ],
+    [
+      "approval requires a different manager, an active matching capability, and recorded basis",
+      async () => {
+        const x = await fixture();
+        const approverPassword = randomUUID();
+        const approver = await p.create({
+          collection: "staff",
+          user: admin,
+          data: {
+            name: "Fictional approval manager",
+            email: randomUUID() + "@example.invalid",
+            password: approverPassword,
+            active: true,
+            role: "manager",
+            team: x.team.id,
+          },
+        });
+        const capabilityDraft = {
+          ...draftFixture(),
+          productKey: "sh-arrival-assistance",
+          actionCode: "arrival-checklist",
+          staff: x.a.id,
+          owner: x.manager.id,
+          backup: null,
+          validFrom: "2027-01-01T00:00:00.000Z",
+          validUntil: "2027-03-01T00:00:00.000Z",
+          reviewDueAt: "2027-03-15T00:00:00.000Z",
+        };
+        const capability = await providerCapabilityCommand(p, actor(x.manager), {
+          action: "create",
+          operationKey: randomUUID(),
+          expectedActorID: x.manager.id,
+          teamID: x.team.id,
+          expectedRevision: 0,
+          reason: "Fictional qualification basis",
+          draft: capabilityDraft,
+        });
+        await providerCapabilityCommand(p, actor(approver), {
+          action: "verify",
+          operationKey: randomUUID(),
+          expectedActorID: approver.id,
+          teamID: x.team.id,
+          id: capability.id,
+          expectedRevision: 1,
+          reason: "Fictional independent qualification review",
+        });
+        const original = x.body();
+        const created = await command(p, actor(x.manager), original);
+        const lifecycle = (
+          action: string,
+          expectedActorID: number,
+          reason: string,
+          target = created.id,
+        ) => ({
+          expectedActorID,
+          teamID: x.team.id,
+          command: {
+            kind: "price",
+            action,
+            operationKey: randomUUID(),
+            target,
+            expectedRevision: action === "submit" ? 1 : 2,
+            reason,
+          },
+        });
+        assert.equal(
+          (
+            await command(
+              p,
+              actor(x.manager),
+              lifecycle("submit", x.manager.id, "Fictional submit"),
+            )
+          ).state,
+          "review",
+        );
+        const basis =
+          "Fictional independent approval; qualification=fictional-qualification-001; pricing=fictional-price-001";
+        const creatorLogin = await p.login({
+          collection: "staff",
+          data: { email: x.manager.email, password: x.managerPassword },
+        });
+        const creatorActor = await authenticateCrm(
+          p,
+          new Headers({ authorization: `JWT ${creatorLogin.token}` }),
+        );
+        await denied(
+          () =>
+            command(
+              p,
+              creatorActor,
+              lifecycle("approve", x.manager.id, "Fictional creator self-approval"),
+            ),
+          403,
+        );
+        const approverLogin = await p.login({
+          collection: "staff",
+          data: { email: approver.email, password: approverPassword },
+        });
+        const approverActor = await authenticateCrm(
+          p,
+          new Headers({ authorization: `JWT ${approverLogin.token}` }),
+        );
+        const approvalIntent = lifecycle("approve", approver.id, basis);
+        const approved = await command(p, approverActor, approvalIntent);
+        assert.equal(approved.state, "effective");
+        assert.equal(approved.revision, 3);
+        const saved = await p.findByID({
+          collection: "catalog-price-versions",
+          id: created.id,
+          depth: 0,
+        });
+        assert.equal(saved.reviewedBy, approver.id);
+        assert.ok(saved.reviewedAt);
+        assert.equal(saved.reviewReason, basis);
+        const receipt = await p.find({
+          collection: "catalog-version-events",
+          depth: 0,
+          limit: 1,
+          where: { key: { equals: `${approver.id}:${approved.operationKey}` } },
+        });
+        assert.equal(receipt.totalDocs, 1);
+        assert.deepEqual(await command(p, approverActor, approvalIntent), {
+          ...approved,
+          replayed: true,
+        });
+        const duplicate = x.body();
+        const duplicateReceipt = await command(p, actor(x.manager), duplicate);
+        await command(
+          p,
+          actor(x.manager),
+          lifecycle("submit", x.manager.id, "Fictional duplicate submit", duplicateReceipt.id),
+        );
+        await denied(
+          () =>
+            command(
+              p,
+              approverActor,
+              lifecycle("approve", approver.id, "Reviewed, no reference", duplicateReceipt.id),
+            ),
+          409,
+        );
+        await denied(
+          () =>
+            command(
+              p,
+              approverActor,
+              lifecycle("approve", approver.id, basis, duplicateReceipt.id),
+            ),
+          409,
+        );
+        const adjacent = x.body();
+        Object.assign(adjacent.command.draft, {
+          validFrom: "2027-02-01T00:00:00.456Z",
+          validUntil: "2027-03-01T00:00:00.000Z",
+        });
+        const adjacentReceipt = await command(p, actor(x.manager), adjacent);
+        await command(
+          p,
+          actor(x.manager),
+          lifecycle("submit", x.manager.id, "Fictional adjacent submit", adjacentReceipt.id),
+        );
+        const adjacentApproval = lifecycle("approve", approver.id, basis, adjacentReceipt.id);
+        assert.equal((await command(p, approverActor, adjacentApproval)).state, "effective");
+        const cost = x.body("cost");
+        const reviewedPrice = await p.findByID({
+          collection: "catalog-price-versions",
+          id: created.id,
+          depth: 0,
+        });
+        Object.assign(cost.command.draft, {
+          subjectType: "staff",
+          subjectID: x.a.id,
+          capabilityID: capability.id,
+          scopeRevision: reviewedPrice.scopeRevision,
+        });
+        const costReceipt = await command(p, actor(x.manager), cost);
+        await command(p, actor(x.manager), {
+          expectedActorID: x.manager.id,
+          teamID: x.team.id,
+          command: {
+            kind: "cost",
+            action: "submit",
+            operationKey: randomUUID(),
+            target: costReceipt.id,
+            expectedRevision: 1,
+            reason: "Fictional cost submit",
+          },
+        });
+        const costApproval = {
+          expectedActorID: approver.id,
+          teamID: x.team.id,
+          command: {
+            kind: "cost",
+            action: "approve",
+            operationKey: randomUUID(),
+            target: costReceipt.id,
+            expectedRevision: 2,
+            reason: basis,
+          },
+        };
+        assert.equal((await command(p, approverActor, costApproval)).state, "effective");
+        const duplicateCost = x.body("cost");
+        Object.assign(duplicateCost.command.draft, {
+          subjectType: "staff",
+          subjectID: x.a.id,
+          capabilityID: capability.id,
+          scopeRevision: reviewedPrice.scopeRevision,
+        });
+        const duplicateCostReceipt = await command(p, actor(x.manager), duplicateCost);
+        await command(p, actor(x.manager), {
+          expectedActorID: x.manager.id,
+          teamID: x.team.id,
+          command: {
+            kind: "cost",
+            action: "submit",
+            operationKey: randomUUID(),
+            target: duplicateCostReceipt.id,
+            expectedRevision: 1,
+            reason: "Fictional duplicate cost submit",
+          },
+        });
+        await denied(
+          () =>
+            command(p, approverActor, {
+              expectedActorID: approver.id,
+              teamID: x.team.id,
+              command: {
+                kind: "cost",
+                action: "approve",
+                operationKey: randomUUID(),
+                target: duplicateCostReceipt.id,
+                expectedRevision: 2,
+                reason: basis,
+              },
+            }),
+          409,
+        );
+        const otherScenario = x.body("cost");
+        Object.assign(otherScenario.command.draft, {
+          fulfillment: "professional-coordination",
+          subjectType: "staff",
+          subjectID: x.a.id,
+          capabilityID: capability.id,
+          scopeRevision: reviewedPrice.scopeRevision,
+        });
+        const otherScenarioReceipt = await command(p, actor(x.manager), otherScenario);
+        await command(p, actor(x.manager), {
+          expectedActorID: x.manager.id,
+          teamID: x.team.id,
+          command: {
+            kind: "cost",
+            action: "submit",
+            operationKey: randomUUID(),
+            target: otherScenarioReceipt.id,
+            expectedRevision: 1,
+            reason: "Fictional separate scenario submit",
+          },
+        });
+        assert.equal(
+          (
+            await command(p, approverActor, {
+              expectedActorID: approver.id,
+              teamID: x.team.id,
+              command: {
+                kind: "cost",
+                action: "approve",
+                operationKey: randomUUID(),
+                target: otherScenarioReceipt.id,
+                expectedRevision: 2,
+                reason: basis,
+              },
+            })
+          ).state,
+          "effective",
+        );
+        const wrongAction = x.body();
+        Object.assign(wrongAction.command.draft, {
+          productKey: "sh-driving-assistance",
+          actionCode: "driving-materials",
+        });
+        const wrongActionReceipt = await command(p, actor(x.manager), wrongAction);
+        await command(
+          p,
+          actor(x.manager),
+          lifecycle("submit", x.manager.id, "Fictional wrong-action submit", wrongActionReceipt.id),
+        );
+        await denied(
+          () =>
+            command(
+              p,
+              approverActor,
+              lifecycle("approve", approver.id, basis, wrongActionReceipt.id),
+            ),
+          409,
+        );
+        await providerCapabilityCommand(p, actor(x.manager), {
+          action: "pause",
+          operationKey: randomUUID(),
+          expectedActorID: x.manager.id,
+          teamID: x.team.id,
+          id: capability.id,
+          expectedRevision: 2,
+          reason: "Fictional qualification paused for test",
+        });
+        const paused = x.body();
+        Object.assign(paused.command.draft, {
+          unit: "per-hour",
+          validFrom: "2027-02-10T00:00:00.000Z",
+          validUntil: "2027-02-20T00:00:00.000Z",
+        });
+        const pausedReceipt = await command(p, actor(x.manager), paused);
+        await command(
+          p,
+          actor(x.manager),
+          lifecycle("submit", x.manager.id, "Fictional paused submit", pausedReceipt.id),
+        );
+        await denied(
+          () =>
+            command(p, approverActor, lifecycle("approve", approver.id, basis, pausedReceipt.id)),
+          409,
+        );
+        const expiringCapability = await providerCapabilityCommand(p, actor(x.manager), {
+          action: "create",
+          operationKey: randomUUID(),
+          expectedActorID: x.manager.id,
+          teamID: x.team.id,
+          expectedRevision: 0,
+          reason: "Fictional expiring qualification",
+          draft: {
+            ...draftFixture(),
+            productKey: "sh-arrival-assistance",
+            actionCode: "arrival-checklist",
+            staff: x.b.id,
+            owner: x.manager.id,
+            backup: null,
+            validFrom: "2026-12-01T00:00:00.000Z",
+            validUntil: "2027-06-01T00:00:00.000Z",
+            reviewDueAt: "2027-03-15T00:00:00.000Z",
+          },
+        });
+        await providerCapabilityCommand(p, actor(approver), {
+          action: "verify",
+          operationKey: randomUUID(),
+          expectedActorID: approver.id,
+          teamID: x.team.id,
+          id: expiringCapability.id,
+          expectedRevision: 1,
+          reason: "Fictional qualification verification",
+        });
+        const expired = x.body();
+        Object.assign(expired.command.draft, {
+          unit: "per-hour",
+          validFrom: "2027-04-01T00:00:00.000Z",
+          validUntil: "2027-05-01T00:00:00.000Z",
+        });
+        const expiredReceipt = await command(p, actor(x.manager), expired);
+        await command(p, actor(x.manager), {
+          expectedActorID: x.manager.id,
+          teamID: x.team.id,
+          command: {
+            kind: "price",
+            action: "submit",
+            operationKey: randomUUID(),
+            target: expiredReceipt.id,
+            expectedRevision: 1,
+            reason: "Fictional expired qualification submit",
+          },
+        });
+        await denied(
+          () =>
+            command(p, approverActor, lifecycle("approve", approver.id, basis, expiredReceipt.id)),
+          409,
+        );
+        const adminPassword = randomUUID();
+        const scopedAdmin = await p.create({
+          collection: "staff",
+          user: admin,
+          data: {
+            name: "Fictional scoped admin",
+            email: randomUUID() + "@example.invalid",
+            password: adminPassword,
+            active: true,
+            role: "admin",
+            team: x.team.id,
+          },
+        });
+        const adminDraft = x.body("price", scopedAdmin);
+        const adminCreated = await command(p, actor(scopedAdmin), adminDraft);
+        await command(p, actor(scopedAdmin), {
+          expectedActorID: scopedAdmin.id,
+          teamID: x.team.id,
+          command: {
+            kind: "price",
+            action: "submit",
+            operationKey: randomUUID(),
+            target: adminCreated.id,
+            expectedRevision: 1,
+            reason: "Fictional administrator submit",
+          },
+        });
+        const adminLogin = await p.login({
+          collection: "staff",
+          data: { email: scopedAdmin.email, password: adminPassword },
+        });
+        const scopedAdminActor = await authenticateCrm(
+          p,
+          new Headers({ authorization: `JWT ${adminLogin.token}` }),
+        );
+        await denied(
+          () =>
+            command(p, scopedAdminActor, {
+              expectedActorID: scopedAdmin.id,
+              teamID: x.team.id,
+              command: {
+                kind: "price",
+                action: "approve",
+                operationKey: randomUUID(),
+                target: adminCreated.id,
+                expectedRevision: 2,
+                reason: basis,
+              },
+            }),
+          403,
+        );
+        const foreignTeam = await p.create({
+          collection: "teams",
+          data: { name: "Fictional foreign approval team " + randomUUID() },
+        });
+        const foreignPassword = randomUUID();
+        const foreignReviewer = await p.create({
+          collection: "staff",
+          user: admin,
+          data: {
+            name: "Fictional foreign reviewer",
+            email: randomUUID() + "@example.invalid",
+            password: foreignPassword,
+            active: true,
+            role: "manager",
+            team: foreignTeam.id,
+          },
+        });
+        const foreignLogin = await p.login({
+          collection: "staff",
+          data: { email: foreignReviewer.email, password: foreignPassword },
+        });
+        const foreignActor = await authenticateCrm(
+          p,
+          new Headers({ authorization: `JWT ${foreignLogin.token}` }),
+        );
+        await denied(
+          () =>
+            command(p, foreignActor, {
+              expectedActorID: foreignReviewer.id,
+              teamID: foreignTeam.id,
+              command: {
+                kind: "price",
+                action: "approve",
+                operationKey: randomUUID(),
+                target: created.id,
+                expectedRevision: 2,
+                reason: basis,
+              },
+            }),
+          404,
+        );
+        const migrationArgs = {
+          db: { execute: (sql: string) => db.query(sql) },
+        } as unknown as MigrateUpArgs;
+        const approvedBeforeRollback = await databaseFingerprints(db);
+        await assert.rejects(
+          () => approvalMigrationDown(migrationArgs),
+          (error: unknown) => (error as { code: string }).code === "P0001",
+        );
+        await approvalMigrationUp(migrationArgs);
+        await approvalMigrationUp(migrationArgs);
+        assert.deepEqual(await databaseFingerprints(db), approvedBeforeRollback);
       },
     ],
   ];

@@ -1,3 +1,4 @@
+import * as migration_20261205_160000_catalog_version_approval from "./20261205_160000_catalog_version_approval";
 import * as migration_20261205_140000_catalog_version_retirement from "./20261205_140000_catalog_version_retirement";
 import * as migration_20261205_110000_catalog_version_events from "./20261205_110000_catalog_version_events";
 import * as migration_20261205_090000_catalog_versions from "./20261205_090000_catalog_versions";
@@ -417,6 +418,11 @@ export const migrations = [
     up: migration_20261205_140000_catalog_version_retirement.up,
     down: migration_20261205_140000_catalog_version_retirement.down,
     name: "20261205_140000_catalog_version_retirement",
+  },
+  {
+    up: migration_20261205_160000_catalog_version_approval.up,
+    down: migration_20261205_160000_catalog_version_approval.down,
+    name: "20261205_160000_catalog_version_approval",
   },
 ];
 import * as migration_20261120_110000_subscription_campaign_drafts from "./20261120_110000_subscription_campaign_drafts";

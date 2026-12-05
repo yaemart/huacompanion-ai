@@ -124,7 +124,7 @@ try {
     },
   });
   await denied(() => command(p, actor(), action("submit", 2)), 409);
-  await denied(() => command(p, actor(), action("approve", 1)), 503);
+  await denied(() => command(p, actor(), action("approve", 1)), 401);
   await denied(() => command(p, actor(), action("retire", 1)), 401);
   const revised = {
     ...action("revise-draft", 1),
