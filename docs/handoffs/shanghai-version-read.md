@@ -40,3 +40,5 @@ Node24.22.1，锁未变化依多电脑规范复用已安装依赖，未npm安装
 分支codex/shanghai-version-read，草稿[PR206](https://github.com/yaemart/huacompanion-ai/pull/206)，base9e2576f。最终fetch仍同main，无需整合；没有改公共handoff/progress，由独立交接与PR链接供后续指定整合者串行补索引，本分支只负责总计划任务4指针。整个任务4、任务5与P2b不提前完成，价格批准/退役、经营证据、资格/区间、运营安全选价及UI/受控HTTP仍后续。
 
 此Git记录在最终推送及CI前形成；最终HEAD、与远端一致性、该SHA push/pull_request两套CI和订阅/隔离备份步骤必须以PR206的实际回执核销，不把3d8e3ab、任务1或基线绿色代替最终提交。开关继续关闭，不部署、不调用真实业务服务、不操作用户库、不自动合并；worktree及其他任务保留。
+
+修正提交1a99fe1396055cb5daf88430a5c65c069f266b10后，仅本批SDD的32个文件已逐一SHA256核对并归档到本机忽略目录.local/shanghai-version-read/sdd-archive-1a99fe1，删除原本批SDD目录，保留兄弟任务及worktree；未上传本机日志。归档含全部7项裁决与3项轻微延期，最终CI回执在PR206独立核销。
