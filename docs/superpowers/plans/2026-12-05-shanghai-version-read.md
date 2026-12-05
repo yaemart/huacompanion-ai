@@ -42,9 +42,9 @@
 
 **Interfaces:** catalogVersionRead(p:Payload,user:CrmActor,input:unknown):Promise<{docs:ReturnType<typeof projectCatalogVersion>[],totalDocs:number,page:number,hasNextPage:boolean}>；kind独立，最大50，稳id升序，无查询或发布原键。
 
-- [ ] 先注册guarded catalog-version-read模式并写真实读取断言，预期缺服务RED；后实现READ COMMITTED/READ ONLY/三shared锁、当前身份与manager权限、显式team。
-- [ ] native PG101/51独立页/空页/超尾页、当前角色/多身份/失权/创建人不授权、成本实际FK过滤与总数、遗留旧稿、白名单和不populate；全表指纹不变。
-- [ ] 真锁等待角色/team/引用与logout两序、双读并行及写入排队不撕裂；真实SQL意外写25006、依赖分页截断/错页/乱序/坏投影/错误均503，无敏感文案。
+- [x] 先注册guarded catalog-version-read模式并写真实读取断言，预期缺服务RED；后实现READ COMMITTED/READ ONLY/三shared锁、当前身份与manager权限、显式team。
+- [x] native PG101/51独立页/空页/超尾页、当前角色/多身份/失权/创建人不授权、成本实际FK过滤与总数、遗留旧稿、白名单和不populate；全表指纹不变。
+- [x] 真锁等待角色/team/引用与logout两序、双读并行及写入排队不撕裂；真实SQL意外写25006、依赖分页截断/错页/乱序/坏投影/错误均503，无敏感文案。
 - [ ] 旧命令catalog-version-commands实际回归；完整check、完整CRM后顺序modules退出0。技术提交后task-done复跑新隔离mode。
 
 ## 最终交付门禁

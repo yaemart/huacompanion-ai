@@ -20,7 +20,7 @@ export function parseVersionRead(value: unknown) {
   return {
     expectedActorID: integer(v.expectedActorID, 2147483647),
     teamID: integer(v.teamID, 2147483647),
-    kind: v.kind,
+    kind: v.kind as VersionKind,
     page: Object.hasOwn(v, "page") ? integer(v.page, 100000) : 1,
     limit: Object.hasOwn(v, "limit") ? integer(v.limit, 50) : 20,
   };
