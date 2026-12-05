@@ -32,11 +32,11 @@
 
 **Interfaces:** catalogVersionCommand(p,user,input)的retire返回既有VersionReceipt，state='retired'；不新增输入字段，原生对象仅新动作强制。新增runner模式catalog-version-retire接入modules。新migration up扩动作CHECK、down有退役事件拒绝。
 
-- [ ] 注册runner模式/真实原生fixture，旧服务retire仍503的目标RED；迁移先写SQL负控，未扩CHECK必须拒绝retire事件。
-- [ ] 最小实现原锁内身份/范围/expectedRevision、effective→retired及原审核冻结；skip仅新增资格/非退役售价检查。旧approve继续503，六字段retire回放及审计/事件原子性。
-- [ ] native PG两类退役与私有scope/角色/当前creator、复本/JSON401、暂停/过期及price先停cost、各状态/原因/坏回执拒绝，完整全表零写负控。
-- [ ] 真PG双连接：同键一笔/异键一409，撤权/team/logout两序；独立进程真实提交丢响应原键回放；事件/审计/延迟COMMIT整体回滚，独立读回丢失和损坏503。
-- [ ] 迁移空库/旧虚构事件up及重复runner、down拒绝/触发器不可删/approve SQL拒绝；old commands/read及quote1/2/HTTP501兼容。
+- [x] 注册runner模式/真实原生fixture，旧服务retire仍503的目标RED；迁移先写SQL负控，未扩CHECK必须拒绝retire事件。
+- [x] 最小实现原锁内身份/范围/expectedRevision、effective→retired及原审核冻结；skip仅新增资格/非退役售价检查。旧approve继续503，六字段retire回放及审计/事件原子性。
+- [x] native PG两类退役与私有scope/角色/当前creator、复本/JSON401、暂停/过期及price先停cost、各状态/原因/坏回执拒绝，完整全表零写负控。
+- [x] 真PG双连接：同键一笔/异键一409，撤权/team/logout两序；独立进程真实提交丢响应原键回放；事件/审计/延迟COMMIT整体回滚，独立读回丢失和损坏503。
+- [x] 迁移空库/旧虚构事件up及重复runner、down拒绝/触发器不可删/approve SQL拒绝；old commands/read及quote1/2/HTTP501兼容。
 - [ ] 完整check、CRM后modules退出0，提交；task-done复跑新mode退出0后记完成。
 
 ## 最终门禁与恢复

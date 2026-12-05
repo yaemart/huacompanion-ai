@@ -96,6 +96,8 @@ PR202的能力基础按[独立详细计划](2026-12-04-shanghai-p2a2-capabilitie
 
 PR205实际合并9e2576f后，按[任务4B维护读取计划](2026-12-05-shanghai-version-read.md)、[设计](../specs/2026-12-05-shanghai-version-read-design.md)及[独立交接](../../handoffs/shanghai-version-read.md)接续，草稿PR206。仅当前管理员／本team主管的price/cost独立维护分页，SQL范围、规范DTO及只读共享锁；不是运营可用选价。批准／退役、经营证据、资格／区间仍后续，任务4整项与任务5、P2b不提前勾选，结果以该批实际测试与精确SHA CI为准。
 
+PR206实际合并71c1239后，按[任务4C退役计划](2026-12-05-shanghai-version-retire.md)、[设计](../specs/2026-12-05-shanghai-version-retire-design.md)及[独立交接](../../handoffs/shanghai-version-retire.md)接续，草稿PR207。仅原命令的原生显式退役、增量SQL动作CHECK及原键原子回执；旧报价/原审核不变，approve仍503，经营证据/资格/区间/运营选价及UI/P2b仍后续。任务4整项不提前勾选，最终以该批实际证据核销。
+
 **Files:** Create `src/server/catalog/pricing.ts`、`src/server/catalog/pricing-read.ts`、`tests/integration/catalog-pricing.ts`；Modify任务3集合及迁移（需要时）、`scripts/test-crm.mjs`和相应CI注册；Test `tests/catalog-pricing.test.ts`及权限专项。
 
 **Interfaces:** 消费任务1–2；`catalogVersionCommand(p, actor, input: unknown): Promise<VersionReceipt>`，Receipt=`{operationKey,kind,id,revision,state,replayed}`；`catalogVersionRead(p, actor, input: unknown): Promise<VersionPage>`，Page=`{docs,totalDocs,page,hasNextPage}`，页长默认20、范围1–50，稳定id排序。price／cost分别列白名单，公开价格数据不含成本ID或指纹。
