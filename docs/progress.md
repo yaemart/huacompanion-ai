@@ -1,5 +1,6 @@
 ## 当前进度索引
 
+- [上海任务4批准门禁](handoffs/shanghai-version-approval.md)、[一页小结](shanghai-version-approval-summary.md)：已在隔离PG15虚构库实现并本机验证；批准迁移待任务分支提交/推送及精确SHA CI实核，未部署、未开产品开关。
 - [P2a任务4C及福冈→上海交接](handoffs/shanghai-version-retire.md)、[一页小结](shanghai-version-retire-summary.md)：PR207已合并6e93846；当前分支仅补换电脑记录、串行公共索引，不实施下一批、不开放功能。实际复检、进程收尾及新文档提交CI以独立交接和交接PR为准。
 - [独立演练桶兼容交接](handoffs/trial-drill-bucket.md)：PR185串行整合main；check1222/1222及重建备份HTTP集成退出0，最终SHA与CI见独立交接及PR185。
 - [PR183冲突整合与并行协作](handoffs/pr183-conflict-sync.md)：双方记录保留，源码不变；本轮check1215/1215与重建HTTP退出0，最终SHA CI见独立交接和PR183。

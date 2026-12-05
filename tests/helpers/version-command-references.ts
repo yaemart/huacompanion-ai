@@ -81,7 +81,7 @@ export async function versionCommandReferences(
     "review",
     "pending/paused reference is preparation, not business approval",
   );
-  await denied(() => command(p, actor, move("approve", 2)), 503);
+  await denied(() => command(p, actor, move("approve", 2)), 401);
   await command(p, { ...other, collection: "staff" }, move("reject", 2, other));
   const mismatch = fresh();
   Object.assign(mismatch.command.draft, body.command.draft, { subjectID: manager.id });
