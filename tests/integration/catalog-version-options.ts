@@ -76,6 +76,7 @@ try {
   });
   const data = normalizeVersionRecord("price", {
     ...versionRecord("price"),
+    version: 102,
     owner: x.manager.id,
     definition: validateVersionDraft("price", priceInput, false),
   });

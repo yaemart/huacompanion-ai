@@ -18,10 +18,11 @@
 - 配置替补时也实时核验其审核人、主体和完整服务时段；缺失的跨队替补引用通用失败。集成fixture包含两份虚构能力与一条配置替补的主能力，可验备份过期边界。
 - `node scripts/test-crm.mjs catalog-version-options`未运行集成测试：runner在连接前发现本worktree缺少`.local/crm/pg-password`并退出。没有创建凭据、没有连接普通PostgreSQL/个人数据库、没有伪称随机库验证通过。
 - 未在本机运行`npm run test:modules`；须在独立`crm_owner`、PG15、127.0.0.1:55443且data_directory匹配本机`.local/crm/pgdata`的runner准备后执行。
+- PR #211首轮精确SHA `198dfb1eb0d8996d04d55cab2de661da67945c01` 的push与pull_request CRM作业均在新增专项集成处失败；完整日志显示共享fixture已占用同一团队/产品动作/币种/单位下版本1–101，新记录默认版本1触发唯一约束，生产查询和此前`test:crm`均通过。已将专项夹具版本改为102；修正后的本机`npm run check`退出0（1434/1434）。修正提交及其CI待推送后核验。
 - 本次未连接真实业务库；测试fixture只设计为runner自建随机虚构库。没有部署、启动产品服务或启用产品开关。
 
 ## 待完成
 
-1. 在满足CRM runner守卫的独立环境运行专项集成及modules；如失败先定位并修复，不更改目标库守卫。
+1. 推送夹具修正后核对该精确SHA的push与pull_request CI；再在满足CRM runner守卫的独立环境运行专项集成及modules，不更改目标库守卫。
 2. 独立复核后检查最新`origin/main`和本任务最终SHA的CI，再完成草稿PR交接；合并由用户决定。
 3. P2b报价接线、实际业务批准/资格、业务价格事实和Render验收不属于本批。
