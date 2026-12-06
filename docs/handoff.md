@@ -1,5 +1,6 @@
 # 当前交接索引
 
+- [上海经营决策演示 fixture](handoffs/shanghai-business-demo-fixture.md)：提供 B01–B08 的虚构静态演示数据，不进入运行时、正式报价或业务批准；后续由业务团队按真实依据替换。
 - [福冈→上海换电脑交接：P2a任务4C](handoffs/shanghai-version-retire.md)：PR207已合并；本轮由codex/shanghai-version-retire串行补公共索引，仅交接文档。新机先同步核验，下一批先核对任务4批准／资格／区间剩余契约，开关继续关闭；最终SHA与CI见本分支交接PR回执。
 - [独立演练桶兼容交接](handoffs/trial-drill-bucket.md)：PR185整合最新main；本轮由PR185串行补索引，实际验证见独立交接。
 - [PR183冲突整合与并行协作](handoffs/pr183-conflict-sync.md)：本轮公共索引整合分支，验证与最终CI见独立交接及PR183。
