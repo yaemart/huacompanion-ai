@@ -18,7 +18,7 @@
 - 配置替补时也实时核验其审核人、主体和完整服务时段；缺失的跨队替补引用通用失败。集成fixture包含两份虚构能力与一条配置替补的主能力，可验备份过期边界。
 - `node scripts/test-crm.mjs catalog-version-options`未运行集成测试：runner在连接前发现本worktree缺少`.local/crm/pg-password`并退出。没有创建凭据、没有连接普通PostgreSQL/个人数据库、没有伪称随机库验证通过。
 - 未在本机运行`npm run test:modules`；须在独立`crm_owner`、PG15、127.0.0.1:55443且data_directory匹配本机`.local/crm/pgdata`的runner准备后执行。
-- PR #211精确SHA `894d2eba0f285064b4997d52264c1b539622a2fe` 已通过`test:crm`，但`test:modules`内专项批准返回409：批准理由缺少门禁要求的依据标识格式。现使用清楚标为fixture的`pricing=fixture-only`，不代表真实业务依据；此前已将审批人改为不同于价格owner的虚构管理员，未调整业务门禁。最新修正尚待提交并由push与pull_request CI验证。更早的夹具问题及各SHA结果均保留在PR运行历史。
+- PR #211最终业务提交SHA `f72fbbce800a2f948bb9b3029e99c871b32a0908` 的push CI run [1071](https://github.com/yaemart/huacompanion-ai/actions/runs/47620131180)与pull_request CI run [1072](https://github.com/yaemart/huacompanion-ai/actions/runs/47620133948) 均completed/success；两套的`test:crm`、独立新库`test:modules`、单测/类型、迁移/构建/集成和PG15备份镜像作业均通过。fixture使用独立虚构管理员及格式合规的`pricing=fixture-only`，不代表真实业务依据；审批门禁未改。之前各SHA的失败和逐项修正仍保留在PR运行历史。
 - 本次未连接真实业务库；测试fixture只设计为runner自建随机虚构库。没有部署、启动产品服务或启用产品开关。
 
 ## 待完成
