@@ -92,8 +92,9 @@ try {
     context: { versionStorageToken },
     data: { state: "review", revision: 2 },
   });
-  await catalogVersionCommand(p, manager, {
-    expectedActorID: x.manager.id,
+  const admin = x.actors.get(x.admin.id)!;
+  await catalogVersionCommand(p, admin, {
+    expectedActorID: x.admin.id,
     teamID: x.team.id,
     command: {
       action: "approve",
@@ -125,7 +126,6 @@ try {
   assert.deepEqual(await databaseFingerprints(db), before);
   const noCurrency = await catalogVersionOptions(p, manager, { ...query, currency: "USD" });
   assert.equal(noCurrency.price, null);
-  const admin = x.actors.get(x.admin.id)!;
   assert.equal(
     (await catalogVersionOptions(p, admin, { ...query, expectedActorID: x.admin.id })).price?.id,
     priceDraft.id,
