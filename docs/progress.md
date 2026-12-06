@@ -1,6 +1,6 @@
 ## 当前进度索引
 
-- [上海可选价格版本查询](handoffs/shanghai-catalog-version-options.md)、[一页小结](shanghai-catalog-version-options-summary.md)：CI逐项发现fixture版本冲突、review scope缺项、负责人自批；均已按既有契约修正；Node24 `check`退出0（1434/1434），最新SHA的CRM/CI待核。CRM专项集成未运行，本机缺`.local/crm/pg-password`；未部署、不开产品开关。
+- [上海可选价格版本查询](handoffs/shanghai-catalog-version-options.md)、[一页小结](shanghai-catalog-version-options-summary.md)：CI逐项发现fixture版本冲突、review scope缺项、自批及理由格式不足；均按既有门禁修正；Node24 `check`退出0（1434/1434），最新SHA的CRM/CI待核。CRM专项集成未运行，本机缺`.local/crm/pg-password`；未部署、不开产品开关。
 - [上海经营决策演示 fixture](handoffs/shanghai-business-demo-fixture.md)：新增 B01–B08 的虚构静态样例；不代表业务事实，不接入运行时或产品开关，真实值待业务团队核实。
 - [上海任务4批准门禁](handoffs/shanghai-version-approval.md)、[一页小结](shanghai-version-approval-summary.md)：PR #209 已合并至 `main`，合并提交 `1fdddf5d33388a472eccc8288034f0a21316502d`；本次新增演示 fixture 不改变其业务门禁，不部署、不开产品开关。
 - [P2a任务4C及福冈→上海交接](handoffs/shanghai-version-retire.md)、[一页小结](shanghai-version-retire-summary.md)：PR207已合并6e93846；当前分支仅补换电脑记录、串行公共索引，不实施下一批、不开放功能。实际复检、进程收尾及新文档提交CI以独立交接和交接PR为准。

@@ -102,7 +102,7 @@ try {
       operationKey: randomUUID(),
       target: priceDraft.id,
       expectedRevision: 2,
-      reason: "Fictional approved demo price",
+      reason: "pricing=fixture-only",
     },
   });
   const query = {
