@@ -17,6 +17,7 @@ if (
     "catalog-version-storage",
     "catalog-version-commands",
     "catalog-version-read",
+    "catalog-version-options",
     "catalog-version-retire",
     "customer-access-restore",
     "customer-access-upgrade",
@@ -78,6 +79,11 @@ if (mode === "modules")
   });
 if (mode === "modules")
   execFileSync(process.execPath, ["scripts/test-crm.mjs", "catalog-version-read"], {
+    stdio: "inherit",
+    timeout: 600000,
+  });
+if (mode === "modules")
+  execFileSync(process.execPath, ["scripts/test-crm.mjs", "catalog-version-options"], {
     stdio: "inherit",
     timeout: 600000,
   });
@@ -235,6 +241,8 @@ try {
       run(["--import", "tsx", "tests/integration/catalog-version-retire.ts"]);
     else if (mode === "catalog-version-read")
       run(["--import", "tsx", "tests/integration/catalog-version-read.ts"]);
+    else if (mode === "catalog-version-options")
+      run(["--import", "tsx", "tests/integration/catalog-version-options.ts"]);
     else if (mode === "catalog-version-commands")
       run(["--import", "tsx", "tests/integration/catalog-version-commands.ts"]);
     else if (mode === "catalog-version-storage")
