@@ -1,0 +1,149 @@
+{
+  "fixtureId": "shanghai-business-decisions-demo",
+  "label": "演示数据｜虚构，不代表华伴经营决定",
+  "classification": "fictional-demo-only",
+  "intendedUse": "内部评审字段和操作流程；不作为正式经营记录、报价、签约、收款或服务承诺。",
+  "runtimeSeed": false,
+  "externalIntegrations": false,
+  "productEnabled": false,
+  "approval": {
+    "status": "not-approved",
+    "businessOwner": null,
+    "approvedAt": null,
+    "evidence": []
+  },
+  "decisions": [
+    {
+      "id": "B01",
+      "title": "签约主体",
+      "status": "demo-only",
+      "sample": {
+        "legalName": "虚构示例主体（不对应真实企业）",
+        "registrationReference": "DEMO-NOT-A-REAL-REGISTRATION",
+        "businessContact": "demo@example.invalid",
+        "signingRole": "DEMO-SIGNER-01",
+        "termsApproverRole": "DEMO-TERMS-REVIEWER-01"
+      }
+    },
+    {
+      "id": "B02",
+      "title": "收款",
+      "status": "demo-only",
+      "sample": {
+        "merchant": "DEMO-MERCHANT-NOT-CONNECTED",
+        "channels": ["mock-card", "mock-wallet"],
+        "currency": "CNY",
+        "settlementDays": 3,
+        "invoiceOwnerRole": "DEMO-BILLING-OWNER-01",
+        "paymentVerificationRole": "DEMO-RECONCILER-02",
+        "livePaymentEnabled": false
+      }
+    },
+    {
+      "id": "B03",
+      "title": "逐动作交付与责任",
+      "status": "demo-only",
+      "sample": {
+        "actions": [
+          {
+            "action": "demo-arrival-checklist",
+            "deliveryMode": "direct",
+            "executor": "DEMO-STAFF-01",
+            "contractingParty": "DEMO-ENTITY-01",
+            "collector": "DEMO-ENTITY-01",
+            "aftercare": "DEMO-STAFF-02",
+            "promiseOwner": "DEMO-ENTITY-01"
+          },
+          {
+            "action": "demo-driving-translation",
+            "deliveryMode": "professional-coordination",
+            "provider": "DEMO-PROVIDER-01",
+            "qualificationReference": "DEMO-QUALIFICATION-REF-01",
+            "qualificationVerified": false
+          },
+          {
+            "action": "demo-rental-coordination",
+            "deliveryMode": "supplier",
+            "provider": "DEMO-LESSOR-01",
+            "customerContractsDirectly": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "B04",
+      "title": "异常与退款",
+      "status": "demo-only",
+      "sample": {
+        "demoCancellationNoticeHours": 24,
+        "demoReschedulesIncluded": 1,
+        "partialDelivery": "按虚构动作行逐项演示计算",
+        "supplierCancellation": "转为人工复核，不自动退款",
+        "refundApproverRole": "DEMO-REFUND-APPROVER-01",
+        "refundExecutorRole": "DEMO-REFUND-OPERATOR-02",
+        "independentSettlementVerifierRole": "DEMO-RECONCILER-03"
+      }
+    },
+    {
+      "id": "B05",
+      "title": "人员与容量",
+      "status": "demo-only",
+      "sample": {
+        "roles": [
+          { "role": "intake-owner", "person": "DEMO-STAFF-01" },
+          { "role": "backup", "person": "DEMO-STAFF-02" },
+          { "role": "aftercare", "person": "DEMO-STAFF-03" },
+          { "role": "independent-review", "person": "DEMO-STAFF-04" }
+        ],
+        "demoServiceHours": "周一至周五 10:00–17:00（虚构）",
+        "demoWeeklyCapacity": 2,
+        "demoConcurrentCases": 1
+      }
+    },
+    {
+      "id": "B06",
+      "title": "价格与成本",
+      "status": "demo-only",
+      "sample": {
+        "currency": "CNY",
+        "validFrom": "2099-01-01",
+        "validUntil": "2099-01-31",
+        "changeApproverRole": "DEMO-PRICE-APPROVER-01",
+        "items": [
+          {
+            "action": "demo-arrival-checklist",
+            "unit": "per-action",
+            "demoPriceMinor": 10000,
+            "demoInternalCostMinor": 3500,
+            "demoThirdPartyCostMinor": 2000
+          }
+        ]
+      }
+    },
+    {
+      "id": "B07",
+      "title": "客户材料",
+      "status": "demo-only",
+      "sample": {
+        "onlineCollectionEnabled": false,
+        "demoNonSensitiveInputs": ["服务类型", "概略日期范围", "首选语言"],
+        "identityDocumentsCollected": false,
+        "demoAccessRole": "DEMO-CASE-OWNER-01",
+        "demoReviewAfterDays": 30,
+        "retentionPolicyApproved": false
+      }
+    },
+    {
+      "id": "B08",
+      "title": "内容与测试人员",
+      "status": "demo-only",
+      "sample": {
+        "contentEditor": "DEMO-CONTENT-EDITOR-01",
+        "independentReviewer": "DEMO-CONTENT-REVIEWER-02",
+        "translatorOrDomainVerifier": "DEMO-DOMAIN-VERIFIER-03",
+        "separateTeamTester": "DEMO-TESTER-04",
+        "fictionalRolesOnly": true
+      }
+    }
+  ]
+}
