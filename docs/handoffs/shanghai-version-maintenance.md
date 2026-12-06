@@ -1,12 +1,14 @@
 # 上海目录版本受控维护交接
 
-状态：进行中；未提交、未推送、未建PR、未部署。
+状态：实现已提交并推送；PR #212 保持草稿且未合并；未部署、未开放产品开关。
 
 ## 起点与分支
 
 - 基线：`d71b0b40b1ff95aab5c5e25d8f720adee4bf79dd`（PR #211合并后的main）。
 - 本地任务分支：`codex/shanghai-version-maintenance`。
-- 本轮通过GitHub官方ref API复核`main`仍指向同一SHA；本地`git fetch origin`未能写入外部共享worktree的`.git/.../FETCH_HEAD`（权限拒绝），因此未改写本地remote-tracking ref。
+- 最终提交：`1a2f7519791146c3c9d7382c1a24ad951fa49e70`；已推送，HEAD与`origin/codex/shanghai-version-maintenance`一致。
+- GitHub官方分支API复核`main`仍为`d71b0b40b1ff95aab5c5e25d8f720adee4bf79dd`，与PR基线相同；本地`origin/main`也指向该SHA，基线为最终提交祖先。此前本地fetch未能写入外部共享worktree的`.git/.../FETCH_HEAD`（权限拒绝）。
+- 草稿PR：[PR #212](https://github.com/yaemart/huacompanion-ai/pull/212)，面向`main`；仍为open/draft，未合并。
 - 本次没有新迁移、依赖或运行时环境变量；只为专用集成runner增加`HUA_CATALOG_MAINTENANCE_*`测试环境。
 
 ## 已完成的实现片段
@@ -29,11 +31,11 @@
 - 表单复核修复后再次运行`npm run check`退出0：440条既有lint警告、0错误，格式、1346个源码文件行长、类型检查通过，单测1436/1436。完整CRM/modules套件是在该单点UI修复之前通过；最终修复由对应HTTP/Chromium集成覆盖。
 - 修复并回归验证了本任务发现的runner/fixture问题：渲染测试路径、Node preload相对导入、Fetch需消费响应体才观察到断连、版本类型控件的可访问名称、管理员页面水合后输入、Next子进程退出事件竞态、临时验收项目复制未跟踪源码，以及Payload测试进程保留pool句柄。
 - 每个CRM runner只写入并删除本次自建随机虚构库；没有触碰其他库、订阅demo、真实资料、个人Postgres或托管服务。
-- GitHub CI尚未运行：任务分支未推送，不能把本机绿色替代最终SHA的云端结果。此前`git fetch origin`不能写外部共享worktree的`FETCH_HEAD`，该限制仍须在有权限的整合环境核对。
+- 精确最终SHA `1a2f7519791146c3c9d7382c1a24ad951fa49e70` 的push CI [run 47706809603](https://github.com/yaemart/huacompanion-ai/actions/runs/47706809603) 与pull_request CI [run 47706852538](https://github.com/yaemart/huacompanion-ai/actions/runs/47706852538)，均为attempt 1、completed/success、4/4作业通过。两套均包含单测/类型、迁移构建集成、CRM隔离PostgreSQL回归，以及PG15备份和运行镜像检查；PR事件中的订阅凭据检查也成功。
 
 ## 未完成与恢复边界
 
-- 本批本地定点和全套CRM/modules验收已经完成；尚需独立代码复核，检查最终diff及远程main是否前进，再按仓库流程提交、推送并创建面向main的草稿PR。最终SHA的push/PR CI需另行实核。
+- 本批实现、本机验收、推送和精确SHA两套云端CI均已完成。PR仍需独立代码复核；若main前进，先评估兼容性并对最终新SHA重跑CI。由用户决定是否将PR标为ready及是否合并。
 - PR合并仍由用户决定。Render验收站不部署、不覆盖；产品维护写开关仍默认关闭，非隔离环境POST继续503。
 - 未完成真人业务审批/真实经营依据核实，不把演示值转成正式价格、成本、责任或资格；P2b六方责任和报价快照不在本批。
 - 未知写入结果必须保留原始正文和`operationKey`，按同键回放；不得清理审计或退役历史。
