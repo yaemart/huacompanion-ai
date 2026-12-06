@@ -18,7 +18,7 @@
 - 配置替补时也实时核验其审核人、主体和完整服务时段；缺失的跨队替补引用通用失败。集成fixture包含两份虚构能力与一条配置替补的主能力，可验备份过期边界。
 - `node scripts/test-crm.mjs catalog-version-options`未运行集成测试：runner在连接前发现本worktree缺少`.local/crm/pg-password`并退出。没有创建凭据、没有连接普通PostgreSQL/个人数据库、没有伪称随机库验证通过。
 - 未在本机运行`npm run test:modules`；须在独立`crm_owner`、PG15、127.0.0.1:55443且data_directory匹配本机`.local/crm/pgdata`的runner准备后执行。
-- PR #211首轮精确SHA `198dfb1eb0d8996d04d55cab2de661da67945c01` 的push与pull_request CRM作业均在新增专项集成处失败；完整日志显示共享fixture已占用同一团队/产品动作/币种/单位下版本1–101，新记录默认版本1触发唯一约束，生产查询和此前`test:crm`均通过。已将专项夹具版本改为102；修正后的本机`npm run check`退出0（1434/1434）。修正提交及其CI待推送后核验。
+- PR #211首轮精确SHA `198dfb1eb0d8996d04d55cab2de661da67945c01` 的push与pull_request CRM作业在新增专项集成处因共享fixture已占用版本1–101而失败；版本改为102后，精确SHA `76c939b0c7134609b6b7e828eb15efa902751e81` 的`test:crm`阶段通过，但`test:modules`内同一专项在将草稿转为review时失败。完整scope字段是review状态校验必需项，原夹具含空scope值；现已替换为完整虚构scope内容。修正后的本机Node24 `npm run check`退出0（1434/1434），新提交的CRM/CI结果待核验。
 - 本次未连接真实业务库；测试fixture只设计为runner自建随机虚构库。没有部署、启动产品服务或启用产品开关。
 
 ## 待完成

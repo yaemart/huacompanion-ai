@@ -67,11 +67,11 @@ try {
     validUntil: "2028-02-01T00:00:00.000Z",
     scopeSnapshot: {
       included: "Fictional checklist",
-      excluded: null,
-      materialsPolicyRef: null,
-      responseWindow: null,
-      overage: null,
-      deliverables: null,
+      excluded: "Fictional exclusions",
+      materialsPolicyRef: "Fictional materials boundary",
+      responseWindow: "Fictional response window",
+      overage: "Fictional overage handling",
+      deliverables: "Fictional checklist record",
     },
   });
   const data = normalizeVersionRecord("price", {
