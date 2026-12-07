@@ -1,5 +1,7 @@
 # P2a 三类服务与价格成本版本实施计划草案
 
+> **2026-12-07收口更新：** PR212已合并至main `893a980872bd205d6adbe30ebdd2f9f2179504b8`。任务3的能力／隐藏存储、任务4的维护事务／批准／退役／内部可用价格查询、任务5的价格维护HTTP／工作台已逐批实现；任务3–5的实际验收、合并CI与延期以[收口对照](../../handoffs/shanghai-p2a-closeout.md)为准。下文保留各批当时的授权范围和复选框，不将旧“未来任务”文字或未同步框当现状。P2b报价接线仍未实现，Task 5最后一项继续未勾选；S01数据库身份不符的独立HTTP反例为待补强。
+
 > **For agentic workers:** 设计批准后使用 superpowers:executing-plans 按任务内联实施；用户已选择内联，不另问执行方式。本轮用户在PR200合并后明确授权P2a1任务1–2；复选框只按实际验证标记，其余未来任务不提前实施。
 
 **Goal:** 为上海三类协助服务提供独立、可核对的能力和售价／预计成本版本，为P2b原子报价快照接线做准备。
@@ -78,6 +80,8 @@ P2a1合并后再逐批详细核对任务3–5的物理结构、事务及UI预算
 
 ## Task 3: 隐藏集合、能力资格与增量迁移（后续P2a）
 
+**当前核销：** 能力基础PR202、能力命令PR203、价格／成本隐藏存储PR204已进入main；当前验收与剩余轻微项见[收口对照](../../handoffs/shanghai-p2a-closeout.md)。以下为分批实施时保留的原始范围，不表示这些功能仍全部未开发。
+
 PR202的能力基础按[独立详细计划](2026-12-04-shanghai-p2a2-capabilities.md)及[交接](../../handoffs/shanghai-p2a2-capabilities.md)完成隐藏能力集合／纯资格／增量迁移及拒绝路径。后续角色、锁内重读、原键命令／审计回执由[能力维护计划](2026-12-04-shanghai-capability-commands.md)及[独立交接](../../handoffs/shanghai-capability-commands.md)接续，结果以该批实际证据为准。价格成本隐藏存储由[本批详细计划](2026-12-05-shanghai-version-storage.md)及[独立交接](../../handoffs/shanghai-version-storage.md)接续，结果以该批证据为准；维护授权事务、区间和版本分配仍属任务4，以下整项不提前勾选；详细纯／维护接口以各批设计为准，不把原草案签名当全部已有功能。
 
 **Files（后续批核对后锁定）:** Create `src/cms/catalog-pricing/collections.ts`、`src/server/catalog/capabilities.ts`、`tests/integration/catalog-pricing-migration.ts`、`tests/integration/provider-capabilities.ts`；Modify `src/payload.config.ts`、`src/migrations/index.ts`、生成的`payload-types.ts`，新增当批真实编号迁移；Read `src/cms/collections.ts`、`src/server/provider-review.ts`、`src/server/catalog/eligibility.ts`。
@@ -91,6 +95,8 @@ PR202的能力基础按[独立详细计划](2026-12-04-shanghai-p2a2-capabilitie
 - [ ] check、权限／catalog／provider回归通过后逐批交接和PR；真实HTTP能力写入只在该批另行明确的受控环境门禁验收。失败不生成有效能力或半条审计。
 
 ## Task 4: 价格／成本版本事务服务（后续P2a）
+
+**当前核销：** PR205草稿事务、PR206维护读取、PR207退役、PR209批准门禁及PR211内部可用价格查询已进入main；当前证据见[收口对照](../../handoffs/shanghai-p2a-closeout.md)。以下“批准／退役／UI仍后续”等为各批当时边界，已由后续对应批接续；经营事实、P2b接线与继承延期不因此核销。
 
 2026-12-05用户确认后，按[任务4A详细计划](2026-12-05-shanghai-version-commands.md)和[独立交接](../../handoffs/shanghai-version-commands.md)先接续四动作草稿事务与原键回执，草稿PR205。仍以该批实际测试／最终SHA CI为准；批准／退役、经营证据及当前可售资格／区间、安全分页读取属任务4后续批，任务5 UI和P2b仍未实施。本项完整勾选须等后续契约全部验收，不能把内部review当正式批准。
 
@@ -115,7 +121,8 @@ PR206实际合并71c1239后，按[任务4C退役计划](2026-12-05-shanghai-vers
 **Interfaces:** 只消费任务4投影和原键命令；UI不自定范围／价格，不绕过服务端；目标、账号及父会话代次隔离迟到响应。普通HTTP写默认503，仅经本批设计确认的runner虚构环境允许指定验收；新门禁列精确环境、实际连接／库归属与负控，不修改customer授权门禁。
 
 - [x] 先真实HTTP RED：普通启动／托管／生产拒绝且零写入；成本不可读角色／跨团队／关系／历史／搜索计数／伪造字段拒绝；精确随机虚构环境成功，提交成功丢响应后原键恢复。证据见本任务独立交接及PR #212。
-- [x] 原生浏览器RED→GREEN：pending／unknown保原正文原键，同对象冻结；A→B→A／退出／换账号／撤权旧响应不显示正文；明确拒绝后再读新版本才能新意图；1440／390及键盘操作。传输模拟只证明界面，不替真实HTTP成功。
+- [x] 原生浏览器已验：pending／unknown保原正文原键、同对象冻结；同一管理员团队A→B→A迟到响应隔离、1440／390及键盘操作。传输模拟只证明界面，不替真实HTTP成功。
+- [ ] S02补强：退出／换账号／撤权后再释放旧响应的三个工作台独立浏览器场景；停职GET拒绝不替代界面迟到响应证据。详见[收口交接](../../handoffs/shanghai-p2a-closeout.md)。
 - [x] 页面区分“草稿”“已生效但未到可用时间”“待经营批准”“历史版本”；不显示“已可接单／已收款／保办成功”，不自动发布价格或客户材料入口。
 - [x] check／类型／build／迁移／HTTP／权限／相关CRM/modules全过，一次复核按技能单轮修正，中文交接明确延期；实现SHA两套CI实核成功，不部署、不自动合并。
 - [ ] P2b交接：首次保存新报价版本时冻结价格＋范围＋六方责任＋条款并进入审核／确认指纹，成本私有；审核和发送重核原引用，A到期／退役时须显式另存B及重审，不静默调价；已发报价按冻结价／自身有效期，能力实时重核；旧lineFormat1／2、原键和历史确认不变。两锁在报价事务入口按726271→726281取，禁止进入旧businessTransaction后逆序取锁。P2b详细设计批准前不改报价协议。
