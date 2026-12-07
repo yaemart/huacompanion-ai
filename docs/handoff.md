@@ -1,5 +1,6 @@
 # 当前交接索引
 
+- [P2b责任报价详细设计](handoffs/shanghai-p2b-quotes-design.md)、[一页小结](shanghai-p2b-quotes-summary.md)：PR213合并main ef26513的CI已5/5成功后开始设计；本轮codex/shanghai-p2b-design串行整合文档。格式3／价格范围责任条款冻结及兼容方案待评审，未实施或开放业务。
 - [P2a任务3–5收口](handoffs/shanghai-p2a-closeout.md)、[一页小结](shanghai-p2a-closeout-summary.md)：PR212已合并；本轮由codex/shanghai-p2a-closeout串行整合文档，验收对照／合并CI及S01待补强见独立交接。未部署、不开产品写入，P2b接线未实施。
 - [上海运营可用价格版本查询](handoffs/shanghai-catalog-version-options.md)、[一页小结](shanghai-catalog-version-options-summary.md)：fixture问题依既有门禁修正；最终业务SHA `f72fbbc` 的push/PR CI run 1071/1072均成功，Node24 `check`为1434/1434。本机CRM集成因缺runner凭据未运行；未部署、未开放功能。
 - [上海经营决策演示 fixture](handoffs/shanghai-business-demo-fixture.md)：提供 B01–B08 的虚构静态演示数据，不进入运行时、正式报价或业务批准；后续由业务团队按真实依据替换。
