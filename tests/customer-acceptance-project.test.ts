@@ -46,10 +46,13 @@ test("acceptance project excludes even tracked dotenv and real upload files from
     assert.throws(() => readFileSync(join(app, "public/untracked-private.txt")), {
       code: "ENOENT",
     });
-    assert.throws(() => readFileSync(join(app, "src/untracked.ts")), { code: "ENOENT" });
     assert.equal(
       readFileSync(join(app, "src/test.ts"), "utf8"),
       "export const fictional = true;\n",
+    );
+    assert.equal(
+      readFileSync(join(app, "src/untracked.ts"), "utf8"),
+      "export const unreviewed = true;\n",
     );
     const script =
       "const x=require(process.argv[1]).loadEnvConfig(process.cwd());console.log(JSON.stringify({files:x.loadedEnvFiles.length,canary:process.env.D4C_FORBIDDEN_CANARY??null}))";

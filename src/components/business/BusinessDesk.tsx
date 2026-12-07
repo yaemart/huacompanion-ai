@@ -286,6 +286,7 @@ export default function BusinessDesk({
     <main className="section support-page">
       <p>
         <a href="/admin">管理后台</a> · <a href="/workflow-center">通知与待办</a> ·{" "}
+        <a href="/business-center/catalog-pricing">目录版本维护</a> ·{" "}
         <a href="/support-center">客服工作台</a>
       </p>
       <h1>方案报价与服务履约</h1>

@@ -19,6 +19,7 @@ if (
     "catalog-version-read",
     "catalog-version-options",
     "catalog-version-retire",
+    "catalog-version-http",
     "customer-access-restore",
     "customer-access-upgrade",
     "customer-access-acceptance",
@@ -89,6 +90,11 @@ if (mode === "modules")
   });
 if (mode === "modules")
   execFileSync(process.execPath, ["scripts/test-crm.mjs", "catalog-version-retire"], {
+    stdio: "inherit",
+    timeout: 600000,
+  });
+if (mode === "modules")
+  execFileSync(process.execPath, ["scripts/test-crm.mjs", "catalog-version-http"], {
     stdio: "inherit",
     timeout: 600000,
   });
@@ -165,8 +171,14 @@ try {
   ].includes(mode)
     ? randomBytes(16).toString("hex")
     : "";
+  const catalogMaintenanceRunID =
+    mode === "catalog-version-http" ? randomBytes(16).toString("hex") : "";
   if (restoreRunID)
     await admin.query(`COMMENT ON DATABASE "${name}" IS 'hua-crm-restore:${restoreRunID}'`);
+  if (catalogMaintenanceRunID)
+    await admin.query(
+      `COMMENT ON DATABASE "${name}" IS 'hua-catalog-maintenance:${catalogMaintenanceRunID}'`,
+    );
   const env = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
@@ -187,6 +199,9 @@ try {
     HUA_CRM_ACCEPTANCE: mode === "customer-access-acceptance" ? "true" : "false",
     HUA_CRM_RESTORE_RUN_ID: restoreRunID,
     HUA_CRM_RESTORE_SOURCE_DB: restoreRunID ? name : "",
+    HUA_CATALOG_MAINTENANCE_ACCEPTANCE: catalogMaintenanceRunID ? "true" : "false",
+    HUA_CATALOG_MAINTENANCE_RUN_ID: catalogMaintenanceRunID,
+    HUA_CATALOG_MAINTENANCE_SOURCE_DB: catalogMaintenanceRunID ? name : "",
     CRM_CLUSTER_ROOT: row.directory,
     HUA_TRIAL_CANCEL_PROBE:
       mode === "trial-readiness" && process.argv[3] === "--cancel-probe" ? process.argv[4] : "",
@@ -239,7 +254,11 @@ try {
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
     if (mode === "catalog-version-retire")
       run(["--import", "tsx", "tests/integration/catalog-version-retire.ts"]);
-    else if (mode === "catalog-version-read")
+    else if (mode === "catalog-version-http") {
+      run(["--import", "tsx", "tests/catalog-pricing-ui-render.tsx"]);
+      run(["node_modules/next/dist/bin/next", "build", "--webpack"]);
+      run(["--import", "tsx", "tests/integration/catalog-pricing-http.ts"]);
+    } else if (mode === "catalog-version-read")
       run(["--import", "tsx", "tests/integration/catalog-version-read.ts"]);
     else if (mode === "catalog-version-options")
       run(["--import", "tsx", "tests/integration/catalog-version-options.ts"]);

@@ -53,7 +53,18 @@ export function acceptanceProject() {
   const stamp = privateDirectory(target);
   owned.set(target, { root, dev: stamp.dev, ino: stamp.ino, parent: parent.ino });
   try {
-    const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0");
+    const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0");
+    const untrackedSources = execFileSync(
+      "git",
+      ["ls-files", "--others", "--exclude-standard", "-z"],
+      { encoding: "utf8" },
+    )
+      .split("\0")
+      .filter(
+        (file) =>
+          file.startsWith("src/") || file.startsWith("scripts/") || file.startsWith("tests/"),
+      );
+    const files = [...new Set([...tracked, ...untrackedSources])];
     for (const file of files) {
       if (
         !file ||
