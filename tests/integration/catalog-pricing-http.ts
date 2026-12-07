@@ -132,6 +132,29 @@ try {
     assert.match(closedResponse.headers.get("cache-control") ?? "", /no-store/);
     assert.deepEqual(await closedResponse.json(), { error: "目录版本维护暂未开放" });
   }
+  for (const closedRequest of [
+    {
+      headers: { origin: "https://other.example.invalid", "content-type": "application/json" },
+      body: JSON.stringify({ arbitrary: "input" }),
+    },
+    {
+      headers: { origin: base, "content-type": "application/json" },
+      body: "{",
+    },
+    {
+      headers: { origin: base, "content-type": "application/json" },
+      body: "x".repeat(262145),
+    },
+  ]) {
+    const closedResponse = await fetch(`${base}/api/business/catalog-versions`, {
+      method: "POST",
+      headers: closedRequest.headers,
+      body: closedRequest.body,
+    });
+    assert.equal(closedResponse.status, 503);
+    assert.match(closedResponse.headers.get("cache-control") ?? "", /no-store/);
+    assert.deepEqual(await closedResponse.json(), { error: "目录版本维护暂未开放" });
+  }
   assert.deepEqual(await databaseFingerprints(pool), beforeClosedWrite);
   await stopServer(activeChild);
   activeChild = undefined;

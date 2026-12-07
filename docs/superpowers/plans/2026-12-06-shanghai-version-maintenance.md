@@ -29,7 +29,7 @@
 
 ## Current Execution Status
 
-本机实施与验收完成。PR前代码复核发现取消草稿修订会在新草稿表单保留旧值，已修复为按草稿对象重建表单，并加入真实Chromium回归断言。最终定点`catalog-version-http`、Next生产构建及`npm run check`（1436/1436）通过；完整`npm run test:crm`和`npm run test:modules`在该表单修复前已通过。验收随机库全部由runner清理。实现仍默认关闭写入，不部署、不开放产品开关。尚待在有权限的整合环境重新fetch核对main，再提交、推送并创建草稿PR。最新证据与环境边界见[独立交接](../../handoffs/shanghai-version-maintenance.md)。
+本机实施与验收完成。PR前代码复核发现取消草稿修订会在新草稿表单保留旧值，已修复为按草稿对象重建表单，并加入真实Chromium回归断言。后续独立复核发现关闭门禁时Origin／正文校验可能先返回403／400／413，已将环境及运行时数据库身份门禁前置，并加入对应HTTP断言。最终定点`catalog-version-http`、Next生产构建及`npm run check`（1436/1436）通过；完整`npm run test:crm`和`npm run test:modules`在前述表单修复前已通过。验收随机库全部由runner清理。分支已推送，PR #212保持草稿；此次门禁修复待提交推送和对应SHA CI。实现仍默认关闭写入，不部署、不开放产品开关。最新证据与环境边界见[独立交接](../../handoffs/shanghai-version-maintenance.md)。
 
 ## Task 1: 受限HTTP端点与runner门禁
 
@@ -39,7 +39,7 @@
 - [x] 写RED测试：runner环境需`APP_ENV=local`、隔离标记、关闭schema push、精确loopback URL、run ID、随机数据库名、数据库注释身份与实际data_directory同时匹配；逐个伪造／缺失反例均503、零写。
 - [x] 为真实Next HTTP测试扩展runner：仅本次随机虚构DB写`hua-catalog-maintenance:<runID>`数据库注释，设置专用run环境；注册`catalog-version-http`并纳入modules。不得复用customer-access gate。
 - [x] 写RED测试：JWT真实登录后GET白名单分页、成本角色和team隔离；拒绝重复参数、越界分页、跨团队、编辑／审核角色、停职员工、伪造字段；POST完成原命令且提交丢响应后原键回放不重复写。
-- [x] 在Route Handler中先校验Origin／请求大小和写门禁，再认证员工；GET调用`catalogVersionRead`，POST调用`catalogVersionCommand`；统一`no-store`及既有错误映射。
+- [x] 在Route Handler中先检查POST运行环境及数据库身份写门禁，再校验Origin／请求大小并认证员工；GET调用`catalogVersionRead`，POST调用`catalogVersionCommand`；统一`no-store`及既有错误映射。关闭状态下Origin、JSON及大小异常统一返回503。
 - [x] 使用真正的Next `start` loopback进程调用route并清理进程；检查随机虚构库前后指纹、响应丢失恢复、普通环境门禁与旧API回归。
 
 ## Task 2: 受控员工维护页面
@@ -57,4 +57,4 @@
 - [x] `npm run check`、业务页面渲染、`npm run test:crm catalog-version-http`、完整`npm run test:crm`及最后`npm run test:modules`按runner能力串行执行；目标缺失则记录未运行，不改安全守卫。最终小修后重跑`npm run check`和定点HTTP/Chromium验收。
 - [x] Next build通过；检查diff、源码行宽、源码增删预算、路由/API范围与默认关闭行为。
 - [x] 记录本机Node、实际runner可用性、已有CI精确SHA及未完成的真人／Render验收；P2b六方责任和报价快照不在本批实施。
-- [ ] 独立复核、提交、推送既有Task 5分支并创建面向main草稿PR；最终SHA的push/PR CI均实核后交付用户决定合并。
+- [ ] 将关闭门禁HTTP顺序修正、回归测试及交接记录提交并推送至既有Task 5分支；核对最终SHA的push/PR CI后交付用户决定是否将PR #212标为ready或合并。PR #212已创建并保持草稿。运行时数据库身份不匹配分支尚无独立HTTP断言；不阻碍本次修复。

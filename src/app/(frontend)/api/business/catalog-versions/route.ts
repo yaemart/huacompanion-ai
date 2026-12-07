@@ -62,12 +62,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    checkOrigin(request);
-    const input = await limitedJSON(request, 262144);
     if (!catalogMaintenanceEnvironmentMatches(process.env, process.env.DATABASE_URL ?? ""))
       return disabled();
-    const { p, user } = await catalogAuth(request.headers);
+    const p = await supportPayload();
     if (!(await catalogMaintenanceWritesReleased(p))) return disabled();
+    checkOrigin(request);
+    const input = await limitedJSON(request, 262144);
+    const user = await authenticateCrm(p, request.headers);
     const result = await catalogVersionCommand(p, user, input);
     return Response.json(result, { headers });
   } catch (error) {
