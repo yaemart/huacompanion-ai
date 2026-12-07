@@ -29,6 +29,8 @@
 
 ## Current Execution Status
 
+2026-12-07更新：PR #212已合并至`893a980872bd205d6adbe30ebdd2f9f2179504b8`，源head `3b8de6042deac40a2c8448c957daa0846c37fd57`。合并提交CI终态及任务3–5现状见[P2a收口交接](../../handoffs/shanghai-p2a-closeout.md)。下段和Task 3中的草稿状态为合并前回执，现以本节为准；不代表部署或产品放行。
+
 本机实施与验收完成。PR前代码复核发现取消草稿修订会在新草稿表单保留旧值，已修复为按草稿对象重建表单，并加入真实Chromium回归断言。后续独立复核发现关闭门禁时Origin／正文校验可能先返回403／400／413，已将环境及运行时数据库身份门禁前置，并加入对应HTTP断言。最终定点`catalog-version-http`、Next生产构建及`npm run check`（1436/1436）通过；完整`npm run test:crm`和`npm run test:modules`在前述表单修复前已通过。验收随机库全部由runner清理。代码修复提交`965529b10996ea42b11303d380f47b009e262fc2`的push与pull_request CI均4/4成功；PR #212保持草稿。实现仍默认关闭写入，不部署、不开放产品开关。最新证据与环境边界见[独立交接](../../handoffs/shanghai-version-maintenance.md)。
 
 ## Task 1: 受限HTTP端点与runner门禁
@@ -36,7 +38,8 @@
 **Files:** Create `src/server/catalog/maintenance-release.ts`、`src/app/(frontend)/api/business/catalog-versions/route.ts`、`tests/integration/catalog-pricing-http.ts`；Modify `scripts/test-crm.mjs`及其CI注册。
 
 - [x] 写RED测试：默认环境读接口只按经理／管理员作用域返回；默认POST对匿名、经理、管理员均503且全表指纹不变。
-- [x] 写RED测试：runner环境需`APP_ENV=local`、隔离标记、关闭schema push、精确loopback URL、run ID、随机数据库名、数据库注释身份与实际data_directory同时匹配；逐个伪造／缺失反例均503、零写。
+- [x] 写RED测试：纯环境校验覆盖`APP_ENV=local`、隔离标记、关闭schema push、精确loopback URL、run ID及随机数据库名的错误组合；真实HTTP覆盖默认关闭时503、零写。数据库注释身份与实际data_directory已有运行时校验，不能把纯环境测试当作每个数据库身份分支的HTTP证据。
+- [ ] S01补强：环境组合校验通过但实际数据库运行注释不匹配时，真实POST仍503／no-store且全表指纹不变；精确断言、隔离资源和清理要求见[P2a收口交接](../../handoffs/shanghai-p2a-closeout.md)。本次只登记，未新增测试。
 - [x] 为真实Next HTTP测试扩展runner：仅本次随机虚构DB写`hua-catalog-maintenance:<runID>`数据库注释，设置专用run环境；注册`catalog-version-http`并纳入modules。不得复用customer-access gate。
 - [x] 写RED测试：JWT真实登录后GET白名单分页、成本角色和team隔离；拒绝重复参数、越界分页、跨团队、编辑／审核角色、停职员工、伪造字段；POST完成原命令且提交丢响应后原键回放不重复写。
 - [x] 在Route Handler中先检查POST运行环境及数据库身份写门禁，再校验Origin／请求大小并认证员工；GET调用`catalogVersionRead`，POST调用`catalogVersionCommand`；统一`no-store`及既有错误映射。关闭状态下Origin、JSON及大小异常统一返回503。
@@ -50,7 +53,8 @@
 - [x] 写RED客户端行为：请求generation、actor/team/object key变化或组件卸载后，迟到响应被忽略；pending/unknown保留原草稿与operationKey，同一对象在提交中冻结。
 - [x] 实现服务端页面用`supportAuth`限制到业务员工并动态渲染；管理员须显式选择team，经理锁定当前team；API仍独立重载身份与权限。
 - [x] 实现价格／成本分开分页、私有成本仅经理／管理员可见、白名单展示。支持填写草稿、修订、送审、批准、退回、退役；不预填金额／资格／责任，不构建客户报价。
-- [x] 浏览器以真实随机虚构HTTP服务验证1440/390布局、键盘操作、权限变化、A→B→A、账号失效、pending/unknown及原键恢复；模拟transport不得代替HTTP结论。追加验证取消修订后新草稿表单清空旧值。
+- [x] 浏览器以真实随机虚构HTTP服务验证1440/390布局、键盘操作、同一管理员团队A→B→A迟到响应、pending/unknown及原键恢复；取消修订后新草稿表单清空旧值。停职账号拒绝另有HTTP证据，模拟transport不得代替HTTP结论。
+- [ ] S02补强：退出／换号／撤权后释放旧响应的独立工作台浏览器断言尚未完成；不得将团队切换或停职HTTP测试计作这些会话场景通过，见[收口交接](../../handoffs/shanghai-p2a-closeout.md)。
 
 ## Task 3: 全批验收与交接
 
