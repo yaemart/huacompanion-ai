@@ -235,6 +235,44 @@ jobs:
         env:
           APP_ENV: local
         run: node --import tsx tests/integration/staff-monthly-csv.ts
+
+  subscriptions:
+    name: Subscription isolated PostgreSQL regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: hua
+          POSTGRES_PASSWORD: hua_ci_only
+          POSTGRES_DB: hua_companion
+        ports:
+          - 55438:5432
+        options: >-
+          --health-cmd "pg_isready -U hua -d hua_companion"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Disposable CI credentials, never a local/trial/production database.
+      DATABASE_URL: postgresql://hua:hua_ci_only@127.0.0.1:55438/hua_companion
+      PAYLOAD_SECRET: ci-only-payload-secret-with-at-least-32-characters
+      APP_ENV: ci
+      APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_FORM_MODE: local
+      NEXT_TELEMETRY_DISABLED: "1"
+      WORKFLOW_MAIL_ENABLED: "false"
+      BUSINESS_AI_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
       - name: Verify private subscription consent and credentials
         run: npm run test:subscriptions
 

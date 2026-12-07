@@ -82,3 +82,23 @@
 - 原始命令日志只保留本机忽略归档或临时目录，不提交Git；远端证据使用已核实的GitHub运行链接。
 - 一次独立只读复核发现1项Important（会话变化浏览器证据被团队切换覆盖范围遮蔽）和1项Minor（实体手机实测仍缺）；重要项已按源码／测试拆分原勾选并登记S02，实体手机保持待实测。无业务代码修正，不伪造RED→GREEN或重复派评审。
 - 本交接随任务分支提交；最终HEAD、远端一致性、草稿PR及本批文档提交CI以PR实际回执和最终交接消息为准，不借main绿色预写文档提交成功，不宣称另一台电脑已同步。
+
+## 订阅CI作业拆分接续
+
+2026-12-07用户接受“将订阅测试拆为独立CI作业，保留全部断言和数据库隔离”的建议，继续本分支及[PR213](https://github.com/yaemart/huacompanion-ai/pull/213)。以上“本批仅Markdown”描述仅指c593d06之前的文档收口；本次另改CI编排，不改应用／测试runner或产品行为。
+
+### 具体证据与方案
+
+- 源`c593d0686adbb7839ab100268f7f145340920f99`的[push run1087](https://github.com/yaemart/huacompanion-ai/actions/runs/47828606206)为cancelled：迁移构建job146661259910约30分钟被取消，其他三项success。订阅步骤13:28:56Z开始，最后PASS在13:45:45Z，紧接取消；日志不支持将其认定为断言失败或长时间挂起。
+- 同源[pull_request run1088](https://github.com/yaemart/huacompanion-ai/actions/runs/47828726810)四项success；迁移构建job146661675827约29分32秒完成。源码确认原job上限30分钟，订阅约16–17分钟与前置迁移／构建／集成叠加，余量不足。不能把run1088成功改写为run1087成功。
+- 用户批准独立并行job，而非延长原job超时或删减测试。新增`subscriptions`／`Subscription isolated PostgreSQL regression`，自己的PG15服务和30分钟上限，无needs；复制原有CI隔离环境、Node与npm ci步骤，移动原完整订阅命令。原database作业只移除这一步。
+- runner现有脚本自行创建`hua_subscriptions_<随机值>`库、执行注册迁移、运行完整测试并清理，不依赖旧job的构建／管理员。各job在独立runner执行，相同loopback端口不共享数据库。仍关闭邮件、AI与真实业务调用。
+- [实施计划](../superpowers/plans/2026-12-07-subscription-ci-job.md)。检查由原四项变为五项；仓库保护规则若按名称要求检查，须在合并前核对新订阅项是否纳入，未在本批擅自修改远端规则。
+
+### 实际验证与待办
+
+临时YAML结构校验先RED：旧配置缺少独立订阅job。修改后核对新job独立服务／环境、30分钟限制、完整原命令以及其他作业、触发、权限、并发和数据库其余步骤逐项与c593d06一致；修改后同一校验GREEN，确认所有原命令和守卫保留；Node24.22.1下npm run check退出0、1436/1436，lint为0错误／440条既有警告，格式、1346源码文件行宽及类型通过。一次独立静态复核未发现Critical／Important／Minor；未运行数据库或浏览器。最终源SHA及五作业CI结果以PR213后续精确回执为准，不提前勾为远端成功。
+
+无新运行时环境变量、依赖、数据库迁移或媒体变更；CI使用原有一次性测试配置。本机不运行完整订阅PG集成，实际新隔离job验收以精确新SHA的GitHub结果为准；不将旧SHA的绿色或本机结构检查当新job已通过。
+
+GitHub连接读取main分支保护返回403 Resource not accessible by integration；有效规则接口也未取得结果。未据此认定无保护，也未修改远端规则。合并前由具有仓库管理权限者核对新检查名称是否必需；五个作业均在工作流内必跑，任何失败仍使该次CI失败。
