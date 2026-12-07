@@ -29,7 +29,7 @@
 
 ## Current Execution Status
 
-本机实施与验收完成。PR前代码复核发现取消草稿修订会在新草稿表单保留旧值，已修复为按草稿对象重建表单，并加入真实Chromium回归断言。后续独立复核发现关闭门禁时Origin／正文校验可能先返回403／400／413，已将环境及运行时数据库身份门禁前置，并加入对应HTTP断言。最终定点`catalog-version-http`、Next生产构建及`npm run check`（1436/1436）通过；完整`npm run test:crm`和`npm run test:modules`在前述表单修复前已通过。验收随机库全部由runner清理。分支已推送，PR #212保持草稿；此次门禁修复待提交推送和对应SHA CI。实现仍默认关闭写入，不部署、不开放产品开关。最新证据与环境边界见[独立交接](../../handoffs/shanghai-version-maintenance.md)。
+本机实施与验收完成。PR前代码复核发现取消草稿修订会在新草稿表单保留旧值，已修复为按草稿对象重建表单，并加入真实Chromium回归断言。后续独立复核发现关闭门禁时Origin／正文校验可能先返回403／400／413，已将环境及运行时数据库身份门禁前置，并加入对应HTTP断言。最终定点`catalog-version-http`、Next生产构建及`npm run check`（1436/1436）通过；完整`npm run test:crm`和`npm run test:modules`在前述表单修复前已通过。验收随机库全部由runner清理。代码修复提交`965529b10996ea42b11303d380f47b009e262fc2`的push与pull_request CI均4/4成功；PR #212保持草稿。实现仍默认关闭写入，不部署、不开放产品开关。最新证据与环境边界见[独立交接](../../handoffs/shanghai-version-maintenance.md)。
 
 ## Task 1: 受限HTTP端点与runner门禁
 
@@ -57,4 +57,4 @@
 - [x] `npm run check`、业务页面渲染、`npm run test:crm catalog-version-http`、完整`npm run test:crm`及最后`npm run test:modules`按runner能力串行执行；目标缺失则记录未运行，不改安全守卫。最终小修后重跑`npm run check`和定点HTTP/Chromium验收。
 - [x] Next build通过；检查diff、源码行宽、源码增删预算、路由/API范围与默认关闭行为。
 - [x] 记录本机Node、实际runner可用性、已有CI精确SHA及未完成的真人／Render验收；P2b六方责任和报价快照不在本批实施。
-- [ ] 将关闭门禁HTTP顺序修正、回归测试及交接记录提交并推送至既有Task 5分支；核对最终SHA的push/PR CI后交付用户决定是否将PR #212标为ready或合并。PR #212已创建并保持草稿。运行时数据库身份不匹配分支尚无独立HTTP断言；不阻碍本次修复。
+- [x] 将关闭门禁HTTP顺序修正、回归测试及交接记录提交并推送至既有Task 5分支；修复SHA`965529b10996ea42b11303d380f47b009e262fc2`的push/PR CI均4/4成功。PR #212保持草稿，由用户决定是否标为ready或合并。运行时数据库身份不匹配分支尚无独立HTTP断言；不阻碍本次修复。
