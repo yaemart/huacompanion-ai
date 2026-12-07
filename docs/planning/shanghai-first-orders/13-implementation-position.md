@@ -2,9 +2,9 @@
 
 ## 2026-12-08当前实施入口（北京时间）
 
-PR213合并main `ef265135914c2fcc55e2d57ca4259aa403ad467c` 的[CI run1091](https://github.com/yaemart/huacompanion-ai/actions/runs/47930037039)已实核5/5全部success。本轮在此前置满足后，仅开展[P2b责任报价与价格快照详细设计](../../superpowers/specs/2026-12-08-shanghai-p2b-quotes-design.md)，[交接及范围](../../handoffs/shanghai-p2b-quotes-design.md)。价格版本／六方责任／条款冻结、格式3、新确认协议和锁序仍为待评审提案；未新增业务代码、迁移或功能开放。P2a S01/S02等延期继续保留；下一步在设计获批后编写实施计划，不自动实施。
+用户已接受[P2b责任报价详细设计](../../superpowers/specs/2026-12-08-shanghai-p2b-quotes-design.md)。PR214原设计提交`3d0e4e3`的[push run1092](https://github.com/yaemart/huacompanion-ai/actions/runs/47938056728)及[PR run1093](https://github.com/yaemart/huacompanion-ai/actions/runs/47938149007)已实核各5/5 success，随后补[分批实施计划](../../superpowers/plans/2026-12-08-shanghai-p2b-quotes.md)，[交接及范围](../../handoffs/shanghai-p2b-quotes-design.md)。15个工程验收边界不等于固定PR数；首批只做B01纯契约，须先由用户评审计划、合并PR214并核合并main。本轮没有业务代码、迁移或功能开放，P2a S01/S02等延期保留。
 
-## 2026-12-07当前实施位置（北京时间）
+## 2026-12-07历史实施位置（北京时间）
 
 [PR212](https://github.com/yaemart/huacompanion-ai/pull/212)已合并，最新基线为`893a980872bd205d6adbe30ebdd2f9f2179504b8`。[P2a任务3–5收口对照](../../handoffs/shanghai-p2a-closeout.md)逐项登记已实现、已验收与延期，合并提交CI和本次文档提交CI分别核实；不借源分支绿色替代main终态。
 

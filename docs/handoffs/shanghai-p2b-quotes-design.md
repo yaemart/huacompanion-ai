@@ -1,4 +1,4 @@
-# P2b责任报价设计交接
+# P2b责任报价设计与分批计划交接
 
 2026-12-08（北京时间）。[一页小结](../shanghai-p2b-quotes-summary.md)、[详细设计提案](../superpowers/specs/2026-12-08-shanghai-p2b-quotes-design.md)。
 
@@ -36,3 +36,15 @@ S01数据库身份不符的独立HTTP反例、S02工作台会话变化浏览器�
 这些裁量及代价见设计第14节，不是用户新增经营确认，不冒称不存在的跨页持久未决锁或自然人映射已经实现。两项用户明确政策不变。未派第二轮评审或实施业务代码；设计供用户实质评审，批准后再编写实施计划。最终文档SHA的CI状态只按该次运行记录，不用main或源分支旧绿色替代。
 
 最终补记后7份文档Prettier检查及git diff --check退出0，相对链接对照ef26513无新增失效目标；progress保留基线已有6个历史截图目标缺失。最新fetch仍为main ef26513，无需整合代码；本次仅文档，不重跑未受影响的本机DB／浏览器集成。
+
+## 2026-12-08设计接受及计划接续
+
+用户明确接受P2b设计，并要求先核实PR214 CI终态，通过后编写分批实施计划。起始工作区干净，已读交接／多电脑规范，执行status、branch-vv、fetch及同分支pull --ff-only（已最新）；继续`codex/shanghai-p2b-design`及同一草稿PR214，无叠加PR。上文“待评审／不编实施计划”为上一轮设计形成时的历史状态，本节为当前状态。
+
+先核原设计完整SHA `3d0e4e3f68d829a9df9c0441a3dfcff926eab295`的[push run1092](https://github.com/yaemart/huacompanion-ai/actions/runs/47938056728)及[PR run1093](https://github.com/yaemart/huacompanion-ai/actions/runs/47938149007)，持续等待至两次均completed/success、各5/5作业成功，包含完整CRM及新随机库modules，再编写[分批实施计划](../superpowers/plans/2026-12-08-shanghai-p2b-quotes.md)。此结论只归属原设计SHA，不能作为后续新增计划提交的CI结果。
+
+计划把设计六工作包细化为15个工程验收边界，涵盖纯协议、公开／私有存储、完整锁序及原生Cookie证明、精确引用、原子保存、审核发送、白名单读取、确认、HTTP、员工与客户UI及组合验收。目标350／硬限400业务行；可继续拆分，非15个PR承诺。新增报价专用第六CI作业及ID预留适配器路径均是待实施安排，当前未改CI或产品；后者仅核对锁定依赖源码，必须在B03真实PG验证。已按writing-plans完成自查，未派新评审代理，未勾选实施任务。
+
+计划待用户评审；首批仅B01纯契约，用户合并PR214并实核合并main后再从最新origin/main建`codex/shanghai-p2b-contract`，不在本设计分支累计产品源码。S01/S02、实体手机、真实经营值和目标环境验收继续延期；无环境变量、依赖、数据库／迁移或部署变更。本轮仅文档，不运行无变更的数据库／浏览器集成；本轮check、格式、链接、远端对齐及新SHA CI以以下实际回执补记。
+
+本轮实际验证：Node24.22.1的`npm run check`退出0，1436/1436测试通过、0失败／跳过；lint 0错误／440条既有警告，类型、Prettier及1346源码文件行宽通过。八份变更文档格式及`git diff --check`通过；相对链接无新增失效目标，保留progress原有6个历史截图缺失。提交前再次fetch，origin/main仍为`ef265135914c2fcc55e2d57ca4259aa403ad467c`，没有新增组合冲突。本轮仅Markdown，新计划所列测试及第六CI作业均未实施，不能把1436个旧测试写成新功能验收；计划提交的精确SHA、推送对齐与CI见PR214及最终回执。

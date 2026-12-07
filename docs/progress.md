@@ -1,6 +1,6 @@
 ## 当前进度索引
 
-- [P2b责任报价设计](handoffs/shanghai-p2b-quotes-design.md)、[一页小结](shanghai-p2b-quotes-summary.md)：先实核PR213合并main ef26513的CI run1091五作业成功，再从最新main建立设计分支。用户确认报价管理员自审例外及主管确认成本未知可发出；其余详细契约待评审，S01/S02等延期保留。
+- [P2b责任报价设计与分批计划](handoffs/shanghai-p2b-quotes-design.md)、[一页小结](shanghai-p2b-quotes-summary.md)：设计已接受；PR214原设计SHA 3d0e4e3的两次CI各5/5成功，新增15个工程验收边界的实施计划待评审。本轮仍仅文档，S01/S02等延期保留。
 - [P2a任务3–5收口](handoffs/shanghai-p2a-closeout.md)、[一页小结](shanghai-p2a-closeout-summary.md)：PR212已合并至main893a980；整合分支codex/shanghai-p2a-closeout更新验收／延期对照与计划状态。合并CI、本批检查及最终SHA回执见独立交接；S01只登记待补强，未部署、不开产品写入。
 - [上海可选价格版本查询](handoffs/shanghai-catalog-version-options.md)、[一页小结](shanghai-catalog-version-options-summary.md)：fixture问题依既有门禁修正；最终业务SHA `f72fbbc` 的push/PR CI run 1071/1072均成功，Node24 `check`为1434/1434。本机CRM专项集成因缺`.local/crm/pg-password`未运行；未部署、不开产品开关。
 - [上海经营决策演示 fixture](handoffs/shanghai-business-demo-fixture.md)：新增 B01–B08 的虚构静态样例；不代表业务事实，不接入运行时或产品开关，真实值待业务团队核实。
