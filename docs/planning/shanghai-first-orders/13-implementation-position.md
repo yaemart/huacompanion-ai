@@ -1,5 +1,9 @@
 # 首批订单总计划实施位置
 
+## 2026-12-09 B02b接续入口（北京时间）
+
+PR216已合并main `5956444`，[CI run1106](https://github.com/yaemart/huacompanion-ai/actions/runs/48174826740)已实核5/5成功，接续[B02b审核／确认纯协议](../../handoffs/shanghai-p2b-protocol.md)。B02a/B02b共同覆盖纯合同／公开指纹／员工客户wire／审核集合／私有摘要；当前无存储、权限服务或UI调用者，完整P2b尚未完成。本批复核及最终SHA CI见PR回执；须用户合并并核main后进入B03。
+
 ## 2026-12-08 B02接续入口（北京时间）
 
 PR215已合并main `c458e8a`，[CI run1101](https://github.com/yaemart/huacompanion-ai/actions/runs/48060018587)已实核5/5成功。当前实施[B02a冻结合同与公开指纹](../../handoffs/shanghai-p2b-frozen-contract.md)，B02按400行硬限分合同／公开指纹与审核／确认协议／私有摘要两个顺序子批；整体B02未完成，本批无数据库／API／UI接线，后续须用户合并本批并核main。

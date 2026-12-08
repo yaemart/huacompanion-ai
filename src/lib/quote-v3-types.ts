@@ -1,6 +1,7 @@
 import type { quoteCurrencies } from "./business.ts";
 import type { ProductKey } from "./catalog-pricing-options.ts";
 import type { Locale } from "./locales.ts";
+import type { validateQuoteV3PrivateBundle } from "./quote-v3-protocol.ts";
 
 export type QuoteV3Currency = (typeof quoteCurrencies)[number];
 export type QuoteV3Unit = "per-action" | "per-hour";
@@ -152,3 +153,42 @@ export type QuoteV3Stored = QuoteV3Quote<QuoteV3FrozenLine> & {
   contractFingerprint: string;
 };
 export type QuoteV3Public = QuoteV3Stored;
+
+export type QuoteV3ReviewSets = Record<
+  "responsibility" | "priceAdjustment" | "collection" | "unknownCost",
+  string[]
+>;
+type QuoteV3Target = QuoteV3CommandIdentity & { quote: number; expectedQuoteUpdatedAt: string };
+export type QuoteV3StaffCommand =
+  | QuoteV3CreateIntent
+  | (QuoteV3Target &
+      (
+        | { action: "submit-review" | "send" }
+        | { action: "withdraw"; reason: string }
+        | {
+            action: "review";
+            decision: "approved" | "rejected";
+            reason: string;
+            selfReview: boolean;
+            confirmations: QuoteV3ReviewSets;
+          }
+      ))
+  | (QuoteV3CommandIdentity & {
+      action: "stage";
+      stage: "discovery" | "quoting" | "paused" | "cancelled";
+      reason: string;
+    });
+export type QuoteV3ConfirmIntent = {
+  action: "confirm";
+  quote: number;
+  key: string;
+  expectedCustomerID: number;
+  expectedQuoteUpdatedAt: string;
+  expectedQuoteFingerprint: string;
+  confirmationVersion: 2;
+  confirmationTrack?: "legacy";
+};
+export type QuoteV3StaffResult = { case: number; eventID: number; duplicate?: true } & (
+  { quote: number; quoteRevision: number } | { quote: null; quoteRevision: null }
+);
+export type QuoteV3PrivateBundle = ReturnType<typeof validateQuoteV3PrivateBundle>;

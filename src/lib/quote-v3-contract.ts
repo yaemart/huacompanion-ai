@@ -261,3 +261,14 @@ export function validateQuoteV3Stored(value: unknown): QuoteV3Stored {
 export function projectQuoteV3Public(value: unknown): QuoteV3Public {
   return validateQuoteV3Stored(value);
 }
+
+export {
+  record as quoteV3Record,
+  shape as quoteV3Shape,
+  text as quoteV3Text,
+  integer as quoteV3Integer,
+  choice as quoteV3Choice,
+  literal as quoteV3Literal,
+  digest as quoteV3Digest,
+  uuid as quoteV3UUID,
+};
