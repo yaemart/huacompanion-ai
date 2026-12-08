@@ -105,6 +105,8 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 **执行拆分：** B01合并后按400行业务源码硬限，将B02顺序分为B02a“冻结合同类型／校验／公开投影／公开指纹”和B02b“员工及客户严格wire、私有摘要、审核集合”。B02a见[独立交接](../../handoffs/shanghai-p2b-frozen-contract.md)；B02b须待用户合并B02a并核main后另开，不叠加PR。整体B02完成需两部分均有证据，不把本子批称作审核／确认协议已实现。
 
+**2026-12-09接续状态：** PR216合并main5956444及run1106五作业成功已核；B02b在codex/shanghai-p2b-protocol接续，严格wire／四集合／私有bundle与摘要已实现，类型在统一所有权文件补齐。详见[B02b交接](../../handoffs/shanghai-p2b-protocol.md)。两子批覆盖本节纯协议；本批独立复核和精确SHA CI另核，无运行时接线，B03仍待用户合并和main CI。
+
 **Files:** Create `src/lib/quote-v3-contract.ts`、`src/lib/quote-v3-protocol.ts`、`tests/quote-v3-contract.test.ts`、`tests/quote-v3-protocol.test.ts`；消费B01类型。
 
 **Interfaces:** `validateQuoteV3Stored(value: unknown): QuoteV3Stored`、`projectQuoteV3Public(quote): QuoteV3Public`、`quoteContractFingerprintV3(quote): string`；`parseQuoteV3StaffCommand(input, now): QuoteV3StaffCommand`、`parseQuoteV3Confirm(input): QuoteV3ConfirmIntent`、`requiredQuoteV3ReviewSets(bundle)`和严格集合匹配；`quoteV3PrivateDigest(bundle)`只在quote-private-intent-v3域生成私有摘要。对象规范键序及域固定为设计§9，不共享旧指纹分支。

@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [P2b B02b审核／确认纯协议](handoffs/shanghai-p2b-protocol.md)、[一页小结](shanghai-p2b-protocol-summary.md)：PR216合并main 5956444的CI run1106已5/5成功后接续；codex/shanghai-p2b-protocol串行整合，纯wire／审核集合／私有摘要无DB/API/UI接线，最终复核与CI见独立交接及PR。
+
 - [P2b B02a冻结合同与公开指纹](handoffs/shanghai-p2b-frozen-contract.md)、[一页小结](shanghai-p2b-frozen-contract-summary.md)：PR215合并main c458e8a的CI run1101已5/5成功后实施；codex/shanghai-p2b-frozen-contract串行整合。B02按预算拆分，审核／确认协议及私有摘要后续接续，无DB/API/UI接线。
 - [P2b B01纯契约](handoffs/shanghai-p2b-contract.md)、[一页小结](shanghai-p2b-contract-summary.md)：PR214合并main 0585d11的CI run1096已5/5成功后开始；codex/shanghai-p2b-contract串行整合，新增创建意图校验及纯测试，无DB/API/UI接线，验证见独立交接。
 - [P2b责任报价设计与分批计划](handoffs/shanghai-p2b-quotes-design.md)、[一页小结](shanghai-p2b-quotes-summary.md)：用户接受设计，PR214原设计SHA 3d0e4e3的push／PR CI均5/5成功后编写15批计划；同一分支串行整合。计划待评审，首批仅B01，未实施或开放业务。
