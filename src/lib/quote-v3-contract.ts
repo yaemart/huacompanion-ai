@@ -49,7 +49,7 @@ const text =
       value.length > max ||
       !value.isWellFormed() ||
       value.includes("\u0000") ||
-      !/[^\p{C}\p{Z}\p{M}\s]/u.test(value)
+      !/[^\p{C}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\s\u2800]/u.test(value)
     )
       return invalid();
     return value.trim();
@@ -199,18 +199,16 @@ function line(value: unknown): QuoteV3FrozenLine {
   return row;
 }
 function lines(value: unknown): QuoteV3FrozenLine[] {
-  if (
-    !Array.isArray(value) ||
-    value.length < 1 ||
-    value.length > 30 ||
-    Reflect.ownKeys(value).length !== value.length + 1
-  )
-    return invalid();
-  for (let index = 0; index < value.length; index++) {
+  if (!Array.isArray(value)) return invalid();
+  const count = integer(30)(value.length);
+  if (Reflect.ownKeys(value).length !== count + 1) return invalid();
+  const result: QuoteV3FrozenLine[] = [];
+  for (let index = 0; index < count; index++) {
     const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
     if (!descriptor?.enumerable || !("value" in descriptor)) return invalid();
+    result.push(line(descriptor.value));
   }
-  return Array.from({ length: value.length }, (_, index) => line(value[index]));
+  return result;
 }
 const quoteFields = shape(
   {

@@ -454,3 +454,31 @@ test("rejects NUL and unpaired UTF-16 before an intent can reach text/jsonb stor
   input.quote.lines[0].label = "Fictional 😀 assistance";
   assert.equal(parseQuoteV3Create(input, now).quote.lines[0].label, "Fictional 😀 assistance");
 });
+
+test("does not accept Hangul fillers or braille blank as a complete responsibility", () => {
+  for (const blank of ["\u3164", "\uffa0", "\u2800", "\u115f", "\u1160"]) {
+    rejected((v) => {
+      v.quote.lines[0].responsibility.huaCommitment.limitations = blank;
+    });
+  }
+  const input = intent();
+  input.quote.lines[0].responsibility.huaCommitment.limitations = "한글 👩‍💻 e\u0301";
+  assert.equal(
+    parseQuoteV3Create(input, now).quote.lines[0].responsibility.huaCommitment.limitations,
+    "한글 👩‍💻 e\u0301",
+  );
+});
+
+test("captures the dense creation lines before a changing input can shorten the result", () => {
+  const input = intent();
+  let reads = 0;
+  input.quote.lines = new Proxy(input.quote.lines, {
+    get(target, key, receiver) {
+      if (key === "length") return reads++ < 6 ? 1 : 0;
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const result = parseQuoteV3Create(input, now);
+  assert.equal(result.quote.lines.length, 1);
+  assert.deepEqual(parseQuoteV3Create(result, now), result);
+});

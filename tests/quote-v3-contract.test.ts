@@ -379,3 +379,38 @@ test("returns the captured validated fingerprint even if the input changes on an
   });
   assert.equal(projectQuoteV3Public(changing).contractFingerprint, quote.contractFingerprint);
 });
+
+test("requires substantive disclosure beyond Hangul fillers and braille blank", () => {
+  for (const blank of ["\u3164", "\uffa0", "\u2800", "\u115f", "\u1160"]) {
+    const quote = changed((q) => {
+      q.lines[0].responsibilitySnapshot.huaCommitment.limitations = blank;
+    });
+    assert.throws(() => quoteContractFingerprintV3(quote));
+  }
+  const quote = changed((q) => {
+    q.lines[0].responsibilitySnapshot.huaCommitment.limitations = "한글 👩‍💻 e\u0301";
+  });
+  assert.equal(
+    projectQuoteV3Public(signed(quote)).lines[0].responsibilitySnapshot.huaCommitment.limitations,
+    "한글 👩‍💻 e\u0301",
+  );
+});
+
+test("captures dense line values once so successful projections always revalidate", () => {
+  function changing(totalMinor: number) {
+    const quote = quoteV3ContractFixture();
+    let reads = 0;
+    quote.totalMinor = totalMinor;
+    quote.lines = new Proxy(quote.lines, {
+      get(target, key, receiver) {
+        if (key === "length") return reads++ < 5 ? 1 : 0;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    return quote;
+  }
+  assert.throws(() => quoteContractFingerprintV3(changing(0)));
+  const projected = projectQuoteV3Public(changing(20000));
+  assert.equal(projected.lines.length, 1);
+  assert.deepEqual(validateQuoteV3Stored(projected), quoteV3ContractFixture());
+});
