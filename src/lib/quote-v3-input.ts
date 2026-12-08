@@ -23,7 +23,7 @@ function text(value: unknown, max = 4000): string {
     value.length > max ||
     !value.isWellFormed() ||
     value.includes("\u0000") ||
-    !/[^\p{C}\p{Z}\p{M}\s]/u.test(value)
+    !/[^\p{C}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\s\u2800]/u.test(value)
   )
     return invalid();
   return value.trim();
@@ -232,26 +232,16 @@ export function parseQuoteV3Create(input: unknown, now: string): QuoteV3CreateIn
   const expiresAt = instant(quote.expiresAt);
   if (expiresAt <= clock || Date.parse(expiresAt) > Date.parse(clock) + 366 * 86400000)
     return invalid();
-  if (!Array.isArray(quote.lines) || quote.lines.length < 1 || quote.lines.length > 30)
-    return invalid();
   const rawLines = quote.lines;
-  const keys = Reflect.ownKeys(rawLines);
-  if (
-    keys.length !== rawLines.length + 1 ||
-    keys.some(
-      (key) =>
-        key !== "length" &&
-        (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= rawLines.length),
-    )
-  )
-    return invalid();
-  for (let index = 0; index < rawLines.length; index++) {
+  if (!Array.isArray(rawLines)) return invalid();
+  const count = integer(rawLines.length, 30);
+  if (Reflect.ownKeys(rawLines).length !== count + 1) return invalid();
+  const lines: QuoteV3LineIntent[] = [];
+  for (let index = 0; index < count; index++) {
     const descriptor = Object.getOwnPropertyDescriptor(rawLines, String(index));
     if (!descriptor?.enumerable || !("value" in descriptor)) return invalid();
+    lines.push(readLine(descriptor.value, clock));
   }
-  const lines = Array.from({ length: rawLines.length }, (_, index) =>
-    readLine(rawLines[index], clock),
-  );
   if (new Set(lines.map((line) => line.clientLineKey)).size !== lines.length) return invalid();
   const adjustedLowerBound = lines.reduce(
     (sum, line) => sum + line.quantity * (line.adjustment?.unitMinor ?? 0),
