@@ -1,6 +1,10 @@
 # 首批订单总计划实施位置
 
-## 2026-12-08当前实施入口（北京时间）
+## 2026-12-08 B01接续入口（北京时间）
+
+分批计划已获用户接受，PR214已合并main `0585d11`，[CI run1096](https://github.com/yaemart/huacompanion-ai/actions/runs/48049520602)五作业已实核全部成功。当前仅实施[B01创建意图纯契约](../../handoffs/shanghai-p2b-contract.md)，没有数据库／API／UI调用者；B02及以后仍顺序等待本批评审合并。
+
+## 2026-12-08设计／计划形成记录（北京时间）
 
 用户已接受[P2b责任报价详细设计](../../superpowers/specs/2026-12-08-shanghai-p2b-quotes-design.md)。PR214原设计提交`3d0e4e3`的[push run1092](https://github.com/yaemart/huacompanion-ai/actions/runs/47938056728)及[PR run1093](https://github.com/yaemart/huacompanion-ai/actions/runs/47938149007)已实核各5/5 success，随后补[分批实施计划](../../superpowers/plans/2026-12-08-shanghai-p2b-quotes.md)，[交接及范围](../../handoffs/shanghai-p2b-quotes-design.md)。15个工程验收边界不等于固定PR数；首批只做B01纯契约，须先由用户评审计划、合并PR214并核合并main。本轮没有业务代码、迁移或功能开放，P2a S01/S02等延期保留。
 
