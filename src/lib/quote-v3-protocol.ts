@@ -152,7 +152,7 @@ const costBase = {
 };
 const missingCode = (value: unknown): string => {
   const code = text(100)(value);
-  return /^[a-z][a-z0-9.:-]*$/.test(code) ? code : invalid();
+  return /^[a-z][a-zA-Z0-9.:-]*$/.test(code) ? code : invalid();
 };
 const completeCost = shape({
   ...costBase,
@@ -193,6 +193,7 @@ export function validateQuoteV3PrivateBundle(value: unknown) {
   const byID = new Map(bundle.lines.map((line) => [line.lineId, line]));
   if (byID.size !== bundle.lines.length || bundle.lines.length !== bundle.quote.lines.length)
     return invalid();
+  let knownCostMinor = 0;
   const lines = bundle.quote.lines.map((publicLine) => {
     const line = byID.get(publicLine.lineId) ?? invalid();
     const r = line.reference,
@@ -229,6 +230,8 @@ export function validateQuoteV3PrivateBundle(value: unknown) {
         c.lineCostMinor !== c.unitCostMinor * publicLine.quantity)
     )
       return invalid();
+    if (c.completeness === "complete")
+      knownCostMinor = integer(1000000000, 0)(knownCostMinor + c.lineCostMinor);
     return line;
   });
   return { ...bundle, lines };

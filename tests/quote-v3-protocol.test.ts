@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { estimateCatalogCost } from "../src/lib/catalog-pricing.ts";
 import {
   parseQuoteV3StaffCommand,
   parseQuoteV3Confirm,
@@ -358,7 +359,7 @@ test("private validation rejects partial/null coercion, scope/scenario drift and
   }
 });
 
-test("private reasons, sources and costs change only the private-domain digest", () => {
+test("private reasons, sources and team change only the private-domain digest", () => {
   const bundle = privateQuoteV3Fixture();
   const original = quoteV3PrivateDigest(bundle);
   assert.equal(original, "dee2e1d3e3e65cb551e89ab6a10a0f4e17e9d692610c8754ca83ef4e2b564128");
@@ -435,4 +436,55 @@ test("collection binds a verified-provider source independently of the six respo
   assert.notEqual(quoteV3PrivateDigest(bundle), original);
   Object.assign(bundle.lines[0].reference, { collectionBeneficiary: null });
   assert.throws(() => validateQuoteV3PrivateBundle(bundle));
+});
+
+test("unknown cost accepts exact missing codes produced by the catalog estimator", () => {
+  const estimate = estimateCatalogCost({ currency: "CNY", labor: null, expenses: null });
+  assert.equal(estimate.totalMinor, null);
+  assert.ok(estimate.missing.includes("labor.presale.hourlyMinor"));
+  const bundle = privateQuoteV3Fixture();
+  bundle.lines[0].cost.missing = estimate.missing;
+  const parsed = validateQuoteV3PrivateBundle(bundle);
+  assert.deepEqual(parsed.lines[0].cost.missing, [...estimate.missing].sort());
+  assert.deepEqual(validateQuoteV3PrivateBundle(JSON.parse(JSON.stringify(parsed))), parsed);
+  assert.deepEqual(requiredQuoteV3ReviewSets(bundle).unknownCost, [protocolKey]);
+});
+
+test("known cost sums enforce the quote cap even when another line has unknown cost", () => {
+  function pricedBundle(unitCostMinor: number, withUnknown = false) {
+    const bundle = privateQuoteV3Fixture();
+    const count = withUnknown ? 3 : 2;
+    const firstPublic = bundle.quote.lines[0];
+    const firstPrivate = bundle.lines[0];
+    bundle.quote.lines = Array.from({ length: count }, (_, index) => ({
+      ...structuredClone(firstPublic),
+      lineId: `${index + 1}2345678-1234-4234-8234-123456789abc`,
+    }));
+    bundle.quote.totalMinor = 20000 * count;
+    bundle.quote.contractFingerprint = quoteContractFingerprintV3(bundle.quote);
+    bundle.lines = bundle.quote.lines.map((line, index) => {
+      const row = { ...structuredClone(firstPrivate), lineId: line.lineId };
+      if (index < 2)
+        Object.assign(row.cost, {
+          completeness: "complete",
+          costVersion: 61,
+          definitionDigest: "c".repeat(64),
+          scenarioKey: "direct:staff:11:41",
+          unitCostMinor,
+          lineCostMinor: unitCostMinor * line.quantity,
+          missing: [],
+        });
+      return row;
+    });
+    return bundle;
+  }
+  for (const withUnknown of [false, true]) {
+    const atCap = pricedBundle(250000000, withUnknown);
+    assert.equal(validateQuoteV3PrivateBundle(atCap).lines.length, withUnknown ? 3 : 2);
+    assert.equal(quoteV3PrivateDigest(atCap).length, 64);
+    const aboveCap = pricedBundle(300000000, withUnknown);
+    assert.throws(() => validateQuoteV3PrivateBundle(aboveCap));
+    assert.throws(() => requiredQuoteV3ReviewSets(aboveCap));
+    assert.throws(() => quoteV3PrivateDigest(aboveCap));
+  }
 });
