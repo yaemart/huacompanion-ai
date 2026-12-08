@@ -408,3 +408,49 @@ test("rejects sparse/oversized/duplicate lines, accessors, symbols and exotic pr
   }
   assert.equal(invoked, 0);
 });
+
+test("rejects visually empty required contract text while preserving substantive multilingual text", () => {
+  for (const empty of ["\u200b", "\u2060", "\u200d", "\u202a\u202c", "\u0301", " \t\n\u200b"]) {
+    rejected((v) => {
+      v.quote.lines[0].responsibility.huaCommitment.limitations = empty;
+    });
+    rejected((v) => {
+      v.quote.lines[0].responsibility.undertaking.duty = empty;
+    });
+    rejected((v) => {
+      Object.assign(v.quote.lines[0].responsibility, {
+        contracting: { kind: "manual", name: empty, basisRef: "test-evidence", duty: "Contract" },
+      });
+    });
+    rejected((v) => {
+      v.quote.lines[0].adjustment = { unitMinor: 0, reason: "Waived", customerNote: empty };
+    });
+  }
+  const input = intent();
+  input.quote.lines[0].responsibility.huaCommitment.limitations =
+    " 中文 👩‍💻 العربية हिन्दी e\u0301 ";
+  assert.equal(
+    parseQuoteV3Create(input, now).quote.lines[0].responsibility.huaCommitment.limitations,
+    "中文 👩‍💻 العربية हिन्दी e\u0301",
+  );
+});
+
+test("rejects NUL and unpaired UTF-16 before an intent can reach text/jsonb storage", () => {
+  for (const invalid of [
+    "\u0000",
+    "Visible\u0000hidden",
+    "\ud800",
+    "Visible\udc00",
+    "\ud800X\udc00",
+  ]) {
+    rejected((v) => {
+      v.quote.lines[0].label = invalid;
+    });
+    rejected((v) => {
+      v.quote.terms = invalid;
+    });
+  }
+  const input = intent();
+  input.quote.lines[0].label = "Fictional 😀 assistance";
+  assert.equal(parseQuoteV3Create(input, now).quote.lines[0].label, "Fictional 😀 assistance");
+});

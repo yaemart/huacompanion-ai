@@ -18,9 +18,15 @@ function object(value: unknown, fields: readonly string[]): Record<string, unkno
   return value as Record<string, unknown>;
 }
 function text(value: unknown, max = 4000): string {
-  return typeof value === "string" && value.trim() && value.length <= max
-    ? value.trim()
-    : invalid();
+  if (
+    typeof value !== "string" ||
+    value.length > max ||
+    !value.isWellFormed() ||
+    value.includes("\u0000") ||
+    !/[^\p{C}\p{Z}\p{M}\s]/u.test(value)
+  )
+    return invalid();
+  return value.trim();
 }
 function integer(value: unknown, max: number, min = 1): number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max
