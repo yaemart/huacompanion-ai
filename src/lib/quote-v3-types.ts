@@ -86,3 +86,69 @@ export type QuoteV3CreateIntent = QuoteV3CommandIdentity & {
   quote: QuoteV3Quote<QuoteV3LineIntent>;
   source?: { baseQuoteID: number; sourceUpdatedAt: string };
 };
+
+export type QuoteV3Scope = Record<
+  "included" | "excluded" | "materialsPolicyRef" | "responseWindow" | "overage" | "deliverables",
+  string
+>;
+export type QuoteV3PriceSnapshot = {
+  version: number;
+  baseMinor: number;
+  unitMinor: number;
+  currency: QuoteV3Currency;
+  unit: QuoteV3Unit;
+  priceMode: "fixed" | "from";
+  priceConditions: string | null;
+  taxNote: string;
+  validFrom: string;
+  validUntil: string;
+  scopeRevision: string;
+  scopeSnapshot: QuoteV3Scope;
+};
+export type QuoteV3PublicPayment = {
+  thirdPartyFeeNote: string;
+  depositNote: string;
+} & (
+  | { kind: "pay-hua" | "pay-third-party"; collection: null }
+  | {
+      kind: "hua-collects-for-third-party";
+      collection: {
+        beneficiary: PublicParty & { kind: "provider" };
+        customerNote: string;
+      };
+    }
+);
+export type QuoteV3FrozenLine = Pick<
+  QuoteV3LineIntent,
+  | "label"
+  | "quantity"
+  | "productKey"
+  | "actionCode"
+  | "unit"
+  | "serviceWindow"
+  | "fulfillment"
+  | "conditionsAcknowledgement"
+> & {
+  lineId: string;
+  unitMinor: number;
+  priceSnapshot: QuoteV3PriceSnapshot;
+  responsibilitySnapshot: QuoteV3Responsibilities<PublicParty> & {
+    execution: PublicParty & { kind: "staff" | "provider" };
+    payee: PublicParty & { kind: "company" | "provider" };
+    huaCommitment: PublicParty & { kind: "company"; limitations: string };
+  };
+  paymentArrangement: QuoteV3PublicPayment;
+  adjustment: { baseMinor: number; unitMinor: number; customerNote: string } | null;
+};
+/** Immutable contract only; lifecycle metadata and private rows are validated by their services. */
+export type QuoteV3Stored = QuoteV3Quote<QuoteV3FrozenLine> & {
+  id: number;
+  serviceCase: number;
+  revision: number;
+  lineFormat: 3;
+  contractSchema: 3;
+  termsRevision: string;
+  totalMinor: number;
+  contractFingerprint: string;
+};
+export type QuoteV3Public = QuoteV3Stored;

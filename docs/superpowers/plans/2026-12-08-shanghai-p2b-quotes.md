@@ -59,7 +59,7 @@ PR214仍为同一草稿PR，head `3d0e4e3f68d829a9df9c0441a3dfcff926eab295`；�
 
 ### 1.1 类型与所有权
 
-`src/lib/quote-v3-types.ts`为统一类型所有权文件。B01发布创建意图及共享主体／责任／窗口类型；Stored/Public/PrivateBundle/StaffCommand/ConfirmIntent/StaffResult在B02–B05相应消费批补齐，不在B01预造未验证的存储／协议形状。此为B01按400行业务源码硬限作的顺序调整，后续不得另定义同名宽松类型：
+`src/lib/quote-v3-types.ts`为统一类型所有权文件。B01发布创建意图及共享主体／责任／窗口类型；Stored/Public由B02a补齐；PrivateBundle/StaffCommand/ConfirmIntent/StaffResult在B02b–B05相应消费批补齐，不在B01预造未验证的存储／协议形状。此为B01按400行业务源码硬限作的顺序调整，后续不得另定义同名宽松类型：
 
 | 类型                         | 本计划锁定的结构／语义                                                                                                                                                                                                                                            |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -102,6 +102,8 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 - [ ] 同命令GREEN，另跑`node --experimental-strip-types --test tests/business.test.ts tests/quote-lines.test.ts tests/catalog-pricing.test.ts`及通用结束步骤。Expected：旧行为不变、check退出0；交付仅纯契约。
 
 ### B02：完整存储结构、公开指纹与审核／确认纯协议
+
+**执行拆分：** B01合并后按400行业务源码硬限，将B02顺序分为B02a“冻结合同类型／校验／公开投影／公开指纹”和B02b“员工及客户严格wire、私有摘要、审核集合”。B02a见[独立交接](../../handoffs/shanghai-p2b-frozen-contract.md)；B02b须待用户合并B02a并核main后另开，不叠加PR。整体B02完成需两部分均有证据，不把本子批称作审核／确认协议已实现。
 
 **Files:** Create `src/lib/quote-v3-contract.ts`、`src/lib/quote-v3-protocol.ts`、`tests/quote-v3-contract.test.ts`、`tests/quote-v3-protocol.test.ts`；消费B01类型。
 
