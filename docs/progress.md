@@ -1,5 +1,6 @@
 ## 当前进度索引
 
+- [P2b B01纯契约](handoffs/shanghai-p2b-contract.md)、[一页小结](shanghai-p2b-contract-summary.md)：PR214合并main 0585d11的CI run1096已5/5成功后开始；codex/shanghai-p2b-contract串行整合，新增创建意图校验及纯测试，无DB/API/UI接线，验证见独立交接。
 - [P2b责任报价设计与分批计划](handoffs/shanghai-p2b-quotes-design.md)、[一页小结](shanghai-p2b-quotes-summary.md)：设计已接受；PR214原设计SHA 3d0e4e3的两次CI各5/5成功，新增15个工程验收边界的实施计划待评审。本轮仍仅文档，S01/S02等延期保留。
 - [P2a任务3–5收口](handoffs/shanghai-p2a-closeout.md)、[一页小结](shanghai-p2a-closeout-summary.md)：PR212已合并至main893a980；整合分支codex/shanghai-p2a-closeout更新验收／延期对照与计划状态。合并CI、本批检查及最终SHA回执见独立交接；S01只登记待补强，未部署、不开产品写入。
 - [上海可选价格版本查询](handoffs/shanghai-catalog-version-options.md)、[一页小结](shanghai-catalog-version-options-summary.md)：fixture问题依既有门禁修正；最终业务SHA `f72fbbc` 的push/PR CI run 1071/1072均成功，Node24 `check`为1434/1434。本机CRM专项集成因缺`.local/crm/pg-password`未运行；未部署、不开产品开关。
