@@ -1,5 +1,9 @@
 # 首批订单总计划实施位置
 
+## 2026-12-09 B04a接续入口（北京时间）
+
+PR218合并main49b7c49，[CI run1116](https://github.com/yaemart/huacompanion-ai/actions/runs/48286638355)已实核6/6及总流程成功后接续[B04a私有成本与提交完整性](../../handoffs/shanghai-p2b-cost-storage.md)。按计划成本／证明回执边界拆B04，本批只做隐藏成本快照及quote/link/cost整行提交；B04b须用户合并本批并核main后另开，无可用报价命令或HTTP/UI放行。
+
 ## 2026-12-09 B03接续入口（北京时间）
 
 PR217已合并main b955aba，[CI run1111](https://github.com/yaemart/huacompanion-ai/actions/runs/48187782283)已实核5/5成功后实施[B03公开合同／目录引用存储与隔离runner](../../handoffs/shanghai-p2b-storage.md)。实际源码能在400硬限内，公开合同与目录引用同批完成；当前仅隐藏存储基础，不是可用报价服务。成本／证明／回执及完整原子链留B04以后，下一批须用户合并并核main CI。

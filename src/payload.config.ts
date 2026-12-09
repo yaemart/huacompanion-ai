@@ -6,7 +6,7 @@ import { capabilityOperations } from "./cms/catalog-pricing/operations";
 import { applyStaffDateColumns } from "./cms/staff-date-columns";
 import { PublicCompanySettings } from "./cms/company";
 import { businessCollections } from "./cms/business/collections";
-import { quoteV3CatalogLinks } from "./cms/business/quote-v3-collections";
+import { quoteV3CatalogLinks, quoteV3CostSnapshots } from "./cms/business/quote-v3-collections";
 import { quoteTemplateSettings } from "./cms/business/quote-templates";
 import { workflowCollections, workflowSettings } from "./cms/workflow/collections";
 import { performanceCollections } from "./cms/performance/collections";
@@ -73,6 +73,9 @@ export default buildConfig({
         for (const field of ["quote", "team", "price", "capability", "staff", "provider"])
           adapter.rawTables.service_quote_catalog_links.columns[field].reference!.onDelete =
             "restrict";
+        for (const field of ["quote", "costVersion"])
+          adapter.rawTables.service_quote_cost_snapshots.columns[field].reference!.onDelete =
+            "restrict";
         return schema;
       },
     ],
@@ -104,6 +107,7 @@ export default buildConfig({
     ...operationsCollections,
     ...businessCollections,
     quoteV3CatalogLinks,
+    quoteV3CostSnapshots,
     ...workflowCollections,
     ...performanceCollections,
     ...qualityCollections,
