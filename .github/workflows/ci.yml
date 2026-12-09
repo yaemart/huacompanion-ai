@@ -81,6 +81,7 @@ jobs:
     env:
       # Disposable CI credentials, never a local/trial/production database.
       DATABASE_URL: postgresql://hua:hua_ci_only@127.0.0.1:55438/hua_companion
+      HUA_DEMO_SCHEMA_PUSH: "false"
       PAYLOAD_SECRET: ci-only-payload-secret-with-at-least-32-characters
       APP_ENV: ci
       APP_URL: http://127.0.0.1:3000
@@ -307,10 +308,10 @@ jobs:
       - name: Verify additional core modules in a fresh isolated database
         run: npm run test:modules
 
-  quote-snapshot:
-    name: Quote snapshot isolated PostgreSQL regression
+  quote-snapshots:
+    name: Quote snapshots isolated PostgreSQL regression
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       quote-postgres:
         image: postgres:15

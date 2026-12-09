@@ -99,3 +99,14 @@ export const quoteV3CatalogLinks: CollectionConfig = {
     { name: "definition", type: "json", required: true },
   ],
 };
+export const quoteV3CostSnapshots: CollectionConfig = {
+  ...quoteV3CatalogLinks,
+  slug: "service-quote-cost-snapshots",
+  fields: [
+    { name: "quote", type: "relationship", relationTo: "service-quotes", required: true },
+    { name: "lineId", type: "text", required: true },
+    { name: "costVersion", type: "relationship", relationTo: "catalog-cost-versions" },
+    { name: "snapshot", type: "json", required: true },
+    { name: "definition", type: "json" },
+  ],
+};

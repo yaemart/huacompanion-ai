@@ -8,13 +8,15 @@ import { crmCancellation, runCRMChild } from "./lib/crm-run-child.mjs";
 
 if (process.version !== "v24.22.1") throw Error("Node24.22.1 required");
 const mode = process.argv[2] ?? "test";
-const quoteSnapshot = mode === "quote-snapshot-storage";
+const quoteSnapshot = mode.startsWith("quote-snapshot-");
 if (
   ![
     "test",
     "types",
     "quote-snapshot",
     "quote-snapshot-storage",
+    "quote-snapshot-private",
+    "quote-snapshot-private-upgrade",
     "provider-capabilities",
     "capability-commands",
     "catalog-version-storage",
@@ -61,12 +63,18 @@ if (
 )
   throw Error("Unknown CRM test mode");
 if (mode === "quote-snapshot") {
-  execFileSync(process.execPath, ["scripts/test-crm.mjs", "quote-snapshot-storage"], {
+  for (const child of ["quote-snapshot-storage", "quote-snapshot-private"])
+    execFileSync(process.execPath, ["scripts/test-crm.mjs", child], {
+      stdio: "inherit",
+      timeout: 600000,
+    });
+  process.exit(0);
+}
+if (mode === "quote-snapshot-private")
+  execFileSync(process.execPath, ["scripts/test-crm.mjs", "quote-snapshot-private-upgrade"], {
     stdio: "inherit",
     timeout: 600000,
   });
-  process.exit(0);
-}
 const privateMode =
   quoteSnapshot || ["customer-access-acceptance", "trial-readiness"].includes(mode);
 if (mode === "modules")
@@ -180,6 +188,8 @@ try {
     "customer-access-upgrade",
     "customer-access-acceptance",
     "quote-snapshot-storage",
+    "quote-snapshot-private",
+    "quote-snapshot-private-upgrade",
   ].includes(mode)
     ? randomBytes(16).toString("hex")
     : "";
@@ -265,8 +275,17 @@ try {
     }
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
-    if (quoteSnapshot) run(["--import", "tsx", "tests/integration/quote-snapshot-storage.ts"]);
-    else if (mode === "catalog-version-retire")
+    if (quoteSnapshot) {
+      if (mode === "quote-snapshot-storage" || mode === "quote-snapshot-private-upgrade")
+        run(["--import", "tsx", "tests/integration/quote-snapshot-storage.ts"]);
+      if (mode === "quote-snapshot-private") {
+        for (const phase of ["seed", "verify"])
+          run(["--import", "tsx", "tests/integration/quote-snapshot-boot.ts", phase]);
+        run(["--import", "tsx", "tests/integration/quote-snapshot-private.ts"]);
+      }
+      if (mode === "quote-snapshot-private-upgrade")
+        run(["--import", "tsx", "tests/integration/quote-snapshot-private-upgrade.ts"]);
+    } else if (mode === "catalog-version-retire")
       run(["--import", "tsx", "tests/integration/catalog-version-retire.ts"]);
     else if (mode === "catalog-version-http") {
       run(["--import", "tsx", "tests/catalog-pricing-ui-render.tsx"]);

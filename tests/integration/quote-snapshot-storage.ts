@@ -16,6 +16,13 @@ const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
 let payload: Awaited<ReturnType<typeof import("payload").getPayload>> | undefined;
 try {
+  // This suite characterizes B03's predecessor schema; B04 current-schema commit rules
+  // and upgrade refusal run separately in quote-snapshot-private(-upgrade).
+  await (
+    await import("../../src/migrations/20261209_110000_quote_v3_cost_storage")
+  ).down({
+    db: { execute: (statement: string) => db.query(statement) },
+  } as never);
   const columns = (
     await db.query(
       "SELECT column_name FROM information_schema.columns WHERE table_name='service_quotes'",

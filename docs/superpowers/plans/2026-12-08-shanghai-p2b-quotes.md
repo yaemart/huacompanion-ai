@@ -130,6 +130,8 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 ### B04：私有成本、审核证明、回执与跨行完整性
 
+**2026-12-09接续状态：** PR218合并main49b7c49及run1116六作业／总流程成功已核；本批按允许的成本／证明回执边界实施B04a，仅私有成本及quote/link/cost提交完整性，详见[独立交接](../../handoffs/shanghai-p2b-cost-storage.md)。B04b证明／回执待用户合并本批并核main后接续，整体B04尚未完成。B05须注意安装版适配器吞掉延迟COMMIT错误，约束预检和独立回执读回不可省略；本批专用CI名称／30分钟按计划对齐。
+
 **Files:** Extend quote-v3-collections/storage；Create `src/cms/business/quote-v3-private-guards.ts`、`tests/integration/quote-snapshot-private.ts`及真实编号迁移；注册子模式quote-snapshot-private及aggregate。
 
 **Interfaces:** 新增cost-snapshots、review-proofs、receipts；每行已知／unknown成本规范化；reviewEvent＋quote及principal＋operationKey唯一；定义／主键／目标与原结果不可改。receipt固定存protocolDomain、principalKind/ID、operationKey、action、case/quote、inputDigest、epoch、result、resultDigest；input/result分别用quote-v3-receipt-input／quote-v3-receipt-result域HMAC，epoch用quote-v3-receipt-epoch，回放须核全部绑定。quote/link/cost跨行完整性使用可延迟约束，在事务结束时验证每个公开lineId恰有同目标引用及成本行；proof/receipt存在时quote不能删除。B03尚无正常格式3写入口；B04迁移前主动扫描已有3，缺必需私有行／来源时应明确拒绝并保留数据等待前向修复，不静默编成本、填0或放过半条记录；该负控必须在前版虚构副本中执行。

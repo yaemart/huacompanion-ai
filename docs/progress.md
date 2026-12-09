@@ -1,5 +1,7 @@
 ## 当前进度索引
 
+- [P2b B04a私有成本／提交完整性](handoffs/shanghai-p2b-cost-storage.md)、[一页小结](shanghai-p2b-cost-storage-summary.md)：PR218合并main49b7c49及run1116六作业成功后接续；本分支串行整合。B04b证明／回执及业务接线仍待顺序合并门禁，实际终态见独立交接与PR。
+
 - [P2b B03公开合同／目录引用存储](handoffs/shanghai-p2b-storage.md)、[一页小结](shanghai-p2b-storage-summary.md)：PR217合并main b955aba及run1111五作业成功后实施；codex/shanghai-p2b-storage串行整合，隐藏存储与隔离runner无HTTP/UI开放，实际验证及最终CI见独立交接与PR。
 
 - [P2b B02b审核／确认纯协议](handoffs/shanghai-p2b-protocol.md)、[一页小结](shanghai-p2b-protocol-summary.md)：PR216合并main 5956444的CI run1106已5/5成功后接续；codex/shanghai-p2b-protocol串行整合，纯wire／审核集合／私有摘要无DB/API/UI接线，最终复核与CI见独立交接及PR。

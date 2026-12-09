@@ -115,6 +115,7 @@ export interface Config {
     'service-quote-line-costs': ServiceQuoteLineCost;
     'service-events': ServiceEvent;
     'service-quote-catalog-links': ServiceQuoteCatalogLink;
+    'service-quote-cost-snapshots': ServiceQuoteCostSnapshot;
     'workflow-events': WorkflowEvent;
     'workflow-notifications': WorkflowNotification;
     'workflow-tasks': WorkflowTask;
@@ -206,6 +207,7 @@ export interface Config {
     'service-quote-line-costs': ServiceQuoteLineCostsSelect<false> | ServiceQuoteLineCostsSelect<true>;
     'service-events': ServiceEventsSelect<false> | ServiceEventsSelect<true>;
     'service-quote-catalog-links': ServiceQuoteCatalogLinksSelect<false> | ServiceQuoteCatalogLinksSelect<true>;
+    'service-quote-cost-snapshots': ServiceQuoteCostSnapshotsSelect<false> | ServiceQuoteCostSnapshotsSelect<true>;
     'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
     'workflow-notifications': WorkflowNotificationsSelect<false> | WorkflowNotificationsSelect<true>;
     'workflow-tasks': WorkflowTasksSelect<false> | WorkflowTasksSelect<true>;
@@ -1716,6 +1718,34 @@ export interface ServiceQuoteCatalogLink {
   provider?: (number | null) | Provider;
   lineId: string;
   definition:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "service-quote-cost-snapshots".
+ */
+export interface ServiceQuoteCostSnapshot {
+  id: number;
+  quote: number | ServiceQuote;
+  lineId: string;
+  costVersion?: (number | null) | CatalogCostVersion;
+  snapshot:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  definition?:
     | {
         [k: string]: unknown;
       }
@@ -3638,6 +3668,17 @@ export interface ServiceQuoteCatalogLinksSelect<T extends boolean = true> {
   staff?: T;
   provider?: T;
   lineId?: T;
+  definition?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "service-quote-cost-snapshots_select".
+ */
+export interface ServiceQuoteCostSnapshotsSelect<T extends boolean = true> {
+  quote?: T;
+  lineId?: T;
+  costVersion?: T;
+  snapshot?: T;
   definition?: T;
 }
 /**
