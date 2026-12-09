@@ -35,29 +35,46 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     );
     CREATE FUNCTION quote_v3_cost_json(v jsonb, layout text DEFAULT 'definition') RETURNS text
       LANGUAGE plpgsql IMMUTABLE AS $$
-    DECLARE keys text[]; k text; part text; result text:='{';
+    DECLARE
+      keys text[];
+      k text;
+      part text;
+      result text:='{';
     BEGIN
-      IF jsonb_typeof(v)='number' THEN RETURN trim_scale((v#>>'{}')::numeric)::text; END IF;
-      IF jsonb_typeof(v)<>'object' THEN RETURN v::text; END IF;
+      IF jsonb_typeof(v)='number' THEN
+        RETURN trim_scale((v#>>'{}')::numeric)::text;
+      END IF;
+      IF jsonb_typeof(v)<>'object' THEN
+        RETURN v::text;
+      END IF;
       keys:=CASE layout
         WHEN 'definition' THEN ARRAY['productKey','actionCode','teamID','currency','unit','validFrom','validUntil',
           'kind','scopeRevision','fulfillment','subjectType','subjectID','capabilityID','scenarioKey','labor','expenses']
         WHEN 'labor' THEN ARRAY['presale','preparation','travel-wait','onsite','aftercare']
         WHEN 'expenses' THEN ARRAY['supplier','transport','acquisition','other']
         WHEN 'phase' THEN ARRAY['minutes','hourlyMinor'] ELSE ARRAY['kind','minor','reason'] END;
-      IF (v ?& keys AND v-keys='{}'::jsonb) IS NOT TRUE THEN RETURN NULL; END IF;
+      IF (v ?& keys AND v-keys='{}'::jsonb) IS NOT TRUE THEN
+        RETURN NULL;
+      END IF;
       FOREACH k IN ARRAY keys LOOP
         part:=quote_v3_cost_json(v->k,CASE WHEN layout='definition' THEN k
           WHEN layout='labor' THEN 'phase' ELSE 'expense' END);
-        IF part IS NULL THEN RETURN NULL; END IF;
+        IF part IS NULL THEN
+          RETURN NULL;
+        END IF;
         result:=result||CASE WHEN result='{' THEN '' ELSE ',' END||to_json(k)::text||':'||part;
       END LOOP;
       RETURN result||'}';
     END $$;
     CREATE FUNCTION quote_v3_cost_total(d jsonb) RETURNS numeric LANGUAGE plpgsql IMMUTABLE AS $$
-    DECLARE k text; part jsonb; total numeric:=0;
+    DECLARE
+      k text;
+      part jsonb;
+      total numeric:=0;
     BEGIN
-      IF quote_v3_cost_json(d) IS NULL THEN RETURN NULL; END IF;
+      IF quote_v3_cost_json(d) IS NULL THEN
+        RETURN NULL;
+      END IF;
       FOREACH k IN ARRAY ARRAY['presale','preparation','travel-wait','onsite','aftercare'] LOOP
         part:=d->'labor'->k;
         IF (jsonb_typeof(part->'minutes')='number' AND jsonb_typeof(part->'hourlyMinor')='number'
@@ -74,7 +91,9 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
         IF (part->'reason'='null'::jsonb OR (jsonb_typeof(part->'reason')='string'
           AND length(part->>'reason')+regexp_count(part->>'reason',U&'[\\+010000-\\+10FFFF]')<=1000
           AND catalog_version_reason(left(part->>'reason',1))
-          AND catalog_version_reason(right(part->>'reason',1)))) IS NOT TRUE THEN RETURN NULL; END IF;
+          AND catalog_version_reason(right(part->>'reason',1)))) IS NOT TRUE THEN
+          RETURN NULL;
+        END IF;
         IF part->>'kind'='amount' AND jsonb_typeof(part->'minor')='number'
           AND (part->>'minor')::numeric BETWEEN 0 AND 1000000000
           AND (part->>'minor')::numeric=trunc((part->>'minor')::numeric) THEN
@@ -83,7 +102,8 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
           AND jsonb_typeof(part->'reason')='string'
           AND (part->>'kind'<>'included-in-supplier' OR d->'expenses'->'supplier'->>'kind'='amount') THEN
           NULL;
-        ELSE RETURN NULL;
+        ELSE
+          RETURN NULL;
         END IF;
       END LOOP;
       RETURN total;
@@ -134,11 +154,19 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     CREATE TRIGGER quote_v3_cost_no_truncate BEFORE TRUNCATE ON service_quote_cost_snapshots
       FOR EACH STATEMENT EXECUTE FUNCTION quote_v3_cost_history();
     CREATE FUNCTION quote_v3_private_complete() RETURNS trigger LANGUAGE plpgsql AS $$
-    DECLARE q service_quotes%ROWTYPE; target integer;
+    DECLARE
+      q service_quotes%ROWTYPE;
+      target integer;
     BEGIN
-      IF TG_TABLE_NAME='service_quotes' THEN target:=NEW.id; ELSE target:=NEW.quote_id; END IF;
+      IF TG_TABLE_NAME='service_quotes' THEN
+        target:=NEW.id;
+      ELSE
+        target:=NEW.quote_id;
+      END IF;
       SELECT * INTO q FROM service_quotes WHERE id=target AND line_format=3;
-      IF NOT FOUND THEN RETURN NULL; END IF;
+      IF NOT FOUND THEN
+        RETURN NULL;
+      END IF;
       IF jsonb_array_length(q.lines)<>(SELECT count(*) FROM service_quote_catalog_links WHERE quote_id=q.id)
         OR jsonb_array_length(q.lines)<>(SELECT count(*) FROM service_quote_cost_snapshots WHERE quote_id=q.id)
         OR EXISTS(SELECT 1 FROM jsonb_array_elements(q.lines) l
