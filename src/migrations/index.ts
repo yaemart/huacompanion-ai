@@ -1,3 +1,4 @@
+import * as migration_20261209_140000_quote_v3_evidence from "./20261209_140000_quote_v3_evidence";
 import * as migration_20261209_110000_quote_v3_cost_storage from "./20261209_110000_quote_v3_cost_storage";
 import * as migration_20261209_080026_quote_v3_public_storage from "./20261209_080026_quote_v3_public_storage";
 import * as migration_20261205_160000_catalog_version_approval from "./20261205_160000_catalog_version_approval";
@@ -435,6 +436,11 @@ export const migrations = [
     up: migration_20261209_110000_quote_v3_cost_storage.up,
     down: migration_20261209_110000_quote_v3_cost_storage.down,
     name: "20261209_110000_quote_v3_cost_storage",
+  },
+  {
+    up: migration_20261209_140000_quote_v3_evidence.up,
+    down: migration_20261209_140000_quote_v3_evidence.down,
+    name: "20261209_140000_quote_v3_evidence",
   },
 ];
 import * as migration_20261120_110000_subscription_campaign_drafts from "./20261120_110000_subscription_campaign_drafts";

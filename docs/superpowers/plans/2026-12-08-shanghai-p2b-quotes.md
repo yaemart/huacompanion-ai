@@ -130,6 +130,8 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 ### B04：私有成本、审核证明、回执与跨行完整性
 
+**B04b接续：** PR219合并main3f3eee0及run1123总流程／六作业成功已核，在codex/shanghai-p2b-evidence-storage补审核证明／回执存储与实际事件／主体／原结果完整绑定；详见[本批交接](../../handoffs/shanghai-p2b-evidence-storage.md)。B05的HMAC服务／原生身份与B08状态机不在本批提前开放，最终复核与CI另核。
+
 **2026-12-09接续状态：** PR218合并main49b7c49及run1116六作业／总流程成功已核；本批按允许的成本／证明回执边界实施B04a，仅私有成本及quote/link/cost提交完整性，详见[独立交接](../../handoffs/shanghai-p2b-cost-storage.md)。B04b证明／回执待用户合并本批并核main后接续，整体B04尚未完成。B05须注意安装版适配器吞掉延迟COMMIT错误，约束预检和独立回执读回不可省略；本批专用CI名称／30分钟按计划对齐。
 
 **Files:** Extend quote-v3-collections/storage；Create `src/cms/business/quote-v3-private-guards.ts`、`tests/integration/quote-snapshot-private.ts`及真实编号迁移；注册子模式quote-snapshot-private及aggregate。
