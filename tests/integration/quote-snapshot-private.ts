@@ -128,6 +128,15 @@ try {
   );
   console.log("PASS independent node-postgres native COMMIT rejects half quote with zero writes");
   const known = await f.cost(); // 5 * ceil(1 * 10000 / 60) + 4 * 0 = 835.
+  await (
+    await import("../helpers/quote-cost-sql-review")
+  ).quoteCostSQLReview(
+    f,
+    db,
+    known,
+    (req, input) => insertQuoteV3CatalogLinks(p, req, input),
+    rawCost,
+  );
   function complete(bundle: Bundle, source = known, amount = 835) {
     Object.assign(bundle.lines[0].cost, {
       completeness: "complete",
@@ -174,6 +183,25 @@ try {
     "PASS complete 835/1670 and explicit known zero pin actual normalized component definitions",
   );
   const incomplete = await f.cost({ labor: null });
+  const unicode = await f.cost({
+    expenses: {
+      ...zero.definition.expenses,
+      transport: { kind: "amount", minor: 0, reason: 'Fictional "quote" \\ slash\n中文😀' },
+    },
+  });
+  await db.query(
+    `UPDATE catalog_cost_versions SET
+    definition=jsonb_set(definition,'{labor,presale,minutes}','1.0'::jsonb),revision=revision+1 WHERE id=$1`,
+    [unicode.row.id],
+  );
+  await f.transaction(async (req) => {
+    const bundle = await f.reserved(req);
+    complete(bundle, unicode);
+    await f.save(req, bundle);
+    await insertQuoteV3CatalogLinks(p, req, bundle);
+    await insertQuoteV3Costs(p, req, bundle);
+  });
+  console.log("PASS JS/SQL definition digest agrees for JSONB key order, 1.0, escapes and Unicode");
   const foreign = await p.create({
     collection: "teams",
     data: { name: "Fictional foreign costs" },
@@ -326,7 +354,7 @@ try {
       }),
     );
   console.log(
-    "PASS unknown third line cannot hide known subtotal overflow, including raw SQL COMMIT",
+    "PASS unknown third line cannot hide known subtotal overflow at deferred constraint check",
   );
   await denied(() => f.transaction((req) => insertQuoteV3Costs(p, req, stored.bundle)));
   await denied(() => insertQuoteV3Costs(p, {} as PayloadRequest, stored.bundle));

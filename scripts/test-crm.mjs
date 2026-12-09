@@ -278,8 +278,11 @@ try {
     if (quoteSnapshot) {
       if (mode === "quote-snapshot-storage" || mode === "quote-snapshot-private-upgrade")
         run(["--import", "tsx", "tests/integration/quote-snapshot-storage.ts"]);
-      if (mode === "quote-snapshot-private")
+      if (mode === "quote-snapshot-private") {
+        for (const phase of ["seed", "verify"])
+          run(["--import", "tsx", "tests/integration/quote-snapshot-boot.ts", phase]);
         run(["--import", "tsx", "tests/integration/quote-snapshot-private.ts"]);
+      }
       if (mode === "quote-snapshot-private-upgrade")
         run(["--import", "tsx", "tests/integration/quote-snapshot-private-upgrade.ts"]);
     } else if (mode === "catalog-version-retire")

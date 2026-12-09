@@ -2,6 +2,8 @@
 
 GitHub 保存共享代码，`main` 保存已验证的合并版本，每个任务使用独立分支。同一任务轮流在电脑之间交接；不同任务可以并行，但须协调文件范围。
 
+P2b报价手工迁移库包含通用schema push无法完整表达的CHECK、复合RESTRICT外键及延迟约束。迁移前和每次`local:init`／`dev`启动前，在各机自己的环境中设置`HUA_DEMO_SCHEMA_PUSH=false`，应用迁移后重启CMS；具体升级拒绝／前向修复见[B04a交接](handoffs/shanghai-p2b-cost-storage.md)。这类库不使用默认自动push维护结构，漏设可能启动失败或丢失手工约束；不以CASCADE或自动重建绕过。环境文件不提交、不跨机复制。通用新库演示的既有默认没有改动。
+
 ## 开始开发
 
 先读 `AGENTS.md`、`docs/handoff.md`及其链接的本任务独立交接，检查本机状态：

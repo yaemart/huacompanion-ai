@@ -81,6 +81,7 @@ jobs:
     env:
       # Disposable CI credentials, never a local/trial/production database.
       DATABASE_URL: postgresql://hua:hua_ci_only@127.0.0.1:55438/hua_companion
+      HUA_DEMO_SCHEMA_PUSH: "false"
       PAYLOAD_SECRET: ci-only-payload-secret-with-at-least-32-characters
       APP_ENV: ci
       APP_URL: http://127.0.0.1:3000
