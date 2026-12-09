@@ -8,6 +8,7 @@ import type { CapabilityDefinition } from "../../lib/provider-capabilities";
 import { CrmError } from "../../lib/crm";
 import { currentActor, type CrmActor } from "../crm/access";
 import { transactionSession } from "../db-types";
+import { quoteV3Boundary } from "../business/quote-v3-transaction";
 function fail(status: number): never {
   throw new CrmError("能力或请求不可用，请保留原请求核对", status);
 }
@@ -22,6 +23,7 @@ export async function providerCapabilityCommand(
   user: CrmActor,
   input: unknown,
 ): Promise<CapabilityReceipt> {
+  quoteV3Boundary(true);
   let i;
   try {
     i = parseCapabilityCommand(input);

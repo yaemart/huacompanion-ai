@@ -1,5 +1,7 @@
 ## 当前进度索引
 
+- [P2b B05a完整锁序／原生证明](handoffs/shanghai-p2b-core.md)、[一页小结](shanghai-p2b-core-summary.md)：PR220合并main7886511及run1128六作业成功后实施；本分支串行整合。B05b签名回执／独立核实待顺序合并，当前无报价业务入口。
+
 - [P2b B04b证明／回执存储](handoffs/shanghai-p2b-evidence-storage.md)、[一页小结](shanghai-p2b-evidence-storage-summary.md)：PR219合并main3f3eee0及run1123六作业成功后实施；本分支串行整合，实际验证／未开放边界见独立交接及PR。
 
 - [P2b B04a私有成本／提交完整性](handoffs/shanghai-p2b-cost-storage.md)、[一页小结](shanghai-p2b-cost-storage-summary.md)：PR218合并main49b7c49及run1116六作业成功后接续；本分支串行整合。B04b证明／回执及业务接线仍待顺序合并门禁，实际终态见独立交接与PR。

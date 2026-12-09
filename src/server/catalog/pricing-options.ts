@@ -13,6 +13,7 @@ import {
 import { CrmError } from "../../lib/crm";
 import { currentNativeActor, type CrmActor } from "../crm/access";
 import { transactionSession } from "../db-types";
+import { quoteV3Boundary } from "../business/quote-v3-transaction";
 
 function fail(status = 503): never {
   throw new CrmError("当前没有可用服务价格，请保留请求核对", status);
@@ -24,6 +25,7 @@ const projectCapability = (row: object) =>
   );
 
 export async function catalogVersionOptions(p: Payload, user: CrmActor, input: unknown) {
+  quoteV3Boundary(true);
   let query;
   try {
     query = parseCatalogVersionOptions(input);

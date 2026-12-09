@@ -18,6 +18,7 @@ if (
     "quote-snapshot-private",
     "quote-snapshot-private-upgrade",
     "quote-snapshot-evidence",
+    "quote-snapshot-core",
     "provider-capabilities",
     "capability-commands",
     "catalog-version-storage",
@@ -68,6 +69,7 @@ if (mode === "quote-snapshot") {
     "quote-snapshot-storage",
     "quote-snapshot-private",
     "quote-snapshot-evidence",
+    "quote-snapshot-core",
   ])
     execFileSync(process.execPath, ["scripts/test-crm.mjs", child], {
       stdio: "inherit",
@@ -201,6 +203,7 @@ try {
     "quote-snapshot-private",
     "quote-snapshot-private-upgrade",
     "quote-snapshot-evidence",
+    "quote-snapshot-core",
   ].includes(mode)
     ? randomBytes(16).toString("hex")
     : "";
@@ -230,6 +233,7 @@ try {
     INTAKE_ENABLED: "false",
     HUA_CRM_ISOLATED: "true",
     HUA_CRM_ACCEPTANCE: quoteSnapshot || mode === "customer-access-acceptance" ? "true" : "false",
+    HUA_QUOTE_SNAPSHOT_ACCEPTANCE: quoteSnapshot ? "true" : "false",
     HUA_QUOTE_SNAPSHOT_RUN_ID: quoteSnapshot ? restoreRunID : "",
     HUA_CRM_RESTORE_RUN_ID: restoreRunID,
     HUA_CRM_RESTORE_SOURCE_DB: restoreRunID ? name : "",
@@ -287,6 +291,8 @@ try {
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
     if (quoteSnapshot) {
+      if (mode === "quote-snapshot-core")
+        run(["--import", "tsx", "tests/integration/quote-snapshot-core.ts"]);
       if (mode === "quote-snapshot-evidence")
         run([
           "--import",

@@ -3,6 +3,7 @@ import type { Payload, PayloadRequest } from "payload";
 import type { CustomerAccount, CustomerSession } from "../../../payload-types";
 import type { Staff } from "../../cms/access";
 import { transactionSession, type SupportInquiryLink } from "../db-types";
+import { quoteV3Boundary, quoteV3Scope } from "../business/quote-v3-transaction";
 export type CustomerIdentity = Pick<CustomerAccount, "id"> & {
   email?: string;
   customerSessionID?: CustomerSession["id"];
@@ -52,6 +53,7 @@ export async function customerTransaction<T>(
   fn: (req: Partial<PayloadRequest>) => Promise<T>,
   options: { readCommitted: true } = { readCommitted: true },
 ): Promise<T> {
+  quoteV3Boundary(true);
   const id = await p.db.beginTransaction({ isolationLevel: "read committed" });
   if (!id) throw Error("Transaction required");
   try {
@@ -59,9 +61,11 @@ export async function customerTransaction<T>(
       await transactionSession(p, id).db.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
     await transactionSession(p, id).db.execute("SELECT pg_advisory_xact_lock(726281)");
     await transactionSession(p, id).db.execute("SELECT pg_advisory_xact_lock(726283)");
-    const result = await fn({ transactionID: id });
-    await p.db.commitTransaction(id);
-    return result;
+    return await quoteV3Scope.run("legacy", async () => {
+      const result = await fn({ transactionID: id });
+      await p.db.commitTransaction(id);
+      return result;
+    });
   } catch (e) {
     await p.db.rollbackTransaction(id);
     throw e;
