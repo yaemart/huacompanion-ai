@@ -8,13 +8,23 @@ import { executeSQL, transactionSession } from "../db-types";
 import { quoteSnapshotReleased } from "./quote-v3-release";
 
 const scope = new AsyncLocalStorage<{ kind: "quote" | "legacy"; active: boolean }>();
-export const quoteV3Scope = {
-  async run<T>(kind: "quote" | "legacy", fn: () => Promise<T>): Promise<T> {
-    const frame = { kind, active: true };
-    try {
-      return await scope.run(frame, fn);
-    } finally {
+function owner(kind: "quote" | "legacy") {
+  const frame = { kind, active: true };
+  return {
+    run: <T>(fn: () => Promise<T>) => scope.run(frame, fn),
+    close: () => {
       frame.active = false;
+    },
+  };
+}
+export const quoteV3Scope = {
+  owner,
+  async run<T>(kind: "quote" | "legacy", fn: () => Promise<T>): Promise<T> {
+    const context = owner(kind);
+    try {
+      return await context.run(fn);
+    } finally {
+      context.close();
     }
   },
 };
@@ -83,6 +93,7 @@ export async function quoteV3Transaction<T>(
       adapter.drizzle.transaction(
         async (db) => {
           const sessionDB = db as unknown as State["db"];
+          let live = true;
           const req = await createLocalReq(
             {
               req: { transactionID: id },
@@ -92,9 +103,25 @@ export async function quoteV3Transaction<T>(
           );
           adapter.sessions[id] = {
             db: sessionDB,
-            resolve: async () => unavailable(),
-            reject: async () => unavailable(),
+            resolve: async () => {
+              live = false;
+              return unavailable();
+            },
+            reject: async () => {
+              live = false;
+              return unavailable();
+            },
           };
+          Object.defineProperty(req, "transactionID", {
+            configurable: false,
+            get: () => {
+              if (!live || transactionSession(p, id)?.db !== sessionDB) return unavailable();
+              return id;
+            },
+            set: (value: unknown) => {
+              if (value !== id) unavailable();
+            },
+          });
           const state: State = { p, id, db: sessionDB, readOnly };
           owners.set(req, state);
           try {
@@ -106,6 +133,7 @@ export async function quoteV3Transaction<T>(
             await db.execute("SET CONSTRAINTS ALL IMMEDIATE");
             ready = true;
           } finally {
+            live = false;
             owners.delete(req);
             delete adapter.sessions[id];
           }

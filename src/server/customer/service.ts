@@ -56,12 +56,13 @@ export async function customerTransaction<T>(
   quoteV3Boundary(true);
   const id = await p.db.beginTransaction({ isolationLevel: "read committed" });
   if (!id) throw Error("Transaction required");
+  const owner = quoteV3Scope.owner("legacy");
   try {
     if (options.readCommitted)
       await transactionSession(p, id).db.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
     await transactionSession(p, id).db.execute("SELECT pg_advisory_xact_lock(726281)");
     await transactionSession(p, id).db.execute("SELECT pg_advisory_xact_lock(726283)");
-    return await quoteV3Scope.run("legacy", async () => {
+    return await owner.run(async () => {
       const result = await fn({ transactionID: id });
       await p.db.commitTransaction(id);
       return result;
@@ -69,6 +70,8 @@ export async function customerTransaction<T>(
   } catch (e) {
     await p.db.rollbackTransaction(id);
     throw e;
+  } finally {
+    owner.close();
   }
 }
 export async function customerAvailable(p: Payload) {

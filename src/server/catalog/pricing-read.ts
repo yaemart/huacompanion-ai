@@ -4,10 +4,12 @@ import { parseVersionRead, projectCatalogVersion } from "../../lib/catalog-versi
 import { CrmError } from "../../lib/crm";
 import { currentNativeActor, type CrmActor } from "../crm/access";
 import { transactionSession } from "../db-types";
+import { quoteV3Boundary } from "../business/quote-v3-transaction";
 function fail(status: number): never {
   throw new CrmError("版本维护资料不可用", status);
 }
 export async function catalogVersionRead(p: Payload, user: CrmActor, input: unknown) {
+  quoteV3Boundary(true);
   let q;
   try {
     q = parseVersionRead(input);

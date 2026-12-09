@@ -4,7 +4,9 @@ import { providerReviewToken } from "../cms/provider-review";
 import { providerReviewInput } from "../lib/provider-review";
 import { ContentError } from "./content/error";
 import { transactionSession } from "./db-types";
+import { quoteV3Boundary } from "./business/quote-v3-transaction";
 export async function reviewProvider(p: Payload, user: Staff, input: unknown) {
+  quoteV3Boundary(true);
   let command: ReturnType<typeof providerReviewInput>;
   try {
     command = providerReviewInput(input);

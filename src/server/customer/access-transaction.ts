@@ -10,6 +10,7 @@ export async function accessTransaction<T>(
   quoteV3Boundary(true);
   const id = await p.db.beginTransaction();
   if (!id) throw Error("Transaction required");
+  const owner = quoteV3Scope.owner("legacy");
   try {
     const db = transactionSession(p, id).db;
     await db.execute(
@@ -21,7 +22,7 @@ export async function accessTransaction<T>(
     await db.execute("SELECT pg_advisory_xact_lock(726281)");
     await db.execute("SELECT pg_advisory_xact_lock(726283)");
     await db.execute("SELECT pg_advisory_xact_lock(726272)");
-    return await quoteV3Scope.run("legacy", async () => {
+    return await owner.run(async () => {
       const result = await fn({ transactionID: id });
       await p.db.commitTransaction(id);
       return result;
@@ -29,5 +30,7 @@ export async function accessTransaction<T>(
   } catch (error) {
     await p.db.rollbackTransaction(id);
     throw error;
+  } finally {
+    owner.close();
   }
 }

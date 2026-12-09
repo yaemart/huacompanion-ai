@@ -42,9 +42,11 @@ try {
     "native quote customer proof must exist",
   );
   const { quoteCoreAuth } = await import("../helpers/quote-core-auth");
-  await quoteCoreAuth(f, db);
+  const native = await quoteCoreAuth(f, db);
   const { quoteCoreOutcomes } = await import("../helpers/quote-core-outcomes");
   await quoteCoreOutcomes(f, db);
+  const { quoteCoreReview } = await import("../helpers/quote-core-review");
+  await quoteCoreReview(f, db, native);
 } finally {
   await p.destroy();
   await db.end();

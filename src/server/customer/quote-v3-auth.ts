@@ -20,9 +20,9 @@ const invalid = (): never => {
   throw new CrmError("客户会话无效", 401);
 };
 export async function authenticateQuoteV3Customer(p: Payload, headers: Headers) {
+  const copy = new Headers(headers);
   if (!(await quoteSnapshotReleased(p))) throw new CrmError("报价尚未开放", 503);
-  const copy = new Headers(headers),
-    customer = await customerSession(p, copy);
+  const customer = await customerSession(p, copy);
   const token = copy
     .get("cookie")
     ?.split(";")
