@@ -117,6 +117,8 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 ### B03：公开合同／目录引用存储基础
 
+**2026-12-09执行状态：** PR217合并main b955aba及run1111五作业成功已核。codex/shanghai-p2b-storage按实测376行业务源码同批实现公开合同与目录引用，未超400硬限；[独立交接](../../handoffs/shanghai-p2b-storage.md)。存储aggregate已退出0，相关回归／独立复核／精确SHA六作业CI按本批实际回执补齐，不提前开放有权命令。
+
 **Files:** Modify `src/cms/business/collections.ts`、`src/payload.config.ts`及`src/migrations/index.ts`；Create `src/cms/business/quote-v3-collections.ts`、`src/cms/business/quote-v3-trusted.ts`、`src/server/business/quote-v3-storage.ts`、`tests/integration/quote-snapshot-storage.ts`及当批真实编号增量迁移；生成payload-types；注册runner、专用CI作业。
 
 **Interfaces:** 扩展service-quotes的lineFormat上限及可空contractSchema/Fingerprint/terms来源元数据，旧totalMinor仍必填；新增catalog-links及规范化读写辅助。受信storage token只在server模块内流转，通用CRUD/历史/关系和普通LocalAPI拒绝。此批尚无业务调用者，私有全行完整性于B04闭合。

@@ -8,10 +8,13 @@ import { crmCancellation, runCRMChild } from "./lib/crm-run-child.mjs";
 
 if (process.version !== "v24.22.1") throw Error("Node24.22.1 required");
 const mode = process.argv[2] ?? "test";
+const quoteSnapshot = mode === "quote-snapshot-storage";
 if (
   ![
     "test",
     "types",
+    "quote-snapshot",
+    "quote-snapshot-storage",
     "provider-capabilities",
     "capability-commands",
     "catalog-version-storage",
@@ -57,7 +60,15 @@ if (
   ].includes(mode)
 )
   throw Error("Unknown CRM test mode");
-const privateMode = ["customer-access-acceptance", "trial-readiness"].includes(mode);
+if (mode === "quote-snapshot") {
+  execFileSync(process.execPath, ["scripts/test-crm.mjs", "quote-snapshot-storage"], {
+    stdio: "inherit",
+    timeout: 600000,
+  });
+  process.exit(0);
+}
+const privateMode =
+  quoteSnapshot || ["customer-access-acceptance", "trial-readiness"].includes(mode);
 if (mode === "modules")
   execFileSync(process.execPath, ["scripts/test-crm.mjs", "provider-capabilities"], {
     stdio: "inherit",
@@ -168,6 +179,7 @@ try {
     "customer-access-restore",
     "customer-access-upgrade",
     "customer-access-acceptance",
+    "quote-snapshot-storage",
   ].includes(mode)
     ? randomBytes(16).toString("hex")
     : "";
@@ -196,7 +208,8 @@ try {
     BUSINESS_AI_ENABLED: "false",
     INTAKE_ENABLED: "false",
     HUA_CRM_ISOLATED: "true",
-    HUA_CRM_ACCEPTANCE: mode === "customer-access-acceptance" ? "true" : "false",
+    HUA_CRM_ACCEPTANCE: quoteSnapshot || mode === "customer-access-acceptance" ? "true" : "false",
+    HUA_QUOTE_SNAPSHOT_RUN_ID: quoteSnapshot ? restoreRunID : "",
     HUA_CRM_RESTORE_RUN_ID: restoreRunID,
     HUA_CRM_RESTORE_SOURCE_DB: restoreRunID ? name : "",
     HUA_CATALOG_MAINTENANCE_ACCEPTANCE: catalogMaintenanceRunID ? "true" : "false",
@@ -252,7 +265,8 @@ try {
     }
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
-    if (mode === "catalog-version-retire")
+    if (quoteSnapshot) run(["--import", "tsx", "tests/integration/quote-snapshot-storage.ts"]);
+    else if (mode === "catalog-version-retire")
       run(["--import", "tsx", "tests/integration/catalog-version-retire.ts"]);
     else if (mode === "catalog-version-http") {
       run(["--import", "tsx", "tests/catalog-pricing-ui-render.tsx"]);
