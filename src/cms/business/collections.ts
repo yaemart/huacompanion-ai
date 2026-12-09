@@ -1,5 +1,6 @@
 import type { CollectionConfig, Field, CollectionSlug } from "payload";
 import { businessStages, stageLabels } from "../../lib/business";
+import { quoteV3Fields, quoteV3Hooks } from "./quote-v3-collections";
 const no = () => false;
 const access = { create: no, read: no, update: no, delete: no };
 const text = (name: string, extra: object = {}): Field => ({ name, type: "text", ...extra });
@@ -73,6 +74,7 @@ export const businessCollections: CollectionConfig[] = [
   {
     ...base,
     slug: "service-quotes",
+    hooks: quoteV3Hooks,
     fields: [
       relation("serviceCase", "service-cases", { required: true, index: true }),
       text("dedupe", { required: true, unique: true }),
@@ -90,7 +92,8 @@ export const businessCollections: CollectionConfig[] = [
       { name: "terms", type: "textarea", required: true, maxLength: 4000 },
       text("currency", { required: true }),
       { name: "lines", type: "json", required: true },
-      { name: "lineFormat", type: "number", min: 2, max: 2 },
+      { name: "lineFormat", type: "number", min: 2, max: 3 },
+      ...quoteV3Fields,
       { name: "totalMinor", type: "number", required: true },
       { name: "internalCostMinor", type: "number", min: 0 },
       { name: "expiresAt", type: "date", required: true },

@@ -114,6 +114,7 @@ export interface Config {
     'service-quotes': ServiceQuote;
     'service-quote-line-costs': ServiceQuoteLineCost;
     'service-events': ServiceEvent;
+    'service-quote-catalog-links': ServiceQuoteCatalogLink;
     'workflow-events': WorkflowEvent;
     'workflow-notifications': WorkflowNotification;
     'workflow-tasks': WorkflowTask;
@@ -204,6 +205,7 @@ export interface Config {
     'service-quotes': ServiceQuotesSelect<false> | ServiceQuotesSelect<true>;
     'service-quote-line-costs': ServiceQuoteLineCostsSelect<false> | ServiceQuoteLineCostsSelect<true>;
     'service-events': ServiceEventsSelect<false> | ServiceEventsSelect<true>;
+    'service-quote-catalog-links': ServiceQuoteCatalogLinksSelect<false> | ServiceQuoteCatalogLinksSelect<true>;
     'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
     'workflow-notifications': WorkflowNotificationsSelect<false> | WorkflowNotificationsSelect<true>;
     'workflow-tasks': WorkflowTasksSelect<false> | WorkflowTasksSelect<true>;
@@ -1627,6 +1629,18 @@ export interface ServiceQuote {
     | boolean
     | null;
   lineFormat?: number | null;
+  contractSchema?: number | null;
+  contractFingerprint?: string | null;
+  termsRevision?: string | null;
+  termsSource?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   totalMinor: number;
   internalCostMinor?: number | null;
   expiresAt: string;
@@ -1687,6 +1701,29 @@ export interface ServiceEvent {
   reason?: string | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "service-quote-catalog-links".
+ */
+export interface ServiceQuoteCatalogLink {
+  id: number;
+  quote: number | ServiceQuote;
+  team: number | Team;
+  price: number | CatalogPriceVersion;
+  capability: number | ProviderCapability;
+  staff?: (number | null) | Staff;
+  provider?: (number | null) | Provider;
+  lineId: string;
+  definition:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3546,6 +3583,10 @@ export interface ServiceQuotesSelect<T extends boolean = true> {
   currency?: T;
   lines?: T;
   lineFormat?: T;
+  contractSchema?: T;
+  contractFingerprint?: T;
+  termsRevision?: T;
+  termsSource?: T;
   totalMinor?: T;
   internalCostMinor?: T;
   expiresAt?: T;
@@ -3584,6 +3625,20 @@ export interface ServiceEventsSelect<T extends boolean = true> {
   reason?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "service-quote-catalog-links_select".
+ */
+export interface ServiceQuoteCatalogLinksSelect<T extends boolean = true> {
+  quote?: T;
+  team?: T;
+  price?: T;
+  capability?: T;
+  staff?: T;
+  provider?: T;
+  lineId?: T;
+  definition?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

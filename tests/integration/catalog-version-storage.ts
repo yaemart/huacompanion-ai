@@ -1,3 +1,7 @@
+import {
+  up as quoteStorageUp,
+  down as quoteStorageDown,
+} from "../../src/migrations/20261209_080026_quote_v3_public_storage";
 import assert from "node:assert/strict";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
@@ -100,12 +104,14 @@ try {
     (v) => !v.table.startsWith("catalog_") || !v.table.endsWith("_versions"),
   );
   const events = await import("../../src/migrations/20261205_110000_catalog_version_events");
+  await quoteStorageDown(args);
   for (let i = 0; i < 2; i++) {
     await events.down(args);
     await down(args);
     await up(args);
     await events.up(args);
   }
+  await quoteStorageUp(args);
   assert.deepEqual(await databaseFingerprints(db, old), old, "new tables preserve PR203 old rows");
   assert.deepEqual(
     await providerCapabilityCommand(p, { ...admin, collection: "staff" }, original),
