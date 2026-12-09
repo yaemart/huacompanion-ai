@@ -63,6 +63,10 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
         END IF;
         RETURN OLD;
       END IF;
+      IF NEW.line_format IS NOT NULL AND NEW.line_format NOT IN (1,2,3)
+        AND (TG_OP='INSERT' OR NEW.line_format IS DISTINCT FROM OLD.line_format) THEN
+        RAISE EXCEPTION 'Invalid quote line format' USING ERRCODE='23514';
+      END IF;
       IF TG_OP='UPDATE' AND OLD.line_format=3 THEN
         IF current_setting('hua.quote_v3_write',true) IS DISTINCT FROM 'on'
           OR (to_jsonb(NEW)-ARRAY['status','sent_at','confirmed_at','confirmed_by_id','review_status',

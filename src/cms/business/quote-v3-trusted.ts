@@ -9,6 +9,7 @@ export async function quoteV3StorageSession(p: Payload, req: Partial<PayloadRequ
   if (
     req.context?.quoteV3StorageToken !== quoteV3StorageToken ||
     !id ||
+    req.context?.quoteV3StorageTransactionID !== id ||
     !transactionSession(p, id) ||
     !purpose ||
     !/^[a-f0-9]{32}$/.test(purpose) ||

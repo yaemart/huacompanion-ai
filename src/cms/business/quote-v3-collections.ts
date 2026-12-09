@@ -14,7 +14,7 @@ export const quoteV3Hooks: CollectionConfig["hooks"] = {
     async ({ args, operation, req }) => {
       if (req.context.quoteV3StorageToken === quoteV3StorageToken)
         await quoteV3StorageSession(req.payload, req);
-      else if ((operation === "read" || operation === "count") && !("id" in args))
+      else if (["read", "count", "readDistinct"].includes(operation) && !("id" in args))
         Reflect.set(args, "where", {
           and: [
             Reflect.get(args, "where") ?? {},
@@ -26,6 +26,8 @@ export const quoteV3Hooks: CollectionConfig["hooks"] = {
   ],
   beforeValidate: [
     async ({ data, originalDoc, req, operation }) => {
+      if (data?.lineFormat != null && ![2, 3].includes(data.lineFormat))
+        throw new APIError("报价格式号无效", 400);
       if (originalDoc?.lineFormat !== 3) {
         if (data?.lineFormat === 3 || metadata.some((key) => data?.[key] != null))
           throw new APIError("格式3仅允许受信适配器创建", 503);

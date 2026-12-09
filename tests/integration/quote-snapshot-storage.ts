@@ -68,13 +68,33 @@ try {
   const args = {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateUpArgs;
+  const { id: historySourceID, ...historyData } = old2;
+  void historySourceID;
+  const historical = await p.create({
+    collection: "service-quotes",
+    data: {
+      ...historyData,
+      serviceCase: f.c.id,
+      createdBy: admin.id,
+      dedupe: randomUUID(),
+      title: "Fictional historical pre-range value",
+    },
+  });
   await migration.down(args);
+  await db.query("UPDATE service_quotes SET line_format=2.5 WHERE id=$1", [historical.id]);
   const beforeUpgrade = await databaseFingerprints(db);
   for (let index = 0; index < 2; index++) {
     await migration.up(args);
     assert.deepEqual(await databaseFingerprints(db, beforeUpgrade), beforeUpgrade);
     if (index === 0) await migration.down(args);
   }
+  assert.equal(
+    Number(
+      (await db.query("SELECT line_format FROM service_quotes WHERE id=$1", [historical.id]))
+        .rows[0].line_format,
+    ),
+    2.5,
+  );
   const legacy = await p.findByID({ collection: "service-quotes", id: f.quote.id, depth: 0 });
   assert.equal(legacy.totalMinor, 10000);
   assert.equal(legacy.internalCostMinor, 1234);
@@ -88,7 +108,10 @@ try {
     const transactionID = await p.db.beginTransaction({ isolationLevel: "read committed" });
     assert.ok(transactionID);
     const req = await createLocalReq(
-      { req: { transactionID }, context: { quoteV3StorageToken } },
+      {
+        req: { transactionID },
+        context: { quoteV3StorageToken, quoteV3StorageTransactionID: transactionID },
+      },
       p,
     );
     try {
@@ -143,13 +166,22 @@ try {
     () => transaction((req) => reserveQuoteV3ID(p, { ...req, transactionID: undefined })),
     503,
   );
-  await denied(() => transaction((req) => reserveQuoteV3ID(p, { ...req, context: {} })), 503);
   await denied(
     () =>
       transaction((req) =>
         reserveQuoteV3ID(p, {
           ...req,
-          context: { quoteV3StorageToken: Symbol("quote-v3-storage") },
+          context: { ...req.context, quoteV3StorageToken: undefined },
+        }),
+      ),
+    503,
+  );
+  await denied(
+    () =>
+      transaction((req) =>
+        reserveQuoteV3ID(p, {
+          ...req,
+          context: { ...req.context, quoteV3StorageToken: Symbol("quote-v3-storage") },
         }),
       ),
     503,
@@ -334,6 +366,17 @@ try {
     quote: stored,
     adminID: admin.id,
     inquiryID: f.inquiry.id,
+    transaction,
+    denied,
+  });
+  await (
+    await import("../helpers/quote-snapshot-boundaries")
+  ).checkQuoteSnapshotBoundaries({
+    p,
+    db,
+    quote: stored,
+    legacy: f.quote,
+    adminID: admin.id,
     transaction,
     denied,
   });

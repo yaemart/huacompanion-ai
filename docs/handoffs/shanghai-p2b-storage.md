@@ -6,7 +6,7 @@
 
 [PR217](https://github.com/yaemart/huacompanion-ai/pull/217)实核已合并至`b955aba077b2290dc3ac0d4d9a37271a9d080967`，包含源提交afe8cb3且树相同。[main CI run1111](https://github.com/yaemart/huacompanion-ai/actions/runs/48187782283)completed/success，五作业（含CRM主回归及fresh modules）全部成功后，才从最新origin/main新建本任务分支。原工作区干净，既有分支／worktree保留。
 
-初步按计划允许的公开合同／目录引用拆点推进；公开合同专项退出0后，实测完整实现含迁移、runner及CI为369行，能在400硬限内完成，故同批补齐目录引用，不另留B03b依赖PR。超过350目标19行，未压行／搬移或豁免检查；生成类型另列。B01/B02已完成，不重复实现。
+初步按计划允许的公开合同／目录引用拆点推进；公开合同专项退出0后，实测完整实现含迁移、runner及CI为376行，能在400硬限内完成，故同批补齐目录引用，不另留B03b依赖PR。超过350目标26行，未压行／搬移或豁免检查；生成类型另列。B01/B02已完成，不重复实现。
 
 ## 交付与存储裁量
 
@@ -30,6 +30,21 @@ Node24.22.1。本机基线1478/1478；完整`npm run check`退出0、1478/1478�
 完整`node scripts/test-crm.mjs modules`和`build`已在本任务独立容器退出0，所有run随机库均由runner清理；包含既有目录／退役／真实HTTP和Chromium 1440/390／键盘回归。modules首轮在旧provider-capabilities迁移fixture回退父目录表时被新RESTRICT引用拒绝（2BP01），修正provider-capabilities及catalog-version-storage两个fixture的逆序回退／正序恢复后重跑全套成功，没有CASCADE或放宽FK。
 
 独立整批复核和最终精确SHA云端六作业仍待本批实际回执，不能借main或本机绿色。新增专用quote-snapshot作业及aggregate，保留原五作业完整回归。原始日志仅本机忽略归档，未上传PR附件；最终CI产物／终态链接按PR实际回执核实。
+
+## 一次整批复核与修正
+
+独立reviewer对d49b682整批只读复核，0 Critical、4 Important、3 Minor。四项Important均在一次修正轮处理，无二次评审：
+
+1. 报价查询过滤补readDistinct，真实混合旧版／格式3去重结果及totalDocs不含3；关系populate不能返回格式3合同正文。
+2. 内部上下文必须显式绑定调用者进入LocalAPI前取得的`quoteV3StorageTransactionID`，并与当前事务ID严格相等。只有Symbol而由Payload自动开启事务的状态更新拒503且零写；错误绑定也拒绝，有权内部外层事务中的元数据变化随整体回滚。此绑定仍不是原生身份凭据，B05另核。
+3. CMS只收既有空值及格式2/3；SQL对新写／改变格式号仅收空值或1/2/3整数。2.5创建／更新拒绝，旧版虚构副本里既有2.5行原值及旧列指纹在升级中保留，不静默修历史。
+4. 引用团队／原价版本、revision、币种、单位、产品动作、现存但不匹配的执行主体／能力负例移到首次有效插入前，明确23514目标范围错误；随后独立验证唯一性（适配器转400、原生SQL23505），不靠重复键或不存在的FK对象掩盖。合同正文不匹配使用重新计算合法公开指纹的反例。
+
+先在旧实现观察到去重含新标题、Symbol自动提交、分数格式接受三个RED。另仅在任务容器副本临时移除币种目标谓词，新目标负例实测Missing expected rejection RED；恢复完整SQL后，与三个运行时修正一起aggregate退出0。主工作区没有保留变异代码。完整check1478/1478退出0、0失败／跳过；修正后的完整modules及生产build也已重新执行并退出0，所有随机库由runner清理；精确SHA CI终态仍另核，不能借初版绿色。
+
+新增Minor延期：CI实际标识quote-snapshot／名称Quote snapshot isolated PostgreSQL regression／20分钟，与计划复数／30分钟不同，扩展aggregate和配置必需检查前须对齐，当前按实际名称核CI；独立HUA_QUOTE_SNAPSHOT_ACCEPTANCE布尔开关未加入，仅随机runID＋真实restore归属，B05完整产品门禁须补计划开关及负例；旧报价列表不选lineFormat时逐行补查，后续利用findMany优化，当前正确但有额外查询成本。
+
+复核保留项逐条裁量：B04闭合quote/line/cost/proof/receipt提交完整性；B05/B11核原生员工、客户Cookie及完整锁序；B06/B09/B11核真实定义摘要／来源资格／正常退价；B07/B09/B15核旧send/stage/AI竞争；B04/B08/B10核审核状态机、原始原因、事件和DTO私有范围；B11–B15核HTTP、确认、跨页及UI。代价是纯存储不能证明这些业务／权限／隐私／恢复保证。DB所有者主动禁用触发器或改结构属管理权限边界，应用守卫不约束DB超级用户；reviewer未核远端CI，由执行者核精确最终提交，用户决定合并，不能把本地复核当云端／合并回执。
 
 ## 未完成与接续
 
