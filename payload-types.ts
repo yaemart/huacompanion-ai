@@ -116,6 +116,8 @@ export interface Config {
     'service-events': ServiceEvent;
     'service-quote-catalog-links': ServiceQuoteCatalogLink;
     'service-quote-cost-snapshots': ServiceQuoteCostSnapshot;
+    'service-quote-v3-review-proofs': ServiceQuoteV3ReviewProof;
+    'service-quote-v3-receipts': ServiceQuoteV3Receipt;
     'workflow-events': WorkflowEvent;
     'workflow-notifications': WorkflowNotification;
     'workflow-tasks': WorkflowTask;
@@ -208,6 +210,8 @@ export interface Config {
     'service-events': ServiceEventsSelect<false> | ServiceEventsSelect<true>;
     'service-quote-catalog-links': ServiceQuoteCatalogLinksSelect<false> | ServiceQuoteCatalogLinksSelect<true>;
     'service-quote-cost-snapshots': ServiceQuoteCostSnapshotsSelect<false> | ServiceQuoteCostSnapshotsSelect<true>;
+    'service-quote-v3-review-proofs': ServiceQuoteV3ReviewProofsSelect<false> | ServiceQuoteV3ReviewProofsSelect<true>;
+    'service-quote-v3-receipts': ServiceQuoteV3ReceiptsSelect<false> | ServiceQuoteV3ReceiptsSelect<true>;
     'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
     'workflow-notifications': WorkflowNotificationsSelect<false> | WorkflowNotificationsSelect<true>;
     'workflow-tasks': WorkflowTasksSelect<false> | WorkflowTasksSelect<true>;
@@ -1746,6 +1750,47 @@ export interface ServiceQuoteCostSnapshot {
     | boolean
     | null;
   definition?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "service-quote-v3-review-proofs".
+ */
+export interface ServiceQuoteV3ReviewProof {
+  id: number;
+  quote: number | ServiceQuote;
+  reviewEvent: number | ServiceEvent;
+  reviewer: number | Staff;
+  record:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "service-quote-v3-receipts".
+ */
+export interface ServiceQuoteV3Receipt {
+  id: number;
+  serviceCase: number | ServiceCase;
+  quote?: (number | null) | ServiceQuote;
+  event: number | ServiceEvent;
+  staff?: (number | null) | Staff;
+  customer?: (number | null) | CustomerAccount;
+  operationKey: string;
+  record:
     | {
         [k: string]: unknown;
       }
@@ -3680,6 +3725,29 @@ export interface ServiceQuoteCostSnapshotsSelect<T extends boolean = true> {
   costVersion?: T;
   snapshot?: T;
   definition?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "service-quote-v3-review-proofs_select".
+ */
+export interface ServiceQuoteV3ReviewProofsSelect<T extends boolean = true> {
+  quote?: T;
+  reviewEvent?: T;
+  reviewer?: T;
+  record?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "service-quote-v3-receipts_select".
+ */
+export interface ServiceQuoteV3ReceiptsSelect<T extends boolean = true> {
+  serviceCase?: T;
+  quote?: T;
+  event?: T;
+  staff?: T;
+  customer?: T;
+  operationKey?: T;
+  record?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

@@ -17,6 +17,7 @@ if (
     "quote-snapshot-storage",
     "quote-snapshot-private",
     "quote-snapshot-private-upgrade",
+    "quote-snapshot-evidence",
     "provider-capabilities",
     "capability-commands",
     "catalog-version-storage",
@@ -63,7 +64,11 @@ if (
 )
   throw Error("Unknown CRM test mode");
 if (mode === "quote-snapshot") {
-  for (const child of ["quote-snapshot-storage", "quote-snapshot-private"])
+  for (const child of [
+    "quote-snapshot-storage",
+    "quote-snapshot-private",
+    "quote-snapshot-evidence",
+  ])
     execFileSync(process.execPath, ["scripts/test-crm.mjs", child], {
       stdio: "inherit",
       timeout: 600000,
@@ -190,6 +195,7 @@ try {
     "quote-snapshot-storage",
     "quote-snapshot-private",
     "quote-snapshot-private-upgrade",
+    "quote-snapshot-evidence",
   ].includes(mode)
     ? randomBytes(16).toString("hex")
     : "";
@@ -276,6 +282,8 @@ try {
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
     if (quoteSnapshot) {
+      if (mode === "quote-snapshot-evidence")
+        run(["--import", "tsx", "tests/integration/quote-snapshot-evidence.ts"]);
       if (mode === "quote-snapshot-storage" || mode === "quote-snapshot-private-upgrade")
         run(["--import", "tsx", "tests/integration/quote-snapshot-storage.ts"]);
       if (mode === "quote-snapshot-private") {

@@ -110,3 +110,40 @@ export const quoteV3CostSnapshots: CollectionConfig = {
     { name: "definition", type: "json" },
   ],
 };
+export const quoteV3EvidenceCollections: CollectionConfig[] = [
+  {
+    ...quoteV3CatalogLinks,
+    slug: "service-quote-v3-review-proofs",
+    indexes: [{ fields: ["quote", "reviewEvent"], unique: true }],
+    fields: [
+      { name: "quote", type: "relationship", relationTo: "service-quotes", required: true },
+      { name: "reviewEvent", type: "relationship", relationTo: "service-events", required: true },
+      { name: "reviewer", type: "relationship", relationTo: "staff", required: true },
+      { name: "record", type: "json", required: true },
+    ],
+  },
+  {
+    ...quoteV3CatalogLinks,
+    slug: "service-quote-v3-receipts",
+    indexes: ["staff", "customer"].map((field) => ({
+      fields: [field, "operationKey"],
+      unique: true,
+    })),
+    fields: [
+      ...Object.entries({
+        serviceCase: "service-cases",
+        quote: "service-quotes",
+        event: "service-events",
+        staff: "staff",
+        customer: "customer-accounts",
+      } as const).map(([name, relationTo]) => ({
+        name,
+        type: "relationship" as const,
+        relationTo,
+        required: ["serviceCase", "event"].includes(name),
+      })),
+      { name: "operationKey", type: "text", required: true },
+      { name: "record", type: "json", required: true },
+    ],
+  },
+];

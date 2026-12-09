@@ -16,6 +16,10 @@ const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
 let payload: Awaited<ReturnType<typeof import("payload").getPayload>> | undefined;
 try {
+  // This suite owns the predecessor B03/B04a schema; current B04b is tested separately.
+  await (
+    await import("../../src/migrations/20261209_140000_quote_v3_evidence")
+  ).down({ db: { execute: (s: string) => db.query(s) } } as never);
   // This suite characterizes B03's predecessor schema; B04 current-schema commit rules
   // and upgrade refusal run separately in quote-snapshot-private(-upgrade).
   await (
