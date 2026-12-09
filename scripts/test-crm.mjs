@@ -82,6 +82,11 @@ if (mode === "quote-snapshot-private")
   });
 const privateMode =
   quoteSnapshot || ["customer-access-acceptance", "trial-readiness"].includes(mode);
+if (mode === "quote-snapshot-evidence" && process.argv[3] !== "--source-upgrade")
+  execFileSync(process.execPath, ["scripts/test-crm.mjs", mode, "--source-upgrade"], {
+    stdio: "inherit",
+    timeout: 600000,
+  });
 if (mode === "modules")
   execFileSync(process.execPath, ["scripts/test-crm.mjs", "provider-capabilities"], {
     stdio: "inherit",
@@ -283,7 +288,11 @@ try {
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
     if (quoteSnapshot) {
       if (mode === "quote-snapshot-evidence")
-        run(["--import", "tsx", "tests/integration/quote-snapshot-evidence.ts"]);
+        run([
+          "--import",
+          "tsx",
+          `tests/integration/quote-snapshot-evidence${process.argv[3] === "--source-upgrade" ? "-upgrade" : ""}.ts`,
+        ]);
       if (mode === "quote-snapshot-storage" || mode === "quote-snapshot-private-upgrade")
         run(["--import", "tsx", "tests/integration/quote-snapshot-storage.ts"]);
       if (mode === "quote-snapshot-private") {

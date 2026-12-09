@@ -92,6 +92,7 @@ try {
     "PASS committed predecessor upgrade/refusal, data preserved before explicit fixture reset",
   );
   const e = await x.event(b);
+  await (await import("../helpers/quote-evidence-review")).quoteEvidenceReview(f, x, db, b);
   const proof = x.proof(b, e.row.id),
     receipt = x.receipt(b, e);
   async function raw(
@@ -396,7 +397,7 @@ try {
   });
   await denied(() => insertQuoteV3Evidence(p, {} as PayloadRequest, "review", proof));
   console.log(
-    "PASS default LocalAPI/REST/history/relationship denial, frozen event anchors, delete/TRUNCATE/nonempty down, zero writes",
+    "PASS LocalAPI/depth/REST/history denial, frozen event anchors, delete/TRUNCATE/nonempty down, zero writes",
   );
 } finally {
   await payload?.destroy?.();
