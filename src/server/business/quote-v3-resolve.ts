@@ -1,7 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Payload, PayloadRequest } from "payload";
 import { parseQuoteV3Create } from "../../lib/quote-v3-input";
-import type { QuoteV3Stored, QuoteV3PrivateBundle, QuoteV3Scope } from "../../lib/quote-v3-types";
+import type { QuoteV3Stored, QuoteV3PrivateBundle } from "../../lib/quote-v3-types";
+import { validateQuoteV3FrozenLine } from "../../lib/quote-v3-contract";
+import { quoteTemplates } from "../../lib/quote-templates";
+import { transactionSession } from "../db-types";
 import type { CrmActor } from "../crm/access";
 import { quoteV3Session } from "./quote-v3-transaction";
 import {
@@ -27,6 +30,24 @@ export async function resolveQuoteCatalogInTransaction(
   }
   const references = await resolveQuoteCatalogReferencesInTransaction(p, user, intent, req);
   const scope = await quoteCatalogContext(p, user, intent, req, true);
+  const source = intent.quote.termsSource;
+  if (source.kind === "template") {
+    await transactionSession(p, (await req.transactionID)!).db.execute(
+      "SELECT pg_advisory_xact_lock_shared(726286)",
+    );
+    const settings = await p.findGlobal({ slug: "quote-template-settings", req });
+    const template = quoteTemplates(settings.templates).find(
+      (t) => t.enabled && t.category === source.templateKey,
+    );
+    if (
+      !template ||
+      settings.updatedAt !== source.sourceUpdatedAt ||
+      (["included", "excluded", "terms"] as const).some(
+        (key) => intent.quote[key] !== template[key],
+      )
+    )
+      return fail(409);
+  }
   const parties = await quotePartyResolver(p, req, scope);
   const publicLines: QuoteV3Stored["lines"] = [];
   const lines: QuoteV3PrivateBundle["lines"] = [];
@@ -52,7 +73,7 @@ export async function resolveQuoteCatalogInTransaction(
     if (cost.completeness === "complete") knownCostMinor += cost.lineCostMinor;
     if (!Number.isSafeInteger(knownCostMinor) || knownCostMinor > 1000000000) return fail(409);
     const lineId = randomUUID();
-    publicLines.push({
+    const publicLine = {
       lineId,
       label: line.label,
       quantity: line.quantity,
@@ -74,7 +95,7 @@ export async function resolveQuoteCatalogInTransaction(
         validFrom: price.validFrom,
         validUntil: price.validUntil,
         scopeRevision,
-        scopeSnapshot: structuredClone(price.scopeSnapshot) as QuoteV3Scope,
+        scopeSnapshot: structuredClone(price.scopeSnapshot),
       },
       responsibilitySnapshot: resolved.snapshot,
       paymentArrangement: resolved.payment,
@@ -82,7 +103,12 @@ export async function resolveQuoteCatalogInTransaction(
         ? { baseMinor, unitMinor, customerNote: line.adjustment.customerNote }
         : null,
       conditionsAcknowledgement: line.conditionsAcknowledgement,
-    });
+    };
+    try {
+      publicLines.push(validateQuoteV3FrozenLine(publicLine));
+    } catch {
+      return fail();
+    }
     lines.push({
       lineId,
       reference: {

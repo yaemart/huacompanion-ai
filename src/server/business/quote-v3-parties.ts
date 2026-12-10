@@ -26,7 +26,9 @@ const roles = [
   "huaCommitment",
 ] as const;
 const nameKey = (name: string) =>
-  companyNameKey(name).replace(/[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu, "");
+  companyNameKey(name)
+    .replace(/[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu, "")
+    .normalize("NFKC");
 export async function quotePartyResolver(
   p: Payload,
   req: PayloadRequest,

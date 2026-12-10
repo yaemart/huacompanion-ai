@@ -135,6 +135,8 @@ export async function quoteAssemblyChecks(p: Payload, db: pg.Client) {
   await quoteAssemblyParties(f, intent, resolve, db);
   const { quoteAssemblyCosts } = await import("./quote-assembly-costs");
   await quoteAssemblyCosts(f, intent, resolve, db);
+  const { quoteAssemblyReview } = await import("./quote-assembly-review");
+  await quoteAssemblyReview(f, intent, resolve, db);
   console.log(
     "PASS B06b complete semantic contract, six explicit responsibilities, private/public split, B02 bundle compatibility and original write req with zero writes",
   );

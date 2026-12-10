@@ -72,6 +72,8 @@ export async function resolveQuoteCost(
     d.subjectType !== line.responsibility.execution.kind ||
     d.subjectID !== line.responsibility.execution.id ||
     d.capabilityID !== line.capabilityID ||
+    !d.validFrom ||
+    line.serviceWindow.startsAt < d.validFrom ||
     !d.validUntil ||
     line.serviceWindow.endsAt >= d.validUntil
   )
