@@ -1,4 +1,5 @@
 import { ContentError } from "./error";
+import { quoteV3Boundary, quoteV3Scope } from "../business/quote-v3-transaction";
 import { allocateContentIdentifiers, initialContentIdentifiers } from "./identifiers";
 import { prepareGuideTranslation } from "./guide-translation";
 import { assertPublishedBannerReferences } from "../immigration/banner-picker";
@@ -70,19 +71,25 @@ export async function contentTransaction<T>(
   p: Payload,
   run: (req: { transactionID: string | number }) => Promise<T>,
 ): Promise<T> {
+  quoteV3Boundary(true);
   const id = await p.db.beginTransaction();
   if (!id) throw Error("Transaction required");
+  const owner = quoteV3Scope.owner("legacy");
   try {
     const sessions = p.db.sessions as
       Record<string, { db: { execute: (query: string) => Promise<unknown> } }> | undefined;
     if (!sessions?.[id]) throw Error("Transaction session missing");
     await sessions[id].db.execute("SELECT pg_advisory_xact_lock(726271)");
-    const result = await run({ transactionID: id });
-    await p.db.commitTransaction(id);
-    return result;
+    return await owner.run(async () => {
+      const result = await run({ transactionID: id });
+      await p.db.commitTransaction(id);
+      return result;
+    });
   } catch (e) {
     await p.db.rollbackTransaction(id);
     throw e;
+  } finally {
+    owner.close();
   }
 }
 export async function readPublished(p: Payload, kind: string, locale: string, slug: string) {

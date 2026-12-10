@@ -10,6 +10,7 @@ import { CrmError } from "../../lib/crm";
 import { capabilityFields, normalizeCapability } from "../../lib/provider-capabilities";
 import { currentActor, currentNativeActor, type CrmActor } from "../crm/access";
 import { transactionSession } from "../db-types";
+import { quoteV3Boundary } from "../business/quote-v3-transaction";
 function fail(status: number): never {
   throw new CrmError("版本或请求不可用，请保留原请求核对", status);
 }
@@ -28,6 +29,7 @@ export async function catalogVersionCommand(
   user: CrmActor,
   input: unknown,
 ): Promise<VersionReceipt> {
+  quoteV3Boundary(true);
   let intent;
   try {
     intent = parseCatalogIntent(input);

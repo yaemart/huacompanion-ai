@@ -10,6 +10,7 @@ import type {
 import type { Staff } from "../../cms/access";
 import type { CustomerIdentity } from "../customer/service";
 import { transactionSession } from "../db-types";
+import { quoteV3Boundary, quoteV3Scope } from "./quote-v3-transaction";
 import { inquiryCaseID } from "../../lib/intake-case";
 import {
   confirmsQuoteLines,
@@ -105,16 +106,22 @@ export async function businessTransaction<T>(
   p: Payload,
   fn: (req: Partial<PayloadRequest>) => Promise<T>,
 ): Promise<T> {
+  quoteV3Boundary(true);
   const id = await p.db.beginTransaction({ isolationLevel: "read committed" });
   if (!id) throw Error("Transaction required");
+  const owner = quoteV3Scope.owner("legacy");
   try {
     await transactionSession(p, id).db.execute("SELECT pg_advisory_xact_lock(726281)");
-    const result = await fn({ transactionID: id });
-    await p.db.commitTransaction(id);
-    return result;
+    return await owner.run(async () => {
+      const result = await fn({ transactionID: id });
+      await p.db.commitTransaction(id);
+      return result;
+    });
   } catch (e) {
     await p.db.rollbackTransaction(id);
     throw e;
+  } finally {
+    owner.close();
   }
 }
 export async function businessInquiry(

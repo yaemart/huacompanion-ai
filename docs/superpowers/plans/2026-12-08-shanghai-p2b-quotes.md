@@ -144,6 +144,8 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 ### B05：完整锁序、门禁、原生客户证明与签名回执基础
 
+**2026-12-10子批收口：** PR220合并main7886511及run1128总流程／6作业成功已核。完整B05原型核心专项已通过，但业务增删实测489行，超400硬限，按“15个边界不承诺15个PR”拆为B05a（完整锁序／门禁／原生证明）和B05b（签名回执／独立提交核实），不压缩或删弱守卫。B05a在codex/shanghai-p2b-core先交付；B05b须用户合并B05a并核main后从新main接续，整体B05尚未完成。未提交的B05b原型仅本机忽略归档，不进入Git或任何运行路径。B05a对COMMIT异常统一unknown并保留原键，不承诺签名核实恢复；B06须等B05b全部闭合。
+
 **Files:** Create `src/server/business/quote-v3-transaction.ts`、`quote-v3-release.ts`、`quote-v3-receipts.ts`、`src/server/customer/quote-v3-auth.ts`、`tests/integration/quote-snapshot-core.ts`及相关纯单测；注册quote-snapshot-core，消费B04存储。
 
 **Interfaces:** `quoteV3Transaction(p, fn)`；`quoteSnapshotReleased(p, req?)`；`authenticateQuoteV3Customer(p, headers)`／`currentQuoteV3Customer(p, principal, req)`；`readQuoteV3Receipt`／`writeQuoteV3Receipt`使用同req和独立HMAC域。返回opaque客户principal，仅私有WeakMap保存真实Cookie来源。

@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [P2b B05a锁序／门禁／原生证明](handoffs/shanghai-p2b-core.md)、[一页小结](shanghai-p2b-core-summary.md)：PR220合并main7886511及run1128六作业成功后接续；codex/shanghai-p2b-core串行整合。B05按489行原型超400硬限拆两批，签名回执／独立核实留B05b，整体B05未完成；实际验证见独立交接与PR。
+
 - [P2b B04b审核证明／回执存储](handoffs/shanghai-p2b-evidence-storage.md)、[一页小结](shanghai-p2b-evidence-storage-summary.md)：PR219合并main3f3eee0及run1123六作业成功后实施；codex/shanghai-p2b-evidence-storage串行整合。当前仅隐藏存储与完整绑定，原生身份／签名服务及业务命令仍待后续；实际终态见独立交接与PR。
 
 - [P2b B04a私有成本与提交完整性](handoffs/shanghai-p2b-cost-storage.md)、[一页小结](shanghai-p2b-cost-storage-summary.md)：PR218合并main49b7c49及run1116六作业成功后接续；codex/shanghai-p2b-cost-storage串行整合。B04按成本／证明回执拆分，当前仅隐藏成本和quote/link/cost完整性，实际验证见独立交接及PR。
