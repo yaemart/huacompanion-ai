@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [P2b B06a服务单选项／原引用基础](handoffs/shanghai-p2b-options.md)、[一页小结](shanghai-p2b-options-summary.md)：PR222合并main5d2b683及run1138六作业成功后接续；codex/shanghai-p2b-options串行整合。B06按400行硬限拆批，六方／收款／成本装配留B06b，整体未完成；实际验证及后续门禁见独立交接。
+
 - [P2b B05b签名回执／独立提交核实](handoffs/shanghai-p2b-receipts.md)、[一页小结](shanghai-p2b-receipts-summary.md)：PR221合并main656138d及run1133六作业成功后接续；codex/shanghai-p2b-receipts串行整合。无业务命令／HTTP/UI放行，实际验证及后续门禁见独立交接。
 
 - [P2b B05a锁序／门禁／原生证明](handoffs/shanghai-p2b-core.md)、[一页小结](shanghai-p2b-core-summary.md)：PR220合并main7886511及run1128六作业成功后接续；codex/shanghai-p2b-core串行整合。B05按489行原型超400硬限拆两批，签名回执／独立核实留B05b，整体B05未完成；实际验证见独立交接与PR。

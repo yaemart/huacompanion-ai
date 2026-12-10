@@ -19,6 +19,7 @@ if (
     "quote-snapshot-private-upgrade",
     "quote-snapshot-evidence",
     "quote-snapshot-core",
+    "quote-snapshot-options",
     "provider-capabilities",
     "capability-commands",
     "catalog-version-storage",
@@ -70,6 +71,7 @@ if (mode === "quote-snapshot") {
     "quote-snapshot-private",
     "quote-snapshot-evidence",
     "quote-snapshot-core",
+    "quote-snapshot-options",
   ])
     execFileSync(process.execPath, ["scripts/test-crm.mjs", child], {
       stdio: "inherit",
@@ -204,6 +206,7 @@ try {
     "quote-snapshot-private-upgrade",
     "quote-snapshot-evidence",
     "quote-snapshot-core",
+    "quote-snapshot-options",
   ].includes(mode)
     ? randomBytes(16).toString("hex")
     : "";
@@ -291,6 +294,8 @@ try {
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
     if (quoteSnapshot) {
+      if (mode === "quote-snapshot-options")
+        run(["--import", "tsx", "tests/integration/quote-snapshot-options.ts"]);
       if (mode === "quote-snapshot-core")
         run(["--import", "tsx", "tests/integration/quote-snapshot-core.ts"]);
       if (mode === "quote-snapshot-evidence")
