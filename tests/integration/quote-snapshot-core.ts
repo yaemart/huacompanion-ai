@@ -47,6 +47,19 @@ try {
   await quoteCoreOutcomes(f, db);
   const { quoteCoreReview } = await import("../helpers/quote-core-review");
   await quoteCoreReview(f, db, native);
+  const receiptPath = "../../src/server/business/quote-v3-receipts";
+  const receipts = await import(receiptPath).catch((error: { code?: string }) => {
+    if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
+    return {};
+  });
+  assert.equal(
+    typeof Reflect.get(receipts, "readQuoteV3Receipt"),
+    "function",
+    "signed quote receipt reader must exist",
+  );
+  assert.equal(typeof Reflect.get(receipts, "writeQuoteV3Receipt"), "function");
+  const { quoteCoreReceipts } = await import("../helpers/quote-core-receipts");
+  await quoteCoreReceipts(f, db, native);
 } finally {
   await p.destroy();
   await db.end();
