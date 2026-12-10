@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Payload, PayloadRequest } from "payload";
 import { sql } from "@payloadcms/db-postgres";
-import type { ServiceEvent, ServiceQuoteV3Receipt } from "../../../payload-types";
+import type { ServiceEvent, ServiceQuote, ServiceQuoteV3Receipt } from "../../../payload-types";
 import {
   quoteV3Record as record,
   quoteV3Shape as shape,
@@ -76,6 +76,50 @@ function result(value: unknown, operation: string) {
     fail();
   return row;
 }
+const proofs = new WeakMap<
+  object,
+  {
+    p: Payload;
+    req: PayloadRequest;
+    principal: Principal;
+    canonical: string;
+    output: ReturnType<typeof result>;
+  }
+>();
+export function requireQuoteV3CommitEvidence(p: Payload, req: PayloadRequest, evidence: object) {
+  const proof = proofs.get(evidence);
+  if (!proof || proof.p !== p || proof.req !== req) return fail();
+  return evidence;
+}
+export async function verifyQuoteV3CommitEvidence(p: Payload, evidence: object): Promise<void> {
+  const proof = proofs.get(evidence);
+  if (!proof || proof.p !== p) return fail();
+  const saved = await quoteV3Transaction(
+    p,
+    (req) => readQuoteV3Receipt(p, proof.principal, proof.canonical, req),
+    { readOnly: true },
+  );
+  if (JSON.stringify(saved) !== JSON.stringify(proof.output)) fail();
+}
+function physicalID(value: unknown, status = 503) {
+  try {
+    return id(relationID(value));
+  } catch {
+    return fail(status);
+  }
+}
+async function quoteCase(p: Payload, req: PayloadRequest, value: number) {
+  const row = await p.db
+    .findOne<Pick<ServiceQuote, "id" | "serviceCase" | "lineFormat">>({
+      collection: "service-quotes",
+      where: { id: { equals: value } },
+      select: { id: true, serviceCase: true, lineFormat: true },
+      req,
+    })
+    .catch(() => fail());
+  if (!row || row.lineFormat !== 3) return fail(404);
+  return physicalID(row.serviceCase, 404);
+}
 async function context(p: Payload, principal: Principal, canonical: string, req: PayloadRequest) {
   await quoteV3Session(p, req);
   let body: Record<string, unknown>;
@@ -98,7 +142,7 @@ async function context(p: Payload, principal: Principal, canonical: string, req:
   if (staff ? body.protocol !== "quote-v3" : body.confirmationVersion !== 2) fail(400);
   const key = uuid(body[staff ? "operationKey" : "key"]);
   const quote = operation === "quote" ? undefined : operation === "stage" ? null : id(body.quote);
-  const caseID = staff ? id(body.caseID) : (await readQuoteV3Stored(p, req, quote!)).serviceCase;
+  const caseID = staff ? id(body.caseID) : await quoteCase(p, req, quote!);
   const authorize = async (target: number) => {
     if (staff) await requireAccessTarget(p, staff, { kind: "service-case", id: target }, req);
     else {
@@ -122,7 +166,7 @@ async function context(p: Payload, principal: Principal, canonical: string, req:
     }
   };
   await authorize(caseID);
-  if (quote && (await readQuoteV3Stored(p, req, quote)).serviceCase !== caseID) fail(404);
+  if (staff && quote && (await quoteCase(p, req, quote)) !== caseID) fail(404);
   return { body, kind, id: actor.id, key, operation, quote, caseID, authorize };
 }
 async function signature(
@@ -146,7 +190,13 @@ async function signature(
     req,
   });
   if (!e) return fail();
-  const detail = record(e.detail);
+  const detail = shape({
+    protocol: literal("quote-v3"),
+    quote: nullable,
+    quoteRevision: (v) => (v === null ? null : integer()(v)),
+    contractFingerprint: (v) => (v === null ? null : digest(v)),
+    code: (v) => (typeof v === "string" && v.length > 0 && v.length <= 100 ? v : fail()),
+  })(e.detail);
   const quote = relationID(row.quote);
   if (expectedCode?.code !== undefined && detail.code !== expectedCode.code) fail();
   const fingerprint = quote ? (await readQuoteV3Stored(p, req, quote)).contractFingerprint : null;
@@ -189,16 +239,17 @@ export async function readQuoteV3Receipt(
   req: PayloadRequest,
 ) {
   const c = await context(p, principal, canonical, req);
-  let row: ServiceQuoteV3Receipt;
-  let r: ReturnType<typeof envelope>;
-  try {
-    const found = await p.db.findOne<ServiceQuoteV3Receipt>({
+  const row = await p.db
+    .findOne<ServiceQuoteV3Receipt>({
       collection: "service-quote-v3-receipts",
       req,
       where: { and: [{ [c.kind]: { equals: c.id } }, { operationKey: { equals: c.key } }] },
-    });
-    if (!found) return null;
-    row = found;
+    })
+    .catch(() => fail());
+  if (!row) return null;
+  await c.authorize(physicalID(row.serviceCase));
+  let r: ReturnType<typeof envelope>;
+  try {
     r = envelope(row.record);
     if (
       !equal(r.epoch, hash(p, "quote-v3-receipt-epoch")) ||
@@ -212,7 +263,6 @@ export async function readQuoteV3Receipt(
   } catch {
     return fail();
   }
-  await c.authorize(id(relationID(row.serviceCase)));
   if (!equal(r.inputDigest, hash(p, "quote-v3-receipt-input", c.kind, c.id, c.key, canonical)))
     fail(409);
   return result(r.result, r.action);
@@ -259,12 +309,7 @@ export async function writeQuoteV3Receipt(
           : undefined,
   });
   await insertQuoteV3Evidence(p, req, "receipt", row);
-  await registerQuoteV3CommitVerification(p, req, async () => {
-    const saved = await quoteV3Transaction(
-      p,
-      (next) => readQuoteV3Receipt(p, principal, canonical, next),
-      { readOnly: true },
-    );
-    if (JSON.stringify(saved) !== JSON.stringify(output)) fail();
-  });
+  const evidence = Object.freeze({});
+  proofs.set(evidence, { p, req, principal, canonical, output });
+  await registerQuoteV3CommitVerification(p, req, evidence);
 }

@@ -21,6 +21,7 @@ import { quoteEvidenceFixture } from "./quote-evidence-fixture";
 import { databaseFingerprints } from "./database-fingerprints";
 import { quoteReceiptProcessReplay } from "./quote-receipt-process-replay";
 import { relationID } from "../../src/cms/access";
+import { quoteReceiptReview } from "./quote-receipt-review";
 import type { quotePrivateFixture } from "./quote-private-fixture";
 import type { quoteCoreAuth } from "./quote-core-auth";
 
@@ -310,6 +311,7 @@ export async function quoteCoreReceipts(
       readOnly: true,
     });
   assert.deepEqual(await customerRead(), customerResult);
+  await quoteReceiptReview(f, db, a, first.body, customerBody);
   await deniedBeforeReceipt(
     () =>
       quoteV3Transaction(p, (req) => readQuoteV3Receipt(p, { ...a.principal }, customerBody, req), {

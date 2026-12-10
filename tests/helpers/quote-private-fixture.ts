@@ -14,8 +14,8 @@ import { quoteV3StorageToken } from "../../src/cms/business/quote-v3-trusted";
 import { reserveQuoteV3ID, insertQuoteV3Stored } from "../../src/server/business/quote-v3-storage";
 import { transactionSession } from "../../src/server/db-types";
 
-export async function quotePrivateFixture(p: Payload) {
-  const team = await p.create({ collection: "teams", data: { name: "Fictional private team" } });
+export async function quotePrivateFixture(p: Payload, teamName = "Fictional private team") {
+  const team = await p.create({ collection: "teams", data: { name: teamName } });
   const admin = await p.create({
     collection: "staff",
     context: { allowLocalStaffSetup: true },

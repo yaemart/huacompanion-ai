@@ -6,6 +6,7 @@ import { CrmError } from "../../lib/crm";
 import { quoteV3StorageSession, quoteV3StorageToken } from "../../cms/business/quote-v3-trusted";
 import { executeSQL, transactionSession } from "../db-types";
 import { quoteSnapshotReleased } from "./quote-v3-release";
+import { requireQuoteV3CommitEvidence, verifyQuoteV3CommitEvidence } from "./quote-v3-receipts";
 
 const scope = new AsyncLocalStorage<{ kind: "quote" | "legacy"; active: boolean }>();
 function owner(kind: "quote" | "legacy") {
@@ -40,7 +41,7 @@ type State = {
   id: string;
   db: ReturnType<typeof transactionSession>["db"];
   readOnly: boolean;
-  afterCommit: Array<() => Promise<void>>;
+  afterCommit: object[];
 };
 const owners = new WeakMap<PayloadRequest, State>();
 export class QuoteV3CommitUnknown extends CrmError {
@@ -78,10 +79,10 @@ export async function quoteV3Session(p: Payload, req: PayloadRequest, write = fa
 export async function registerQuoteV3CommitVerification(
   p: Payload,
   req: PayloadRequest,
-  verify: () => Promise<void>,
+  evidence: object,
 ) {
   await quoteV3Session(p, req, true);
-  owners.get(req)!.afterCommit.push(verify);
+  owners.get(req)!.afterCommit.push(requireQuoteV3CommitEvidence(p, req, evidence));
 }
 export async function quoteV3Transaction<T>(
   p: Payload,
@@ -96,7 +97,7 @@ export async function quoteV3Transaction<T>(
   let value!: T,
     ready = false,
     uncertain = false;
-  let afterCommit: Array<() => Promise<void>> = [];
+  let afterCommit: object[] = [];
   await adapter.initializing;
   try {
     await quoteV3Scope.run("quote", () =>
@@ -158,7 +159,7 @@ export async function quoteV3Transaction<T>(
   }
   if (afterCommit.length) {
     try {
-      for (const verify of afterCommit) await verify();
+      for (const evidence of afterCommit) await verifyQuoteV3CommitEvidence(p, evidence);
     } catch {
       throw new QuoteV3CommitUnknown();
     }
