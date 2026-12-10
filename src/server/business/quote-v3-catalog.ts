@@ -29,6 +29,7 @@ import {
 import { currentNativeActor, type CrmActor } from "../crm/access";
 import { requireAccessTarget } from "../customer/access-auth";
 import { quoteV3Transaction, quoteV3Session } from "./quote-v3-transaction";
+export { resolveQuoteCatalogInTransaction } from "./quote-v3-resolve";
 
 const id = integer(2147483647);
 const identity = shape({ expectedActorID: id, caseID: id, expectedCaseRevision: integer() }, true);

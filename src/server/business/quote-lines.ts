@@ -70,9 +70,9 @@ const partyFields = ["serviceSource", "serviceName", "providerId", ...partyOverr
 const lineFields = ["label", "quantity", "unitMinor", ...partyFields];
 const collectionClosed = "当前未开放代收，请改为合作对接，或联系管理员";
 
-const companyNameKey = (name: string) => partyNameKey(name).replace(/[\p{P}\p{Z}]/gu, "");
+export const companyNameKey = (name: string) => partyNameKey(name).replace(/[\p{P}\p{Z}]/gu, "");
 
-async function companyNameKeys(p: Payload, req: Partial<PayloadRequest>, current: string) {
+export async function companyNameKeys(p: Payload, req: Partial<PayloadRequest>, current: string) {
   const names = new Set(["华伴", "huacompanion", "huacompanion华伴", "华伴huacompanion"]);
   if (companyNameKey(current)) names.add(companyNameKey(current));
   const transaction = await req.transactionID;

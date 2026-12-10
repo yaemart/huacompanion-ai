@@ -263,6 +263,7 @@ export function projectQuoteV3Public(value: unknown): QuoteV3Public {
 }
 
 export {
+  line as validateQuoteV3FrozenLine,
   record as quoteV3Record,
   shape as quoteV3Shape,
   text as quoteV3Text,
