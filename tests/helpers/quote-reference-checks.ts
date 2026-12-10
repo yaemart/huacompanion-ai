@@ -130,6 +130,8 @@ export async function quoteReferenceChecks(
     "resolution itself must never persist anything",
   );
   assert.equal(JSON.stringify(first).includes("QUALIFICATION_ONLY_SECRET"), false);
+  const { quoteOptionsReview } = await import("./quote-options-review");
+  await quoteOptionsReview(f, db, intent, first);
   const find = p.find.bind(p);
   let catalogReads = 0;
   p.find = (async (args: Parameters<typeof find>[0]) => {

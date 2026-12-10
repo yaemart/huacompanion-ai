@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { parseQuoteV3Create } from "../../lib/quote-v3-input";
 import type { Payload, PayloadRequest, CollectionSlug, Where } from "payload";
 import { isManager, relationID } from "../../cms/access";
@@ -98,6 +99,7 @@ export async function quoteCatalogCandidates(
   req: PayloadRequest,
   scope: QuoteCatalogScope,
   query: CatalogVersionOptionsQuery,
+  capabilityID?: number,
 ) {
   await requireQuoteCatalogScope(p, req, scope);
   if (query.teamID !== scope.teamID || query.expectedActorID !== scope.actorID)
@@ -202,8 +204,11 @@ export async function quoteCatalogCandidates(
         { currency: { equals: query.currency } },
         { unit: { equals: query.unit } },
         { state: { equals: "effective" } },
+        { validFrom: { less_than: query.endsAt } },
+        { validUntil: { greater_than: query.startsAt } },
       ]),
     );
+    if (prices.length > 1) return quoteCatalogFail();
     const price = uniqueCatalogPriceOption(prices, query, now);
     if (!price) return { price: null, capabilities: [], reference: null };
     const row = prices.find((row) => row.id === price.id)!;
@@ -215,6 +220,7 @@ export async function quoteCatalogCandidates(
         { productKey: { equals: query.productKey } },
         { actionCode: { equals: query.actionCode } },
         { city: { equals: query.city } },
+        ...(capabilityID === undefined ? [] : [{ id: { equals: capabilityID } }]),
       ]),
     );
     const capabilities = [];
@@ -326,7 +332,7 @@ export async function resolveQuoteCatalogReferencesInTransaction(
       unit: line.unit,
       ...line.serviceWindow,
     });
-    const result = await quoteCatalogCandidates(p, req, scope, query);
+    const result = await quoteCatalogCandidates(p, req, scope, query, line.capabilityID);
     const capability = result.capabilities.find((value) => value.id === line.capabilityID);
     if (
       !result.price ||
@@ -371,7 +377,7 @@ export async function resolveQuoteCatalogReferencesInTransaction(
         return quoteCatalogFail();
       if (
         prior.clientLineKey !== line.clientLineKey ||
-        JSON.stringify(prior.reference) !== JSON.stringify(line.reference)
+        !isDeepStrictEqual(prior.reference, line.reference)
       )
         return quoteCatalogFail(409);
     }
