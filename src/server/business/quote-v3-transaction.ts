@@ -40,6 +40,7 @@ type State = {
   id: string;
   db: ReturnType<typeof transactionSession>["db"];
   readOnly: boolean;
+  afterCommit: Array<() => Promise<void>>;
 };
 const owners = new WeakMap<PayloadRequest, State>();
 export class QuoteV3CommitUnknown extends CrmError {
@@ -72,7 +73,15 @@ export async function quoteV3Session(p: Payload, req: PayloadRequest, write = fa
   ).rows[0];
   if (r.n !== 4 || r.isolation !== "read committed" || r.ro !== (state.readOnly ? "on" : "off"))
     unavailable();
-  return state;
+  return Object.freeze({ readOnly: state.readOnly });
+}
+export async function registerQuoteV3CommitVerification(
+  p: Payload,
+  req: PayloadRequest,
+  verify: () => Promise<void>,
+) {
+  await quoteV3Session(p, req, true);
+  owners.get(req)!.afterCommit.push(verify);
 }
 export async function quoteV3Transaction<T>(
   p: Payload,
@@ -87,6 +96,7 @@ export async function quoteV3Transaction<T>(
   let value!: T,
     ready = false,
     uncertain = false;
+  let afterCommit: Array<() => Promise<void>> = [];
   await adapter.initializing;
   try {
     await quoteV3Scope.run("quote", () =>
@@ -122,7 +132,7 @@ export async function quoteV3Transaction<T>(
               if (value !== id) unavailable();
             },
           });
-          const state: State = { p, id, db: sessionDB, readOnly };
+          const state: State = { p, id, db: sessionDB, readOnly, afterCommit: [] };
           owners.set(req, state);
           try {
             for (const lock of [726271, 726281, 726283, 726272])
@@ -131,6 +141,7 @@ export async function quoteV3Transaction<T>(
             value = await fn(req);
             await quoteV3Session(p, req, !readOnly);
             await db.execute("SET CONSTRAINTS ALL IMMEDIATE");
+            afterCommit = [...state.afterCommit];
             ready = true;
           } finally {
             live = false;
@@ -145,6 +156,12 @@ export async function quoteV3Transaction<T>(
     if (!ready) throw error;
     uncertain = true;
   }
-  if (uncertain) throw new QuoteV3CommitUnknown();
+  if (afterCommit.length) {
+    try {
+      for (const verify of afterCommit) await verify();
+    } catch {
+      throw new QuoteV3CommitUnknown();
+    }
+  } else if (uncertain) throw new QuoteV3CommitUnknown();
   return value;
 }

@@ -1,5 +1,9 @@
 # 首批订单总计划实施位置
 
+## 2026-12-10 B05b接续入口（北京时间）
+
+PR221合并main656138d，[CI run1133](https://github.com/yaemart/huacompanion-ai/actions/runs/48533944681)工作流及6作业成功已核后，接续[B05b签名回执／独立提交核实](../../handoffs/shanghai-p2b-receipts.md)。当前无报价命令或HTTP/UI放行；本批实际闭合B05且经用户合并、核新main CI后才进入B06。
+
 ## 2026-12-10 B05a接续入口（北京时间）
 
 PR220合并main7886511，[CI run1128](https://github.com/yaemart/huacompanion-ai/actions/runs/48419168224)总流程／6作业成功已核，接续[B05a锁序／门禁／原生证明](../../handoffs/shanghai-p2b-core.md)。完整原型489行超400硬限，按计划拆B05a/B05b；签名回执与独立COMMIT核实须用户合并本批、核main后另开，整体B05未完成，不提前进入B06或放行业务。
