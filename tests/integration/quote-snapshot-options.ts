@@ -29,6 +29,13 @@ try {
   const { quoteOptionsRaces } = await import("../helpers/quote-options-races");
   await quoteOptionsRaces(fixture, db);
   await quoteReferenceChecks(fixture, db);
+  assert.equal(
+    typeof Reflect.get(catalog, "resolveQuoteCatalogInTransaction"),
+    "function",
+    "complete responsibility, payment and cost resolution must exist",
+  );
+  const { quoteAssemblyChecks } = await import("../helpers/quote-assembly-checks");
+  await quoteAssemblyChecks(p, db);
 } finally {
   await p.destroy();
   await db.end();
