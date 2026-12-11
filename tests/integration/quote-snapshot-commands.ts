@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import pg from "pg";
 import { assertCrmTarget } from "../../scripts/lib/crm-test-target.mjs";
+import { quoteCommandPreflight } from "../helpers/quote-command-preflight.mjs";
 
+await quoteCommandPreflight();
 assertCrmTarget(process.env.DATABASE_URL ?? "");
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
@@ -18,6 +20,10 @@ try {
     "function",
     "atomic quote action exists",
   );
+  if (process.env.HUA_QUOTE_COMMAND_STARTUP_PROBE !== "true") {
+    const { quoteCommandStartupChecks } = await import("../helpers/quote-command-startup-checks");
+    await quoteCommandStartupChecks(p, db);
+  }
   const { quoteCommandChecks } = await import("../helpers/quote-command-checks");
   const fixture = await quoteCommandChecks(p, db, service.quoteV3Action);
   const { quoteCommandLegacy } = await import("../helpers/quote-command-legacy");

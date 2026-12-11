@@ -1,11 +1,13 @@
 import { readFile } from "node:fs/promises";
-import { getPayload } from "payload";
-import config from "../../src/payload.config";
-import { authenticateCrm } from "../../src/server/crm/access";
-import { quoteV3Action } from "../../src/server/business/quote-v3-service";
+import { quoteCommandPreflight } from "./quote-command-preflight.mjs";
+
+await quoteCommandPreflight();
 const input = JSON.parse(await readFile(process.argv[2], "utf8"));
-const p = await getPayload({ config });
+const { getPayload } = await import("payload");
+const p = await getPayload({ config: (await import("../../src/payload.config")).default });
 try {
+  const { authenticateCrm } = await import("../../src/server/crm/access");
+  const { quoteV3Action } = await import("../../src/server/business/quote-v3-service");
   const login = await p.login({
     collection: "staff",
     data: { email: input.email, password: input.password },

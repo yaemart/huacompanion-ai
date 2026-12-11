@@ -1,6 +1,6 @@
 ## 当前进度索引
 
-- [P2b B07原子创建／旧写封口](handoffs/shanghai-p2b-create.md)、[一页小结](shanghai-p2b-create-summary.md)：PR224合并main57f79f1及run1148六作业成功后开始；codex/shanghai-p2b-create串行整合。隔离命令／旧写封口，无HTTP/UI放行；最终验证及后续门禁见独立交接。
+- [P2b B07原子创建／旧写封口](handoffs/shanghai-p2b-create.md)、[一页小结](shanghai-p2b-create-summary.md)：PR224合并main57f79f1及run1148六作业成功后开始；codex/shanghai-p2b-create串行整合。本地实施与完整检查通过，PR225待用户决定；隔离命令／旧写封口无HTTP/UI放行，最终精确双CI及后续门禁见独立交接与PR。
 
 - [P2b B06b责任／付款与合同装配](handoffs/shanghai-p2b-assembly.md)、[一页小结](shanghai-p2b-assembly-summary.md)：PR223合并main70eb52d及run1143工作流／6作业成功后实施；本分支串行整合，无保存／HTTP/UI开放，实际终态及后续门禁见独立交接。
 

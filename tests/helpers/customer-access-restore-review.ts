@@ -163,7 +163,11 @@ export async function restoreReviewCases(sourceURL: string, filename: string, by
               },
             });
             try {
-              await assert.rejects(() => restoreCrmAccess(input, proof), /subprocess failed/i);
+              // A fast pg_restore failure may close stdin before the dump has finished piping.
+              await assert.rejects(
+                () => restoreCrmAccess(input, proof),
+                /Backup (?:subprocess failed|input rejected)/i,
+              );
             } finally {
               pg.Client.prototype.query = q;
             }
