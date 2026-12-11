@@ -10,6 +10,7 @@ import { quoteCatalogFail as fail } from "./quote-v3-catalog";
 import { readQuoteV3Receipt } from "./quote-v3-receipts";
 import { createQuoteV3 } from "./quote-v3-create";
 import { reviewQuoteV3 } from "./quote-v3-review";
+import { lifecycleQuoteV3 } from "./quote-v3-lifecycle";
 
 export async function quoteV3Action(
   p: Payload,
@@ -31,7 +32,6 @@ export async function quoteV3Action(
     } catch {
       return fail(400);
     }
-    if (!["quote", "submit-review", "review"].includes(intent.action)) return fail();
     const actor = await currentNativeActor(p, user, req);
     if (actor.id !== intent.expectedActorID) return fail(403);
     if (intent.action === "review" && (!isManager(actor) || (intent.selfReview && !isAdmin(actor))))
@@ -44,6 +44,16 @@ export async function quoteV3Action(
       return fail(403);
     const prior = await readQuoteV3Receipt(p, user, JSON.stringify(intent), req);
     if (prior) {
+      if (intent.action === "stage") {
+        if (prior.quote !== null || prior.quoteRevision !== null) return fail();
+        return {
+          case: prior.case,
+          quote: null,
+          quoteRevision: null,
+          eventID: prior.eventID,
+          duplicate: true,
+        };
+      }
       if (prior.quote === null || prior.quoteRevision === null) return fail();
       return {
         case: prior.case,
@@ -55,6 +65,8 @@ export async function quoteV3Action(
     }
     return intent.action === "quote"
       ? createQuoteV3(p, user, intent, req)
-      : reviewQuoteV3(p, user, intent, req);
+      : intent.action === "submit-review" || intent.action === "review"
+        ? reviewQuoteV3(p, user, intent, req)
+        : lifecycleQuoteV3(p, user, intent, req);
   });
 }

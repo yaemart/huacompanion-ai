@@ -44,7 +44,7 @@ async function loadQuoteV3ReviewState(
   scope: QuoteCatalogScope,
   id: number,
   expectedUpdatedAt: string | undefined,
-  phase: "unsubmitted" | "pending" | "reviewed" = "unsubmitted",
+  phase: "unsubmitted" | "pending" | "approved" | "reviewed" = "unsubmitted",
 ) {
   await requireQuoteCatalogScope(p, req, scope);
   const meta = await p.db.findOne<ServiceQuote>({
@@ -89,7 +89,7 @@ async function loadQuoteV3ReviewState(
   if (row.n !== quote.lines.length) return fail();
   if (row.ok !== true) return fail(409);
   const state = quoteV3Record(row.s);
-  if (phase !== "reviewed" && state.reviewed === true) return fail();
+  if (["unsubmitted", "pending"].includes(phase) && state.reviewed === true) return fail();
   const bundle = validateQuoteV3PrivateBundle({ quote, teamID: state.teamID, lines: state.lines });
   const required = requiredQuoteV3ReviewSets(bundle);
   const privateIntentDigest = quoteV3PrivateDigest(bundle);
@@ -118,7 +118,7 @@ async function revalidateStoredQuoteV3(
   id: number,
   expectedUpdatedAt: string,
   operationKey: string,
-  phase: "unsubmitted" | "pending" = "unsubmitted",
+  phase: "unsubmitted" | "pending" | "approved" = "unsubmitted",
 ) {
   const state = await loadQuoteV3ReviewState(p, req, scope, id, expectedUpdatedAt, phase);
   const { quote } = state.bundle;

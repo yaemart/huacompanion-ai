@@ -208,6 +208,21 @@ async function signature(
   const quote = relationID(row.quote);
   if (expectedCode?.code !== undefined && detail.code !== expectedCode.code) fail();
   const fingerprint = quote ? (await readQuoteV3Stored(p, req, quote)).contractFingerprint : null;
+  if (r.action === "send") {
+    if (!quote) return fail();
+    const sent = await p.db.findOne<ServiceQuote>({
+      collection: "service-quotes",
+      where: { id: { equals: quote } },
+      select: { status: true, sentAt: true },
+      req,
+    });
+    if (
+      !sent ||
+      !["sent", "accepted", "superseded", "withdrawn"].includes(sent.status) ||
+      sent.sentAt !== e.createdAt
+    )
+      return fail();
+  }
   return hash(
     p,
     "quote-v3-receipt-result",
@@ -238,6 +253,8 @@ async function signature(
       detail.contractFingerprint,
       detail.code,
     ],
+    ...(r.action === "send" ? [[e.createdAt, e.updatedAt]] : []),
+    ...(row.intentReason == null ? [] : [["quote-v3-intent-reason", row.intentReason]]),
   );
 }
 export async function readQuoteV3Receipt(
@@ -274,7 +291,7 @@ export async function readQuoteV3Receipt(
   if (!equal(r.inputDigest, hash(p, "quote-v3-receipt-input", c.kind, c.id, c.key, canonical)))
     fail(409);
   const output = result(r.result, r.action);
-  if (c.operation === "review") {
+  if (c.operation === "review" || c.operation === "send") {
     if ("kind" in principal) return fail();
     const current = await p.findByID({
       collection: "service-cases",
@@ -292,7 +309,14 @@ export async function readQuoteV3Receipt(
       },
       req,
     );
-    await verifyQuoteV3ReviewProof(p, principal, req, scope, physicalID(row.quote), output.eventID);
+    await verifyQuoteV3ReviewProof(
+      p,
+      principal,
+      req,
+      scope,
+      physicalID(row.quote),
+      c.operation === "review" ? output.eventID : undefined,
+    );
   }
   return output;
 }
@@ -302,9 +326,18 @@ export async function writeQuoteV3Receipt(
   canonical: string,
   value: unknown,
   req: PayloadRequest,
+  intentReason?: string,
 ) {
   await quoteV3Session(p, req, true);
   const c = await context(p, principal, canonical, req);
+  if (
+    intentReason !== undefined &&
+    (!["withdraw", "stage"].includes(c.operation) ||
+      typeof intentReason !== "string" ||
+      intentReason.trim() !== intentReason ||
+      intentReason !== c.body.reason)
+  )
+    fail(400);
   const output = result(value, c.operation);
   if (
     output.case !== c.caseID ||
@@ -318,6 +351,7 @@ export async function writeQuoteV3Receipt(
     staff: c.kind === "staff" ? c.id : null,
     customer: c.kind === "customer" ? c.id : null,
     operationKey: c.key,
+    ...(intentReason === undefined ? {} : { intentReason }),
     record: {
       protocolDomain: "quote-v3",
       principalKind: c.kind,

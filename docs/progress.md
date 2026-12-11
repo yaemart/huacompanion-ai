@@ -1,5 +1,7 @@
 ## 当前进度索引
 
+- [P2b B09发出／撤回／受限stage](handoffs/shanghai-p2b-lifecycle.md)、[一页小结](shanghai-p2b-lifecycle-summary.md)：PR227合并main47d2576及run1163六作业成功后接续；codex/shanghai-p2b-lifecycle串行整合。初版check／报价aggregate通过，竞争／恢复与最终整批验证继续；新私有原因列须迁移后重启CMS，HTTP/UI仍关闭。
+
 - [P2b B08b批准／退回及私有证明](handoffs/shanghai-p2b-review-proof.md)、[一页小结](shanghai-p2b-review-proof-summary.md)：PR226合并main d2b5d73及run1158六作业成功后接续；PR227由codex/shanghai-p2b-review-proof串行整合。本地全量及一次整批复核必修已验、环境已清理；精确源CI及最终对齐见PR回执，用户决定合并。发送及HTTP/UI仍关闭。
 
 - [P2b B08a送审／原引用复核](handoffs/shanghai-p2b-review.md)、[一页小结](shanghai-p2b-review-summary.md)：PR225合并main28135ed及run1153六作业成功后接续；codex/shanghai-p2b-review串行整合。B08按动作拆批，PR226交付送审基础，本地整批已验；审核私有证明留B08b。完整结果及最终CI见独立交接与PR。

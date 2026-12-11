@@ -6,6 +6,7 @@ import {
   quoteV3Integer as integer,
   quoteV3UUID as uuid,
   quoteV3Choice as choice,
+  quoteV3Text as text,
 } from "../../lib/quote-v3-contract";
 import { validateQuoteV3PrivateBundle } from "../../lib/quote-v3-protocol";
 import { quoteV3StorageSession } from "../../cms/business/quote-v3-trusted";
@@ -14,14 +15,16 @@ import { readQuoteV3Stored } from "./quote-v3-storage";
 const id = integer(2147483647);
 const nullableID = (v: unknown) => (v === null ? null : id(v));
 const proof = shape({ quote: id, reviewEvent: id, reviewer: id, record });
-const receipt = shape({
-  serviceCase: id,
-  quote: nullableID,
-  staff: nullableID,
-  customer: nullableID,
-  operationKey: uuid,
-  record,
-});
+const receipt = (value: unknown) =>
+  shape({
+    serviceCase: id,
+    quote: nullableID,
+    staff: nullableID,
+    customer: nullableID,
+    operationKey: uuid,
+    record,
+    ...(Object.hasOwn(record(value), "intentReason") ? { intentReason: text(2000) } : {}),
+  })(value);
 export async function insertQuoteV3Evidence(
   p: Payload,
   req: PayloadRequest,
