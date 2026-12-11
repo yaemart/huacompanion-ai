@@ -14,7 +14,17 @@ try {
   const { quoteSubmissionChecks } = await import("../helpers/quote-submission-checks");
   await quoteSubmissionChecks(p, db);
   const { quoteSubmissionEligibility } = await import("../helpers/quote-submission-eligibility");
-  await quoteSubmissionEligibility(p, db);
+  const { quoteSubmissionFromPrice } = await import("../helpers/quote-submission-from-price");
+  const failures: unknown[] = [];
+  for (const check of [quoteSubmissionFromPrice, quoteSubmissionEligibility]) {
+    try {
+      await check(p, db);
+    } catch (error) {
+      console.error(check.name, error);
+      failures.push(error);
+    }
+  }
+  if (failures.length) throw new AggregateError(failures, "Submission review checks failed");
   const { quoteSubmissionRaces } = await import("../helpers/quote-submission-races");
   await quoteSubmissionRaces(p);
   const { quoteSubmissionRecovery } = await import("../helpers/quote-submission-recovery");

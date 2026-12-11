@@ -18,6 +18,7 @@ import type { CrmActor } from "../crm/access";
 import { executeSQL } from "../db-types";
 import { readQuoteV3Stored } from "./quote-v3-storage";
 import { quotePartyResolver } from "./quote-v3-parties";
+import { requireQuoteV3FinalPrice } from "./quote-v3-resolve";
 import {
   requireQuoteCatalogScope,
   resolveQuoteCatalogReferencesInTransaction,
@@ -86,7 +87,7 @@ async function loadQuoteV3ReviewState(
   return { bundle, meta, required, privateIntentDigest, costDigest };
 }
 
-export async function revalidateQuoteV3Review(
+async function revalidateStoredQuoteV3(
   p: Payload,
   user: CrmActor,
   req: PayloadRequest,
@@ -183,6 +184,7 @@ export async function revalidateQuoteV3Review(
   const parties = await quotePartyResolver(p, req, scope);
   for (const [index, line] of intent.quote.lines.entries()) {
     const current = references.lines[index];
+    requireQuoteV3FinalPrice(current.price.priceMode, line);
     const frozen = quote.lines[index];
     const privateLine = state.bundle.lines[index];
     const resolved = await parties(line);
@@ -234,4 +236,13 @@ export async function revalidateQuoteV3Review(
     }
   }
   return { quote, updatedAt: state.meta.updatedAt };
+}
+
+export async function revalidateQuoteV3Review(...args: Parameters<typeof revalidateStoredQuoteV3>) {
+  try {
+    return await revalidateStoredQuoteV3(...args);
+  } catch (error) {
+    const status = error && typeof error === "object" ? Reflect.get(error, "status") : undefined;
+    return fail([400, 401, 403, 404, 409, 503].includes(status) ? status : 503);
+  }
 }

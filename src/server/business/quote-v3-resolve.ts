@@ -1,7 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Payload, PayloadRequest } from "payload";
 import { parseQuoteV3Create } from "../../lib/quote-v3-input";
-import type { QuoteV3Stored, QuoteV3PrivateBundle } from "../../lib/quote-v3-types";
+import type {
+  QuoteV3Stored,
+  QuoteV3PrivateBundle,
+  QuoteV3CreateIntent,
+} from "../../lib/quote-v3-types";
 import { validateQuoteV3FrozenLine } from "../../lib/quote-v3-contract";
 import { quoteTemplates } from "../../lib/quote-templates";
 import { transactionSession } from "../db-types";
@@ -14,6 +18,14 @@ import {
 } from "./quote-v3-catalog";
 import { quotePartyResolver } from "./quote-v3-parties";
 import { resolveQuoteCost } from "./quote-v3-cost";
+
+export function requireQuoteV3FinalPrice(
+  priceMode: string,
+  line: QuoteV3CreateIntent["quote"]["lines"][number],
+) {
+  if (priceMode === "from" && (!line.adjustment || !line.conditionsAcknowledgement))
+    return fail(409);
+}
 
 export async function resolveQuoteCatalogInTransaction(
   p: Payload,
@@ -55,8 +67,7 @@ export async function resolveQuoteCatalogInTransaction(
   let knownCostMinor = 0;
   for (const [index, line] of intent.quote.lines.entries()) {
     const { price, reference, scopeRevision } = references.lines[index];
-    if (price.priceMode === "from" && (!line.adjustment || !line.conditionsAcknowledgement))
-      return fail(409);
+    requireQuoteV3FinalPrice(price.priceMode, line);
     const baseMinor = price.baseMinor;
     if (
       baseMinor === null ||

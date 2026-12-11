@@ -1,6 +1,6 @@
 ## 当前进度索引
 
-- [P2b B08a送审／原引用复核](handoffs/shanghai-p2b-review.md)、[一页小结](shanghai-p2b-review-summary.md)：PR225合并main28135ed及run1153六作业成功后接续；codex/shanghai-p2b-review串行整合。B08按动作拆批，当前仅送审基础，审核私有证明留B08b；完整结果及后续门禁见独立交接与PR。
+- [P2b B08a送审／原引用复核](handoffs/shanghai-p2b-review.md)、[一页小结](shanghai-p2b-review-summary.md)：PR225合并main28135ed及run1153六作业成功后接续；codex/shanghai-p2b-review串行整合。B08按动作拆批，PR226交付送审基础，本地整批已验；审核私有证明留B08b。完整结果及最终CI见独立交接与PR。
 
 - [P2b B07原子创建／旧写封口](handoffs/shanghai-p2b-create.md)、[一页小结](shanghai-p2b-create-summary.md)：PR224合并main57f79f1及run1148六作业成功后开始；codex/shanghai-p2b-create串行整合。本地实施与完整检查通过，PR225待用户决定；隔离命令／旧写封口无HTTP/UI放行，最终精确双CI及后续门禁见独立交接与PR。
 

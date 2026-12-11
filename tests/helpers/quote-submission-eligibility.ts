@@ -5,7 +5,12 @@ import type pg from "pg";
 import { capabilityWriteToken } from "../../src/cms/catalog-pricing/capabilities";
 import { versionStorageToken } from "../../src/cms/catalog-pricing/versions";
 import { quoteV3Action } from "../../src/server/business/quote-v3-service";
-import { quoteCatalogOptions } from "../../src/server/business/quote-v3-catalog";
+import {
+  quoteCatalogOptions,
+  quoteCatalogContext,
+} from "../../src/server/business/quote-v3-catalog";
+import { quoteV3Transaction } from "../../src/server/business/quote-v3-transaction";
+import { revalidateQuoteV3Review } from "../../src/server/business/quote-v3-revalidate";
 import { quoteSubmissionFixture } from "./quote-submission-fixture";
 import { databaseFingerprints } from "./database-fingerprints";
 
@@ -157,6 +162,27 @@ export async function quoteSubmissionEligibility(p: Payload, db: pg.Client) {
     await setSnapshot(corrupt);
     const poisoned = await databaseFingerprints(db);
     await assert.rejects(
+      () =>
+        quoteV3Transaction(p, async (req) => {
+          const command = await known.command();
+          const scope = await quoteCatalogContext(p, known.f.actor, command, req, true);
+          return revalidateQuoteV3Review(
+            p,
+            known.f.actor,
+            req,
+            scope,
+            known.quote.id,
+            command.expectedQuoteUpdatedAt,
+            command.operationKey,
+          );
+        }),
+      (e: unknown) => {
+        assert.equal((e as { status: number }).status, 503);
+        assert.doesNotMatch(String(e), /PRIVATE|cost|成本|unknownCost|completeness/i);
+        return true;
+      },
+    );
+    await assert.rejects(
       async () => quoteV3Action(p, known.f.actor, await known.command()),
       (e: unknown) => {
         assert.equal((e as { status: number }).status, 503);
@@ -169,7 +195,7 @@ export async function quoteSubmissionEligibility(p: Payload, db: pg.Client) {
     await setSnapshot(cost.snapshot);
   }
   console.log(
-    "PASS B08a expired draft409 and immutable/private cost integrity503 stay closed with generic errors; fixture corruption restored",
+    "PASS B08a expired draft409 and immutable/private cost integrity503 stay closed with generic errors at action and ordinary helper boundaries; fixture corruption restored",
   );
   const transferred = await quoteSubmissionFixture(p, true);
   await p.update({
