@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [P2b B07原子创建／旧写封口](handoffs/shanghai-p2b-create.md)、[一页小结](shanghai-p2b-create-summary.md)：PR224合并main57f79f1及run1148六作业成功后开始；codex/shanghai-p2b-create串行整合。本地实施与完整检查通过，PR225待用户决定；隔离命令／旧写封口无HTTP/UI放行，最终精确双CI及后续门禁见独立交接与PR。
+
 - [P2b B06b六方责任／付款／完整合同装配](handoffs/shanghai-p2b-assembly.md)、[一页小结](shanghai-p2b-assembly-summary.md)：PR223合并main70eb52d及run1143六作业成功后接续；codex/shanghai-p2b-assembly串行整合。本批无保存命令／HTTP/UI，最终验证与B07门禁见独立交接。
 
 - [P2b B06a服务单选项／原引用基础](handoffs/shanghai-p2b-options.md)、[一页小结](shanghai-p2b-options-summary.md)：PR222合并main5d2b683及run1138六作业成功后接续；codex/shanghai-p2b-options串行整合。B06按400行硬限拆批，六方／收款／成本装配留B06b，整体未完成；实际验证及后续门禁见独立交接。

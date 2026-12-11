@@ -11,6 +11,7 @@ import type { Staff } from "../../cms/access";
 import type { CustomerIdentity } from "../customer/service";
 import { transactionSession } from "../db-types";
 import { quoteV3Boundary, quoteV3Scope } from "./quote-v3-transaction";
+import { assertLegacyCaseWritable, assertLegacyQuoteProtocol } from "./quote-v3-legacy-guard";
 import { inquiryCaseID } from "../../lib/intake-case";
 import {
   confirmsQuoteLines,
@@ -380,6 +381,7 @@ export async function businessAction(
         throw new ContentError("请求编号已用于不同操作", 409);
       return { case: relationID(prior.serviceCase) as ServiceCase["id"], duplicate: true };
     }
+    if (c) await assertLegacyCaseWritable(p, c.id, req);
     if (action === "create") {
       const existing = (await all(db, "service-cases", { inquiry: { equals: q.id } }, req))[0];
       if (existing) return { case: existing.id, duplicate: true };
@@ -834,14 +836,15 @@ export async function confirmQuote(
     if (!input || !Number.isSafeInteger(Number(input.quote)) || Number(input.quote) < 1)
       throw new ContentError("报价请求无效", 400);
     const db = p;
-    const quote = await db.findByID({
+    const quote = await db.db.findOne<ServiceQuote>({
       collection: "service-quotes",
-      id: validID(input.quote),
-      depth: 0,
+      where: { id: { equals: validID(input.quote) } },
       req,
     });
+    if (!quote) throw new ContentError("报价不可用", 404);
     const c = await caseRecord(db, relationID(quote.serviceCase), req);
     await customerOwnsInquiry(p, customer, relationID(c.inquiry), req);
+    assertLegacyQuoteProtocol(quote);
     const key = `customer:${customer.id}:${keyOf(input.key)}`;
     const prior = (await all(db, "service-events", { dedupe: { equals: key } }, req))[0];
     if (prior) {
@@ -875,6 +878,7 @@ export async function recordCustomerQuoteConfirmation(
   accessConfirmation = false,
 ) {
   const db = p;
+  assertLegacyQuoteProtocol(quote);
   await db.update({
     collection: "service-quotes",
     id: quote.id,
