@@ -15,7 +15,7 @@ export async function insertQuoteV3Stored(
   p: Payload,
   req: PayloadRequest,
   input: unknown,
-  metadata: { createdBy: number; dedupe: string },
+  metadata: { createdBy: number; dedupe: string; aiTask?: number },
 ) {
   const db = await quoteV3StorageSession(p, req);
   const quote = validateQuoteV3Stored(input);
@@ -26,7 +26,14 @@ export async function insertQuoteV3Stored(
   const row = await p.db.create({
     collection: "service-quotes",
     customID: id,
-    data: { ...data, createdBy, dedupe, status: "draft", internalCostMinor: null },
+    data: {
+      ...data,
+      createdBy,
+      dedupe,
+      status: "draft",
+      internalCostMinor: null,
+      aiTask: metadata.aiTask === undefined ? null : quoteV3Integer(2147483647)(metadata.aiTask),
+    },
     req,
   });
   const saved = validateQuoteV3Stored(row);

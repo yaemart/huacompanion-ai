@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import { businessTransaction } from "./service";
+import { assertLegacyCaseWritable } from "./quote-v3-legacy-guard";
 import { ContentError } from "../content/service";
 import { inquiryScope, isOperator, relationID } from "../../cms/access";
 import { keyOf } from "../support/service";
@@ -174,6 +175,7 @@ export async function businessAIAction(p: Payload, user: any, input: any) {
           throw new ContentError("请求编号已用于不同操作", 409);
         return { ...taskDTO(t), quote: prior.detail.quote };
       }
+      await assertLegacyCaseWritable(p, c.id, req);
       const original = await db.findByID({
         collection: "service-quotes",
         id: validID(input.baseQuote),
@@ -245,6 +247,7 @@ export async function businessAIAction(p: Payload, user: any, input: any) {
     }
     if (input.action !== "adopt") throw new ContentError("未知 AI 操作");
     if (t.status === "adopted") return taskDTO(t);
+    await assertLegacyCaseWritable(p, c.id, req);
     await scope(p, relationID(t.createdBy), c.id, req);
     if (t.status !== "succeeded" || !fresh(t, c, q) || input.revision !== c.revision)
       throw new ContentError("结果未成功或资料已变化，请重新生成", 409);

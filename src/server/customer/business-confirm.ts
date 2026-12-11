@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Payload } from "payload";
+import type { ServiceQuote } from "../../../payload-types";
 import { sql } from "@payloadcms/db-postgres";
 import { relationID } from "../../cms/access";
 import { canConfirmQuote, validateQuote } from "../../lib/business";
@@ -8,6 +9,7 @@ import { ContentError } from "../content/service";
 import { executeSQL } from "../db-types";
 import { keyOf } from "../support/service";
 import { recordCustomerQuoteConfirmation } from "../business/service";
+import { assertLegacyQuoteProtocol } from "../business/quote-v3-legacy-guard";
 import { customerOwnsInquiry, type CustomerIdentity } from "./service";
 import type { TxReq } from "./access-types";
 import { accessTransaction } from "./access-transaction";
@@ -126,19 +128,15 @@ export async function confirmAccessWithinTransaction(
   await currentAccessCustomer(p, customer, req);
   if (input.expectedCustomerID !== customer.id) throw new ContentError("客户不匹配", 403);
   if ((await accessTrack(p, customer.id, req)) !== track) throw new ContentError("业务不可用", 404);
-  const quote = await p.findByID({
+  const quote = await p.db.findOne<ServiceQuote>({
     collection: "service-quotes",
-    id: input.quote,
-    depth: 0,
+    where: { id: { equals: input.quote } },
     req,
-    disableErrors: true,
   });
   const caseID = relationID(quote?.serviceCase);
   if (
     !quote ||
     !caseID ||
-    quote.status === "draft" ||
-    !quote.sentAt ||
     (track === "v1" &&
       !(await hasBusinessCapability(
         p,
@@ -158,6 +156,8 @@ export async function confirmAccessWithinTransaction(
       throw e;
     }
   }
+  assertLegacyQuoteProtocol(quote);
+  if (quote.status === "draft" || !quote.sentAt) throw new ContentError("报价不可用", 404);
   const canonical = canonicalAccessBody(input),
     principal = { kind: "customer" as const, id: customer.id },
     operationKey = receiptKey(input.key);

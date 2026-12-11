@@ -1,0 +1,54 @@
+import type { Payload } from "payload";
+import { isManager } from "../../cms/access";
+import { catalogInstant } from "../../lib/catalog-pricing";
+import { quoteV3Record } from "../../lib/quote-v3-contract";
+import { parseQuoteV3StaffCommand } from "../../lib/quote-v3-protocol";
+import type { QuoteV3StaffResult } from "../../lib/quote-v3-types";
+import { currentNativeActor, type CrmActor } from "../crm/access";
+import { quoteV3Transaction } from "./quote-v3-transaction";
+import { quoteCatalogFail as fail } from "./quote-v3-catalog";
+import { readQuoteV3Receipt } from "./quote-v3-receipts";
+import { createQuoteV3 } from "./quote-v3-create";
+
+export async function quoteV3Action(
+  p: Payload,
+  user: CrmActor,
+  raw: unknown,
+): Promise<QuoteV3StaffResult> {
+  return quoteV3Transaction(p, async (req) => {
+    let intent: ReturnType<typeof parseQuoteV3StaffCommand>;
+    try {
+      const row = quoteV3Record(raw);
+      // A receipt remains replayable after expiry. Fresh writes validate actual time again.
+      const clock =
+        row.action === "quote"
+          ? new Date(
+              Date.parse(catalogInstant(quoteV3Record(row.quote).expiresAt)) - 366 * 86400000,
+            ).toISOString()
+          : new Date().toISOString();
+      intent = parseQuoteV3StaffCommand(raw, clock);
+    } catch {
+      return fail(400);
+    }
+    if (intent.action !== "quote") return fail();
+    const actor = await currentNativeActor(p, user, req);
+    if (actor.id !== intent.expectedActorID) return fail(403);
+    if (
+      !isManager(actor) &&
+      intent.quote.lines.some((line) => Object.hasOwn(line, "costVersionID"))
+    )
+      return fail(403);
+    const prior = await readQuoteV3Receipt(p, user, JSON.stringify(intent), req);
+    if (prior) {
+      if (prior.quote === null || prior.quoteRevision === null) return fail();
+      return {
+        case: prior.case,
+        quote: prior.quote,
+        quoteRevision: prior.quoteRevision,
+        eventID: prior.eventID,
+        duplicate: true,
+      };
+    }
+    return createQuoteV3(p, user, intent, req);
+  });
+}
