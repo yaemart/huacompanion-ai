@@ -2,6 +2,7 @@ import {
   up as evidenceUp,
   down as evidenceDown,
 } from "../../src/migrations/20261209_140000_quote_v3_evidence";
+import { up as lifecycleReasonUp } from "../../src/migrations/20261212_040000_quote_v3_lifecycle_reasons";
 import {
   up as costStorageUp,
   down as costStorageDown,
@@ -153,6 +154,7 @@ try {
   await quoteStorageUp(args);
   await costStorageUp(args);
   await evidenceUp(args);
+  await lifecycleReasonUp(args);
   assert.deepEqual(await databaseFingerprints(db, legacy), legacy, "DDL preserves existing rows");
   for (let i = 0; i < quotes.length; i++) {
     const value: ServiceQuote = await p.findByID({

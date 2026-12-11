@@ -143,6 +143,8 @@ export async function lifecycleQuoteV3(
     const at = new Date(
       Math.max(Date.now(), Date.parse(c.updatedAt) + 1, meta ? Date.parse(meta.updatedAt) + 1 : 0),
     ).toISOString();
+    if (intent.action === "send" && (!q || Date.parse(at) >= Date.parse(q.expiresAt)))
+      return fail(409);
     for (const [id, status] of updates) {
       await executeSQL(
         p,
@@ -193,19 +195,24 @@ export async function lifecycleQuoteV3(
       depth: 0,
       req,
     });
-    await enqueueWorkflowEvent(
-      p,
-      {
-        key: `business:${event.id}`,
-        type: intent.action === "send" ? "quote-sent" : "case-stage",
-        inquiry: inquiry.id,
-        serviceCase: c.id,
-        recipient: relationID(inquiry.owner),
-        title: `服务单 #${c.id} · ${intent.action}`,
-        dueAt: intent.action === "send" ? q?.expiresAt : undefined,
-      },
-      req,
-    );
+    if (
+      intent.action !== "withdraw" ||
+      meta?.status === "sent" ||
+      relationID(c.latestQuote) === q?.id
+    )
+      await enqueueWorkflowEvent(
+        p,
+        {
+          key: `business:${event.id}`,
+          type: intent.action === "send" ? "quote-sent" : "case-stage",
+          inquiry: inquiry.id,
+          serviceCase: c.id,
+          recipient: relationID(inquiry.owner),
+          title: `服务单 #${c.id} · ${intent.action}`,
+          dueAt: intent.action === "send" ? q?.expiresAt : undefined,
+        },
+        req,
+      );
     const eventID = quoteV3Integer(2147483647)(event.id);
     const result: QuoteV3StaffResult = q
       ? { case: c.id, quote: q.id, quoteRevision: q.revision, eventID }

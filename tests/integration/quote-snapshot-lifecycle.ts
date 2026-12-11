@@ -13,6 +13,8 @@ try {
   }
   const { quoteLifecycleReasonMigration } = await import("../helpers/quote-lifecycle-reason");
   await quoteLifecycleReasonMigration(db);
+  const { quoteLifecycleReviewChecks } = await import("../helpers/quote-lifecycle-review-checks");
+  await quoteLifecycleReviewChecks(p, db);
   const { quoteLifecycleChecks } = await import("../helpers/quote-lifecycle-checks");
   await quoteLifecycleChecks(p, db);
   const { quoteLifecycleHistory } = await import("../helpers/quote-lifecycle-history");

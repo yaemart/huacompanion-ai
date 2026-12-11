@@ -9,7 +9,8 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
 }
 
 export async function down({ db }: MigrateDownArgs): Promise<void> {
-  await db.execute(`DO $$ BEGIN
+  await db.execute(`LOCK TABLE service_quote_v3_receipts IN ACCESS EXCLUSIVE MODE;
+    DO $$ BEGIN
       IF EXISTS(SELECT 1 FROM service_quote_v3_receipts WHERE intent_reason IS NOT NULL) THEN
         RAISE EXCEPTION 'Preserve private lifecycle reasons' USING ERRCODE='23514';
       END IF;
