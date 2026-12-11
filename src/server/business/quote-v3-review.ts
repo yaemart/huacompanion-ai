@@ -5,7 +5,11 @@ import { quoteV3Integer } from "../../lib/quote-v3-contract";
 import type { CrmActor } from "../crm/access";
 import { executeSQL } from "../db-types";
 import { quoteCatalogContext, quoteCatalogFail as fail } from "./quote-v3-catalog";
-import { revalidateQuoteV3Review } from "./quote-v3-revalidate";
+import {
+  revalidateQuoteV3Review,
+  prepareQuoteV3Decision,
+  writeQuoteV3ReviewProof,
+} from "./quote-v3-revalidate";
 import { writeQuoteV3Receipt } from "./quote-v3-receipts";
 
 export async function reviewQuoteV3(
@@ -15,25 +19,30 @@ export async function reviewQuoteV3(
   req: PayloadRequest,
 ) {
   try {
-    if (intent.action !== "submit-review") return fail();
+    if (intent.action !== "submit-review" && intent.action !== "review") return fail();
     const scope = await quoteCatalogContext(p, user, intent, req, true);
     const c = await p.findByID({ collection: "service-cases", id: scope.caseID, depth: 0, req });
     if (
-      !["received", "discovery", "quoting", "awaiting-confirmation", "accepted"].includes(
-        c.stage,
-      ) ||
+      (intent.action === "submit-review" &&
+        !["received", "discovery", "quoting", "awaiting-confirmation", "accepted"].includes(
+          c.stage,
+        )) ||
       !Number.isSafeInteger(c.revision + 1)
     )
       return fail(409);
-    const { quote: q, updatedAt } = await revalidateQuoteV3Review(
-      p,
-      user,
-      req,
-      scope,
-      intent.quote,
-      intent.expectedQuoteUpdatedAt,
-      intent.operationKey,
-    );
+    const material =
+      intent.action === "review"
+        ? await prepareQuoteV3Decision(p, user, req, scope, intent)
+        : await revalidateQuoteV3Review(
+            p,
+            user,
+            req,
+            scope,
+            intent.quote,
+            intent.expectedQuoteUpdatedAt,
+            intent.operationKey,
+          );
+    const { quote: q, updatedAt } = material;
     const at = new Date(
       Math.max(Date.now(), Date.parse(updatedAt) + 1, Date.parse(c.updatedAt) + 1),
     ).toISOString();
@@ -47,9 +56,9 @@ export async function reviewQuoteV3(
       id: q.id,
       req,
       data: {
-        reviewStatus: "pending",
-        reviewedBy: null,
-        reviewedAt: null,
+        reviewStatus: intent.action === "review" ? intent.decision : "pending",
+        reviewedBy: intent.action === "review" ? scope.actorID : null,
+        reviewedAt: intent.action === "review" ? at : null,
         reviewReason: null,
         updatedAt: at,
       },
@@ -76,7 +85,7 @@ export async function reviewQuoteV3(
           quote: q.id,
           quoteRevision: q.revision,
           contractFingerprint: q.contractFingerprint,
-          code: "pending",
+          code: intent.action === "review" ? intent.decision : "pending",
         },
       },
     });
@@ -86,6 +95,8 @@ export async function reviewQuoteV3(
       quoteRevision: q.revision,
       eventID: quoteV3Integer(2147483647)(event.id),
     };
+    if ("handle" in material)
+      await writeQuoteV3ReviewProof(p, req, material.handle, result.eventID);
     await writeQuoteV3Receipt(p, user, JSON.stringify(intent), result, req);
     return result;
   } catch (error) {

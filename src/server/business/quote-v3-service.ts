@@ -1,5 +1,5 @@
 import type { Payload } from "payload";
-import { isManager } from "../../cms/access";
+import { isAdmin, isManager } from "../../cms/access";
 import { catalogInstant } from "../../lib/catalog-pricing";
 import { quoteV3Record } from "../../lib/quote-v3-contract";
 import { parseQuoteV3StaffCommand } from "../../lib/quote-v3-protocol";
@@ -31,9 +31,11 @@ export async function quoteV3Action(
     } catch {
       return fail(400);
     }
-    if (intent.action !== "quote" && intent.action !== "submit-review") return fail();
+    if (!["quote", "submit-review", "review"].includes(intent.action)) return fail();
     const actor = await currentNativeActor(p, user, req);
     if (actor.id !== intent.expectedActorID) return fail(403);
+    if (intent.action === "review" && (!isManager(actor) || (intent.selfReview && !isAdmin(actor))))
+      return fail(403);
     if (
       intent.action === "quote" &&
       !isManager(actor) &&

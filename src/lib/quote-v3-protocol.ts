@@ -56,6 +56,7 @@ const readSets = shape({
   collection: (v) => set(v),
   unknownCost: (v) => set(v),
 });
+export { readSets as parseQuoteV3ReviewSets };
 const identity = {
   protocol: literal("quote-v3"),
   expectedActorID: id,

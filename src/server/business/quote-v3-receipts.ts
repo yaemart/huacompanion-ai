@@ -12,7 +12,7 @@ import {
   quoteV3Literal as literal,
 } from "../../lib/quote-v3-contract";
 import { CrmError } from "../../lib/crm";
-import { relationID } from "../../cms/access";
+import { isAdmin, isManager, relationID } from "../../cms/access";
 import { currentNativeActor, type CrmActor } from "../crm/access";
 import { currentQuoteV3Customer, type QuoteV3CustomerPrincipal } from "../customer/quote-v3-auth";
 import { requireAccessTarget } from "../customer/access-auth";
@@ -26,6 +26,8 @@ import {
 } from "./quote-v3-transaction";
 import { readQuoteV3Stored } from "./quote-v3-storage";
 import { insertQuoteV3Evidence } from "./quote-v3-evidence-storage";
+import { quoteCatalogContext } from "./quote-v3-catalog";
+import { verifyQuoteV3ReviewProof } from "./quote-v3-revalidate";
 
 type Principal = CrmActor | QuoteV3CustomerPrincipal;
 type Row = Omit<ServiceQuoteV3Receipt, "id">;
@@ -134,6 +136,12 @@ async function context(p: Payload, principal: Principal, canonical: string, req:
     staff ?? (await currentQuoteV3Customer(p, principal as QuoteV3CustomerPrincipal, req));
   const kind = staff ? "staff" : "customer";
   const operation = action(body.action);
+  if (
+    staff &&
+    operation === "review" &&
+    (!isManager(staff) || (body.selfReview === true && !isAdmin(staff)))
+  )
+    fail(403);
   if (
     (kind === "customer") !== (operation === "confirm") ||
     body[staff ? "expectedActorID" : "expectedCustomerID"] !== actor.id
@@ -265,7 +273,28 @@ export async function readQuoteV3Receipt(
   }
   if (!equal(r.inputDigest, hash(p, "quote-v3-receipt-input", c.kind, c.id, c.key, canonical)))
     fail(409);
-  return result(r.result, r.action);
+  const output = result(r.result, r.action);
+  if (c.operation === "review") {
+    if ("kind" in principal) return fail();
+    const current = await p.findByID({
+      collection: "service-cases",
+      id: c.caseID,
+      select: { revision: true },
+      req,
+    });
+    const scope = await quoteCatalogContext(
+      p,
+      principal,
+      {
+        expectedActorID: c.id,
+        caseID: c.caseID,
+        expectedCaseRevision: current.revision,
+      },
+      req,
+    );
+    await verifyQuoteV3ReviewProof(p, principal, req, scope, physicalID(row.quote), output.eventID);
+  }
+  return output;
 }
 export async function writeQuoteV3Receipt(
   p: Payload,

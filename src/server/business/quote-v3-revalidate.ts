@@ -1,24 +1,36 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload, PayloadRequest } from "payload";
-import type { ServiceQuote } from "../../../payload-types";
-import { relationID } from "../../cms/access";
+import type { ServiceQuote, ServiceEvent } from "../../../payload-types";
+import type { QuoteV3StaffCommand } from "../../lib/quote-v3-types";
+import { isAdmin, isManager, relationID } from "../../cms/access";
 import { parseQuoteV3Create } from "../../lib/quote-v3-input";
-import { quoteV3Record } from "../../lib/quote-v3-contract";
+import {
+  quoteV3Record,
+  quoteV3Shape,
+  quoteV3Choice,
+  quoteV3Text,
+  quoteV3Digest,
+  quoteV3Integer,
+  quoteV3Literal,
+} from "../../lib/quote-v3-contract";
 import {
   validateQuoteV3PrivateBundle,
   requiredQuoteV3ReviewSets,
   quoteV3PrivateDigest,
+  parseQuoteV3ReviewSets,
 } from "../../lib/quote-v3-protocol";
 import { normalizeVersionRecord } from "../../lib/catalog-version-storage";
 import { versionUsable } from "../../lib/catalog-pricing";
 import { quoteV3CostDefinition } from "../../cms/business/quote-v3-private-guards";
-import type { CrmActor } from "../crm/access";
+import { currentNativeActor, type CrmActor } from "../crm/access";
+import { requireAccessTarget } from "../customer/access-auth";
 import { executeSQL } from "../db-types";
 import { readQuoteV3Stored } from "./quote-v3-storage";
 import { quotePartyResolver } from "./quote-v3-parties";
 import { requireQuoteV3FinalPrice } from "./quote-v3-resolve";
+import { insertQuoteV3Evidence } from "./quote-v3-evidence-storage";
 import {
   requireQuoteCatalogScope,
   resolveQuoteCatalogReferencesInTransaction,
@@ -31,7 +43,8 @@ async function loadQuoteV3ReviewState(
   req: PayloadRequest,
   scope: QuoteCatalogScope,
   id: number,
-  expectedUpdatedAt: string,
+  expectedUpdatedAt: string | undefined,
+  phase: "unsubmitted" | "pending" | "reviewed" = "unsubmitted",
 ) {
   await requireQuoteCatalogScope(p, req, scope);
   const meta = await p.db.findOne<ServiceQuote>({
@@ -45,13 +58,21 @@ async function loadQuoteV3ReviewState(
       status: true,
       reviewStatus: true,
       updatedAt: true,
+      createdBy: true,
+      reviewedBy: true,
+      reviewedAt: true,
+      reviewReason: true,
     },
   });
   if (!meta || meta.lineFormat !== 3 || relationID(meta.serviceCase) !== scope.caseID)
     return fail(404);
   if (expectedUpdatedAt !== undefined && meta.updatedAt !== expectedUpdatedAt) return fail(409);
-  if (meta.status !== "draft" || (meta.reviewStatus ?? "unsubmitted") !== "unsubmitted")
-    return fail(409);
+  if (
+    phase === "reviewed"
+      ? !["approved", "rejected"].includes(meta.reviewStatus ?? "")
+      : meta.status !== "draft" || (meta.reviewStatus ?? "unsubmitted") !== phase
+  )
+    return fail(phase === "reviewed" ? 503 : 409);
   const quote = await readQuoteV3Stored(p, req, id);
   const row = (
     await executeSQL(
@@ -60,13 +81,15 @@ async function loadQuoteV3ReviewState(
       sql`
     SELECT count(*)::int n,bool_and(team_id=${scope.teamID}) ok,
       CASE WHEN count(*)=${quote.lines.length} AND bool_and(team_id=${scope.teamID})
-      THEN quote_v3_evidence_state(${id}) END s
+      THEN quote_v3_evidence_state(${id}) || jsonb_build_object('reviewed',
+        EXISTS(SELECT 1 FROM service_quote_v3_review_proofs WHERE quote_id=${id})) END s
     FROM service_quote_catalog_links WHERE quote_id=${id}`,
     )
   ).rows[0];
   if (row.n !== quote.lines.length) return fail();
   if (row.ok !== true) return fail(409);
   const state = quoteV3Record(row.s);
+  if (phase !== "reviewed" && state.reviewed === true) return fail();
   const bundle = validateQuoteV3PrivateBundle({ quote, teamID: state.teamID, lines: state.lines });
   const required = requiredQuoteV3ReviewSets(bundle);
   const privateIntentDigest = quoteV3PrivateDigest(bundle);
@@ -95,8 +118,9 @@ async function revalidateStoredQuoteV3(
   id: number,
   expectedUpdatedAt: string,
   operationKey: string,
+  phase: "unsubmitted" | "pending" = "unsubmitted",
 ) {
-  const state = await loadQuoteV3ReviewState(p, req, scope, id, expectedUpdatedAt);
+  const state = await loadQuoteV3ReviewState(p, req, scope, id, expectedUpdatedAt, phase);
   const { quote } = state.bundle;
   // Validation inputs only: no new ID, source copy, template refresh or contract rewrite.
   let intent: ReturnType<typeof parseQuoteV3Create>;
@@ -245,4 +269,268 @@ export async function revalidateQuoteV3Review(...args: Parameters<typeof revalid
     const status = error && typeof error === "object" ? Reflect.get(error, "status") : undefined;
     return fail([400, 401, 403, 404, 409, 503].includes(status) ? status : 503);
   }
+}
+
+type Decision = Extract<QuoteV3StaffCommand, { action: "review" }>;
+const groups = ["responsibility", "priceAdjustment", "collection", "unknownCost"] as const;
+const id = quoteV3Integer(2147483647);
+const reviewRecord = quoteV3Shape({
+  decision: quoteV3Choice(["approved", "rejected"] as const),
+  selfReview: (v) => (typeof v === "boolean" ? v : fail()),
+  reason: quoteV3Text(2000),
+  publicFingerprint: quoteV3Digest,
+  privateIntentDigest: quoteV3Digest,
+  costDigest: quoteV3Digest,
+  required: parseQuoteV3ReviewSets,
+  confirmed: parseQuoteV3ReviewSets,
+  signature: quoteV3Digest,
+});
+type ReviewState = Awaited<ReturnType<typeof loadQuoteV3ReviewState>>;
+type ReviewRecord = ReturnType<typeof reviewRecord>;
+const prepared = new WeakMap<
+  object,
+  {
+    p: Payload;
+    req: PayloadRequest;
+    scope: QuoteCatalogScope;
+    user: CrmActor;
+    state: ReviewState;
+    record: ReviewRecord;
+    operationKey: string;
+  }
+>();
+async function authority(
+  p: Payload,
+  user: CrmActor,
+  req: PayloadRequest,
+  scope: QuoteCatalogScope,
+  manager = false,
+) {
+  await requireQuoteCatalogScope(p, req, scope);
+  const actor = await currentNativeActor(p, user, req);
+  if (actor.id !== scope.actorID || (manager && !isManager(actor))) return fail(403);
+  const access = await requireAccessTarget(
+    p,
+    actor,
+    { kind: "service-case", id: scope.caseID },
+    req,
+  );
+  if (access.teamID !== scope.teamID) return fail(409);
+  return actor;
+}
+function confirmations(r: ReviewRecord, status: number) {
+  for (const key of groups)
+    if (
+      r.decision === "approved"
+        ? !isDeepStrictEqual(r.required[key], r.confirmed[key])
+        : r.confirmed[key].some((line) => !r.required[key].includes(line))
+    )
+      return fail(status);
+}
+async function prepareDecision(
+  p: Payload,
+  user: CrmActor,
+  req: PayloadRequest,
+  scope: QuoteCatalogScope,
+  intent: Decision,
+) {
+  const actor = await authority(p, user, req, scope, true);
+  if (
+    intent.expectedActorID !== scope.actorID ||
+    intent.caseID !== scope.caseID ||
+    intent.expectedCaseRevision !== scope.revision
+  )
+    return fail(409);
+  const state = await loadQuoteV3ReviewState(
+    p,
+    req,
+    scope,
+    intent.quote,
+    intent.expectedQuoteUpdatedAt,
+    "pending",
+  );
+  const self = id(relationID(state.meta.createdBy)) === actor.id;
+  if (self !== intent.selfReview || (self && !isAdmin(actor))) return fail(403);
+  if (
+    state.meta.reviewedBy != null ||
+    state.meta.reviewedAt != null ||
+    state.meta.reviewReason != null
+  )
+    return fail();
+  const record = reviewRecord({
+    decision: intent.decision,
+    selfReview: intent.selfReview,
+    reason: intent.reason,
+    publicFingerprint: state.bundle.quote.contractFingerprint,
+    privateIntentDigest: state.privateIntentDigest,
+    costDigest: state.costDigest,
+    required: state.required,
+    confirmed: intent.confirmations,
+    signature: "0".repeat(64),
+  });
+  confirmations(record, 409);
+  if (record.decision === "approved")
+    await revalidateStoredQuoteV3(
+      p,
+      user,
+      req,
+      scope,
+      intent.quote,
+      intent.expectedQuoteUpdatedAt,
+      intent.operationKey,
+      "pending",
+    );
+  const handle = Object.freeze({});
+  prepared.set(handle, { p, req, scope, user, state, record, operationKey: intent.operationKey });
+  return { quote: state.bundle.quote, updatedAt: state.meta.updatedAt, handle };
+}
+function proofSignature(
+  p: Payload,
+  state: ReviewState,
+  e: ServiceEvent,
+  reviewer: number,
+  r: ReviewRecord,
+) {
+  const q = state.bundle.quote;
+  const d = quoteV3Shape({
+    protocol: quoteV3Literal("quote-v3"),
+    quote: id,
+    quoteRevision: quoteV3Integer(),
+    contractFingerprint: quoteV3Digest,
+    code: quoteV3Choice(["approved", "rejected"] as const),
+  })(e.detail);
+  if (
+    relationID(e.serviceCase) !== q.serviceCase ||
+    e.action !== "review" ||
+    relationID(e.actor) !== reviewer ||
+    e.customer != null ||
+    e.reason !== null ||
+    d.quote !== q.id ||
+    d.quoteRevision !== q.revision ||
+    d.contractFingerprint !== q.contractFingerprint ||
+    d.code !== r.decision
+  )
+    return fail();
+  return createHmac("sha256", p.secret)
+    .update(
+      JSON.stringify([
+        "quote-review-v3",
+        q.id,
+        q.serviceCase,
+        q.revision,
+        id(relationID(state.meta.createdBy)),
+        reviewer,
+        e.id,
+        e.dedupe,
+        e.createdAt,
+        e.updatedAt,
+        [d.protocol, d.quote, d.quoteRevision, d.contractFingerprint, d.code],
+        r.decision,
+        r.selfReview,
+        r.reason,
+        r.publicFingerprint,
+        r.privateIntentDigest,
+        r.costDigest,
+        groups.map((key) => r.required[key]),
+        groups.map((key) => r.confirmed[key]),
+      ]),
+    )
+    .digest("hex");
+}
+async function writeDecision(
+  p: Payload,
+  req: PayloadRequest,
+  handle: unknown,
+  reviewEvent: number,
+) {
+  if (!handle || typeof handle !== "object") return fail();
+  const item = prepared.get(handle);
+  if (!item || item.p !== p || item.req !== req) return fail();
+  const actor = await authority(p, item.user, req, item.scope, true);
+  if (item.record.selfReview && !isAdmin(actor)) return fail(403);
+  prepared.delete(handle);
+  const e = await p.db.findOne<ServiceEvent>({
+    collection: "service-events",
+    where: { id: { equals: id(reviewEvent) } },
+    req,
+  });
+  if (!e || e.dedupe !== `quote-v3:staff:${actor.id}:${item.operationKey}`) return fail();
+  item.record.signature = proofSignature(p, item.state, e, item.scope.actorID, item.record);
+  await insertQuoteV3Evidence(p, req, "review", {
+    quote: item.state.bundle.quote.id,
+    reviewEvent,
+    reviewer: actor.id,
+    record: item.record,
+  });
+  await verifyDecision(p, item.user, req, item.scope, item.state.bundle.quote.id, reviewEvent);
+}
+async function verifyDecision(
+  p: Payload,
+  user: CrmActor,
+  req: PayloadRequest,
+  scope: QuoteCatalogScope,
+  quote: number,
+  reviewEvent?: number,
+) {
+  await authority(p, user, req, scope);
+  const state = await loadQuoteV3ReviewState(p, req, scope, quote, undefined, "reviewed");
+  const m = state.meta;
+  const reviewer = id(relationID(m.reviewedBy));
+  if (!m.reviewedAt || m.reviewReason !== null) return fail();
+  const rows = (
+    await executeSQL(
+      p,
+      (await req.transactionID)!,
+      sql`
+    SELECT p.record,p.review_event_id FROM service_quote_v3_review_proofs p
+    JOIN service_events e ON e.id=p.review_event_id
+    WHERE p.quote_id=${quote} AND p.reviewer_id=${reviewer}
+      AND e.created_at=${m.reviewedAt}::timestamptz AND p.record->>'decision'=${m.reviewStatus} LIMIT 2`,
+    )
+  ).rows;
+  if (rows.length !== 1) return fail();
+  if (reviewEvent !== undefined && rows[0].review_event_id !== reviewEvent) return fail();
+  const r = reviewRecord(rows[0].record);
+  if (
+    !isDeepStrictEqual(r, rows[0].record) ||
+    r.decision !== m.reviewStatus ||
+    r.selfReview !== (reviewer === relationID(m.createdBy)) ||
+    r.publicFingerprint !== state.bundle.quote.contractFingerprint ||
+    r.privateIntentDigest !== state.privateIntentDigest ||
+    r.costDigest !== state.costDigest ||
+    !isDeepStrictEqual(r.required, state.required)
+  )
+    return fail();
+  confirmations(r, 503);
+  const e = await p.db.findOne<ServiceEvent>({
+    collection: "service-events",
+    where: { id: { equals: id(rows[0].review_event_id) } },
+    req,
+  });
+  if (
+    !e ||
+    e.createdAt !== m.reviewedAt ||
+    !timingSafeEqual(
+      Buffer.from(r.signature, "hex"),
+      Buffer.from(proofSignature(p, state, e, reviewer, r), "hex"),
+    )
+  )
+    return fail();
+}
+async function safeProof<T>(run: () => Promise<T>) {
+  try {
+    return await run();
+  } catch (error) {
+    const status = error && typeof error === "object" ? Reflect.get(error, "status") : undefined;
+    return fail([400, 401, 403, 404, 409, 503].includes(status) ? status : 503);
+  }
+}
+export function prepareQuoteV3Decision(...args: Parameters<typeof prepareDecision>) {
+  return safeProof(() => prepareDecision(...args));
+}
+export function writeQuoteV3ReviewProof(...args: Parameters<typeof writeDecision>) {
+  return safeProof(() => writeDecision(...args));
+}
+export function verifyQuoteV3ReviewProof(...args: Parameters<typeof verifyDecision>) {
+  return safeProof(() => verifyDecision(...args));
 }

@@ -29,6 +29,18 @@ try {
   await quoteSubmissionRaces(p);
   const { quoteSubmissionRecovery } = await import("../helpers/quote-submission-recovery");
   await quoteSubmissionRecovery(p, db);
+  const { quoteDecisionChecks } = await import("../helpers/quote-decision-checks");
+  await quoteDecisionChecks(p, db);
+  const { quoteDecisionReviewChecks } = await import("../helpers/quote-decision-review-checks");
+  await quoteDecisionReviewChecks(p, db);
+  const { quoteDecisionStates } = await import("../helpers/quote-decision-states");
+  await quoteDecisionStates(p, db);
+  const { quoteDecisionProof } = await import("../helpers/quote-decision-proof");
+  await quoteDecisionProof(p, db);
+  const { quoteDecisionRaces } = await import("../helpers/quote-decision-races");
+  await quoteDecisionRaces(p);
+  const { quoteDecisionRecovery } = await import("../helpers/quote-decision-recovery");
+  await quoteDecisionRecovery(p, db);
 } finally {
   await p.destroy();
   await db.end();
