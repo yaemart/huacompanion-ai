@@ -31,6 +31,8 @@ try {
   await quoteSubmissionRecovery(p, db);
   const { quoteDecisionChecks } = await import("../helpers/quote-decision-checks");
   await quoteDecisionChecks(p, db);
+  const { quoteDecisionReviewChecks } = await import("../helpers/quote-decision-review-checks");
+  await quoteDecisionReviewChecks(p, db);
   const { quoteDecisionStates } = await import("../helpers/quote-decision-states");
   await quoteDecisionStates(p, db);
   const { quoteDecisionProof } = await import("../helpers/quote-decision-proof");

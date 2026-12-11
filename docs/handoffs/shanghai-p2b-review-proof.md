@@ -1,12 +1,12 @@
 # P2b B08b 批准／退回及私有审核证明交接
 
-2026-12-11（北京时间）。分支`codex/shanghai-p2b-review-proof`，BASE`d2b5d73f27e31d5bf28cff2c1a60170234e410df`。本分支串行整合报价／权限及公共索引，用户决定合并。B08a已由PR226合并，本批补B08剩余审核基础；完整收口需本批最终验证，不提前开始B09。
+2026-12-11（北京时间）。分支`codex/shanghai-p2b-review-proof`，BASE`d2b5d73f27e31d5bf28cff2c1a60170234e410df`。[PR227](https://github.com/yaemart/huacompanion-ai/pull/227)由本分支串行整合报价／权限及公共索引，用户决定合并。B08a已由PR226合并，本批补B08剩余审核基础；本地最终验证完成，精确源云CI与最终对齐以PR回执为准，不提前开始B09。
 
 ## 前置
 
 PR226最终`621b474`已合并main`d2b5d73`，包含关系及文件树一致已实核。[main run1158](https://github.com/yaemart/huacompanion-ai/actions/runs/48789687684)终态completed/success、6/6作业成功，CRM主回归及独立新库modules两步均success；之后才从最新main开分支、修改业务、运行测试和启动专用容器。开分支前fresh fetch确认main未再前进，工作区干净。
 
-沿用已接受设计、原计划及根工作区／手工Task8b简报。整份计划状态保留至B15，不重做已完成任务，不叠加PR。业务增删当前389行（包含纯协议导出及所有旧接缝），生成文件0，遵守350目标／400硬限，不压行或搬业务逻辑到测试。
+沿用已接受设计、原计划及根工作区／手工Task8b简报。整份计划状态保留至B15，不重做已完成任务，不叠加PR。业务增删当前395行（包含纯协议导出及所有旧接缝），生成文件0，遵守350目标／400硬限，不压行或搬业务逻辑到测试。
 
 ## 已实现
 
@@ -20,11 +20,11 @@ PR226最终`621b474`已合并main`d2b5d73`，包含关系及文件树一致已�
 
 send／withdraw／stage仍503，无HTTP/UI、客户确认或生产写入放行。
 
-## 实际检查及进行中项
+## 实际检查
 
 Node24.22.1，锁定依赖未变。基线check1478/1478、0失败／跳过；旧B08a专项退出0。先写真实pending审核测试，现有review入口实际503导致合法批准、权限403和四集合409期望失败，构成行为RED；重复ID／缺原因原纯解析已正确，不计RED。首版接通后这些真实行为GREEN。
 
-当前check-3退出0：1478/1478、0失败／跳过、lint0 error／440既有warning，格式和行长无豁免。`decision-full-3`整套B08a+B08b退出0，实测：
+当前review-check退出0：1478/1478、0失败／跳过、lint0 error／440既有warning，1435源码文件格式和行长通过，无豁免。`decision-full-3`整套B08a+B08b退出0，实测：
 
 - 混合已知／unknown成本、0元调整、代收、四集合精确批准；并发同键只一个event/proof/receipt、case只增一次，后续原键回放零额外业务写入。
 - 普通经理作者自审拒绝、管理员实际作者显式例外正例、非作者冒用例外拒绝、无有效原因拒绝。
@@ -38,7 +38,20 @@ Node24.22.1，锁定依赖未变。基线check1478/1478、0失败／跳过；旧
 
 准备修正不计产品RED：opaque handle的TS unknown边界已加实际对象／WeakMap守卫，不强转；测试误把密钥／角色撤销后的旧JWT当仍有效，改为分别验证401及新原生登录后的MAC503／失权403；测试输出211字符已缩短，无检查豁免；伪元数据夹具声明顺序已修正。没有为测试放松任何安全门禁。
 
-补充显式Native／case/quote ETag／跨范围用例后，check-3及完整quote aggregate已退出0，CRM／独立新库modules／build仍串行验证。一次整批只读复核、最终源提交精确push/PR六作业终态、远端对齐与环境清理仍待完成；不能用main或先前源码的绿色代替。最终证据会关联本PR的最终回执。
+补充显式Native／case/quote ETag／跨范围用例及两项必修后，最终四项串行回归全部退出0：`node scripts/test-crm.mjs quote-snapshot`为215个PASS日志组；`npm run test:crm`为419组，包含真实HTTP、Chromium1440／390／键盘及PG15成对恢复；`npm run test:modules`为独立新库49组；`node scripts/test-crm.mjs build`完成49页面。日志组数量不是独立用例数。一次整批只读复核、单次必修修复及最终全量本地回归完成。精确源push／PR各六作业终态、最终提交与远端对齐见PR227最终回执，不能用main或初版源码的绿色代替。
+
+## 一次整批复核及补强
+
+固定`d2b5d73..f4aaa64`由一个全新Astra high上下文完成只读整批复核：0 Critical、2 Important、1 Minor。两项均按实际影响保留Important，单次修复，未作第二轮复核。
+
+1. 原键指定event可先过滤掉同一审核元数据元组的其他候选，绕过歧义。真实B04受信存储追加第二个相同quote／审核人／时间／决定的事件和证明（保留全部SQL约束），普通void已503而原键实际成功，产生Missing expected rejection RED。修复为先查全部候选、要求唯一，再核原回执event；两条路径均503、全表行不变GREEN。
+2. 保留已退回proof／receipt，仅用受信元数据路径回退draft/pending并清By／At。原键实际409而非503，新键实际又批准一次；再回退为数据库实际NULL未送审状态，新键又可送审。三项均实际RED。修复后原回执的已审核阶段矛盾统一503；同一原团队门禁内读取既有证明历史，任何新送审／决定遇已有证明均503、零行变化。明确修复夹具元数据后原正文原键可恢复原退回结果，不新记决定。NULL枚举准备错误不计行为RED。
+
+`review-green`整套B08a+B08b含四个必修反例全部退出0，`review-check`1478/1478、0失败／跳过、lint0 error／440既有warning、1435行长文件无豁免。当前业务增删实测395，保留清晰代码与原有安全检查。
+
+延期Minor：批准准备与当前引用复核重复加载同一冻结材料，持有四把全局排他锁，吞吐可能受影响；未做延迟基准。本轮不顺带优化，写后与提交后的独立重读保留。
+
+复核三项未作判定逐项裁量：B09–B15旧send/stage/AI双序竞争、发送及首次确认资格、原Cookie／跨标签／完整读取与HTTP/UI仍由后批完成，代价是本批审核基础不能替代客户／生命周期验收；实际PG、浏览器、CRM/modules/build和精确源云CI由执行者核实，代价是静态复核不能冒充实测；S01/S02、自然人、设备、经营与生产仍开放，代价是虚构数据不能替代现场证据，前批Minor继续延期。
 
 ## 裁量与边界
 
@@ -52,4 +65,4 @@ Node24.22.1，锁定依赖未变。基线check1478/1478、0失败／跳过；旧
 
 无迁移／schema／依赖／产品环境变量变化。两个自有无宿主端口容器：PG15 `08e16b30`、Node24 `a835d314`；实际PGDATA与Node规范路径均`/app/.local/crm/pgdata`，0600虚构pg-password、GITHUB_ACTIONS=false走既有本地客户端分支。原缓存37572954a239及PG15镜像均保留；首次tag inspect暂时NoSuchImage，实际清单确认原ID后按不可变ID初始化，PG15客户端只装临时容器。保持真实role/name/path/owner校验，不连接宿主数据库、不挂Docker socket、不复制.env/.git/.local或触其他worktree。
 
-报告仅本机忽略目录`.local/b08b-runs/20261211/`，未上传或入Git；无部署、真实邮件或自动合并。完成后归档报告、核库／进程并仅清理本批容器。用户合并本PR后，先核新main CI，再从最新main开始B09；本批不预先实施B09。
+报告已归档至本机忽略目录`.local/b08b-runs/20261211/container-reports/`，未上传或入Git。清理前确认非默认数据库0、Node仅sleep／ps；正常stop后仅移除本批Node`a835d314`和PG`08e16b30`及匿名卷，并独立inspect确认不存在；原依赖缓存及其他环境保留。最终提交前fresh fetch确认main仍为`d2b5d73`，补丁检查通过。无部署、真实邮件或自动合并。用户合并本PR后，先核新main CI，再从最新main开始B09；本批不预先实施B09。

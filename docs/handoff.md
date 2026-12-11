@@ -1,6 +1,6 @@
 # 当前交接索引
 
-- [P2b B08b批准／退回及私有证明](handoffs/shanghai-p2b-review-proof.md)、[一页小结](shanghai-p2b-review-proof-summary.md)：PR226合并main d2b5d73及run1158六作业成功后接续；codex/shanghai-p2b-review-proof串行整合。审核专项已验，最终整批复核／精确CI见独立交接与PR；发送及HTTP/UI仍关闭。
+- [P2b B08b批准／退回及私有证明](handoffs/shanghai-p2b-review-proof.md)、[一页小结](shanghai-p2b-review-proof-summary.md)：PR226合并main d2b5d73及run1158六作业成功后接续；PR227由codex/shanghai-p2b-review-proof串行整合。本地全量及一次整批复核必修已验、环境已清理；精确源CI及最终对齐见PR回执，用户决定合并。发送及HTTP/UI仍关闭。
 
 - [P2b B08a送审／原引用复核](handoffs/shanghai-p2b-review.md)、[一页小结](shanghai-p2b-review-summary.md)：PR225合并main28135ed及run1153六作业成功后接续；codex/shanghai-p2b-review串行整合。B08按动作拆批，PR226交付送审基础，本地整批已验；审核私有证明留B08b。完整结果及最终CI见独立交接与PR。
 

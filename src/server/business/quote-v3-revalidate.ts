@@ -72,7 +72,7 @@ async function loadQuoteV3ReviewState(
       ? !["approved", "rejected"].includes(meta.reviewStatus ?? "")
       : meta.status !== "draft" || (meta.reviewStatus ?? "unsubmitted") !== phase
   )
-    return fail(409);
+    return fail(phase === "reviewed" ? 503 : 409);
   const quote = await readQuoteV3Stored(p, req, id);
   const row = (
     await executeSQL(
@@ -81,13 +81,15 @@ async function loadQuoteV3ReviewState(
       sql`
     SELECT count(*)::int n,bool_and(team_id=${scope.teamID}) ok,
       CASE WHEN count(*)=${quote.lines.length} AND bool_and(team_id=${scope.teamID})
-      THEN quote_v3_evidence_state(${id}) END s
+      THEN quote_v3_evidence_state(${id}) || jsonb_build_object('reviewed',
+        EXISTS(SELECT 1 FROM service_quote_v3_review_proofs WHERE quote_id=${id})) END s
     FROM service_quote_catalog_links WHERE quote_id=${id}`,
     )
   ).rows[0];
   if (row.n !== quote.lines.length) return fail();
   if (row.ok !== true) return fail(409);
   const state = quoteV3Record(row.s);
+  if (phase !== "reviewed" && state.reviewed === true) return fail();
   const bundle = validateQuoteV3PrivateBundle({ quote, teamID: state.teamID, lines: state.lines });
   const required = requiredQuoteV3ReviewSets(bundle);
   const privateIntentDigest = quoteV3PrivateDigest(bundle);
@@ -483,11 +485,11 @@ async function verifyDecision(
     SELECT p.record,p.review_event_id FROM service_quote_v3_review_proofs p
     JOIN service_events e ON e.id=p.review_event_id
     WHERE p.quote_id=${quote} AND p.reviewer_id=${reviewer}
-      AND e.created_at=${m.reviewedAt}::timestamptz AND p.record->>'decision'=${m.reviewStatus}
-      AND (${reviewEvent ?? null}::integer IS NULL OR p.review_event_id=${reviewEvent ?? null}) LIMIT 2`,
+      AND e.created_at=${m.reviewedAt}::timestamptz AND p.record->>'decision'=${m.reviewStatus} LIMIT 2`,
     )
   ).rows;
   if (rows.length !== 1) return fail();
+  if (reviewEvent !== undefined && rows[0].review_event_id !== reviewEvent) return fail();
   const r = reviewRecord(rows[0].record);
   if (
     !isDeepStrictEqual(r, rows[0].record) ||
