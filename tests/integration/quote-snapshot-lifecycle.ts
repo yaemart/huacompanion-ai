@@ -33,6 +33,14 @@ try {
   await quoteLifecycleProof(p, db);
   const { quoteLifecycleReason } = await import("../helpers/quote-lifecycle-reason");
   await quoteLifecycleReason(p, db);
+  const { quoteLifecycleLegacyRaces } = await import("../helpers/quote-lifecycle-legacy-races");
+  await quoteLifecycleLegacyRaces(p);
+  const { quoteLifecycleCatalogRaces } = await import("../helpers/quote-lifecycle-catalog-races");
+  await quoteLifecycleCatalogRaces(p);
+  const { quoteLifecycleAuthRaces } = await import("../helpers/quote-lifecycle-auth-races");
+  await quoteLifecycleAuthRaces(p, db);
+  const { quoteLifecycleRecovery } = await import("../helpers/quote-lifecycle-recovery");
+  await quoteLifecycleRecovery(p, db);
 } finally {
   await p.destroy();
   await db.end();
