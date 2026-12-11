@@ -7,7 +7,14 @@ import type { Payload } from "payload";
 import type pg from "pg";
 import { databaseFingerprints } from "./database-fingerprints";
 
-export async function quoteCommandStartupChecks(p: Payload, db: pg.Client) {
+export async function quoteCommandStartupChecks(
+  p: Payload,
+  db: pg.Client,
+  entries = [
+    "tests/integration/quote-snapshot-commands.ts",
+    "tests/helpers/quote-command-replay-child.ts",
+  ],
+) {
   const password = randomUUID();
   const staff = await p.create({
     collection: "staff",
@@ -27,10 +34,7 @@ export async function quoteCommandStartupChecks(p: Payload, db: pg.Client) {
     await writeFile(file, JSON.stringify({ email: staff.email, password, body: "{}" }), {
       mode: 0o600,
     });
-    for (const entry of [
-      "tests/integration/quote-snapshot-commands.ts",
-      "tests/helpers/quote-command-replay-child.ts",
-    ]) {
+    for (const entry of entries) {
       for (const kind of ["purpose", "actual-owner"] as const) {
         const before = await databaseFingerprints(db);
         const wrong = randomUUID().replaceAll("-", "");
@@ -73,12 +77,12 @@ export async function quoteCommandStartupChecks(p: Payload, db: pg.Client) {
     assert.deepEqual(
       failures,
       [],
-      "both B07 entry points must reject before Payload/config, fixtures and login",
+      "quote entry points must reject before Payload/config, fixtures and login",
     );
   } finally {
     await rm(file, { force: true });
   }
   console.log(
-    "PASS B07 review both startup entries: wrong purpose and matching claimed markers/wrong actual DB owner reject with zero row/session side effects",
+    "PASS quote startup entries: wrong purpose and matching claimed markers/wrong actual DB owner reject with zero row/session side effects",
   );
 }
