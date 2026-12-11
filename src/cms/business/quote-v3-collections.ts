@@ -143,6 +143,7 @@ export const quoteV3EvidenceCollections: CollectionConfig[] = [
         required: ["serviceCase", "event"].includes(name),
       })),
       { name: "operationKey", type: "text", required: true },
+      { name: "intentReason", type: "textarea", maxLength: 2000 },
       { name: "record", type: "json", required: true },
     ],
   },

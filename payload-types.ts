@@ -1790,6 +1790,7 @@ export interface ServiceQuoteV3Receipt {
   staff?: (number | null) | Staff;
   customer?: (number | null) | CustomerAccount;
   operationKey: string;
+  intentReason?: string | null;
   record:
     | {
         [k: string]: unknown;
@@ -3747,6 +3748,7 @@ export interface ServiceQuoteV3ReceiptsSelect<T extends boolean = true> {
   staff?: T;
   customer?: T;
   operationKey?: T;
+  intentReason?: T;
   record?: T;
 }
 /**

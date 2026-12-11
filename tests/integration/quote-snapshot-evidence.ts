@@ -25,7 +25,16 @@ try {
   const { insertQuoteV3Evidence } =
     await import("../../src/server/business/quote-v3-evidence-storage");
   const { quoteV3StorageSession } = await import("../../src/cms/business/quote-v3-trusted");
-  const migration = await import("../../src/migrations/20261209_140000_quote_v3_evidence");
+  const baseMigration = await import("../../src/migrations/20261209_140000_quote_v3_evidence");
+  const reasonMigration =
+    await import("../../src/migrations/20261212_040000_quote_v3_lifecycle_reasons");
+  const migration = {
+    down: baseMigration.down,
+    up: async (args: Parameters<typeof baseMigration.up>[0]) => {
+      await baseMigration.up(args);
+      await reasonMigration.up(args);
+    },
+  };
   const args = { db: { execute: (sql: string) => db.query(sql) } } as never;
   const before = await databaseFingerprints(db);
   for (let i = 0; i < 2; i++) {

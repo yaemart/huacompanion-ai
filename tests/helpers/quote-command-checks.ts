@@ -230,7 +230,7 @@ export async function quoteCommandChecks(p: Payload, db: pg.Client, action: type
   assert.equal((await physical(saved.quote)).lines[0].priceSnapshot.baseMinor, 10000);
   const obsolete = await freshBody();
   await assert.rejects(() => action(p, f.actor, obsolete), { status: 409 });
-  const unavailable = {
+  const staleStage = {
     protocol: "quote-v3",
     action: "stage",
     expectedActorID: f.operator.id,
@@ -238,9 +238,10 @@ export async function quoteCommandChecks(p: Payload, db: pg.Client, action: type
     expectedCaseRevision: c.revision,
     operationKey: randomUUID(),
     stage: "paused",
-    reason: "Not open in this batch",
+    reason: "Explicit stale stage intent",
   };
-  await assert.rejects(() => action(p, f.actor, unavailable), { status: 503 });
+  await assert.rejects(() => action(p, f.actor, staleStage), { status: 409 });
+  assert.deepEqual(await databaseFingerprints(db), retired);
   console.log(
     "PASS B07 atomic rows, six rollbacks, concurrent same-key once, ID/hash/revision, strict input, lost-cost-role denial, cost-free copy and retired-price replay",
   );
