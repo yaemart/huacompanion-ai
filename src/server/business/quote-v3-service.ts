@@ -9,6 +9,7 @@ import { quoteV3Transaction } from "./quote-v3-transaction";
 import { quoteCatalogFail as fail } from "./quote-v3-catalog";
 import { readQuoteV3Receipt } from "./quote-v3-receipts";
 import { createQuoteV3 } from "./quote-v3-create";
+import { reviewQuoteV3 } from "./quote-v3-review";
 
 export async function quoteV3Action(
   p: Payload,
@@ -30,10 +31,11 @@ export async function quoteV3Action(
     } catch {
       return fail(400);
     }
-    if (intent.action !== "quote") return fail();
+    if (intent.action !== "quote" && intent.action !== "submit-review") return fail();
     const actor = await currentNativeActor(p, user, req);
     if (actor.id !== intent.expectedActorID) return fail(403);
     if (
+      intent.action === "quote" &&
       !isManager(actor) &&
       intent.quote.lines.some((line) => Object.hasOwn(line, "costVersionID"))
     )
@@ -49,6 +51,8 @@ export async function quoteV3Action(
         duplicate: true,
       };
     }
-    return createQuoteV3(p, user, intent, req);
+    return intent.action === "quote"
+      ? createQuoteV3(p, user, intent, req)
+      : reviewQuoteV3(p, user, intent, req);
   });
 }
