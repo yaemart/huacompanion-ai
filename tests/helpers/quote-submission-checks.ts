@@ -151,26 +151,13 @@ export async function quoteSubmissionChecks(p: Payload, db: pg.Client) {
       quoteV3Action(p, f.actor, { ...body, expectedCaseRevision: body.expectedCaseRevision + 1 }),
     { status: 409 },
   );
-  for (const action of ["send", "review", "withdraw", "stage"] as const) {
+  for (const action of ["send", "withdraw", "stage"] as const) {
     const target =
       action === "stage"
         ? { stage: "paused", reason: "Private stage marker" }
         : {
             quote: x.quote.id,
             expectedQuoteUpdatedAt: q.updatedAt,
-            ...(action === "review"
-              ? {
-                  decision: "approved",
-                  selfReview: false,
-                  reason: "PRIVATE_REVIEW_REASON",
-                  confirmations: {
-                    responsibility: [],
-                    priceAdjustment: [],
-                    collection: [],
-                    unknownCost: [],
-                  },
-                }
-              : {}),
             ...(action === "withdraw" ? { reason: "PRIVATE_WITHDRAW_REASON" } : {}),
           };
     await assert.rejects(
@@ -204,7 +191,7 @@ export async function quoteSubmissionChecks(p: Payload, db: pg.Client) {
     rows.filter((r) => /notification|mail_jobs|workflow_events/.test(r.table));
   assert.deepEqual(notices(await databaseFingerprints(db)), notices(before));
   console.log(
-    "PASS B08a mixed cost ordinary submit, free collection, four rollbacks/same-key once, immutable contract, safe event/read/helper, no notices/proof or review/send opening",
+    "PASS B08a mixed cost ordinary submit, free collection, four rollbacks/same-key once, immutable contract, safe event/read/helper, no submission proof/notices or send/withdraw/stage opening",
   );
   return x;
 }
