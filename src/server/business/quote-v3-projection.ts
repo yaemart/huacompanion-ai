@@ -52,23 +52,28 @@ export function projectBusinessQuote(
     return unavailable();
   }
 }
-export function projectStaffQuoteV3(q: ServiceQuote, actor: CrmActor) {
-  try {
-    const contract = projectQuoteV3Public(q);
-    const reviewStatus =
+export function frozenStaffContract(q: ServiceQuote) {
+  return {
+    ...projectQuoteV3Public(q),
+    status: status(q.status),
+    reviewStatus:
       q.reviewStatus == null
         ? null
-        : quoteV3Choice(["pending", "approved", "rejected"] as const)(q.reviewStatus);
+        : quoteV3Choice(["pending", "approved", "rejected"] as const)(q.reviewStatus),
+    sentAt: time(q.sentAt),
+    confirmedAt: time(q.confirmedAt),
+  };
+}
+export function projectStaffQuoteV3(q: ServiceQuote, actor: CrmActor) {
+  try {
+    const contract = frozenStaffContract(q);
+    const { reviewStatus } = contract;
     const row: ServiceQuote = {
       ...contract,
       dedupe: q.dedupe,
-      status: status(q.status),
       createdBy: id(relationID(q.createdBy)),
       createdAt: catalogInstant(q.createdAt),
       updatedAt: catalogInstant(q.updatedAt),
-      sentAt: time(q.sentAt),
-      confirmedAt: time(q.confirmedAt),
-      reviewStatus,
     };
     const lines: QuoteLineView[] = contract.lines;
     return {

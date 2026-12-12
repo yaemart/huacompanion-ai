@@ -8,13 +8,21 @@ import { businessRead, businessAction, businessCaseForInquiry } from "@/server/b
 import { authenticateCrm } from "@/server/crm/access";
 export const runtime = "nodejs";
 export async function GET(req: Request) {
+  const query = new URL(req.url).searchParams;
+  if (query.getAll("resource").includes("frozen-quotes")) {
+    const { quoteHTTP } = await import("@/server/business/quote-v3-http");
+    return quoteHTTP(req, async (p) => {
+      const user = await authenticateCrm(p, req.headers);
+      const { readFrozenStaffContracts } = await import("@/server/business/quote-v3-staff-read");
+      return readFrozenStaffContracts(p, user, query);
+    });
+  }
   try {
     const p = await supportPayload();
     const user = await authenticateCrm(p, req.headers).catch((e: unknown) => {
       if (e instanceof CrmError) throw new ContentError("请使用客服运营账号登录", 403);
       throw e;
     });
-    const query = new URL(req.url).searchParams;
     const data = query.has("inquiry")
       ? await businessCaseForInquiry(p, user, query.get("inquiry"))
       : await businessRead(p, user, query.get("id"));

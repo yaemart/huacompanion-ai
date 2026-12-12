@@ -6,6 +6,7 @@ import { StaffActionButton } from "@/components/admin/StaffActionButton";
 import { actionInProgress, quoteSendReason } from "@/lib/staff-action-reasons";
 import { useUnsavedDraft } from "@/components/admin/useDraftProtection";
 import { businessStages, stageLabels } from "../../lib/business";
+import { FrozenQuoteDesk } from "./quote-v3/FrozenQuoteDesk";
 import QuoteReview from "./QuoteReview";
 import { QuoteMarginAmounts } from "./QuoteMargin";
 import BusinessAI from "./BusinessAI";
@@ -283,8 +284,18 @@ export default function BusinessDesk({
     );
   if (view?.quotes.some((q: StaffQuote) => q.lineFormat === 3))
     return (
-      <main>
-        <p role="alert">该服务单的完整报价暂无法在此工作台核实，请联系主管。</p>
+      <main className="section support-page">
+        {c && c.id === id && recovery.locked === false ? (
+          <FrozenQuoteDesk
+            key={staffID + ":" + c.id}
+            caseID={c.id}
+            staffID={staffID}
+            onDenied={recovery.denyStaff}
+            onUnavailable={recovery.unavailable}
+          />
+        ) : (
+          <p role="alert">请先核验当前员工身份与服务单，再查看冻结报价。</p>
+        )}
         <a
           href="/business-center"
           onClick={(e) => {

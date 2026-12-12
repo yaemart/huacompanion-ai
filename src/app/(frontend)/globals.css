@@ -2777,3 +2777,16 @@ html[dir="rtl"] .guide-copy {
   max-inline-size: 20em;
   overflow-wrap: anywhere;
 }
+
+.frozen-quote {
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.frozen-quote details {
+  border-block-start: 1px solid var(--line, #d4d7d4);
+  padding-block: 0.75rem;
+}
+.frozen-quote summary {
+  cursor: pointer;
+  font-weight: 600;
+}

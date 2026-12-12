@@ -1,0 +1,47 @@
+import type { Payload } from "payload";
+import { CrmError } from "../../lib/crm";
+import { currentNativeActor, type CrmActor } from "../crm/access";
+import { requireAccessTarget } from "../customer/access-auth";
+import { frozenStaffContract, readProjectionRows } from "./quote-v3-projection";
+import { quoteV3Transaction } from "./quote-v3-transaction";
+
+export async function readFrozenStaffContracts(p: Payload, user: CrmActor, query: URLSearchParams) {
+  const actor = query.get("expectedActorID") ?? "";
+  const id = query.get("id") ?? "";
+  const validID = (s: string) => /^[1-9]\d*$/.test(s) && Number(s) <= 2147483647;
+  if (
+    query.size !== 3 ||
+    query.get("resource") !== "frozen-quotes" ||
+    !validID(actor) ||
+    !validID(id)
+  )
+    throw new CrmError("查询无效", 400);
+  const caseID = Number(id);
+  return quoteV3Transaction(
+    p,
+    async (req) => {
+      const native = await currentNativeActor(p, user, req);
+      if (native.id !== Number(actor)) throw new CrmError("员工身份已变化", 403);
+      const target = await requireAccessTarget(
+        p,
+        native,
+        { kind: "service-case", id: caseID },
+        req,
+      );
+      if (!target.teamID) throw new CrmError("服务单不可用", 404);
+      const rows = await readProjectionRows(
+        p,
+        "service-quotes",
+        {
+          and: [{ serviceCase: { equals: caseID } }, { lineFormat: { equals: 3 } }],
+        },
+        req,
+      );
+      const quotes = rows.map(frozenStaffContract);
+      if (quotes.some((q) => q.serviceCase !== caseID)) throw new CrmError("报价读取不可用", 503);
+      return { actorID: native.id, caseID, quotes };
+    },
+    { readOnly: true },
+  );
+}
+export type StaffFrozenContracts = Awaited<ReturnType<typeof readFrozenStaffContracts>>;
