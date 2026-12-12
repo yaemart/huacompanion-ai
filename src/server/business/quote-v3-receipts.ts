@@ -223,6 +223,21 @@ async function signature(
     )
       return fail();
   }
+  if (r.action === "confirm") {
+    const confirmed = await p.db.findOne<ServiceQuote>({
+      collection: "service-quotes",
+      where: { id: { equals: quote } },
+      req,
+      select: { status: true, confirmedBy: true, confirmedAt: true },
+    });
+    if (
+      !confirmed ||
+      !["accepted", "superseded", "withdrawn"].includes(confirmed.status) ||
+      relationID(confirmed.confirmedBy) !== r.principalID ||
+      confirmed.confirmedAt !== e.createdAt
+    )
+      return fail();
+  }
   return hash(
     p,
     "quote-v3-receipt-result",
@@ -319,6 +334,44 @@ export async function readQuoteV3Receipt(
     );
   }
   return output;
+}
+export async function readQuoteV3ConfirmationState(
+  p: Payload,
+  principal: QuoteV3CustomerPrincipal,
+  canonical: string,
+  req: PayloadRequest,
+) {
+  const c = await context(p, principal, canonical, req);
+  if (c.kind !== "customer" || c.operation !== "confirm") return fail();
+  const prior = await readQuoteV3Receipt(p, principal, canonical, req);
+  if (!prior) {
+    const rows = (
+      await executeSQL(
+        p,
+        (await req.transactionID)!,
+        sql`
+      SELECT id FROM service_quote_v3_receipts WHERE quote_id=${c.quote}
+      AND record->>'action'='send' LIMIT 2`,
+      )
+    ).rows;
+    if (rows.length !== 1) return fail();
+    const row = await p.db.findOne<ServiceQuoteV3Receipt>({
+      collection: "service-quote-v3-receipts",
+      where: { id: { equals: id(rows[0].id) } },
+      req,
+    });
+    if (!row || relationID(row.quote) !== c.quote || relationID(row.serviceCase) !== c.caseID)
+      return fail();
+    const r = envelope(row.record);
+    if (
+      r.action !== "send" ||
+      r.principalKind !== "staff" ||
+      !equal(r.epoch, hash(p, "quote-v3-receipt-epoch")) ||
+      !equal(r.resultDigest, await signature(p, row, req))
+    )
+      return fail();
+  }
+  return { caseID: c.caseID, customerID: c.id, prior };
 }
 export async function writeQuoteV3Receipt(
   p: Payload,
