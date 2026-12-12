@@ -14,6 +14,7 @@ import { catalogInstant } from "../../lib/catalog-pricing";
 import { ContentError } from "../content/service";
 import { transactionSession } from "../db-types";
 import {
+  canRetainQuoteV3Confirmation,
   projectQuoteV3Public,
   quoteV3Choice,
   quoteV3Integer,
@@ -177,7 +178,8 @@ export function projectBusinessEvent(e: ServiceEvent, quotes: ServiceQuote[], ca
       typeof d.code !== "string" ||
       !codes[e.action]?.includes(d.code) ||
       (confirm
-        ? e.actor != null ||
+        ? !canRetainQuoteV3Confirmation(q?.status) ||
+          e.actor != null ||
           customer !== relationID(q?.confirmedBy) ||
           e.createdAt !== q?.confirmedAt
         : e.customer != null) ||

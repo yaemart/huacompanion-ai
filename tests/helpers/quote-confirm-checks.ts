@@ -4,6 +4,8 @@ import type { Payload } from "payload";
 import type pg from "pg";
 import { quoteConfirmFixture, type ConfirmUnderTest } from "./quote-confirm-fixture";
 import { databaseFingerprints } from "./database-fingerprints";
+import { approveSingleUnknownLifecycle } from "./quote-lifecycle-fixture";
+import { quoteV3Action } from "../../src/server/business/quote-v3-service";
 import { businessRead } from "../../src/server/business/service";
 import { readAccessQuotes } from "../../src/server/customer/business-projection";
 import { confirmAccessQuote } from "../../src/server/customer/business-confirm";
@@ -193,5 +195,80 @@ export async function quoteConfirmChecks(p: Payload, db: pg.Client, confirm: Con
         }
       },
     );
+  const original = await quoteConfirmFixture(p);
+  await confirm(p, original.principal, original.body);
+  const next = await approveSingleUnknownLifecycle(p, original.x.f, {
+    ...original.x.f.intent,
+    operationKey: randomUUID(),
+    expectedCaseRevision: (
+      await p.findByID({ collection: "service-cases", id: original.x.saved.case })
+    ).revision,
+  });
+  const retargeted = {
+    ...original.body,
+    quote: next.quote.id,
+    expectedQuoteFingerprint: next.quote.contractFingerprint,
+  };
+  await check("used key respects visibility of a second, still-unsent quote", async () => {
+    const before = await databaseFingerprints(db);
+    await assert.rejects(() => confirm(p, original.principal, retargeted), { status: 404 });
+    assert.deepEqual(await databaseFingerprints(db), before);
+  });
+  await quoteV3Action(p, original.x.f.actor, await next.send());
+  await check(
+    "visible replacement conflicts on used key and staff can read superseded confirmation",
+    async () => {
+      const before = await databaseFingerprints(db);
+      const row = await next.row();
+      assert.ok(row);
+      await assert.rejects(
+        () =>
+          confirm(p, original.principal, { ...retargeted, expectedQuoteUpdatedAt: row.updatedAt }),
+        { status: 409 },
+      );
+      const view = await businessRead(p, original.x.f.actor, original.x.saved.case);
+      const event = view.events.find((e) => e.action === "confirm");
+      assert.ok(event);
+      assert.equal(event.customer, null);
+      assert.equal(view.quotes.find((q) => q.id === original.body.quote)?.status, "superseded");
+      assert.deepEqual(await confirm(p, original.principal, original.body), {
+        case: original.x.saved.case,
+        quote: original.body.quote,
+        duplicate: true,
+      });
+      assert.deepEqual(await databaseFingerprints(db), before);
+    },
+  );
+  for (const status of ["draft", "sent"] as const) {
+    await check(
+      "staff confirm event rejects inconsistent stored " + status + " status",
+      async () => {
+        const before = await databaseFingerprints(db);
+        const find = p.db.find.bind(p.db);
+        let touched = false;
+        p.db.find = (async (args: Parameters<typeof find>[0]) => {
+          const result = await find(args);
+          if (args.collection !== "service-quotes") return result;
+          return {
+            ...result,
+            docs: result.docs.map((row) => {
+              if (row.id !== original.body.quote) return row;
+              touched = true;
+              return { ...row, status };
+            }),
+          };
+        }) as typeof find;
+        try {
+          await assert.rejects(() => businessRead(p, original.x.f.actor, original.x.saved.case), {
+            status: 503,
+          });
+          assert.equal(touched, true);
+        } finally {
+          p.db.find = find;
+        }
+        assert.deepEqual(await databaseFingerprints(db), before);
+      },
+    );
+  }
   if (failures.length) throw new AggregateError(failures, "B11 confirmation checks failed");
 }

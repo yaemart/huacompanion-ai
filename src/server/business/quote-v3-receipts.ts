@@ -3,6 +3,7 @@ import type { Payload, PayloadRequest } from "payload";
 import { sql } from "@payloadcms/db-postgres";
 import type { ServiceEvent, ServiceQuote, ServiceQuoteV3Receipt } from "../../../payload-types";
 import {
+  canRetainQuoteV3Confirmation,
   quoteV3Record as record,
   quoteV3Shape as shape,
   quoteV3Integer as integer,
@@ -232,7 +233,7 @@ async function signature(
     });
     if (
       !confirmed ||
-      !["accepted", "superseded", "withdrawn"].includes(confirmed.status) ||
+      !canRetainQuoteV3Confirmation(confirmed.status) ||
       relationID(confirmed.confirmedBy) !== r.principalID ||
       confirmed.confirmedAt !== e.createdAt
     )
@@ -272,6 +273,16 @@ async function signature(
     ...(row.intentReason == null ? [] : [["quote-v3-intent-reason", row.intentReason]]),
   );
 }
+async function requireCustomerVisibleQuote(p: Payload, req: PayloadRequest, quoteID: number) {
+  const visible = await p.db.findOne<ServiceQuote>({
+    collection: "service-quotes",
+    where: { id: { equals: quoteID } },
+    select: { status: true, sentAt: true },
+    req,
+  });
+  if (!visible || visible.id !== quoteID) return fail();
+  if (!visible.sentAt || visible.status === "draft") return fail(404);
+}
 export async function readQuoteV3Receipt(
   p: Payload,
   principal: Principal,
@@ -287,6 +298,8 @@ export async function readQuoteV3Receipt(
     })
     .catch(() => fail());
   if (!row) return null;
+  if (c.kind === "customer" && relationID(row.quote) !== c.quote)
+    await requireCustomerVisibleQuote(p, req, id(c.quote));
   await c.authorize(physicalID(row.serviceCase));
   let r: ReturnType<typeof envelope>;
   try {
@@ -345,14 +358,7 @@ export async function readQuoteV3ConfirmationState(
   if (c.kind !== "customer" || c.operation !== "confirm") return fail();
   const prior = await readQuoteV3Receipt(p, principal, canonical, req);
   if (!prior) {
-    const visible = await p.db.findOne<ServiceQuote>({
-      collection: "service-quotes",
-      where: { id: { equals: c.quote } },
-      select: { status: true, sentAt: true },
-      req,
-    });
-    if (!visible || visible.id !== c.quote) return fail();
-    if (!visible.sentAt || visible.status === "draft") return fail(404);
+    await requireCustomerVisibleQuote(p, req, id(c.quote));
     const rows = (
       await executeSQL(
         p,
