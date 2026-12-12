@@ -354,7 +354,7 @@ async function readBusinessWithin(
     canCost: isManager(user),
   };
 }
-async function emit(
+export async function emitBusinessEvent(
   p: Payload,
   q: Inquiry,
   c: ServiceCase,
@@ -776,7 +776,7 @@ export async function businessAction(
       },
       req,
     });
-    await emit(p, q, c!, event, req);
+    await emitBusinessEvent(p, q, c!, event, req);
     return { case: c!.id };
   });
 }
@@ -957,6 +957,6 @@ export async function recordCustomerQuoteConfirmation(
     depth: 0,
     req,
   });
-  await emit(p, q, c!, event, req);
+  await emitBusinessEvent(p, q, c!, event, req);
   return { case: c.id, quote: quote.id, eventID: event.id, revision: quote.revision };
 }

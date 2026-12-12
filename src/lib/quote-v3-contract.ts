@@ -13,6 +13,10 @@ import type {
 
 type Reader<T> = (value: unknown) => T;
 type Shape<S extends Record<string, Reader<unknown>>> = { [K in keyof S]: ReturnType<S[K]> };
+export function canRetainQuoteV3Confirmation(status: unknown) {
+  return status === "accepted" || status === "superseded" || status === "withdrawn";
+}
+
 function invalid(): never {
   throw Error("Invalid quote-v3 frozen contract");
 }

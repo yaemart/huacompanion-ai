@@ -1,6 +1,8 @@
 ## 当前进度索引
 
-- [P2b B11a客户确认守卫基础](handoffs/shanghai-p2b-confirm.md)、[一页小结](shanghai-p2b-confirm-summary.md)：PR230合并main0381a40及main1184六作业／CRM两步成功后接续；必修后完整原型446超400，PR231收窄为294行基础，确认成功／回放留B11b，B11整体未完成。本分支串行整合，本地全量通过、专属资源已清理，最终精确双CI与对齐见PR回执；用户决定合并。
+- [P2b B11b 格式3客户确认与回放](handoffs/shanghai-p2b-confirm-command.md)、[一页小结](shanghai-p2b-confirm-command-summary.md)。从 #231 合并提交 64d3451 开始，main CI #1191 六项及 CRM 两步成功。[PR #232](https://github.com/yaemart/huacompanion-ai/pull/232) 顺序整合 B11b。修正后本地专项 58 组、全报价 399 组通过；最终提交和双 CI 见 PR 回执。
+
+- [P2b B11a客户确认守卫基础](handoffs/shanghai-p2b-confirm.md)、[一页小结](shanghai-p2b-confirm-summary.md)。#231 已合并至 main 64d3451，main CI #1191 成功，确认守卫已验收。
 
 - [P2b B10b私有成本／审核证明读取](handoffs/shanghai-p2b-private-projection.md)、[一页小结](shanghai-p2b-private-projection-summary.md)：PR229合并main fb3067d及main1177六作业成功后接续；PR230已合并main0381a40，main1184六作业及CRM两步成功；B10b工程验收闭合，B11顺序接续。
 

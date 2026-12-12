@@ -15,7 +15,9 @@ export async function quoteConfirmReview(
   p: Payload,
   db: pg.Client,
   verify: VerifyReferencesUnderTest,
+  mode: "foundation" | "command" = "foundation",
 ) {
+  const batch = mode === "command" ? "B11b" : "B11a";
   await (async () => {
     const f = await quoteConfirmFixture(p);
     const draft = await quoteV3Action(p, f.x.f.actor, {
@@ -49,7 +51,7 @@ export async function quoteConfirmReview(
     }
     assert.deepEqual(await databaseFingerprints(db), stable);
     console.log(
-      "PASS B11a review I01 hidden draft and absent404; sent missing evidence503; zero writes",
+      `PASS ${batch} review I01 hidden draft and absent404; sent missing evidence503; zero writes`,
     );
   })();
   for (const over of [false, true]) {
@@ -85,12 +87,16 @@ export async function quoteConfirmReview(
       p.db.findOne = find;
       mock.timers.reset();
     }
-    assert.deepEqual(await databaseFingerprints(db), before);
-    assert.equal((await f.row())!.status, "sent");
+    if (mode === "command" && !over) {
+      const row = await f.row();
+      assert.equal(row!.status, "accepted");
+      assert.equal(row!.confirmedAt, f.x.quote.lines[0].serviceWindow.startsAt);
+    } else {
+      assert.deepEqual(await databaseFingerprints(db), before);
+      assert.equal((await f.row())!.status, "sent");
+    }
     console.log(
-      "PASS B11a review I02 final service start " +
-        (over ? "crossed409" : "equal endpoint allowed") +
-        "; all-table zero writes",
+      `PASS ${batch} review I02 final service start ${over ? "crossed409" : "equal endpoint allowed"}`,
     );
   }
   for (const kind of ["manual", "provider", "beneficiary"] as const) {
@@ -98,55 +104,60 @@ export async function quoteConfirmReview(
       kind === "beneficiary"
         ? "Fictional independent provider"
         : `Historical alias ${randomUUID()}`;
-    const f = await quoteConfirmFixture(p, false, kind === "beneficiary");
-    let target = f.body;
-    if (kind !== "beneficiary") {
-      const body = structuredClone(f.x.f.intent);
-      body.operationKey = randomUUID();
-      body.expectedCaseRevision = (
-        await p.findByID({ collection: "service-cases", id: f.x.saved.case })
-      ).revision;
-      const provider = kind === "provider" ? await assemblyProvider(f.x.f) : null;
-      if (provider)
-        await p.update({
-          collection: "providers",
-          id: provider.id,
-          user: f.x.f.admin,
-          data: { organisation: name },
-        });
-      body.quote.lines[0].responsibility.contracting = provider
-        ? {
-            kind: "provider",
+    async function makeTarget() {
+      const f = await quoteConfirmFixture(p, false, kind === "beneficiary");
+      let target = f.body;
+      if (kind !== "beneficiary") {
+        const body = structuredClone(f.x.f.intent);
+        body.operationKey = randomUUID();
+        body.expectedCaseRevision = (
+          await p.findByID({ collection: "service-cases", id: f.x.saved.case })
+        ).revision;
+        const provider = kind === "provider" ? await assemblyProvider(f.x.f) : null;
+        if (provider)
+          await p.update({
+            collection: "providers",
             id: provider.id,
-            basisRef: "Explicit independent contract basis",
-            duty: "Public contracting duty",
-          }
-        : {
-            kind: "manual",
-            name,
-            basisRef: "Explicit independent contract basis",
-            duty: "Public contracting duty",
-          };
-      const replacement = await approveSingleUnknownLifecycle(p, f.x.f, body);
-      await quoteV3Action(p, f.x.f.actor, await replacement.send());
-      const row = await p.db.findOne<ServiceQuote>({
-        collection: "service-quotes",
-        where: { id: { equals: replacement.quote.id } },
-      });
-      assert.ok(row);
-      target = {
-        ...f.body,
-        quote: row.id,
-        expectedQuoteUpdatedAt: row.updatedAt,
-        expectedQuoteFingerprint: replacement.quote.contractFingerprint,
-      };
+            user: f.x.f.admin,
+            data: { organisation: name },
+          });
+        body.quote.lines[0].responsibility.contracting = provider
+          ? {
+              kind: "provider",
+              id: provider.id,
+              basisRef: "Explicit independent contract basis",
+              duty: "Public contracting duty",
+            }
+          : {
+              kind: "manual",
+              name,
+              basisRef: "Explicit independent contract basis",
+              duty: "Public contracting duty",
+            };
+        const replacement = await approveSingleUnknownLifecycle(p, f.x.f, body);
+        await quoteV3Action(p, f.x.f.actor, await replacement.send());
+        const row = await p.db.findOne<ServiceQuote>({
+          collection: "service-quotes",
+          where: { id: { equals: replacement.quote.id } },
+        });
+        assert.ok(row);
+        target = {
+          ...f.body,
+          quote: row.id,
+          expectedQuoteUpdatedAt: row.updatedAt,
+          expectedQuoteFingerprint: replacement.quote.contractFingerprint,
+        };
+      }
+      return { f, target };
     }
+    const { f, target } = await makeTarget();
+    const control = mode === "command" ? await makeTarget() : { f, target };
     const before = await databaseFingerprints(db);
-    assert.deepEqual(await verify(p, f.principal, target), {
-      case: f.x.saved.case,
-      quote: target.quote,
+    assert.deepEqual(await verify(p, control.f.principal, control.target), {
+      case: control.f.x.saved.case,
+      quote: control.target.quote,
     });
-    assert.deepEqual(await databaseFingerprints(db), before);
+    if (mode === "foundation") assert.deepEqual(await databaseFingerprints(db), before);
     const originalName = f.x.quote.lines[0].responsibilitySnapshot.huaCommitment.name;
     const g = await quoteCommandFixture(p);
     await p.updateGlobal({
@@ -165,10 +176,18 @@ export async function quoteConfirmReview(
       kind === "beneficiary",
     );
     const stable = await databaseFingerprints(db);
+    if (mode === "command") {
+      assert.deepEqual(await verify(p, control.f.principal, control.target), {
+        case: control.f.x.saved.case,
+        quote: control.target.quote,
+        duplicate: true,
+      });
+      assert.deepEqual(await databaseFingerprints(db), stable);
+    }
     await assert.rejects(() => verify(p, f.principal, target), { status: 409 });
     assert.deepEqual(await databaseFingerprints(db), stable);
     console.log(
-      "PASS B11a review I03 historical " +
+      `PASS ${batch} review I03 historical ` +
         kind +
         " alias409 after independent eligible control; zero writes",
     );

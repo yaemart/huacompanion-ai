@@ -13,12 +13,13 @@ export async function quoteConfirmEligibility(
   p: Payload,
   db: pg.Client,
   verify: VerifyReferencesUnderTest,
+  mode: "foundation" | "command" = "foundation",
 ) {
   const failures: unknown[] = [];
   async function check(name: string, run: () => Promise<void>) {
     try {
       await run();
-      console.log("PASS B11a " + name);
+      console.log(`PASS ${mode === "command" ? "B11b" : "B11a"} ${name}`);
     } catch (error) {
       failures.push(error);
       console.error("FAIL B11 " + name, error);
@@ -69,7 +70,9 @@ export async function quoteConfirmEligibility(
           quote: f.x.quote.id,
         });
         assert.equal(queries, 0);
-        assert.equal((await f.row())!.contractFingerprint, f.body.expectedQuoteFingerprint);
+        const row = await f.row();
+        assert.equal(row!.contractFingerprint, f.body.expectedQuoteFingerprint);
+        assert.equal(row!.status, mode === "command" ? "accepted" : "sent");
       } finally {
         p.db.findOne = one;
         p.db.find = find;

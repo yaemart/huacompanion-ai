@@ -15,6 +15,10 @@ export type VerifyReferencesUnderTest = (
   raw: unknown,
 ) => Promise<{ case: number; quote: number }>;
 
+export type ConfirmUnderTest = (
+  ...args: Parameters<VerifyReferencesUnderTest>
+) => Promise<{ case: number; quote: number; duplicate?: boolean }>;
+
 export async function quoteConfirmFixture(
   p: Payload,
   legacy = false,
