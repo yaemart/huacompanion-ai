@@ -8,6 +8,7 @@ import { readQuoteV3Private } from "../../src/server/business/quote-v3-projectio
 import { quoteLifecycleFixture } from "./quote-lifecycle-fixture";
 import { businessCustomer, businessGrant } from "./customer-business-fixture";
 import { databaseFingerprints } from "./database-fingerprints";
+import { quoteV3Record } from "../../src/lib/quote-v3-contract";
 
 export async function quoteProjectionChecks(p: Payload, db: pg.Client) {
   const failures: unknown[] = [];
@@ -116,7 +117,7 @@ export async function quoteProjectionChecks(p: Payload, db: pg.Client) {
     },
   );
   await check(
-    "B10a private cost and proof entry stays closed503 for a valid native manager",
+    "private manager read returns exact frozen costs, pending unknown estimate and actual signed proof",
     async () => {
       const x = await quoteLifecycleFixture(p, true);
       const before = await databaseFingerprints(db);
@@ -127,7 +128,44 @@ export async function quoteProjectionChecks(p: Payload, db: pg.Client) {
           .revision,
         quote: x.quote.id,
       };
-      await assert.rejects(() => readQuoteV3Private(p, x.manager, query), { status: 503 });
+      const value = quoteV3Record(await readQuoteV3Private(p, x.manager, query));
+      assert.equal(value.quote, x.quote.id);
+      assert.equal(value.case, x.saved.case);
+      assert.equal(value.contractFingerprint, x.quote.contractFingerprint);
+      assert.deepEqual(value.estimate, {
+        completeness: "unknown",
+        label: "待核对",
+        totalCostMinor: null,
+        totalMarginMinor: null,
+      });
+      assert.ok(Array.isArray(value.costs));
+      const snapshots = value.costs.map((v) => quoteV3Record(quoteV3Record(v).snapshot));
+      assert.deepEqual(
+        snapshots.map((s) => [s.completeness, s.unitCostMinor, s.lineCostMinor]),
+        [
+          ["unknown", null, null],
+          ["complete", 835, 1670],
+          ["unknown", null, null],
+        ],
+      );
+      const known = quoteV3Record(value.costs[1]);
+      assert.equal(quoteV3Record(known.definition).kind, "cost");
+      const proof = quoteV3Record(value.proof);
+      const record = quoteV3Record(proof.record);
+      assert.equal(record.reason, "REVIEW_PRIVATE_RAW_REASON 明确确认当前责任和未知成本");
+      assert.deepEqual(
+        quoteV3Record(record.confirmed).unknownCost,
+        [x.quote.lines[0].lineId, x.quote.lines[2].lineId].sort(),
+      );
+      const rows = (
+        await db.query(
+          "SELECT review_event_id,record FROM service_quote_v3_review_proofs WHERE quote_id=$1",
+          [x.quote.id],
+        )
+      ).rows;
+      assert.equal(rows.length, 1);
+      assert.equal(proof.eventID, rows[0].review_event_id);
+      assert.deepEqual(record, rows[0].record);
       assert.deepEqual(await databaseFingerprints(db), before);
     },
   );

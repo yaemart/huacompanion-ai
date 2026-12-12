@@ -110,29 +110,26 @@ export async function quoteProjectionMatrix(p: Payload, db: pg.Client) {
       assert.deepEqual(await databaseFingerprints(db), before);
     },
   );
+  await check("private entry rejects malformed wire400 before any private work", async () => {
+    const x = await quoteLifecycleFixture(p, false);
+    const body = {
+      expectedActorID: x.f.manager.id,
+      caseID: x.saved.case,
+      expectedCaseRevision: (await p.findByID({ collection: "service-cases", id: x.saved.case }))
+        .revision,
+      quote: x.quote.id,
+    };
+    const before = await databaseFingerprints(db);
+    for (const bad of [
+      { ...body, unknown: "PRIVATE_EXTRA" },
+      { ...body, quote: "1" },
+      { ...body, expectedCaseRevision: 0 },
+    ])
+      await assert.rejects(() => readQuoteV3Private(p, x.manager, bad), { status: 400 });
+    assert.deepEqual(await databaseFingerprints(db), before);
+  });
   await check(
-    "B10a closed private entry rejects malformed wire503 before any private work",
-    async () => {
-      const x = await quoteLifecycleFixture(p, false);
-      const body = {
-        expectedActorID: x.f.manager.id,
-        caseID: x.saved.case,
-        expectedCaseRevision: (await p.findByID({ collection: "service-cases", id: x.saved.case }))
-          .revision,
-        quote: x.quote.id,
-      };
-      const before = await databaseFingerprints(db);
-      for (const bad of [
-        { ...body, unknown: "PRIVATE_EXTRA" },
-        { ...body, quote: "1" },
-        { ...body, expectedCaseRevision: 0 },
-      ])
-        await assert.rejects(() => readQuoteV3Private(p, x.manager, bad), { status: 503 });
-      assert.deepEqual(await databaseFingerprints(db), before);
-    },
-  );
-  await check(
-    "B10a private entry stays closed for operator, forged actor, stale case and foreign quote",
+    "private entry denies operator403, forged actor401, stale case409 and foreign quote404",
     async () => {
       const x = await quoteLifecycleFixture(p, false);
       const other = await quoteLifecycleFixture(p, false);
@@ -144,23 +141,21 @@ export async function quoteProjectionMatrix(p: Payload, db: pg.Client) {
         quote: x.quote.id,
       };
       const before = await databaseFingerprints(db);
-      await assert.rejects(
-        () => readQuoteV3Private(p, x.f.actor, { ...body, expectedActorID: x.f.operator.id }),
-        { status: 503 },
-      );
-      await assert.rejects(() => readQuoteV3Private(p, { ...x.manager }, body), { status: 503 });
-      await assert.rejects(
-        () =>
-          readQuoteV3Private(p, x.manager, {
-            ...body,
-            expectedCaseRevision: body.expectedCaseRevision - 1,
-          }),
-        { status: 503 },
-      );
-      await assert.rejects(
-        () => readQuoteV3Private(p, x.manager, { ...body, quote: other.quote.id }),
-        { status: 503 },
-      );
+      const failures: unknown[] = [];
+      for (const [actor, query, status] of [
+        [x.f.actor, { ...body, expectedActorID: x.f.operator.id }, 403],
+        [{ ...x.manager }, body, 401],
+        [x.manager, { ...body, expectedCaseRevision: body.expectedCaseRevision - 1 }, 409],
+        [x.manager, { ...body, quote: other.quote.id }, 404],
+        [x.manager, { ...body, quote: x.f.own.quote.id }, 404],
+      ] as const) {
+        try {
+          await assert.rejects(() => readQuoteV3Private(p, actor, query), { status });
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      if (failures.length) throw new AggregateError(failures, "private authorization cases");
       assert.deepEqual(await databaseFingerprints(db), before);
     },
   );

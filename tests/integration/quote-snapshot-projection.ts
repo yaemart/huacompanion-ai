@@ -12,15 +12,29 @@ try {
     await quoteCommandStartupChecks(p, db, ["tests/integration/quote-snapshot-projection.ts"]);
   }
   const { quoteProjectionChecks } = await import("../helpers/quote-projection-checks");
-  await quoteProjectionChecks(p, db);
   const { quoteProjectionMatrix } = await import("../helpers/quote-projection-matrix");
-  await quoteProjectionMatrix(p, db);
   const { quoteProjectionIntegrity } = await import("../helpers/quote-projection-integrity");
-  await quoteProjectionIntegrity(p, db);
   const { quoteProjectionRaces } = await import("../helpers/quote-projection-races");
-  await quoteProjectionRaces(p, db);
   const { quoteProjectionReviewChecks } = await import("../helpers/quote-projection-review-checks");
-  await quoteProjectionReviewChecks(p, db);
+  const { quotePrivateProjectionChecks } =
+    await import("../helpers/quote-private-projection-checks");
+  const failures: unknown[] = [];
+  for (const check of [
+    quoteProjectionChecks,
+    quoteProjectionMatrix,
+    quoteProjectionIntegrity,
+    quoteProjectionRaces,
+    quoteProjectionReviewChecks,
+    quotePrivateProjectionChecks,
+  ]) {
+    try {
+      await check(p, db);
+    } catch (error) {
+      failures.push(error);
+      console.error(check.name, error);
+    }
+  }
+  if (failures.length) throw new AggregateError(failures, "Projection checks failed");
 } finally {
   await p.destroy();
   await db.end();
