@@ -29,6 +29,15 @@ import {
 import { quoteLinesView } from "../../lib/quote-lines";
 import { quoteMargin } from "./quote-margin";
 import {
+  projectBusinessQuote,
+  projectStaffQuoteV3,
+  projectBusinessEvent,
+  readProjectionRows,
+  readPublicQuoteLatest,
+  hasQuoteV3,
+} from "./quote-v3-projection";
+import { currentNativeActor } from "../crm/access";
+import {
   quoteTemplates,
   templatesForCategories,
   type QuoteTemplate,
@@ -89,7 +98,7 @@ interface QuoteConfirmationInput {
 
 import { isOperator, isManager, isAdmin, relationID } from "../../cms/access";
 import { validID } from "../../lib/support";
-import { validateQuote, allowedTransition, canConfirmQuote, publicQuote } from "../../lib/business";
+import { validateQuote, allowedTransition, canConfirmQuote } from "../../lib/business";
 import { StaffFormError } from "../../lib/staff-form-feedback";
 import { ContentError } from "../content/service";
 import { keyOf } from "../support/service";
@@ -193,12 +202,15 @@ async function caseRecord(p: Payload, id: unknown, req?: Partial<PayloadRequest>
   return p.findByID({ collection: "service-cases", id: validID(id), depth: 0, req });
 }
 function staffQuote(
+  caseID: number,
   q: ServiceQuote,
   user: NonNullable<Staff>,
   events: ServiceEvent[],
   notices: QuoteNoticeSettings,
   costs?: ServiceQuoteLineCost[],
 ) {
+  if (relationID(q.serviceCase) !== caseID) throw new ContentError("报价读取暂不可用", 503);
+  if (q.lineFormat === 3) return projectStaffQuoteV3(q, user);
   const result = { ...q };
   const canCost = isManager(user);
   if (!canCost) delete result.internalCostMinor;
@@ -222,12 +234,15 @@ function staffQuote(
     },
   };
 }
-export type StaffQuote = ReturnType<typeof staffQuote>;
+export type StaffQuote = ReturnType<typeof staffQuote> & {
+  margin?: ReturnType<typeof quoteMargin>;
+  lineCosts?: { lineId: string; costMinor: number }[];
+};
 type BusinessDetail = {
   case: ServiceCase;
   inquiry: Inquiry;
   quotes: StaffQuote[];
-  events: ServiceEvent[];
+  events: ReturnType<typeof projectBusinessEvent>[];
   canCost: boolean;
   quoteLineOptions: Awaited<ReturnType<typeof quoteLineOptions>>;
   quoteTemplates: QuoteTemplate[];
@@ -256,34 +271,56 @@ export async function businessRead(
   user: NonNullable<Staff>,
   id?: unknown,
 ): Promise<BusinessDetail | BusinessList> {
+  return readBusinessWithin(p, user, id);
+}
+async function readBusinessWithin(
+  p: Payload,
+  user: NonNullable<Staff>,
+  id?: unknown,
+  req?: Partial<PayloadRequest>,
+): Promise<BusinessDetail | BusinessList> {
   if (!isOperator(user)) throw new ContentError("需要业务运营权限", 403);
   const db = p;
   if (id) {
-    user = await db.findByID({ collection: "staff", id: user.id, depth: 0 });
-    const c = await caseRecord(db, id);
-    const inquiry = await businessInquiry(p, user, relationID(c.inquiry));
+    const actor = user;
+    user = req
+      ? await currentNativeActor(p, actor, req)
+      : await db.findByID({ collection: "staff", id: user.id, depth: 0 });
+    const c = await caseRecord(db, id, req);
+    const inquiry = await businessInquiry(p, user, relationID(c.inquiry), req);
+    const modern = await hasQuoteV3(p, c.id, req);
+    if (modern && !req) {
+      quoteV3Boundary();
+      return accessTransaction(p, "read", (r) => readBusinessWithin(p, actor, id, r));
+    }
     const [settings, customer, events, quotes, lineOptions, notices] = await Promise.all([
-      p.findGlobal({ slug: "quote-template-settings", depth: 0 }),
-      p.findGlobal({ slug: "customer-settings", depth: 0 }).catch(() => undefined),
-      all(db, "service-events", { serviceCase: { equals: c.id } }),
-      all(db, "service-quotes", { serviceCase: { equals: c.id } }),
+      p.findGlobal({ slug: "quote-template-settings", depth: 0, req }),
+      p.findGlobal({ slug: "customer-settings", depth: 0, req }).catch(() => undefined),
+      (modern ? readProjectionRows : all)(
+        db,
+        "service-events",
+        { serviceCase: { equals: c.id } },
+        req,
+      ),
+      (modern ? readProjectionRows : all)(
+        db,
+        "service-quotes",
+        { serviceCase: { equals: c.id } },
+        req,
+      ),
       quoteLineOptions(p, user),
-      readQuoteNoticeSettings(p),
+      readQuoteNoticeSettings(p, req),
     ]);
     const ids = quotes.filter((q) => q.lineFormat === 2).map((q) => q.id);
     const costs =
       isManager(user) && ids.length
-        ? await all(db, "service-quote-line-costs", { quote: { in: ids } })
+        ? await all(db, "service-quote-line-costs", { quote: { in: ids } }, req)
         : undefined;
     return {
       case: c,
       inquiry,
-      quotes: quotes.map((q) => staffQuote(q, user, events, notices, costs)),
-      events: events.map((event) => {
-        const detail = { ...(event.detail as BusinessEventDetail) };
-        delete detail.fingerprint;
-        return { ...event, detail };
-      }),
+      quotes: quotes.map((q) => staffQuote(c.id, q, user, events, notices, costs)),
+      events: events.map((event) => projectBusinessEvent(event, quotes)),
       quoteLineOptions: lineOptions,
       canCost: isManager(user),
       features: {
@@ -786,6 +823,7 @@ export async function customerBusinessRead(
         depth: 0,
         req,
       });
+      const modern = await hasQuoteV3(p, c.id, req);
       cases.push({
         id: c.id,
         inquiry: q.id,
@@ -796,9 +834,11 @@ export async function customerBusinessRead(
         customerSummary: c.customerSummary || "",
         scheduledAt: c.resourceConfirmed ? c.scheduledAt || null : null,
         publicArrangement: c.resourceConfirmed ? c.publicArrangement || "" : "",
-        latestQuote: relationID(c.latestQuote) || null,
+        latestQuote: modern
+          ? await readPublicQuoteLatest(p, c, req)
+          : relationID(c.latestQuote) || null,
         quotes: (
-          await all(
+          await (modern ? readProjectionRows : all)(
             db,
             "service-quotes",
             {
@@ -810,7 +850,7 @@ export async function customerBusinessRead(
             },
             req,
           )
-        ).map((q) => Object.assign(publicQuote(q), { updatedAt: q.updatedAt })),
+        ).map((q) => Object.assign(projectBusinessQuote(q, c.id), { updatedAt: q.updatedAt })),
       });
     }
     return { cases };

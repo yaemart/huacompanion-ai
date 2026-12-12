@@ -6,6 +6,12 @@ import { CustomerAccessError } from "../../lib/customer-access";
 import type { ServiceCase } from "../../../payload-types";
 import { relationID } from "../../cms/access";
 import { publicQuote } from "../../lib/business";
+import {
+  projectBusinessQuote,
+  readProjectionRows,
+  readPublicQuoteLatest,
+  hasQuoteV3,
+} from "../business/quote-v3-projection";
 import { parseAccessPage, type AccessPage, type PageQuery } from "../../lib/customer-access";
 import { ContentError } from "../content/service";
 import type { CustomerIdentity } from "./service";
@@ -107,19 +113,27 @@ export async function accessBusinessPage(
           { sentAt: { exists: true } },
         ],
       };
-      totalDocs = (await p.count({ collection: "service-quotes", where, req })).totalDocs;
-      const page = await executeSQL(
-        p,
-        (await req.transactionID)!,
-        sql`
-        SELECT id FROM service_quotes WHERE service_case_id=${caseID} AND status!='draft' AND sent_at IS NOT NULL
-        ORDER BY id LIMIT ${query.limit} OFFSET ${offset}`,
-      );
-      const ids = page.rows.map((row) => Number(row.id));
-      for (const q of ids.length
-        ? await accessRows(p, "service-quotes", { id: { in: ids } }, req)
-        : [])
-        docs.push({ ...publicQuote(q), updatedAt: q.updatedAt });
+      if (await hasQuoteV3(p, caseID, req)) {
+        const views = (await readProjectionRows(p, "service-quotes", where, req))
+          .sort((a, b) => a.id - b.id)
+          .map((q) => ({ ...projectBusinessQuote(q, caseID), updatedAt: q.updatedAt }));
+        totalDocs = views.length;
+        docs.push(...views.slice(offset, offset + query.limit));
+      } else {
+        totalDocs = (await p.count({ collection: "service-quotes", where, req })).totalDocs;
+        const page = await executeSQL(
+          p,
+          (await req.transactionID)!,
+          sql`
+          SELECT id FROM service_quotes WHERE service_case_id=${caseID} AND status!='draft' AND sent_at IS NOT NULL
+          ORDER BY id LIMIT ${query.limit} OFFSET ${offset}`,
+        );
+        const ids = page.rows.map((row) => Number(row.id));
+        for (const q of ids.length
+          ? await accessRows(p, "service-quotes", { id: { in: ids } }, req)
+          : [])
+          docs.push({ ...publicQuote(q), updatedAt: q.updatedAt });
+      }
     } else {
       const allIDs = await activeAccessIDs(p, customer.id, "service-case", req);
       totalDocs = allIDs.length;
@@ -134,15 +148,7 @@ export async function accessBusinessPage(
           depth: 0,
           req,
         });
-        const latest = c.latestQuote
-          ? await p.findByID({
-              collection: "service-quotes",
-              id: relationID(c.latestQuote)!,
-              depth: 0,
-              req,
-              disableErrors: true,
-            })
-          : null;
+        const latest = await readPublicQuoteLatest(p, c, req);
         docs.push({
           id: c.id,
           inquiryReference: inquiry.reference,
@@ -152,13 +158,7 @@ export async function accessBusinessPage(
           customerSummary: c.customerSummary || "",
           scheduledAt: c.resourceConfirmed ? c.scheduledAt || null : null,
           publicArrangement: c.resourceConfirmed ? c.publicArrangement || "" : "",
-          latestQuote:
-            latest &&
-            relationID(latest.serviceCase) === c.id &&
-            latest.status !== "draft" &&
-            latest.sentAt
-              ? latest.id
-              : null,
+          latestQuote: latest,
           capabilities: { view: true, confirmQuote: await can(c.id, "confirm-quote") },
         });
       }

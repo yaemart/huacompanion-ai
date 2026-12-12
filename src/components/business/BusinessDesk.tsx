@@ -275,6 +275,12 @@ export default function BusinessDesk({
   const customerCenter = view?.features?.customerCenter === true;
   const templates: QuoteTemplate[] = view?.quoteTemplates ?? [];
   const template = templates.find(({ category }) => category === templateCategory);
+  if (view?.quotes.some((q: StaffQuote) => q.lineFormat === 3))
+    return (
+      <main>
+        <p role="alert">该服务单的完整报价暂无法在此工作台核实，请联系主管。</p>
+      </main>
+    );
   if (accessExpired)
     return (
       <main>

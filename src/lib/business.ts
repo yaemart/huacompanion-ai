@@ -122,6 +122,7 @@ export function allowedTransition(from: string, to: string, confirmed: boolean, 
   );
 }
 export function publicQuote(q: any): Record<string, unknown> & { lines: QuoteLineView[] } {
+  if (q.lineFormat === 3) throw Error("Format3 requires its complete server projection");
   const summary = Object.fromEntries(
     [
       "id",
