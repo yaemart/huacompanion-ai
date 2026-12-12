@@ -236,6 +236,8 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 **顺序实施。** B13a 先在已有格式 3 的服务单展示冻结合同，沿用 B10 的公开合同及 B12 门禁；后续依次交付员工原键恢复、另存编辑、审核与发送控件。先前保存的格式 1/2 继续按原协议处理。B13 整体验收仍须覆盖以下写入和浏览器矩阵。[B13a 交接](../../handoffs/shanghai-p2b-staff-read.md)
 
+**B13b 与 B13c。** B13b 交付可在真实浏览器调用的员工原键恢复模块、只读核验及团队绑定回放。B13c 在工作台挂载恢复面板，协调同页冲突写入，之后再接另存、审核及发送控件。[B13b 交接](../../handoffs/shanghai-p2b-staff-recovery.md)
+
 **Files:** Create `src/components/business/quote-v3/Editor.tsx`、`Review.tsx`、`intent.ts`、`recovery.ts`、`tests/quote-v3-staff-recovery.test.ts`、`tests/integration/quote-v3-staff-render.tsx`、`tests/helpers/quote-v3-staff-browser.ts`；Modify `src/components/business/BusinessDesk.tsx`显式格式入口。不改旧QuoteLineParties/QuoteReview契约。
 
 **Interfaces:** `createStaffQuoteV3Recovery(options)`提供submit/check/retry/snapshot/dispose，注入storage/request/原生verify回调和actor/team/case绑定；staff sessionStorage键hua-staff-quote-v3-intent:v1绑定actor/team/case/action/body/key/digest/attempt；只存原意图，不存Cookie／成本定义；B12原生身份和case核验前不显示旧正文。新合同只另存，不自动更新价格。

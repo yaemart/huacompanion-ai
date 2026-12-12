@@ -5,13 +5,16 @@ import { requireAccessTarget } from "../customer/access-auth";
 import { frozenStaffContract, readProjectionRows } from "./quote-v3-projection";
 import { quoteV3Transaction } from "./quote-v3-transaction";
 
+import { isAdmin, isManager } from "../../cms/access";
+
 export async function readFrozenStaffContracts(p: Payload, user: CrmActor, query: URLSearchParams) {
+  const scopeOnly = query.get("resource") === "quote-scope";
   const actor = query.get("expectedActorID") ?? "";
   const id = query.get("id") ?? "";
   const validID = (s: string) => /^[1-9]\d*$/.test(s) && Number(s) <= 2147483647;
   if (
     query.size !== 3 ||
-    query.get("resource") !== "frozen-quotes" ||
+    (!scopeOnly && query.get("resource") !== "frozen-quotes") ||
     !validID(actor) ||
     !validID(id)
   )
@@ -29,6 +32,14 @@ export async function readFrozenStaffContracts(p: Payload, user: CrmActor, query
         req,
       );
       if (!target.teamID) throw new CrmError("服务单不可用", 404);
+      if (scopeOnly)
+        return {
+          actorID: native.id,
+          caseID,
+          teamID: target.teamID,
+          manager: isManager(native),
+          admin: isAdmin(native),
+        };
       const rows = await readProjectionRows(
         p,
         "service-quotes",
@@ -44,4 +55,7 @@ export async function readFrozenStaffContracts(p: Payload, user: CrmActor, query
     { readOnly: true },
   );
 }
-export type StaffFrozenContracts = Awaited<ReturnType<typeof readFrozenStaffContracts>>;
+export type StaffFrozenContracts = Extract<
+  Awaited<ReturnType<typeof readFrozenStaffContracts>>,
+  { quotes: unknown[] }
+>;
