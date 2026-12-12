@@ -112,6 +112,7 @@ try {
     const before = await databaseFingerprints(db);
     for (const headers of [{}, operator, manager, admin]) {
       await json(get(options(), headers), 503);
+      await json(get("/api/business?resource=frozen-quotes&id=bad", headers), 503);
       await json(acceptancePost(staffPath, f.intent, headers), 503);
     }
     for (const [path, auth, max] of [
@@ -297,6 +298,49 @@ try {
   const replay = await lostAndRestart(server, customerPath, original, customer);
   assert.deepEqual(replay, { case: f.own.c.id, quote: saved.quote, duplicate: true });
   assert.equal((await read()).quote.status, "accepted");
+  const { staffFrozenBrowser } = await import("../helpers/quote-v3-staff-browser");
+  const beforeRead = await databaseFingerprints(db);
+  const frozen = (fields = {}) =>
+    "/api/business" +
+    qs({ resource: "frozen-quotes", id: f.own.c.id, expectedActorID: f.operator.id, ...fields });
+  await json(get(frozen(), manager), 403);
+  await json(get(frozen() + "&id=" + f.own.c.id, operator), 400);
+  await json(get(frozen({ teamID: f.team.id }), operator), 400);
+  await json(get(frozen({ id: f.foreignCase.c.id }), operator), 404);
+  await json(get(frozen({ id: f.neighbor.c.id }), operator), 404);
+  const exact = await json(get(frozen(), operator));
+  assert.equal(exact.actorID, f.operator.id);
+  assert.equal(exact.caseID, f.own.c.id);
+  assert.equal(
+    exact.quotes.find((q: { id: number }) => q.id === saved.quote).contractFingerprint,
+    sent.contractFingerprint,
+  );
+  assert.doesNotMatch(
+    JSON.stringify(exact),
+    /reviewReason|COST_ONLY_SECRET|PRIVATE_PARTY_BASIS|dedupe|costVersion|confirmedBy/,
+  );
+  assert.deepEqual(await databaseFingerprints(db), beforeRead);
+  console.log(
+    "PASS B13a actor and case bound frozen read, strict parameters, public fields and zero writes",
+  );
+  await staffFrozenBrowser(
+    f.own.c.id,
+    f.operator.id,
+    f.intent.quote.title,
+    operator,
+    manager,
+    f.neighbor.c.id,
+    account.id,
+    async (allowed) => {
+      if (!allowed) assert.deepEqual(await databaseFingerprints(db), beforeRead);
+      await p.update({
+        collection: "inquiries",
+        id: f.own.inquiry.id,
+        user: f.admin,
+        data: { owner: allowed ? f.operator.id : f.other.id },
+      });
+    },
+  );
   console.log(
     "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",
   );

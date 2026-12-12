@@ -317,8 +317,10 @@ try {
     if (quoteSnapshot) {
       if (mode === "quote-snapshot-lifecycle")
         run(["--import", "tsx", "tests/integration/quote-snapshot-lifecycle.ts"]);
-      if (mode === "quote-snapshot-http")
+      if (mode === "quote-snapshot-http") {
+        run(["--import", "tsx", "tests/integration/quote-v3-staff-render.tsx"]);
         run(["--import", "tsx", "tests/integration/quote-snapshot-http.ts"]);
+      }
       if (mode === "quote-snapshot-confirm")
         run(["--import", "tsx", "tests/integration/quote-snapshot-confirm.ts"]);
       if (mode === "quote-snapshot-confirm-foundation")
