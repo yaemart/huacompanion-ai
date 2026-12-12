@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
 import { createLocalReq, logoutOperation, type PayloadRequest } from "payload";
 import type pg from "pg";
-import type { PostgresAdapter } from "@payloadcms/db-postgres";
+import { sql, type PostgresAdapter } from "@payloadcms/db-postgres";
+import { executeSQL } from "../../src/server/db-types";
 import {
   quoteV3Transaction,
   quoteV3Session,
@@ -285,6 +286,21 @@ export async function quoteCoreReceipts(
   let customerBody = "";
   const customerResult = await quoteV3Transaction(p, async (req) => {
     const e = await x.event(b, req, 0, "confirm", "accepted", a.customer.account.id);
+    await executeSQL(
+      p,
+      (await req.transactionID)!,
+      sql`SELECT set_config('hua.quote_v3_write','on',true)`,
+    );
+    await p.db.updateOne({
+      collection: "service-quotes",
+      id: b.quote.id,
+      req,
+      data: {
+        status: "accepted",
+        confirmedBy: a.customer.account.id,
+        confirmedAt: e.row.createdAt,
+      },
+    });
     customerBody = JSON.stringify(
       parseQuoteV3Confirm({
         action: "confirm",

@@ -146,6 +146,7 @@ const reference = shape({
   collectionReason: (v) => (v === null ? null : text(2000)(v)),
   collectionBeneficiary: (v) => (v === null ? null : source(v)),
 });
+export const validateQuoteV3Reference = reference;
 const costBase = {
   currency: choice(quoteCurrencies),
   unit: choice(["per-action", "per-hour"] as const),
