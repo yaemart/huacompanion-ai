@@ -1,6 +1,6 @@
 ## 当前进度索引
 
-- [P2b B10b私有成本／审核证明读取](handoffs/shanghai-p2b-private-projection.md)、[一页小结](shanghai-p2b-private-projection-summary.md)：PR229合并main fb3067d及run1177六作业成功后接续；codex/shanghai-p2b-private-projection串行整合。首轮私有读取与分类RED→GREEN、check1492/1492，完整矩阵／整批复核／最终全套继续，用户决定合并。
+- [P2b B10b私有成本／审核证明读取](handoffs/shanghai-p2b-private-projection.md)、[一页小结](shanghai-p2b-private-projection-summary.md)：PR229合并main fb3067d及main1177六作业成功后接续；PR230由codex/shanghai-p2b-private-projection串行整合。唯一复核4项必修RED→GREEN，本地全量通过、资源已清理，最终精确源双CI与对齐见PR回执；用户决定合并。
 
 - [P2b B10a员工／客户／事件安全投影](handoffs/shanghai-p2b-projection.md)、[一页小结](shanghai-p2b-projection-summary.md)：PR229已合并main fb3067d，main1177六作业及CRM两步成功已核；B10a工程验收闭合，私有读取由PR230的B10b顺序接续。
 

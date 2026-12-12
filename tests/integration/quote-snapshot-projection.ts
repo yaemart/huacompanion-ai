@@ -26,6 +26,8 @@ try {
   const { quotePrivateProjectionStates } =
     await import("../helpers/quote-private-projection-states");
   const failures: unknown[] = [];
+  const { quotePrivateProjectionReview, quotePrivateUnpublishedHistory } =
+    await import("../helpers/quote-private-projection-review");
   for (const check of [
     quoteProjectionChecks,
     quoteProjectionMatrix,
@@ -37,6 +39,8 @@ try {
     quotePrivateProjectionIntegrity,
     quotePrivateProjectionRaces,
     quotePrivateProjectionStates,
+    quotePrivateProjectionReview,
+    quotePrivateUnpublishedHistory,
   ]) {
     try {
       await check(p, db);

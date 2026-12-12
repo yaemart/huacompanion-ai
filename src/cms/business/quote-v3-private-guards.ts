@@ -26,6 +26,10 @@ export async function quoteV3CostDefinition(
     !link ||
     Reflect.get(link, "quote") !== bundle.quote.id ||
     Reflect.get(link, "lineId") !== bundle.lines[index].lineId ||
+    Reflect.get(link, "price") !== r.priceID ||
+    Reflect.get(link, "capability") !== r.capabilityID ||
+    Reflect.get(link, "staff") !== (r.subjectType === "staff" ? r.subjectID : null) ||
+    Reflect.get(link, "provider") !== (r.subjectType === "provider" ? r.subjectID : null) ||
     Reflect.get(link, "team") !== bundle.teamID ||
     !isDeepStrictEqual(Reflect.get(link, "definition"), r)
   )

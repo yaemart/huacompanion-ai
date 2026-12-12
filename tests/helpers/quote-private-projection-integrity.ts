@@ -23,9 +23,15 @@ export async function quotePrivateProjectionIntegrity(p: Payload, db: pg.Client)
   const failures: unknown[] = [];
   for (const kind of [
     "link-identity",
+    "link-price",
+    "link-capability",
+    "link-staff",
+    "link-provider",
     "cost-version-identity",
     "missing-snapshot",
     "snapshot-quote",
+    "snapshot-known-version",
+    "snapshot-unknown-version",
     "snapshot-amount",
     "snapshot-definition",
     "cost-definition",
@@ -47,6 +53,13 @@ export async function quotePrivateProjectionIntegrity(p: Payload, db: pg.Client)
         ...result,
         docs: result.docs.map((row) => {
           if (kind === "snapshot-quote") return { ...row, quote: x.f.foreignCase.quote.id };
+          if (kind === "snapshot-known-version" || kind === "snapshot-unknown-version") {
+            const snapshot = Reflect.get(row, "snapshot");
+            const known = snapshot.completeness === "complete";
+            return known === (kind === "snapshot-known-version")
+              ? { ...row, costVersion: x.cost!.id + 1000000 }
+              : row;
+          }
           if (kind === "snapshot-definition")
             return { ...row, definition: { PRIVATE_POISONED: true } };
           const snapshot = Reflect.get(row, "snapshot");
@@ -64,6 +77,10 @@ export async function quotePrivateProjectionIntegrity(p: Payload, db: pg.Client)
           quote: x.f.foreignCase.quote.id,
           lineId: "11111111-1111-4111-8111-111111111111",
         };
+      }
+      if (kind.startsWith("link-") && args.collection === "service-quote-catalog-links") {
+        touched = true;
+        return { ...row, [kind.slice(5)]: x.f.other.id + 1000000 };
       }
       if (args.collection === "catalog-cost-versions" && kind.startsWith("cost-")) {
         touched = true;

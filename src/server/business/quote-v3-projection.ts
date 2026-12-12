@@ -218,6 +218,7 @@ export async function readQuoteV3Private(p: Payload, actor: CrmActor, query: unk
       p,
       async (req) => {
         const scope = await quoteCatalogContext(p, actor, target, req);
+        if (scope.caseID !== target.caseID) return unavailable();
         if (!scope.manager) return unavailable(403);
         const { bundle, proof } = await readQuoteV3PrivateMaterial(
           p,
@@ -243,6 +244,7 @@ export async function readQuoteV3Private(p: Payload, actor: CrmActor, query: unk
           if (
             !row ||
             relationID(row.quote) !== q.id ||
+            row.costVersion !== line.cost.costVersion ||
             !isDeepStrictEqual(row.snapshot, line.cost) ||
             !isDeepStrictEqual(row.definition, definition)
           )
@@ -253,6 +255,7 @@ export async function readQuoteV3Private(p: Payload, actor: CrmActor, query: unk
               : null;
           costs.push({ lineId: line.lineId, snapshot: line.cost, definition });
         }
+        const thirdParty = q.lines.some((line) => line.paymentArrangement.kind !== "pay-hua");
         return {
           case: scope.caseID,
           quote: q.id,
@@ -264,7 +267,11 @@ export async function readQuoteV3Private(p: Payload, actor: CrmActor, query: unk
             completeness: totalCostMinor === null ? "unknown" : "complete",
             label: totalCostMinor === null ? "待核对" : "预计成本",
             totalCostMinor,
-            totalMarginMinor: totalCostMinor === null ? null : q.totalMinor - totalCostMinor,
+            totalMarginMinor:
+              totalCostMinor === null || thirdParty ? null : q.totalMinor - totalCostMinor,
+            ...(totalCostMinor !== null && thirdParty
+              ? { marginReason: "包含第三方对价，暂不估算毛利" }
+              : {}),
           },
           proof,
         };

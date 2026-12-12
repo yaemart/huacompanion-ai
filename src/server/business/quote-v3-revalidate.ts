@@ -56,6 +56,7 @@ async function loadQuoteV3ReviewState(
       serviceCase: true,
       lineFormat: true,
       status: true,
+      sentAt: true,
       reviewStatus: true,
       updatedAt: true,
       createdBy: true,
@@ -564,6 +565,18 @@ export async function readQuoteV3PrivateMaterial(
       state.meta.reviewStatus ?? "unsubmitted",
     );
     const reviewed = status === "approved" || status === "rejected";
+    const lifecycle = quoteV3Choice([
+      "draft",
+      "sent",
+      "accepted",
+      "superseded",
+      "withdrawn",
+    ] as const)(state.meta.status);
+    if (
+      (["sent", "accepted"].includes(lifecycle) || state.meta.sentAt != null) &&
+      status !== "approved"
+    )
+      return fail();
     if (
       !reviewed &&
       (state.hasProof ||
