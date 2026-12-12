@@ -22,9 +22,11 @@ green-types、private-green-1、check-1均退出0：专项26个PASS组及启动�
 
 同轮真实SQL验证30行精确成本50100／预计毛利549900，私有查询有界、同一只读req及后端连接，四锁由实际session校验；运营／复制actor／错主体／stale／外case／缺case／外报价／旧报价／多字段及嵌套事务拒绝均先于私有查询。历史报价退役价格／成本、暂停履约能力及公司更名后私有结果逐字不变；运营不能直接读取私有材料，普通证明核验保持void。
 
-实际PG经理降权和注销均验证两种阻塞顺序：读先完成则读成功，撤权先提交则拒绝；后续读取零私有SQL且全表指纹不变。待审返回无proof，现职管理员与经理取得相同成本；实际退回证明含原始原因及确认集合，伪approved／pending元数据及缺审核事件均整份503。完整报价aggregate已退出0，覆盖既有存储／审核／发送及本批全部专项；旧毛利渲染回归退出0。check-3退出0，1492/1492、0失败／跳过、440既有warning。草稿[PR230](https://github.com/yaemart/huacompanion-ai/pull/230)已建立。尚待CRM后新库modules、最终49页build、一次全新整批复核及单轮必修、精确最终提交push／PR各六作业、远端一致性与环境清理。B10整体尚未核销。
+实际PG经理降权和注销均验证两种阻塞顺序：读先完成则读成功，撤权先提交则拒绝；后续读取零私有SQL且全表指纹不变。待审返回无proof，现职管理员与经理取得相同成本；实际退回证明含原始原因及确认集合，伪approved／pending元数据及缺审核事件均整份503。完整报价aggregate已退出0，覆盖既有存储／审核／发送及本批全部专项；旧毛利渲染回归退出0。check-3退出0，1492/1492、0失败／跳过、440既有warning。草稿[PR230](https://github.com/yaemart/huacompanion-ai/pull/230)已建立。本地全套已通过；尚待一次全新整批复核及单轮必修、精确最终提交push／PR各六作业、远端一致性与环境清理。B10整体尚未核销。
 
 ## 环境与剩余事项
+
+本地收尾：`node scripts/test-crm.mjs quote-snapshot`退出0，294个PASS组、9个顶层模式（含递归共11个完成回执），投影41组及启动门禁；`npm run test:crm`退出0，419组／24个完成回执，包含旧customer-access-business、真实Native HTTP／Chromium／PG15备份恢复；随后`npm run test:modules`在独立新库退出0，49组／9个完成回执；最终`node scripts/test-crm.mjs build`退出0，49/49页面。`node --import tsx tests/integration/quote-margin-render.tsx`退出0，旧quote-read／margin单元在check1492中通过。容器内1501个源码／锁文件与已推送02eb62e逐一哈希一致，0差异。完整日志为本机忽略目录的quote-aggregate-final.log／crm-final.log／modules-final.log／margin-render.log／validated-source.json，原始报告未上传。
 
 仅用hua-b10b-pg-20261212／hua-b10b-node-20261212无宿主端口的虚构PG15／Node24。未复制.env／宿主.git／用户数据库，不挂Docker socket；完成后核完整ID、零遗留库及无活动任务，归档并正常清理，只保留依赖缓存。原始报告仅本机忽略目录`.local/b10b-runs/20261212/`，未上传、不入Git。
 

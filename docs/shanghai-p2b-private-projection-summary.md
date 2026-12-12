@@ -4,6 +4,6 @@
 
 本批补独立经理私有读取：当前原生身份、服务单权限与版本通过后，在完整只读事务内读取冻结成本及实际签名审核证明。未知成本显示待核对，不计零或输出整单预计毛利；明确免费0与未知分开。普通视图保持成本与证明隔离。
 
-五组入口RED及两组实际身份错绑RED→GREEN，已验证30行有界SQL、同一只读req／连接／四锁、历史冻结、十组篡改、待审／退回／管理员及经理降权／注销两种竞争顺序。完整报价aggregate、毛利渲染与check1492/1492退出0，业务160行。[PR230](https://github.com/yaemart/huacompanion-ai/pull/230)为草稿；一次整批复核、其余全套及精确源CI继续，详见[独立交接](handoffs/shanghai-p2b-private-projection.md)。
+五组入口RED及两组实际身份错绑RED→GREEN，已验证30行有界SQL、同一只读req／连接／四锁、历史冻结、十组篡改、待审／退回／管理员及经理降权／注销两种竞争顺序。完整报价aggregate、毛利渲染与check1492/1492退出0，业务160行。[PR230](https://github.com/yaemart/huacompanion-ai/pull/230)为草稿；本地CRM419组、新库模块49组、最终49/49构建也已退出0；一次整批复核及精确源CI继续，详见[独立交接](handoffs/shanghai-p2b-private-projection.md)。
 
 无新迁移／依赖／产品环境变量，仍需既有B09迁移。专属虚构容器待最终核实清理，原始报告未上传。新HTTP／UI／客户确认及S01/S02、真人／设备／经营／生产验收后置；用户决定合并。
