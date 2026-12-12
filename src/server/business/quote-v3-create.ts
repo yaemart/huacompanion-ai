@@ -3,6 +3,7 @@ import { sql } from "@payloadcms/db-postgres";
 import type { ServiceQuote } from "../../../payload-types";
 import type { QuoteV3CreateIntent } from "../../lib/quote-v3-types";
 import { quoteContractFingerprintV3, quoteV3Integer } from "../../lib/quote-v3-contract";
+import { quoteV3StaffBodyLimit } from "../../lib/quote-v3-protocol";
 import { relationID } from "../../cms/access";
 import type { CrmActor } from "../crm/access";
 import { executeSQL } from "../db-types";
@@ -22,6 +23,8 @@ export async function createQuoteV3(
   req: PayloadRequest,
 ) {
   const resolved = await resolveQuoteCatalogInTransaction(p, user, intent, req);
+  // Templates, per-line public snapshots and private references are now fully materialized.
+  if (Buffer.byteLength(JSON.stringify(resolved), "utf8") > quoteV3StaffBodyLimit) return fail(413);
   const c = await p.findByID({ collection: "service-cases", id: intent.caseID, depth: 0, req });
   if (!["received", "discovery", "quoting", "awaiting-confirmation", "accepted"].includes(c.stage))
     return fail(409);

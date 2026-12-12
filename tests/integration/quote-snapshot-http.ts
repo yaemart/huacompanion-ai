@@ -1,0 +1,298 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import { existsSync, writeFileSync } from "node:fs";
+import pg from "pg";
+import { quoteCommandPreflight } from "../helpers/quote-command-preflight.mjs";
+import {
+  acceptanceBase,
+  acceptancePost,
+  acceptanceServer,
+} from "../helpers/customer-acceptance-server";
+import { databaseFingerprints } from "../helpers/database-fingerprints";
+
+await quoteCommandPreflight();
+const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+await db.connect();
+const { getPayload } = await import("payload");
+const p = await getPayload({ config: (await import("../../src/payload.config")).default });
+const staffPath = "/api/business/quotes-v3";
+const customerPath = "/api/business/customer/quote-v3";
+type Auth = Record<string, string>;
+async function json(request: Promise<Response>, status = 200) {
+  const response = await request;
+  assert.equal(response.status, status);
+  assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+  return response.json();
+}
+const get = (path: string, auth: Auth = {}) => fetch(acceptanceBase + path, { headers: auth });
+async function lostAndRestart(
+  server: Awaited<ReturnType<typeof acceptanceServer>>,
+  path: string,
+  original: string,
+  auth: Auth,
+) {
+  const oldPid = server.processID();
+  writeFileSync(".local/d4c-drop-response.json", JSON.stringify({ path }), { mode: 0o600 });
+  await assert.rejects(async () => {
+    const response = await acceptancePost(path, original, auth);
+    await response.json();
+  }, TypeError);
+  assert.equal(
+    existsSync(".local/d4c-drop-response.json"),
+    false,
+    "a committed 200 response consumed the flag",
+  );
+  const before = await databaseFingerprints(db);
+  await server.restart();
+  assert.notEqual(server.processID(), oldPid);
+  const replay = await json(acceptancePost(path, original, auth));
+  assert.equal(replay.duplicate, true);
+  assert.deepEqual(await databaseFingerprints(db), before);
+  return replay;
+}
+let server: Awaited<ReturnType<typeof acceptanceServer>> | undefined;
+try {
+  const { quoteCommandFixture } = await import("../helpers/quote-command-fixture");
+  const { assemblyCost } = await import("../helpers/quote-assembly-fixture");
+  const { businessGrant } = await import("../helpers/customer-business-fixture");
+  const { customerHash } = await import("../../src/lib/customer");
+  const f = await quoteCommandFixture(p);
+  await p.updateGlobal({ slug: "customer-settings", data: { enabled: true } });
+  const cost = await assemblyCost(f);
+  server = await acceptanceServer();
+  await server.restart();
+  async function login(email: string) {
+    const r = await acceptancePost("/api/staff/login", { email, password: f.password });
+    assert.equal(r.status, 200);
+    return { authorization: "JWT " + (await r.json()).token };
+  }
+  const operator = await login(f.operator.email);
+  const manager = await login(f.manager.email);
+  const admin = await login(f.admin.email);
+  const email = randomUUID() + "@example.invalid";
+  const token = randomBytes(32).toString("hex"),
+    handle = randomBytes(32).toString("hex");
+  await p.create({
+    collection: "customer-challenges",
+    data: {
+      email,
+      handle,
+      tokenHash: customerHash(token),
+      expiresAt: f.at(1),
+      attempts: 0,
+    },
+  });
+  const verified = await acceptancePost("/api/customer", { action: "verify", token, handle });
+  assert.equal(verified.status, 200);
+  const customer = { cookie: verified.headers.get("set-cookie")!.split(";")[0] };
+  const account = (
+    await p.find({ collection: "customer-accounts", where: { email: { equals: email } } })
+  ).docs[0];
+  for (const cap of ["view", "confirm-quote"] as const)
+    await businessGrant(p, f.admin, account.id, "service-case", f.own.c.id, cap);
+  const qs = (fields: Record<string, string | number>) =>
+    "?" + new URLSearchParams(Object.entries(fields).map(([k, v]) => [k, String(v)])).toString();
+  const options = (fields = {}) => staffPath + qs({ resource: "options", ...f.query, ...fields });
+  const costOptions = (actor: number) =>
+    options({
+      resource: "cost-options",
+      expectedActorID: actor,
+      fulfillment: "direct",
+      capabilityID: f.capability.id,
+    });
+  const otherRun = randomBytes(16).toString("hex");
+  for (const [name, env] of [
+    ["disabled", { HUA_QUOTE_SNAPSHOT_ACCEPTANCE: "false" }],
+    [
+      "different actual DB marker",
+      { HUA_QUOTE_SNAPSHOT_RUN_ID: otherRun, HUA_CRM_RESTORE_RUN_ID: otherRun },
+    ],
+  ] as const) {
+    await server.restart(env);
+    const before = await databaseFingerprints(db);
+    for (const headers of [{}, operator, manager, admin]) {
+      await json(get(options(), headers), 503);
+      await json(acceptancePost(staffPath, f.intent, headers), 503);
+    }
+    for (const [path, auth, max] of [
+      [staffPath, operator, 1000000],
+      [customerPath, customer, 5000],
+    ] as const) {
+      for (const [data, origin] of [
+        ["{", acceptanceBase],
+        ["{}", "https://other.example.invalid"],
+        ["x".repeat(max + 1), acceptanceBase],
+      ]) {
+        await json(acceptancePost(path, data, { ...auth, origin }), 503);
+      }
+    }
+    assert.deepEqual(await databaseFingerprints(db), before);
+    console.log(
+      "PASS B12 closed " +
+        name +
+        " before parsing, identity/roles and bad Origin/JSON/size, zero writes",
+    );
+  }
+  await server.restart();
+  const before = await databaseFingerprints(db);
+  await json(get(options()), 401);
+  await json(acceptancePost(customerPath, {}), 401);
+  await json(
+    acceptancePost(staffPath, f.intent, { ...operator, origin: "https://other.example.invalid" }),
+    403,
+  );
+  await json(acceptancePost(customerPath, "{", customer), 400);
+  await json(acceptancePost(staffPath, "x".repeat(1000001), operator), 413);
+  await json(acceptancePost(customerPath, "x".repeat(5001), customer), 413);
+  for (const [path, auth, limit] of [
+    [staffPath, operator, 1000000],
+    [customerPath, customer, 5000],
+  ] as const) {
+    const padded = "{}" + " ".repeat(limit - 2);
+    await json(acceptancePost(path, padded, auth), 400);
+  }
+  await json(get(options() + "&caseID=1", operator), 400);
+  await json(get(options({ teamID: f.team.id }), operator), 400);
+  await json(get(options({ capabilityID: f.capability.id }), operator), 400);
+  await json(acceptancePost(staffPath + "?resource=options", f.intent, operator), 400);
+  await json(get(costOptions(f.operator.id), operator), 403);
+  await json(get(options({ caseID: f.foreignCase.c.id }), operator), 404);
+  await json(
+    get(options({ expectedCaseRevision: f.query.expectedCaseRevision + 1 }), operator),
+    409,
+  );
+  const safe = await json(get(options(), operator));
+  assert.equal(safe.price.id, f.price.id);
+  assert.ok(safe.capabilities.some((c: { id: number }) => c.id === f.capability.id));
+  assert.doesNotMatch(JSON.stringify(safe), /COST_ONLY_SECRET|costVersion|qualificationBasis/);
+  await json(
+    get(
+      costOptions(f.manager.id).replace("fulfillment=direct", "fulfillment=unrecognized"),
+      manager,
+    ),
+    400,
+  );
+  const otherCapability = costOptions(f.manager.id).replace(
+    "capabilityID=" + f.capability.id,
+    "capabilityID=" + f.alternative.id,
+  );
+  assert.deepEqual(await json(get(otherCapability, manager)), { costs: [] });
+  const privateOptions = await json(get(costOptions(f.manager.id), manager));
+  assert.deepEqual(
+    privateOptions.costs.map((c: { id: number }) => c.id),
+    [cost.id],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(privateOptions),
+    /COST_ONLY_SECRET|reviewReason|definitionDigest/,
+  );
+  assert.deepEqual(await databaseFingerprints(db), before);
+  console.log(
+    "PASS B12 native role, case, revision, strict resource query, Origin and independent byte limits",
+  );
+  await f.retirePrice(f.price);
+  const text = "范".repeat(3900);
+  const largePrice = await f.createPrice({
+    scopeSnapshot: {
+      included: text,
+      excluded: text,
+      materialsPolicyRef: text,
+      responseWindow: text,
+      overage: text,
+      deliverables: text,
+    },
+  });
+  const heavy = structuredClone(f.intent);
+  heavy.quote.lines = Array.from({ length: 16 }, () => ({
+    ...f.intent.quote.lines[0],
+    clientLineKey: randomUUID(),
+    priceID: largePrice.id,
+  }));
+  assert.ok(Buffer.byteLength(JSON.stringify(heavy)) < 1000000);
+  const beforeExpansion = await databaseFingerprints(db);
+  await json(acceptancePost(staffPath, heavy, operator), 413);
+  assert.deepEqual(await databaseFingerprints(db), beforeExpansion);
+  console.log(
+    "PASS B12 in-limit intent, expanded frozen snapshots exceed staff limit, 413 and no writes",
+  );
+  await f.retirePrice(largePrice);
+  const freshPrice = await f.createPrice();
+  f.intent.quote.lines[0].priceID = freshPrice.id;
+  const saved = await lostAndRestart(server, staffPath, JSON.stringify(f.intent), operator);
+  console.log(
+    "PASS B12 original native staff intent replays after lost 200 and new Next process, zero extra writes",
+  );
+  const read = async () => {
+    const detail = await json(get("/api/business" + qs({ id: f.own.c.id }), operator));
+    const quote = detail.quotes.find((q: { id: number }) => q.id === saved.quote);
+    assert.ok(quote);
+    return { quote, revision: detail.case.revision };
+  };
+  const command = async (action: string, actor = f.operator.id) => {
+    const { quote, revision } = await read();
+    return {
+      protocol: "quote-v3",
+      action,
+      expectedActorID: actor,
+      caseID: f.own.c.id,
+      operationKey: randomUUID(),
+      expectedCaseRevision: revision,
+      quote: saved.quote,
+      expectedQuoteUpdatedAt: quote.updatedAt,
+    };
+  };
+  await json(acceptancePost(staffPath, await command("submit-review"), operator));
+  const ids = (await read()).quote.lines.map((l: { lineId: string }) => l.lineId);
+  await json(
+    acceptancePost(
+      staffPath,
+      {
+        ...(await command("review", f.manager.id)),
+        decision: "approved",
+        reason: "Fictional explicit unknown-cost approval",
+        selfReview: false,
+        confirmations: {
+          responsibility: ids,
+          unknownCost: ids,
+          priceAdjustment: [],
+          collection: [],
+        },
+      },
+      manager,
+    ),
+  );
+  await json(acceptancePost(staffPath, await command("send"), operator));
+  const listing = await json(
+    get(
+      "/api/business/customer" +
+        qs({ resource: "quotes", caseID: f.own.c.id, expectedCustomerID: account.id }),
+      customer,
+    ),
+  );
+  const sent = listing.docs.find((q: { id: number }) => q.id === saved.quote);
+  assert.equal(sent.status, "sent");
+  assert.doesNotMatch(JSON.stringify(listing), /costVersion|COST_ONLY_SECRET|PRIVATE_PARTY_BASIS/);
+  const original = JSON.stringify({
+    action: "confirm",
+    confirmationVersion: 2,
+    expectedCustomerID: account.id,
+    quote: saved.quote,
+    key: randomUUID(),
+    expectedQuoteUpdatedAt: sent.updatedAt,
+    expectedQuoteFingerprint: sent.contractFingerprint,
+  });
+  const replay = await lostAndRestart(server, customerPath, original, customer);
+  assert.deepEqual(replay, { case: f.own.c.id, quote: saved.quote, duplicate: true });
+  assert.equal((await read()).quote.status, "accepted");
+  console.log(
+    "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",
+  );
+} finally {
+  try {
+    await server?.close();
+  } finally {
+    await p.destroy();
+    await db.end();
+  }
+}
+process.exit(0);
