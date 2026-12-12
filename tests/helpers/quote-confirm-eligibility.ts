@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import type pg from "pg";
-import { quoteConfirmFixture, type ConfirmUnderTest } from "./quote-confirm-fixture";
+import { quoteConfirmFixture, type VerifyReferencesUnderTest } from "./quote-confirm-fixture";
 import { databaseFingerprints } from "./database-fingerprints";
 import { providerCapabilityCommand } from "../../src/server/catalog/capabilities";
 import { versionStorageToken } from "../../src/cms/catalog-pricing/versions";
@@ -12,20 +12,20 @@ import { quoteCatalogOptions } from "../../src/server/business/quote-v3-catalog"
 export async function quoteConfirmEligibility(
   p: Payload,
   db: pg.Client,
-  confirm: ConfirmUnderTest,
+  verify: VerifyReferencesUnderTest,
 ) {
   const failures: unknown[] = [];
   async function check(name: string, run: () => Promise<void>) {
     try {
       await run();
-      console.log("PASS B11 " + name);
+      console.log("PASS B11a " + name);
     } catch (error) {
       failures.push(error);
       console.error("FAIL B11 " + name, error);
     }
   }
   await check(
-    "original price A retired with B effective still confirms frozen A; cost retirement never queries application cost/proof rows",
+    "original price A retired with B effective still validates frozen A; cost retirement never queries application cost/proof rows",
     async () => {
       const f = await quoteConfirmFixture(p, false, true);
       await f.x.f.retirePrice(f.x.f.price);
@@ -64,7 +64,7 @@ export async function quoteConfirmEligibility(
         return find(args);
       }) as typeof find;
       try {
-        assert.deepEqual(await confirm(p, f.principal, f.body), {
+        assert.deepEqual(await verify(p, f.principal, f.body), {
           case: f.x.saved.case,
           quote: f.x.quote.id,
         });
@@ -149,7 +149,7 @@ export async function quoteConfirmEligibility(
             data: { allowQuoteCollection: false },
           });
         const before = await databaseFingerprints(db);
-        await assert.rejects(() => confirm(p, f.principal, f.body), { status: 409 });
+        await assert.rejects(() => verify(p, f.principal, f.body), { status: 409 });
         assert.deepEqual(await databaseFingerprints(db), before);
       },
     );
@@ -190,40 +190,8 @@ export async function quoteConfirmEligibility(
           return row;
         }) as typeof one;
         try {
-          await assert.rejects(() => confirm(p, f.principal, f.body), { status: 503 });
+          await assert.rejects(() => verify(p, f.principal, f.body), { status: 503 });
           assert.equal(touched, true, "must alter the actual relevant returned row");
-          assert.deepEqual(await databaseFingerprints(db), before);
-        } finally {
-          p.db.findOne = one;
-        }
-      },
-    );
-  for (const kind of ["confirmedBy", "confirmedAt", "status"] as const)
-    await check(
-      "original confirmation receipt refuses regressed " + kind + "503 without writes",
-      async () => {
-        const f = await quoteConfirmFixture(p);
-        await confirm(p, f.principal, f.body);
-        const before = await databaseFingerprints(db);
-        const one = p.db.findOne.bind(p.db);
-        let touched = false;
-        p.db.findOne = (async (args: Parameters<typeof one>[0]) => {
-          const row = await one(args);
-          if (!row || args.collection !== "service-quotes") return row;
-          touched = true;
-          return {
-            ...row,
-            [kind]:
-              kind === "confirmedBy"
-                ? f.customer.account.id + 1000000
-                : kind === "confirmedAt"
-                  ? "2020-01-01T00:00:00.000Z"
-                  : "draft",
-          };
-        }) as typeof one;
-        try {
-          await assert.rejects(() => confirm(p, f.principal, f.body), { status: 503 });
-          assert.equal(touched, true);
           assert.deepEqual(await databaseFingerprints(db), before);
         } finally {
           p.db.findOne = one;

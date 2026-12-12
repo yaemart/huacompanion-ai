@@ -165,22 +165,15 @@ export function projectBusinessEvent(e: ServiceEvent, quotes: ServiceQuote[], ca
       review: ["approved", "rejected"],
       send: ["sent"],
       withdraw: ["withdrawn"],
-      confirm: ["accepted"],
       stage: ["discovery", "quoting", "paused", "cancelled"],
     };
-    const confirm = e.action === "confirm";
-    const actor = confirm ? null : id(relationID(e.actor));
-    const customer = confirm ? id(relationID(e.customer)) : null;
+    const actor = id(relationID(e.actor));
     if (
       !d ||
       d.protocol !== "quote-v3" ||
       typeof d.code !== "string" ||
       !codes[e.action]?.includes(d.code) ||
-      (confirm
-        ? e.actor != null ||
-          customer !== relationID(q?.confirmedBy) ||
-          e.createdAt !== q?.confirmedAt
-        : e.customer != null) ||
+      e.customer != null ||
       (stage
         ? d.quote !== null || d.quoteRevision !== null || d.contractFingerprint !== null
         : !q ||

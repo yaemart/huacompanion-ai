@@ -345,6 +345,14 @@ export async function readQuoteV3ConfirmationState(
   if (c.kind !== "customer" || c.operation !== "confirm") return fail();
   const prior = await readQuoteV3Receipt(p, principal, canonical, req);
   if (!prior) {
+    const visible = await p.db.findOne<ServiceQuote>({
+      collection: "service-quotes",
+      where: { id: { equals: c.quote } },
+      select: { status: true, sentAt: true },
+      req,
+    });
+    if (!visible || visible.id !== c.quote) return fail();
+    if (!visible.sentAt || visible.status === "draft") return fail(404);
     const rows = (
       await executeSQL(
         p,

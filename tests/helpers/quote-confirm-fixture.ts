@@ -9,11 +9,11 @@ import {
 } from "../../src/server/customer/quote-v3-auth";
 import { businessCustomer, businessGrant } from "./customer-business-fixture";
 
-export type ConfirmUnderTest = (
+export type VerifyReferencesUnderTest = (
   p: Payload,
   principal: QuoteV3CustomerPrincipal,
   raw: unknown,
-) => Promise<{ case: number; quote: number; duplicate?: boolean }>;
+) => Promise<{ case: number; quote: number }>;
 
 export async function quoteConfirmFixture(
   p: Payload,

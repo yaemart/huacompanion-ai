@@ -354,7 +354,6 @@ async function readBusinessWithin(
     canCost: isManager(user),
   };
 }
-export { emit as emitBusinessEvent };
 async function emit(
   p: Payload,
   q: Inquiry,

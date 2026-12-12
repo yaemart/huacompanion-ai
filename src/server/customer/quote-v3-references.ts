@@ -14,12 +14,18 @@ import {
 import { relationID } from "../../cms/access";
 import { CrmError } from "../../lib/crm";
 import { quoteV3Session } from "../business/quote-v3-transaction";
+import { quoteCompanyAliasCheck } from "../business/quote-v3-parties";
 
 export const confirmFail = (status = 503): never => {
   throw new CrmError("当前报价不可确认，请保留原请求核实", status);
 };
 const digest = (parts: unknown[]) =>
   createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+
+export function requireConfirmationTime(q: QuoteV3Stored, at: string) {
+  if (at >= q.expiresAt || q.lines.some((line) => line.serviceWindow.startsAt < at))
+    return confirmFail(409);
+}
 
 /** The caller authorizes the native customer/case in this owned write transaction. */
 export async function verifyConfirmationReferences(
@@ -31,6 +37,7 @@ export async function verifyConfirmationReferences(
   await quoteV3Session(p, req, true);
   const settings = await p.findGlobal({ slug: "public-company-settings", req });
   const company = quoteV3Text(200)(settings.companyName);
+  const isCompanyAlias = await quoteCompanyAliasCheck(p, req, company);
   type Row = { id: number } & Record<string, unknown>;
   const original = (collection: "provider-capabilities" | "catalog-price-versions", id: number) =>
     p.db.findOne<Row>({ collection, req, where: { id: { equals: id } } });
@@ -162,6 +169,8 @@ export async function verifyConfirmationReferences(
     for (const [role, source] of Object.entries(r.responsibilitySources)) {
       const frozen = Reflect.get(line.responsibilitySnapshot, role);
       if (source.kind !== frozen.kind) return confirmFail();
+      if ((source.kind === "manual" || source.kind === "provider") && isCompanyAlias(frozen.name))
+        return confirmFail(409);
       if (source.kind === "company" && frozen.name !== company) return confirmFail(409);
       if (source.kind === "staff" || source.kind === "provider") {
         const e = await entity(source.kind, source.id);
@@ -179,6 +188,7 @@ export async function verifyConfirmationReferences(
       const e = await entity("provider", r.collectionBeneficiary.id);
       if (
         settings.allowQuoteCollection !== true ||
+        isCompanyAlias(e.name) ||
         e.name !== collection.beneficiary.name ||
         !["verified", "contracted"].includes(String(e.status))
       )

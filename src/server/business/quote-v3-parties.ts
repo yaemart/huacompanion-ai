@@ -29,6 +29,21 @@ const nameKey = (name: string) =>
   companyNameKey(name)
     .replace(/[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu, "")
     .normalize("NFKC");
+/** Call after authorizing the case in the caller's owned transaction. */
+export async function quoteCompanyAliasCheck(p: Payload, req: PayloadRequest, company: string) {
+  const aliases = new Set(Array.from(await companyNameKeys(p, req, company), nameKey));
+  const { rows } = await executeSQL(
+    p,
+    (await req.transactionID)!,
+    sql`
+    SELECT DISTINCT line->'responsibilitySnapshot'->'huaCommitment'->>'name' AS name
+    FROM service_quotes CROSS JOIN LATERAL jsonb_array_elements(
+      CASE WHEN jsonb_typeof(lines)='array' THEN lines ELSE '[]'::jsonb END
+    ) AS line WHERE line_format=3`,
+  );
+  for (const row of rows) if (typeof row.name === "string") aliases.add(nameKey(row.name));
+  return (name: string) => aliases.has(nameKey(name));
+}
 export async function quotePartyResolver(
   p: Payload,
   req: PayloadRequest,
@@ -46,17 +61,7 @@ export async function quotePartyResolver(
   } catch {
     return fail();
   }
-  const aliases = new Set(Array.from(await companyNameKeys(p, req, company), nameKey));
-  const { rows } = await executeSQL(
-    p,
-    (await req.transactionID)!,
-    sql`
-    SELECT DISTINCT line->'responsibilitySnapshot'->'huaCommitment'->>'name' AS name
-    FROM service_quotes CROSS JOIN LATERAL jsonb_array_elements(
-      CASE WHEN jsonb_typeof(lines)='array' THEN lines ELSE '[]'::jsonb END
-    ) AS line WHERE line_format=3`,
-  );
-  for (const row of rows) if (typeof row.name === "string") aliases.add(nameKey(row.name));
+  const isCompanyAlias = await quoteCompanyAliasCheck(p, req, company);
   const names = new Map<string, string>();
   async function party(input: PartyIntent): Promise<PublicParty> {
     let name = company;
@@ -97,7 +102,7 @@ export async function quotePartyResolver(
       }
       name = names.get(key)!;
     }
-    if ((input.kind === "manual" || input.kind === "provider") && aliases.has(nameKey(name)))
+    if ((input.kind === "manual" || input.kind === "provider") && isCompanyAlias(name))
       return fail(409);
     return { kind: input.kind, name, duty: input.duty };
   }
