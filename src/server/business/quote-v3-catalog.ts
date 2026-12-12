@@ -252,29 +252,38 @@ export async function quoteCatalogCandidates(
     return quoteCatalogFail();
   }
 }
+export async function quoteOptionsContext(
+  p: Payload,
+  req: PayloadRequest,
+  user: CrmActor,
+  input: unknown,
+) {
+  let target: ReturnType<typeof identity>;
+  let values: Record<string, unknown>;
+  try {
+    values = record(input);
+    target = identity(values);
+    if (Object.hasOwn(values, "teamID")) return quoteCatalogFail(400);
+  } catch {
+    return quoteCatalogFail(400);
+  }
+  const scope = await quoteCatalogContext(p, user, target, req);
+  let query: CatalogVersionOptionsQuery;
+  try {
+    const fields: Record<string, unknown> = { ...values, teamID: scope.teamID };
+    delete fields.caseID;
+    delete fields.expectedCaseRevision;
+    query = parseCatalogVersionOptions(fields);
+  } catch {
+    return quoteCatalogFail(400);
+  }
+  return { scope, query };
+}
 export async function quoteCatalogOptions(p: Payload, user: CrmActor, input: unknown) {
   return quoteV3Transaction(
     p,
     async (req) => {
-      let target: ReturnType<typeof identity>;
-      let values: Record<string, unknown>;
-      try {
-        values = record(input);
-        target = identity(values);
-        if (Object.hasOwn(values, "teamID")) return quoteCatalogFail(400);
-      } catch {
-        return quoteCatalogFail(400);
-      }
-      const scope = await quoteCatalogContext(p, user, target, req);
-      let query: CatalogVersionOptionsQuery;
-      try {
-        const fields: Record<string, unknown> = { ...values, teamID: scope.teamID };
-        delete fields.caseID;
-        delete fields.expectedCaseRevision;
-        query = parseCatalogVersionOptions(fields);
-      } catch {
-        return quoteCatalogFail(400);
-      }
+      const { scope, query } = await quoteOptionsContext(p, req, user, input);
       const result = await quoteCatalogCandidates(p, req, scope, query);
       return {
         price: result.price,

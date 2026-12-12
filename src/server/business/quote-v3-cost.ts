@@ -11,14 +11,36 @@ import type {
 import {
   quoteCatalogFail as fail,
   requireQuoteCatalogScope,
+  quoteOptionsContext,
+  quoteCatalogCandidates,
   type QuoteCatalogScope,
 } from "./quote-v3-catalog";
+
+import type { CrmActor } from "../crm/access";
+import { quoteV3Choice, quoteV3Integer, quoteV3Record } from "../../lib/quote-v3-contract";
+import { quoteV3Transaction } from "./quote-v3-transaction";
+
+type CostLine = Pick<
+  QuoteV3LineIntent,
+  | "quantity"
+  | "unit"
+  | "productKey"
+  | "actionCode"
+  | "fulfillment"
+  | "costVersionID"
+  | "capabilityID"
+  | "serviceWindow"
+> & {
+  responsibility: {
+    execution: Pick<QuoteV3LineIntent["responsibility"]["execution"], "kind" | "id">;
+  };
+};
 
 export async function resolveQuoteCost(
   p: Payload,
   req: PayloadRequest,
   scope: QuoteCatalogScope,
-  line: QuoteV3LineIntent,
+  line: CostLine,
   currency: QuoteV3Currency,
   scopeRevision: string,
 ): Promise<QuoteV3PrivateBundle["lines"][number]["cost"]> {
@@ -98,4 +120,79 @@ export async function resolveQuoteCost(
     lineCostMinor: amount,
     missing: [],
   };
+}
+
+/** The execution subject and team are derived from the authorized case and exact capability. */
+export async function quoteCatalogCostOptions(p: Payload, user: CrmActor, input: unknown) {
+  return quoteV3Transaction(
+    p,
+    async (req) => {
+      const { capabilityID: rawID, fulfillment: rawMode, ...common } = quoteV3Record(input);
+      const { scope, query } = await quoteOptionsContext(p, req, user, common);
+      if (!scope.manager) return fail(403);
+      let capabilityID: number, fulfillment: CostLine["fulfillment"];
+      try {
+        capabilityID = quoteV3Integer(2147483647)(rawID);
+        fulfillment = quoteV3Choice(["direct", "supplier", "professional-coordination"] as const)(
+          rawMode,
+        );
+      } catch {
+        return fail(400);
+      }
+      const candidates = await quoteCatalogCandidates(p, req, scope, query, capabilityID);
+      const candidate = candidates.capabilities.find((c) => c.id === capabilityID);
+      if (!candidate || !candidates.price || !candidates.reference) return { costs: [] };
+      const { subject } = candidate;
+      const { scopeRevision } = candidates.reference;
+      const scenarioKey = [fulfillment, subject.kind, subject.id, capabilityID].join(":");
+      const now = new Date().toISOString();
+      const rows = await p.find({
+        collection: "catalog-cost-versions",
+        req,
+        depth: 0,
+        limit: 2,
+        where: {
+          and: [
+            { team: { equals: scope.teamID } },
+            { productKey: { equals: query.productKey } },
+            { actionCode: { equals: query.actionCode } },
+            { currency: { equals: query.currency } },
+            { unit: { equals: query.unit } },
+            { state: { equals: "effective" } },
+            { scopeRevision: { equals: scopeRevision } },
+            { scenarioKey: { equals: scenarioKey } },
+            { validFrom: { less_than: query.endsAt } },
+            { validUntil: { greater_than: query.startsAt } },
+          ],
+        },
+      });
+      if (rows.totalDocs !== rows.docs.length || rows.totalDocs > 1) return fail();
+      const row = rows.docs[0];
+      if (
+        !row?.validFrom ||
+        !row.validUntil ||
+        row.validFrom > now ||
+        row.validUntil <= query.endsAt
+      )
+        return { costs: [] };
+      const cost = await resolveQuoteCost(
+        p,
+        req,
+        scope,
+        {
+          ...query,
+          quantity: 1,
+          fulfillment,
+          capabilityID,
+          costVersionID: row.id,
+          serviceWindow: query,
+          responsibility: { execution: subject },
+        },
+        query.currency,
+        scopeRevision,
+      );
+      return { costs: [{ id: row.id, version: row.version, unitCostMinor: cost.unitCostMinor }] };
+    },
+    { readOnly: true },
+  );
 }

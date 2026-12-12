@@ -1,5 +1,30 @@
 import type { Payload, PayloadRequest } from "payload";
 import { customerAccessReleased } from "../customer/access-release";
+import { assertCrmTarget } from "../../../scripts/lib/crm-test-target.mjs";
+
+export function quoteSnapshotEnvironmentMatches() {
+  const env = process.env;
+  const run = env.HUA_QUOTE_SNAPSHOT_RUN_ID ?? "";
+  if (
+    env.APP_ENV !== "local" ||
+    env.APP_URL !== "http://127.0.0.1:3201" ||
+    env.HUA_CRM_ACCEPTANCE !== "true" ||
+    env.HUA_CRM_ISOLATED !== "true" ||
+    env.HUA_DEMO_SCHEMA_PUSH !== "false" ||
+    env.HUA_QUOTE_SNAPSHOT_ACCEPTANCE !== "true" ||
+    !/^[a-f0-9]{32}$/.test(run) ||
+    run !== env.HUA_CRM_RESTORE_RUN_ID
+  )
+    return false;
+  try {
+    return (
+      assertCrmTarget(env.DATABASE_URL ?? "", env).pathname.slice(1) ===
+      env.HUA_CRM_RESTORE_SOURCE_DB
+    );
+  } catch {
+    return false;
+  }
+}
 
 export async function quoteSnapshotReleased(p?: Payload, req?: Partial<PayloadRequest>) {
   const keys = [
@@ -23,11 +48,8 @@ export async function quoteSnapshotReleased(p?: Payload, req?: Partial<PayloadRe
     "PGSERVICEFILE",
   ];
   const snapshot = keys.map((key) => process.env[key]);
-  const id = process.env.HUA_QUOTE_SNAPSHOT_RUN_ID ?? "";
   return (
-    process.env.HUA_QUOTE_SNAPSHOT_ACCEPTANCE === "true" &&
-    /^[a-f0-9]{32}$/.test(id) &&
-    id === process.env.HUA_CRM_RESTORE_RUN_ID &&
+    quoteSnapshotEnvironmentMatches() &&
     (await customerAccessReleased(p, req)) &&
     keys.every((key, index) => process.env[key] === snapshot[index])
   );

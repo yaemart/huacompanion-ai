@@ -18,6 +18,8 @@ import type {
   QuoteV3ReviewSets,
 } from "./quote-v3-types.ts";
 
+export const quoteV3StaffBodyLimit = 1_000_000;
+
 function invalid(): never {
   throw Error("Invalid quote-v3 protocol");
 }

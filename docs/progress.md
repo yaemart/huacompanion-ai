@@ -1,5 +1,7 @@
 ## 当前进度索引
 
+- [P2b B12 报价 HTTP 入口](handoffs/shanghai-p2b-quote-http.md)、[一页小结](shanghai-p2b-quote-http-summary.md)。#232 已合并，main `7d41051` 的 [CI #1196](https://github.com/yaemart/huacompanion-ai/actions/runs/48990857554) 六项及 CRM 两步通过。B12 在专属随机库验证员工保存与客户确认的真实 HTTP 重启回放。
+
 - [P2b B11b 格式3客户确认与回放](handoffs/shanghai-p2b-confirm-command.md)、[一页小结](shanghai-p2b-confirm-command-summary.md)。从 #231 合并提交 64d3451 开始，main CI #1191 六项及 CRM 两步成功。[PR #232](https://github.com/yaemart/huacompanion-ai/pull/232) 顺序整合 B11b。修正后本地专项 58 组、全报价 399 组通过；最终提交和双 CI 见 PR 回执。
 
 - [P2b B11a客户确认守卫基础](handoffs/shanghai-p2b-confirm.md)、[一页小结](shanghai-p2b-confirm-summary.md)。#231 已合并至 main 64d3451，main CI #1191 成功，确认守卫已验收。
