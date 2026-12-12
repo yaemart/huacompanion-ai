@@ -7,8 +7,9 @@ import { quoteV3Record } from "../../src/lib/quote-v3-contract";
 import { quoteCommandFixture } from "./quote-command-fixture";
 import { assemblyCost } from "./quote-assembly-fixture";
 import { databaseFingerprints } from "./database-fingerprints";
+import { randomUUID } from "node:crypto";
 
-export async function privateCostFixture(p: Payload, free = false) {
+export async function privateCostFixture(p: Payload, free = false, count = 1) {
   const f = await quoteCommandFixture(p);
   const cost = await assemblyCost(
     f,
@@ -26,7 +27,11 @@ export async function privateCostFixture(p: Payload, free = false) {
   const manager = f.actors.get(f.manager.id)!;
   const body = structuredClone(f.intent);
   body.expectedActorID = f.manager.id;
-  body.quote.lines[0].costVersionID = cost.id;
+  body.quote.lines = Array.from({ length: count }, () => ({
+    ...structuredClone(body.quote.lines[0]),
+    clientLineKey: randomUUID(),
+    costVersionID: cost.id,
+  }));
   const saved = await quoteV3Action(p, manager, body);
   const query = async () => ({
     expectedActorID: f.manager.id,
