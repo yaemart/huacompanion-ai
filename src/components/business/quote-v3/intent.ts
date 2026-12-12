@@ -1,11 +1,7 @@
 import type { StaffQuoteProof } from "./recovery.ts";
 
 export function staffIntentVerifier(actorID: number, caseID: number, request: typeof fetch) {
-  return async (
-    body: string,
-    team: number | undefined,
-    signal: AbortSignal,
-  ): Promise<StaffQuoteProof> => {
+  return async (body: string, team: number, signal: AbortSignal): Promise<StaffQuoteProof> => {
     const path = "/api/business/quotes-v3/inspect";
     const init = { signal, cache: "no-store", redirect: "error" } as const;
     const r = await request(
@@ -23,7 +19,7 @@ export function staffIntentVerifier(actorID: number, caseID: number, request: ty
       b.caseID !== caseID ||
       !Number.isSafeInteger(scope.teamID) ||
       scope.teamID < 1 ||
-      (team !== undefined && team !== scope.teamID) ||
+      team !== scope.teamID ||
       (b.action === "review" &&
         (scope.manager !== true || (b.selfReview && scope.admin !== true))) ||
       (b.action === "quote" &&

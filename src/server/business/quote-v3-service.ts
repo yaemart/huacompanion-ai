@@ -118,7 +118,7 @@ export function quoteV3Action(
       };
     }
     return intent.action === "quote"
-      ? createQuoteV3(p, user, intent, req)
+      ? createQuoteV3(p, user, intent, req, teamID === undefined ? 413 : 409)
       : intent.action === "submit-review" || intent.action === "review"
         ? reviewQuoteV3(p, user, intent, req)
         : lifecycleQuoteV3(p, user, intent, req);

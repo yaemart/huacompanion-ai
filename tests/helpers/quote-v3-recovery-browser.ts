@@ -12,10 +12,17 @@ export async function recoverStaffSave(
   db: Client,
   actorID: number,
   caseID: number,
+  teamID: number,
   operator: Record<string, string>,
   manager: Record<string, string>,
-  body: string,
+  oversizedBody: string,
+  prepareOriginal: () => Promise<string>,
   setManager: (value: boolean) => Promise<void>,
+  transfer: {
+    adminID: number;
+    headers: Record<string, string>;
+    move: (away: boolean) => Promise<void>;
+  },
 ) {
   const slot = JSON.stringify(staffQuoteSlot);
   // Run the shipped modules in Chromium. The editor and recovery panel have their own later batch.
@@ -28,7 +35,7 @@ export async function recoverStaffSave(
   });
   let saved: { case: number; quote: number; duplicate: boolean } | undefined;
   await entryBrowserDriver(async ({ send, evaluate, until }) => {
-    const open = async () => {
+    const open = async (staffID = actorID) => {
       await send("Page.navigate", { url: acceptanceBase + "/business-center?id=" + caseID });
       await until(
         async () =>
@@ -42,18 +49,52 @@ export async function recoverStaffSave(
         const request=async(url,init)=>{
           if(init?.method==="POST") window.b13Posts++;
           const r=await fetch(url,init);
+          if(url==='/api/business/quotes-v3') window.b13Status=r.status;
           if(url==='/api/business/quotes-v3' && r.ok) window.b13Result=await r.clone().json();
           return r;
         };
-        window.inspectIntent=intents.staffIntentVerifier(${actorID},${caseID},request);
+        window.inspectIntent=intents.staffIntentVerifier(${staffID},${caseID},request);
         window.b13=lib.createStaffQuoteV3Recovery({
-          actorID:${actorID},caseID:${caseID},storage:sessionStorage,request,
-          verify:intents.staffIntentVerifier(${actorID},${caseID},request)
+          actorID:${staffID},caseID:${caseID},teamID:${teamID},storage:sessionStorage,request,
+          verify:window.inspectIntent
         });
       })()`);
     };
+    await send("Network.setExtraHTTPHeaders", { headers: transfer.headers });
+    await open(transfer.adminID);
+    const original = JSON.parse(oversizedBody);
+    const stage = JSON.stringify({
+      protocol: "quote-v3",
+      action: "stage",
+      caseID,
+      expectedActorID: transfer.adminID,
+      expectedCaseRevision: original.expectedCaseRevision,
+      operationKey: original.operationKey,
+      stage: "discovery",
+      reason: "Original desk team",
+    });
+    await transfer.move(true);
+    const afterTransfer = await databaseFingerprints(db);
+    assert.equal(await evaluate("window.b13.submit(" + JSON.stringify(stage) + ")"), false);
+    assert.equal(await evaluate("window.b13Posts"), 0);
+    assert.equal(await evaluate("sessionStorage.getItem(" + slot + ")"), null);
+    assert.deepEqual(await databaseFingerprints(db), afterTransfer);
+    await transfer.move(false);
+    console.log(
+      "PASS B13b original desk team survives actual case transfer; admin sends neither private body nor write",
+    );
     await send("Network.setExtraHTTPHeaders", { headers: operator });
     await open();
+    const beforeLarge = await databaseFingerprints(db);
+    assert.equal(await evaluate("window.b13.submit(" + JSON.stringify(oversizedBody) + ")"), false);
+    assert.equal(await evaluate("window.b13.snapshot().phase"), "rejected", "expanded contract");
+    assert.equal(await evaluate("window.b13Status"), 409);
+    assert.equal(await evaluate("sessionStorage.getItem(" + slot + ")"), null);
+    assert.deepEqual(await databaseFingerprints(db), beforeLarge);
+    console.log(
+      "PASS B13b known zero-write expanded contract conflict releases first intent for correction",
+    );
+    const body = await prepareOriginal();
     const oldPid = server.processID();
     writeFileSync(
       ".local/d4c-drop-response.json",
@@ -101,7 +142,9 @@ export async function recoverStaffSave(
     const proof = (await evaluate(
       "window.inspectIntent(" +
         JSON.stringify(privateBody) +
-        ",undefined,new AbortController().signal)",
+        "," +
+        teamID +
+        ",new AbortController().signal)",
     )) as Record<string, unknown>;
     const protectedRaw = JSON.stringify({
       ...proof,

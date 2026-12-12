@@ -21,10 +21,12 @@ export async function createQuoteV3(
   user: CrmActor,
   intent: QuoteV3CreateIntent,
   req: PayloadRequest,
+  expandedLimitStatus: 409 | 413 = 413,
 ) {
   const resolved = await resolveQuoteCatalogInTransaction(p, user, intent, req);
   // Templates, per-line public snapshots and private references are now fully materialized.
-  if (Buffer.byteLength(JSON.stringify(resolved), "utf8") > quoteV3StaffBodyLimit) return fail(413);
+  if (Buffer.byteLength(JSON.stringify(resolved), "utf8") > quoteV3StaffBodyLimit)
+    return fail(expandedLimitStatus);
   const c = await p.findByID({ collection: "service-cases", id: intent.caseID, depth: 0, req });
   if (!["received", "discovery", "quoting", "awaiting-confirmation", "accepted"].includes(c.stage))
     return fail(409);

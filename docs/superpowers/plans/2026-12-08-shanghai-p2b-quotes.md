@@ -242,7 +242,7 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 **Interfaces:** `createStaffQuoteV3Recovery(options)`提供submit/check/retry/snapshot/dispose，注入storage/request/原生verify回调和actor/team/case绑定；staff sessionStorage键hua-staff-quote-v3-intent:v1绑定actor/team/case/action/body/key/digest/attempt；只存原意图，不存Cookie／成本定义；B12原生身份和case核验前不显示旧正文。新合同只另存，不自动更新价格。
 
-- [ ] RED→GREEN纯恢复：坏槽／拒写闭门、known零写400/409后才允许新意图、unknown不清键、原始body/key字节稳定、cost权限撤下后不回放受保护意图（Q08/Q11）。
+- [x] RED→GREEN纯恢复：坏槽／拒写闭门、known零写400/409后才允许新意图、unknown不清键、原始body/key字节稳定、cost权限撤下后不回放受保护意图（Q08/Q11）。
 - [ ] RED→GREEN真实Chromium：空价格／缺责任仅内存不保存；六项、日期、价差公开与内部说明分别预览；主管unknown集合、自审例外／代收确认；A→B→A、退出／换号／撤权的迟到响应、1440/390与Tab/Enter（Q03/Q06/Q11）。
 - [ ] 接UI到B12，普通运营无私有成本／证明视图，转格式3后旧控件关闭并提示新入口；上一步意图未核实时同页冲突写冻结。
 - [ ] `node --experimental-strip-types --test tests/quote-v3-staff-recovery.test.ts`、`node --import tsx tests/integration/quote-v3-staff-render.tsx`及`node scripts/test-crm.mjs quote-snapshot-http`浏览器用例GREEN；旧业务中心／报价模板／复制／AI来源回归、check和通用结束步骤。超预算在编辑、审核、恢复控件边界拆，不删原键测试。

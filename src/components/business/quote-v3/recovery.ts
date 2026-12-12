@@ -17,8 +17,9 @@ type Saved = StaffQuoteProof & {
 type Options = {
   actorID: number;
   caseID: number;
+  teamID: number;
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
-  verify: (body: string, team: number | undefined, signal: AbortSignal) => Promise<StaffQuoteProof>;
+  verify: (body: string, team: number, signal: AbortSignal) => Promise<StaffQuoteProof>;
   request: typeof fetch;
   changed?: () => void;
 };
@@ -125,7 +126,7 @@ export function createStaffQuoteV3Recovery(o: Options) {
       }
       const d = raw === null ? undefined : savedStaffQuote(raw);
       if (d && mode === "submit") return false;
-      if (d && (d.actorID !== o.actorID || d.caseID !== o.caseID)) {
+      if (d && (d.actorID !== o.actorID || d.caseID !== o.caseID || d.teamID !== o.teamID)) {
         set("other");
         return false;
       }
@@ -133,8 +134,12 @@ export function createStaffQuoteV3Recovery(o: Options) {
       const body = d?.body ?? input!;
       const b = JSON.parse(body);
       if (b.expectedActorID !== o.actorID || b.caseID !== o.caseID) throw Error("Wrong target");
-      const proof = await o.verify(body, d?.teamID, controller.signal);
-      if (!current() || (d && !proofKeys.every((k) => d[k] === proof[k])))
+      const proof = await o.verify(body, o.teamID, controller.signal);
+      if (
+        !current() ||
+        proof.teamID !== o.teamID ||
+        (d && !proofKeys.every((k) => d[k] === proof[k]))
+      )
         throw Error("Recovery changed");
       const record: Saved = {
         ...proof,

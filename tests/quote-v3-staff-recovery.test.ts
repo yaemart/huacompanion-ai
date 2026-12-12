@@ -44,10 +44,11 @@ function fixture() {
       slots.delete(k);
     },
   };
-  const engine = () =>
+  const engine = (teamID = 3) =>
     createStaffQuoteV3Recovery({
       actorID: 7,
       caseID: 11,
+      teamID,
       storage,
       verify: async (raw, team) => {
         if (!verified || raw !== body || (team !== undefined && team !== 3)) throw Error("denied");
@@ -73,6 +74,12 @@ function fixture() {
     },
   };
 }
+test("the original desk team is required before the first inspection or write", async () => {
+  const f = fixture();
+  assert.equal(await f.engine(4).submit(body), false);
+  assert.deepEqual(f.attempts, []);
+  assert.equal(f.slots.size, 0);
+});
 test("a lost response preserves the exact bytes and key across a new owner and retry", async () => {
   const f = fixture(),
     a = f.engine();

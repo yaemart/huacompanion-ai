@@ -195,6 +195,7 @@ try {
   );
   await json(acceptancePost(customerPath, "{", customer), 400);
   await json(acceptancePost(staffPath, "x".repeat(1000001), operator), 413);
+  await json(acceptancePost(staffPath, "x".repeat(1000001), headers), 413);
   await json(acceptancePost(customerPath, "x".repeat(5001), customer), 413);
   for (const [path, auth, limit] of [
     [staffPath, operator, 1000000],
@@ -280,18 +281,22 @@ try {
   console.log(
     "PASS B12 in-limit intent, expanded frozen snapshots exceed staff limit, 413 and no writes",
   );
-  await f.retirePrice(largePrice);
-  const freshPrice = await f.createPrice();
-  f.intent.quote.lines[0].priceID = freshPrice.id;
   const { recoverStaffSave } = await import("../helpers/quote-v3-recovery-browser");
   const saved = await recoverStaffSave(
     server,
     db,
     f.operator.id,
     f.own.c.id,
+    f.team.id,
     operator,
     manager,
-    JSON.stringify(f.intent, null, 2),
+    JSON.stringify({ ...heavy, operationKey: randomUUID() }),
+    async () => {
+      await f.retirePrice(largePrice);
+      const freshPrice = await f.createPrice();
+      f.intent.quote.lines[0].priceID = freshPrice.id;
+      return JSON.stringify(f.intent, null, 2);
+    },
     async (enabled) => {
       await p.update({
         collection: "staff",
@@ -302,6 +307,27 @@ try {
       await json(get(scopePath, operator), 401);
       Object.assign(operator, await login(f.operator.email));
       assert.equal((await json(get(scopePath, operator))).manager, enabled);
+    },
+    {
+      adminID: f.admin.id,
+      headers: admin,
+      move: async (away) => {
+        const team = away ? f.foreign.id : f.team.id;
+        await p.update({
+          collection: "inquiries",
+          id: f.own.inquiry.id,
+          user: f.admin,
+          data: { team, owner: away ? f.foreignOperator.id : f.operator.id },
+        });
+        const path =
+          "/api/business" +
+          qs({ resource: "quote-scope", id: f.own.c.id, expectedActorID: f.admin.id });
+        assert.equal((await json(get(path, admin))).teamID, team);
+        assert.equal(
+          (await p.findByID({ collection: "service-cases", id: f.own.c.id })).revision,
+          f.own.c.revision,
+        );
+      },
     },
   );
   console.log(
