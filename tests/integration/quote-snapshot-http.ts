@@ -190,6 +190,19 @@ try {
   console.log(
     "PASS B12 native role, case, revision, strict resource query, Origin and independent byte limits",
   );
+  // An anomalous second effective version ends halfway through the requested service.
+  await assemblyCost(f, { validUntil: f.at(24.5) });
+  const beforeOverlap = await databaseFingerprints(db);
+  const denied = await json(get(costOptions(f.manager.id), manager), 503);
+  assert.deepEqual(Object.keys(denied), ["error"]);
+  const later = new URL(costOptions(f.manager.id), acceptanceBase);
+  later.searchParams.set("startsAt", f.at(24.5));
+  later.searchParams.set("endsAt", f.at(26));
+  assert.deepEqual(await json(get(later.pathname + later.search, manager)), privateOptions);
+  assert.deepEqual(await databaseFingerprints(db), beforeOverlap);
+  console.log(
+    "PASS B12 partial cost overlap closes manager options, exclusive end restores unique cost",
+  );
   await f.retirePrice(f.price);
   const text = "范".repeat(3900);
   const largePrice = await f.createPrice({

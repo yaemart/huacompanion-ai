@@ -161,14 +161,20 @@ export async function quoteCatalogCostOptions(p: Payload, user: CrmActor, input:
             { state: { equals: "effective" } },
             { scopeRevision: { equals: scopeRevision } },
             { scenarioKey: { equals: scenarioKey } },
-            { validFrom: { less_than_equal: now } },
-            { validUntil: { greater_than: query.endsAt } },
+            { validFrom: { less_than: query.endsAt } },
+            { validUntil: { greater_than: query.startsAt } },
           ],
         },
       });
       if (rows.totalDocs !== rows.docs.length || rows.totalDocs > 1) return fail();
       const row = rows.docs[0];
-      if (!row) return { costs: [] };
+      if (
+        !row?.validFrom ||
+        !row.validUntil ||
+        row.validFrom > now ||
+        row.validUntil <= query.endsAt
+      )
+        return { costs: [] };
       const cost = await resolveQuoteCost(
         p,
         req,
