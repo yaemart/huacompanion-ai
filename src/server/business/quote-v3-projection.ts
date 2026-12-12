@@ -23,6 +23,7 @@ export function projectBusinessQuote(
   if (relationID(q.serviceCase) !== caseID) return unavailable();
   if (q.lineFormat !== 3) return publicQuote(q);
   try {
+    if (q.status === "draft" || !q.sentAt) return unavailable();
     catalogInstant(q.updatedAt);
     return {
       ...projectQuoteV3Public(q),
@@ -37,6 +38,10 @@ export function projectBusinessQuote(
 export function projectStaffQuoteV3(q: ServiceQuote, actor: CrmActor) {
   try {
     const contract = projectQuoteV3Public(q);
+    const reviewStatus =
+      q.reviewStatus == null
+        ? null
+        : quoteV3Choice(["pending", "approved", "rejected"] as const)(q.reviewStatus);
     const row: ServiceQuote = {
       ...contract,
       dedupe: q.dedupe,
@@ -46,14 +51,14 @@ export function projectStaffQuoteV3(q: ServiceQuote, actor: CrmActor) {
       updatedAt: catalogInstant(q.updatedAt),
       sentAt: time(q.sentAt),
       confirmedAt: time(q.confirmedAt),
-      reviewStatus: q.reviewStatus ?? null,
+      reviewStatus,
     };
     const lines: QuoteLineView[] = contract.lines;
     return {
       ...row,
       lines,
       review: {
-        state: q.reviewStatus ?? ("unsubmitted" as const),
+        state: reviewStatus ?? ("unsubmitted" as const),
         needsResubmission: false,
         isAuthor: relationID(q.createdBy) === actor.id,
         canReview: false,
@@ -146,7 +151,8 @@ export function projectBusinessEvent(e: ServiceEvent, quotes: ServiceQuote[]) {
     if (
       !d ||
       d.protocol !== "quote-v3" ||
-      !codes[e.action]?.includes(String(d.code)) ||
+      typeof d.code !== "string" ||
+      !codes[e.action]?.includes(d.code) ||
       e.customer != null ||
       (stage
         ? d.quote !== null || d.quoteRevision !== null || d.contractFingerprint !== null

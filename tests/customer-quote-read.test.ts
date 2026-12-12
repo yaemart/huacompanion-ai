@@ -33,6 +33,11 @@ const render = (value: object, locale = "en") => {
   ).default;
   return renderToStaticMarkup(createElement(C, { quote: value, locale }));
 };
+test("old customer renderer refuses format3 before showing a partial fee or responsibility", () => {
+  const html = render({ ...quote(), lineFormat: 3 });
+  assert.match(html, /role="alert"/);
+  assert.doesNotMatch(html, /Arrival assistance|125.50|62.75|<article/);
+});
 test("legacy quote shows public scope, terms, version and minor-unit amounts read-only", () => {
   const html = render(quote());
   for (const text of [
