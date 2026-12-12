@@ -66,6 +66,16 @@ const thirdParty = {
 const conditional = renderToStaticMarkup(<FrozenQuote quote={{ ...q, lines: [thirdParty] }} />);
 for (const text of ["起价", "按约定时间", "已核时间", "虚构受益方", "接受款项", "代收说明"])
   assert.ok(conditional.includes(text), text);
+const precise = {
+  ...line,
+  serviceWindow: {
+    ...line.serviceWindow,
+    startsAt: "2025-01-10T01:00:05.000Z",
+    endsAt: "2025-01-10T01:00:05.550Z",
+  },
+};
+const short = renderToStaticMarkup(<FrozenQuote quote={{ ...q, lines: [precise] }} />);
+assert.match(short, /09:00:05 至 2025-01-10 09:00:05\.550/);
 console.log(
   "PASS B13a frozen price, six responsibilities, collection, terms and conditional price rendering",
 );

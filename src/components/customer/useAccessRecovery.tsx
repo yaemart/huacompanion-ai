@@ -132,6 +132,7 @@ export function useAccessRecovery(
   }, [staffID, binding, kind, id]);
   return {
     busy: writing || parentBusy || current?.busy === true,
+    targetVisible: !!current && !hidden && !targetUnavailable && !denied.current,
     originalTarget: hidden ? undefined : current?.originalTarget,
     canNavigate: () =>
       !denied.current && !lease.current && !parentBusy && !engine.current?.snapshot().busy,

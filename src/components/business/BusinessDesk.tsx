@@ -285,7 +285,7 @@ export default function BusinessDesk({
   if (view?.quotes.some((q: StaffQuote) => q.lineFormat === 3))
     return (
       <main className="section support-page">
-        {c && c.id === id && recovery.locked === false ? (
+        {c && c.id === id && recovery.targetVisible ? (
           <FrozenQuoteDesk
             key={staffID + ":" + c.id}
             caseID={c.id}

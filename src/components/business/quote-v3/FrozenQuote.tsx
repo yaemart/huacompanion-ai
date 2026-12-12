@@ -39,6 +39,13 @@ const payments = {
 const partyKinds = { company: "公司", provider: "服务商", staff: "员工", manual: "指定主体" };
 type Contract = StaffFrozenContracts["quotes"][number];
 
+function frozenTime(value: string) {
+  const date = new Date(value);
+  const milliseconds = date.getUTCMilliseconds();
+  const time = staffDateTime(date, true);
+  return milliseconds ? time + "." + String(milliseconds).padStart(3, "0") : time;
+}
+
 export function FrozenQuote({ quote: q }: { quote: Contract }) {
   const amount = (minor: number) => (minor / 100).toFixed(2) + " " + q.currency;
   return (
@@ -55,11 +62,11 @@ export function FrozenQuote({ quote: q }: { quote: Contract }) {
         不含项目：{q.excluded}
       </p>
       <p>
-        <strong>报价合计 {amount(q.totalMinor)}</strong> · 有效至 {staffDateTime(q.expiresAt)}
+        <strong>报价合计 {amount(q.totalMinor)}</strong> · 有效至 {frozenTime(q.expiresAt)}
         （北京时间）
       </p>
-      {q.sentAt && <p>发出时间：{staffDateTime(q.sentAt)}（北京时间）</p>}
-      {q.confirmedAt && <p>客户确认时间：{staffDateTime(q.confirmedAt)}（北京时间）</p>}
+      {q.sentAt && <p>发出时间：{frozenTime(q.sentAt)}（北京时间）</p>}
+      {q.confirmedAt && <p>客户确认时间：{frozenTime(q.confirmedAt)}（北京时间）</p>}
       {q.lines.map((line, index) => {
         const price = line.priceSnapshot,
           pay = line.paymentArrangement,
@@ -74,7 +81,7 @@ export function FrozenQuote({ quote: q }: { quote: Contract }) {
               {catalogLanguages.find((l) => l.code === window.language)?.zh}
             </p>
             <p>
-              服务时间：{staffDateTime(window.startsAt)} 至 {staffDateTime(window.endsAt)}
+              服务时间：{frozenTime(window.startsAt)} 至 {frozenTime(window.endsAt)}
               （北京时间）
             </p>
             <p>
@@ -88,7 +95,7 @@ export function FrozenQuote({ quote: q }: { quote: Contract }) {
               {line.unit === "per-hour" ? "小时" : "项"}
             </p>
             <p>
-              价格适用期：{staffDateTime(price.validFrom)} 至 {staffDateTime(price.validUntil)}
+              价格适用期：{frozenTime(price.validFrom)} 至 {frozenTime(price.validUntil)}
               （北京时间）
             </p>
             {price.priceConditions && <p>价格条件：{price.priceConditions}</p>}
@@ -143,7 +150,7 @@ export function FrozenQuote({ quote: q }: { quote: Contract }) {
         条款来源：
         {q.termsSource.kind === "manual"
           ? q.termsSource.note
-          : `模板 ${q.termsSource.templateKey} · ${staffDateTime(q.termsSource.sourceUpdatedAt)}（北京时间）`}
+          : `模板 ${q.termsSource.templateKey} · ${frozenTime(q.termsSource.sourceUpdatedAt)}（北京时间）`}
       </p>
     </article>
   );

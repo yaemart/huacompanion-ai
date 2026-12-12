@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { beginAccessDraft } from "../../src/components/customer/access-draft";
+import { accessRecoveryKey } from "../../src/components/customer/access-recovery";
 import { entryBrowserDriver } from "./inquiry-entry-browser-driver";
 import { acceptanceBase } from "./customer-acceptance-server";
 
@@ -8,6 +11,8 @@ export async function staffFrozenBrowser(
   title: string,
   operator: Record<string, string>,
   manager: Record<string, string>,
+  previousCaseID: number,
+  customerID: number,
   setCaseAccess: (allowed: boolean) => Promise<void>,
 ) {
   const path = "/business-center?id=" + caseID;
@@ -74,6 +79,53 @@ export async function staffFrozenBrowser(
       await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab" });
       assert.equal(await evaluate("document.activeElement !== " + summary), true);
     }
+    const target = { kind: "service-case" as const, id: previousCaseID };
+    const pending = beginAccessDraft(
+      actorID,
+      customerID,
+      target,
+      {
+        action: "grant",
+        expectedActorID: actorID,
+        customerID,
+        target,
+        capability: "view",
+        expected: { view: 0, confirm: 0 },
+        origin: { kind: "independent" },
+        reason: "Fictional original request",
+        evidence: "Private pending basis",
+      },
+      randomUUID(),
+    );
+    const slot = JSON.stringify(accessRecoveryKey);
+    const saved = JSON.stringify(pending);
+    await evaluate("sessionStorage.setItem(" + slot + "," + JSON.stringify(saved) + ")");
+    await send("Page.navigate", { url: acceptanceBase + path });
+    await until(async () => (await text()).includes("恢复记录与当前目标不符"));
+    await until(async () => (await text()).includes(title)).catch(() => {
+      throw Error("Pending grant for another case must permit verified read of the current quote");
+    });
+    assert.equal(await evaluate("sessionStorage.getItem(" + slot + ")"), saved);
+    assert.doesNotMatch(await text(), /Private pending basis|保存新版本草稿|发出报价/);
+    await evaluate(`(() => {
+      const storage = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key) {
+        if (key === ${slot}) throw new Error('Unavailable grant storage');
+        return storage.call(this, key);
+      };
+      window.restoreStorage = () => { Storage.prototype.getItem = storage; };
+      window.dispatchEvent(new Event('focus'));
+    })()`);
+    await until(
+      async () =>
+        (await text()).includes("无法安全使用本机会话存储") && (await text()).includes(title),
+    );
+    await evaluate("window.restoreStorage()");
+    assert.equal(await evaluate("sessionStorage.getItem(" + slot + ")"), saved);
+    await evaluate("sessionStorage.removeItem(" + slot + ")");
+    console.log(
+      "PASS B13a pending grant for another case retains original bytes and permits authorized frozen read",
+    );
     // Delay delivery of an actual authorized response. The next native request uses another employee.
     await evaluate(`(() => {
       const original = window.fetch.bind(window);

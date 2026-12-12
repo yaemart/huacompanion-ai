@@ -329,6 +329,8 @@ try {
     f.intent.quote.title,
     operator,
     manager,
+    f.neighbor.c.id,
+    account.id,
     async (allowed) => {
       if (!allowed) assert.deepEqual(await databaseFingerprints(db), beforeRead);
       await p.update({
