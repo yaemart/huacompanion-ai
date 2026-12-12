@@ -20,10 +20,10 @@ export function projectBusinessQuote(
   q: ServiceQuote,
   caseID: number,
 ): ReturnType<typeof publicQuote> {
-  if (relationID(q.serviceCase) !== caseID) return unavailable();
+  if (relationID(q.serviceCase) !== caseID || q.status === "draft" || !q.sentAt)
+    return unavailable();
   if (q.lineFormat !== 3) return publicQuote(q);
   try {
-    if (q.status === "draft" || !q.sentAt) return unavailable();
     catalogInstant(q.updatedAt);
     return {
       ...projectQuoteV3Public(q),
@@ -112,7 +112,10 @@ export async function readPublicQuoteLatest(
     },
     req,
   });
-  if (row?.lineFormat === 3) projectBusinessQuote(row, c.id);
+  if (row) {
+    if (row.id !== relationID(c.latestQuote)) return unavailable();
+    projectBusinessQuote(row, c.id);
+  }
   return row?.id ?? null;
 }
 export async function hasQuoteV3(p: Payload, caseID: number, req?: Partial<PayloadRequest>) {
@@ -125,7 +128,8 @@ export async function hasQuoteV3(p: Payload, caseID: number, req?: Partial<Paylo
     }),
   );
 }
-export function projectBusinessEvent(e: ServiceEvent, quotes: ServiceQuote[]) {
+export function projectBusinessEvent(e: ServiceEvent, quotes: ServiceQuote[], caseID: number) {
+  if (relationID(e.serviceCase) !== caseID) return unavailable();
   const d = e.detail as Record<string, unknown> | null;
   if (
     !e.dedupe.startsWith("quote-v3:") &&

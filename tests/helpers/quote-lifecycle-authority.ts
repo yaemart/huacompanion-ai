@@ -60,7 +60,7 @@ export async function quoteLifecycleAuthority(p: Payload, db: pg.Client) {
   );
   assert.deepEqual(await databaseFingerprints(db), after);
   assert.deepEqual(await quoteV3Action(p, x.f.actor, body), { ...sent, duplicate: true });
-  const visible = JSON.stringify(await businessRead(p, x.f.operator, x.saved.case));
+  const visible = JSON.stringify(await businessRead(p, x.f.actor, x.saved.case));
   for (const marker of [
     "PRIVATE",
     "COST_ONLY",

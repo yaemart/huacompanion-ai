@@ -19,6 +19,8 @@ try {
   await quoteProjectionIntegrity(p, db);
   const { quoteProjectionRaces } = await import("../helpers/quote-projection-races");
   await quoteProjectionRaces(p, db);
+  const { quoteProjectionReviewChecks } = await import("../helpers/quote-projection-review-checks");
+  await quoteProjectionReviewChecks(p, db);
 } finally {
   await p.destroy();
   await db.end();

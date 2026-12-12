@@ -780,7 +780,7 @@ try {
     const outsideScope = await fetch(base + `/api/business?id=${id}`, {
       headers: { Authorization: otherSupervisor },
     });
-    assert.equal(outsideScope.status, 400); // HTTP masks Payload's scoped not-found error.
+    assert.equal(outsideScope.status, 404); // Safe scoped not-found status is retained.
     assert.deepEqual(Object.keys(await outsideScope.json()), ["error"]);
     const settingsURL = base + "/api/globals/public-company-settings";
     const updateSettings = (authorization: string) =>

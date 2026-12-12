@@ -308,7 +308,7 @@ async function readBusinessWithin(
         { serviceCase: { equals: c.id } },
         req,
       ),
-      quoteLineOptions(p, user),
+      quoteLineOptions(p, user, req),
       readQuoteNoticeSettings(p, req),
     ]);
     const ids = quotes.filter((q) => q.lineFormat === 2).map((q) => q.id);
@@ -320,7 +320,7 @@ async function readBusinessWithin(
       case: c,
       inquiry,
       quotes: quotes.map((q) => staffQuote(c.id, q, user, events, notices, costs)),
-      events: events.map((event) => projectBusinessEvent(event, quotes)),
+      events: events.map((event) => projectBusinessEvent(event, quotes, c.id)),
       quoteLineOptions: lineOptions,
       canCost: isManager(user),
       features: {
