@@ -24,6 +24,12 @@ globalThis.fetch = (input, init) => {
   return fetch(input, { ...init, redirect: "error" });
 };
 const flag = resolve(".local/d4c-drop-response.json");
+const dropPaths = new Set([
+  "/api/customer/access",
+  "/api/business/customer",
+  "/api/business/quotes-v3",
+  "/api/business/customer/quote-v3",
+]);
 const emit = http.Server.prototype.emit;
 http.Server.prototype.emit = function (event, ...args) {
   if (event === "request") {
@@ -34,6 +40,7 @@ http.Server.prototype.emit = function (event, ...args) {
       if (
         request.method === "POST" &&
         response.statusCode === 200 &&
+        dropPaths.has(request.url?.split("?")[0]) &&
         existsSync(flag) &&
         JSON.parse(readFileSync(flag, "utf8")).path === request.url?.split("?")[0]
       ) {
