@@ -14,6 +14,7 @@ export function quoteConfirmable(
 ) {
   try {
     if (
+      q.lineFormat === 3 ||
       c.capabilities.view !== true ||
       c.capabilities.confirmQuote !== true ||
       q.id !== c.latestQuote ||

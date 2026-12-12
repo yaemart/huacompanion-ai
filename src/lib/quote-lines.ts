@@ -51,6 +51,7 @@ export function quotePartiesDiffer(
 }
 
 export function quoteLinesView(value: unknown, format: unknown, staff = false): QuoteLineView[] {
+  if (format === 3) throw Error("Format3 requires its complete server projection");
   if (!Array.isArray(value)) return [];
   return value.flatMap((row: unknown) => {
     if (!row || typeof row !== "object") return [];

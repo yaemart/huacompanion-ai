@@ -14,6 +14,7 @@ export function quoteMargin(
   quote: Pick<ServiceQuote, "lineFormat" | "totalMinor" | "internalCostMinor">,
   costs: LineCost[],
 ) {
+  if (quote.lineFormat === 3) throw Error("Format3 costs require the private snapshot reader");
   const modern = quote.lineFormat === 2;
   const costByLine = new Map(costs.map(({ lineId, costMinor }) => [lineId, costMinor]));
   const rows = lines.map(({ quantity, unitMinor, lineId }) =>

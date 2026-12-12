@@ -40,6 +40,12 @@ const load = () =>
   loadPortalModule("src/components/customer/QuoteConfirm.tsx", (id) =>
     fromComponent(id.startsWith(".") && !id.endsWith(".ts") ? id + ".ts" : id),
   );
+test("old native and legacy confirmation both refuse format3", () => {
+  const { quoteConfirmable } = load();
+  const q = { ...quote, lineFormat: 3 };
+  assert.equal(quoteConfirmable(4, serviceCase, q), undefined);
+  assert.equal(quoteConfirmable(4, serviceCase, q, "legacy"), undefined);
+});
 test("confirmation eligibility checks capability, exact latest ID, amounts, expiry and canonical version", () => {
   const { quoteConfirmable } = load();
   assert.deepEqual(quoteConfirmable(4, serviceCase, quote), target);

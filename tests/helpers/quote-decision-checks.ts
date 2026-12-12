@@ -110,7 +110,7 @@ export async function quoteDecisionChecks(p: Payload, db: pg.Client) {
     assert.deepEqual(proofs[0].record.required, x.required);
     assert.deepEqual(proofs[0].record.confirmed, x.required);
     assert.match(proofs[0].record.signature, /^[a-f0-9]{64}$/);
-    const publicRead = JSON.stringify(await businessRead(p, x.f.operator, c.id));
+    const publicRead = JSON.stringify(await businessRead(p, x.f.actor, c.id));
     assert.doesNotMatch(
       JSON.stringify(result) + publicRead,
       /REVIEW_PRIVATE_RAW_REASON|ADJUST_PRIVATE|COLLECTION_PRIVATE|BENEFICIARY_PRIVATE|costDigest|unknownCost/,

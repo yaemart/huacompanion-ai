@@ -151,7 +151,7 @@ export async function quoteSubmissionChecks(p: Payload, db: pg.Client) {
     { status: 409 },
   );
   assert.deepEqual(await databaseFingerprints(db), stable);
-  const visible = JSON.stringify(await businessRead(p, f.operator, c.id));
+  const visible = JSON.stringify(await businessRead(p, f.actor, c.id));
   for (const marker of [
     "ADJUST_PRIVATE_REASON",
     "COLLECTION_PRIVATE_REASON",

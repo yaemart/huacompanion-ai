@@ -281,6 +281,35 @@ export default function BusinessDesk({
         <p role="alert">登录身份已失效，原页面资料已清除。请刷新后重新登录。</p>
       </main>
     );
+  if (view?.quotes.some((q: StaffQuote) => q.lineFormat === 3))
+    return (
+      <main>
+        <p role="alert">该服务单的完整报价暂无法在此工作台核实，请联系主管。</p>
+        <a
+          href="/business-center"
+          onClick={(e) => {
+            if (!recovery.canNavigate() || !confirmDiscard()) e.preventDefault();
+          }}
+        >
+          返回服务单列表
+        </a>
+        {recovery.panel}
+        {c?.id === id && customerCenter && accessTarget && !recoveryInquiryID && (
+          <CustomerLink
+            inquiryID={view.inquiry.id}
+            target={accessTarget}
+            staffID={staffID}
+            administrator={administrator}
+            onDenied={recovery.deny}
+            beginWrite={recovery.acquire}
+            onGrant={recovery.start}
+            onUnavailable={recovery.unavailable}
+            confirmation={recovery.confirmation}
+            confirmedKey={recovery.confirmedKey}
+          />
+        )}
+      </main>
+    );
 
   return (
     <main className="section support-page">

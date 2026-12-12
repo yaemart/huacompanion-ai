@@ -15,6 +15,7 @@ export default function QuoteRead({
   const text = (value: unknown) => (typeof value === "string" ? value : "");
   try {
     if (
+      q.lineFormat === 3 ||
       !quoteCurrencies.some((code) => code === q.currency) ||
       quoteAmounts(q.lines).totalMinor !== q.totalMinor
     )
