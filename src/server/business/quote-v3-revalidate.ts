@@ -44,18 +44,19 @@ async function loadQuoteV3ReviewState(
   scope: QuoteCatalogScope,
   id: number,
   expectedUpdatedAt: string | undefined,
-  phase: "unsubmitted" | "pending" | "approved" | "reviewed" = "unsubmitted",
+  phase: "unsubmitted" | "pending" | "approved" | "reviewed" | "history" = "unsubmitted",
 ) {
   await requireQuoteCatalogScope(p, req, scope);
   const meta = await p.db.findOne<ServiceQuote>({
     collection: "service-quotes",
-    where: { id: { equals: id } },
+    where: { id: { equals: id }, serviceCase: { equals: scope.caseID }, lineFormat: { equals: 3 } },
     req,
     select: {
       id: true,
       serviceCase: true,
       lineFormat: true,
       status: true,
+      sentAt: true,
       reviewStatus: true,
       updatedAt: true,
       createdBy: true,
@@ -64,13 +65,19 @@ async function loadQuoteV3ReviewState(
       reviewReason: true,
     },
   });
-  if (!meta || meta.lineFormat !== 3 || relationID(meta.serviceCase) !== scope.caseID)
+  if (
+    !meta ||
+    meta.id !== id ||
+    meta.lineFormat !== 3 ||
+    relationID(meta.serviceCase) !== scope.caseID
+  )
     return fail(404);
   if (expectedUpdatedAt !== undefined && meta.updatedAt !== expectedUpdatedAt) return fail(409);
   if (
-    phase === "reviewed"
+    phase !== "history" &&
+    (phase === "reviewed"
       ? !["approved", "rejected"].includes(meta.reviewStatus ?? "")
-      : meta.status !== "draft" || (meta.reviewStatus ?? "unsubmitted") !== phase
+      : meta.status !== "draft" || (meta.reviewStatus ?? "unsubmitted") !== phase)
   )
     return fail(phase === "reviewed" ? 503 : 409);
   const quote = await readQuoteV3Stored(p, req, id);
@@ -107,7 +114,14 @@ async function loadQuoteV3ReviewState(
     !isDeepStrictEqual(required, state.required)
   )
     return fail();
-  return { bundle, meta, required, privateIntentDigest, costDigest };
+  return {
+    bundle,
+    meta,
+    required,
+    privateIntentDigest,
+    costDigest,
+    hasProof: state.reviewed === true,
+  };
 }
 
 async function revalidateStoredQuoteV3(
@@ -516,6 +530,7 @@ async function verifyDecision(
     )
   )
     return fail();
+  return { eventID: e.id, reviewer, record: r };
 }
 async function safeProof<T>(run: () => Promise<T>) {
   try {
@@ -532,5 +547,47 @@ export function writeQuoteV3ReviewProof(...args: Parameters<typeof writeDecision
   return safeProof(() => writeDecision(...args));
 }
 export function verifyQuoteV3ReviewProof(...args: Parameters<typeof verifyDecision>) {
-  return safeProof(() => verifyDecision(...args));
+  return safeProof(async () => {
+    await verifyDecision(...args);
+  });
+}
+export async function readQuoteV3PrivateMaterial(
+  p: Payload,
+  user: CrmActor,
+  req: PayloadRequest,
+  scope: QuoteCatalogScope,
+  quote: number,
+) {
+  return safeProof(async () => {
+    await authority(p, user, req, scope, true);
+    const state = await loadQuoteV3ReviewState(p, req, scope, quote, undefined, "history");
+    const status = quoteV3Choice(["unsubmitted", "pending", "approved", "rejected"] as const)(
+      state.meta.reviewStatus ?? "unsubmitted",
+    );
+    const reviewed = status === "approved" || status === "rejected";
+    const lifecycle = quoteV3Choice([
+      "draft",
+      "sent",
+      "accepted",
+      "superseded",
+      "withdrawn",
+    ] as const)(state.meta.status);
+    if (
+      (["sent", "accepted"].includes(lifecycle) || state.meta.sentAt != null) &&
+      status !== "approved"
+    )
+      return fail();
+    if (
+      !reviewed &&
+      (state.hasProof ||
+        state.meta.reviewedBy != null ||
+        state.meta.reviewedAt != null ||
+        state.meta.reviewReason != null)
+    )
+      return fail();
+    return {
+      bundle: state.bundle,
+      proof: reviewed ? await verifyDecision(p, user, req, scope, quote) : null,
+    };
+  });
 }

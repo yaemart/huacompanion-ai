@@ -1,6 +1,8 @@
 ## 当前进度索引
 
-- [P2b B10a员工／客户／事件安全投影](handoffs/shanghai-p2b-projection.md)、[一页小结](shanghai-p2b-projection-summary.md)：PR228合并main3683028及run1170六作业成功后接续；PR229由codex/shanghai-p2b-projection串行整合。本地全量及一次整批复核必修已验、环境已清理；精确源CI／远端一致性见PR回执。完整B10按400行硬限拆批，私有B10b入口当前503，用户决定合并。
+- [P2b B10b私有成本／审核证明读取](handoffs/shanghai-p2b-private-projection.md)、[一页小结](shanghai-p2b-private-projection-summary.md)：PR229合并main fb3067d及main1177六作业成功后接续；PR230由codex/shanghai-p2b-private-projection串行整合。唯一复核4项必修RED→GREEN，本地全量通过、资源已清理，最终精确源双CI与对齐见PR回执；用户决定合并。
+
+- [P2b B10a员工／客户／事件安全投影](handoffs/shanghai-p2b-projection.md)、[一页小结](shanghai-p2b-projection-summary.md)：PR229已合并main fb3067d，main1177六作业及CRM两步成功已核；B10a工程验收闭合，私有读取由PR230的B10b顺序接续。
 
 - [P2b B09发出／撤回／受限stage](handoffs/shanghai-p2b-lifecycle.md)、[一页小结](shanghai-p2b-lifecycle-summary.md)：PR227合并main47d2576及run1163六作业成功后接续；PR228由codex/shanghai-p2b-lifecycle串行整合。本地全量及一次整批复核必修已验、环境已清理；精确源CI及最终对齐见PR回执。新私有原因列须迁移后重启CMS，HTTP/UI仍关闭，PR228已合并main3683028，main1170六作业成功，B10a接续。
 

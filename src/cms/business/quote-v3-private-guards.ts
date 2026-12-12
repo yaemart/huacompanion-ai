@@ -24,6 +24,12 @@ export async function quoteV3CostDefinition(
   });
   if (
     !link ||
+    Reflect.get(link, "quote") !== bundle.quote.id ||
+    Reflect.get(link, "lineId") !== bundle.lines[index].lineId ||
+    Reflect.get(link, "price") !== r.priceID ||
+    Reflect.get(link, "capability") !== r.capabilityID ||
+    Reflect.get(link, "staff") !== (r.subjectType === "staff" ? r.subjectID : null) ||
+    Reflect.get(link, "provider") !== (r.subjectType === "provider" ? r.subjectID : null) ||
     Reflect.get(link, "team") !== bundle.teamID ||
     !isDeepStrictEqual(Reflect.get(link, "definition"), r)
   )
@@ -34,7 +40,7 @@ export async function quoteV3CostDefinition(
     where: { id: { equals: c.costVersion } },
     req,
   });
-  if (!row) throw new APIError("成本原版本缺失", 503);
+  if (!row || Reflect.get(row, "id") !== c.costVersion) throw new APIError("成本原版本缺失", 503);
   const d = normalizeVersionRecord("cost", row, "read").definition;
   if (d.kind !== "cost") throw new APIError("成本原定义无效", 503);
   const line = bundle.quote.lines[index];

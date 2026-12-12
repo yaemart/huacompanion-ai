@@ -1,5 +1,11 @@
 import type { Payload, PayloadRequest, DataFromCollectionSlug, Where } from "payload";
-import type { ServiceQuote, ServiceEvent, ServiceCase } from "../../../payload-types";
+import type {
+  ServiceQuote,
+  ServiceEvent,
+  ServiceCase,
+  ServiceQuoteCostSnapshot,
+} from "../../../payload-types";
+import { isDeepStrictEqual } from "node:util";
 import type { CrmActor } from "../crm/access";
 import { relationID } from "../../cms/access";
 import { publicQuote } from "../../lib/business";
@@ -7,7 +13,17 @@ import type { QuoteLineView } from "../../lib/quote-lines";
 import { catalogInstant } from "../../lib/catalog-pricing";
 import { ContentError } from "../content/service";
 import { transactionSession } from "../db-types";
-import { projectQuoteV3Public, quoteV3Choice, quoteV3Integer } from "../../lib/quote-v3-contract";
+import {
+  projectQuoteV3Public,
+  quoteV3Choice,
+  quoteV3Integer,
+  quoteV3Shape,
+} from "../../lib/quote-v3-contract";
+import { CrmError } from "../../lib/crm";
+import { quoteV3Transaction } from "./quote-v3-transaction";
+import { quoteCatalogContext } from "./quote-v3-catalog";
+import { readQuoteV3PrivateMaterial } from "./quote-v3-revalidate";
+import { quoteV3CostDefinition } from "../../cms/business/quote-v3-private-guards";
 
 const id = quoteV3Integer(2147483647);
 const unavailable = (status = 503): never => {
@@ -188,10 +204,83 @@ export function projectBusinessEvent(e: ServiceEvent, quotes: ServiceQuote[], ca
   }
 }
 
-export async function readQuoteV3Private(
-  _p: Payload,
-  _actor: CrmActor,
-  _query: unknown,
-): Promise<never> {
-  return unavailable();
+export async function readQuoteV3Private(p: Payload, actor: CrmActor, query: unknown) {
+  let parsed = false;
+  try {
+    const target = quoteV3Shape({
+      expectedActorID: id,
+      caseID: id,
+      expectedCaseRevision: quoteV3Integer(),
+      quote: id,
+    })(query);
+    parsed = true;
+    return await quoteV3Transaction(
+      p,
+      async (req) => {
+        const scope = await quoteCatalogContext(p, actor, target, req);
+        if (scope.caseID !== target.caseID) return unavailable();
+        if (!scope.manager) return unavailable(403);
+        const { bundle, proof } = await readQuoteV3PrivateMaterial(
+          p,
+          actor,
+          req,
+          scope,
+          target.quote,
+        );
+        const q = bundle.quote;
+        const saved = await p.db.find<ServiceQuoteCostSnapshot>({
+          collection: "service-quote-cost-snapshots",
+          where: { quote: { equals: q.id } },
+          limit: 31,
+          req,
+        });
+        if (saved.totalDocs !== bundle.lines.length || saved.docs.length !== saved.totalDocs)
+          return unavailable();
+        const costs = [];
+        let totalCostMinor: number | null = 0;
+        for (const [index, line] of bundle.lines.entries()) {
+          const row = saved.docs.find((r) => r.lineId === line.lineId);
+          const definition = await quoteV3CostDefinition(p, req, bundle, index);
+          if (
+            !row ||
+            relationID(row.quote) !== q.id ||
+            row.costVersion !== line.cost.costVersion ||
+            !isDeepStrictEqual(row.snapshot, line.cost) ||
+            !isDeepStrictEqual(row.definition, definition)
+          )
+            return unavailable();
+          totalCostMinor =
+            line.cost.completeness === "complete" && totalCostMinor !== null
+              ? totalCostMinor + line.cost.lineCostMinor
+              : null;
+          costs.push({ lineId: line.lineId, snapshot: line.cost, definition });
+        }
+        const thirdParty = q.lines.some((line) => line.paymentArrangement.kind !== "pay-hua");
+        return {
+          case: scope.caseID,
+          quote: q.id,
+          quoteRevision: q.revision,
+          contractFingerprint: q.contractFingerprint,
+          currency: q.currency,
+          costs,
+          estimate: {
+            completeness: totalCostMinor === null ? "unknown" : "complete",
+            label: totalCostMinor === null ? "待核对" : "预计成本",
+            totalCostMinor,
+            totalMarginMinor:
+              totalCostMinor === null || thirdParty ? null : q.totalMinor - totalCostMinor,
+            ...(totalCostMinor !== null && thirdParty
+              ? { marginReason: "包含第三方对价，暂不估算毛利" }
+              : {}),
+          },
+          proof,
+        };
+      },
+      { readOnly: true },
+    );
+  } catch (error) {
+    if (!parsed) return unavailable(400);
+    const code = error instanceof CrmError || error instanceof ContentError ? error.status : 503;
+    return unavailable([400, 401, 403, 404, 409, 503].includes(code) ? code : 503);
+  }
 }
