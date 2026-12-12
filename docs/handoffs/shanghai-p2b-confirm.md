@@ -18,7 +18,9 @@ Node 24.22.1；baseline check 1492/1492，0失败／跳过，440 既有 warning�
 
 `initial-check` 退出0：1492/1492、0失败／跳过。旧 B05 模拟确认原先在草稿上写回执，按新确认元数据守卫补受保护的 accepted／confirmedBy／confirmedAt 测试准备后，`core-coherent-green-2` 退出0，原断言保留。新增实际 COMMIT 丢失加独立核实失败已实测 unknown；新 PID 使用同一 Cookie／原 body／原 key 回放成功，全表指纹不变。
 
-事务故障、并发、资格变更、原键未来状态回放与实际 PG 双顺序锁等待矩阵仍在运行；最终全套、唯一整批复核、资源清理和精确最终 SHA 双 CI 尚未完成，不据此宣称交付完成。
+phase3-green-2 退出0：48个 B11 PASS 组及两个入口的启动门禁。九个实际 SQL 写后故障全表回滚并原键重试一次；同键／异键并发各只有一个确认／事件／回执／工作流；资格验证期间过期在首次写前409。view／confirm撤权、注销、停用、换号及客户开关六类PG281双顺序、原生价格退役／能力暂停PG271双顺序均通过。原键在新latest／superseded、A退役+B、能力暂停、公司更名、代收关闭及过期后仍零资格查询／零写回放。pre-draft-check-2 退出0，1492/1492、440既有warning。
+
+业务增删396行，含runner与消费修改，未压行／搬移或行长豁免。草稿[PR231](https://github.com/yaemart/huacompanion-ai/pull/231)已建立，首个提交56a1b92已推送。复核前本地完整收口已全部退出0：报价aggregate355个PASS组、10个顶层模式（含递归12个完成回执）；完整CRM419组／24个完成回执，包含旧customer-access-confirm／acceptance与真实Native HTTP／Chromium；随后独立新库modules49组／9个完成回执；最后生产构建49/49。实际1515个源码／锁文件与任务容器哈希一致，源未变化。唯一整批复核、资源清理和精确最终 SHA 双 CI 尚未完成，不据此宣称交付完成。
 
 ## Rulings 与准备问题
 
