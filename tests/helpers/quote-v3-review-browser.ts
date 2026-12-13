@@ -14,7 +14,7 @@ export async function reviewDraftEntry(
     await until(async () => !!(await evaluate("!!" + article)));
     const buttons = String(await evaluate(article + ".innerText"));
     assert.ok(buttons.includes("提交审核"), "the original frozen draft offers employee submission");
-    assert.doesNotMatch(buttons, /PRIVATE_PARTY_BASIS|主管审核清单/);
+    assert.doesNotMatch(buttons, /PRIVATE_PARTY_BASIS|主管审核清单|发出此版本/);
   });
 }
 
@@ -55,6 +55,7 @@ export async function reviewWorkflow(f: {
     await wait(submit + "?.disabled===false");
     await evaluate(submit + ".click();" + submit + "?.click()");
     await wait(has("待审核"));
+    assert.equal(await evaluate("!!" + button("发出此版本")), false);
     assert.doesNotMatch(
       String(await evaluate(article + ".innerText")),
       /PRIVATE_BASIS|COLLECTION_INTERNAL|核对审核材料/,
@@ -201,7 +202,10 @@ export async function reviewWorkflow(f: {
       );
       await wait(slot + "===null && " + has("已批准"));
       assert.deepEqual(await f.fingerprint(), committed);
-    } else await wait(has("已退回"));
+    } else {
+      await wait(has("已退回"));
+      assert.equal(await evaluate("!!" + button("发出此版本")), false);
+    }
     assert.doesNotMatch(
       String(await evaluate(article + ".innerText")),
       /PRIVATE_B13I|核对审核材料|批准报价/,

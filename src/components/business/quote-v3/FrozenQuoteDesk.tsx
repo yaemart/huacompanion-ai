@@ -4,6 +4,7 @@ import type { StaffFrozenContracts } from "../../../server/business/quote-v3-sta
 import { FrozenQuote } from "./FrozenQuote";
 import { Editor, type CopyControls } from "./Editor";
 import { Review } from "./Review";
+import { Send } from "./Send";
 
 export function FrozenQuoteDesk({
   caseID,
@@ -103,28 +104,31 @@ export function FrozenQuoteDesk({
         <p role="status">正在核验员工身份和服务单…</p>
       ) : data.quotes.length ? (
         <>
-          {data.quotes.map((q) => (
-            <FrozenQuote key={q.id} quote={q}>
-              {copy && data.teamID === teamID && q.status === "draft" && (
-                <Review
-                  key={[data.teamID, data.caseRevision, q.updatedAt].join(":")}
-                  data={data}
-                  quote={q}
-                  submit={copy.submit}
-                  locked={
-                    copy.locked ||
-                    copy.work?.binding ===
-                      [staffID, caseID, data.teamID, data.caseRevision].join(":")
-                  }
-                  scopeChanged={scopeChanged}
-                  settled={(message) => {
-                    setNotice(message);
-                    reload();
-                  }}
-                />
-              )}
-            </FrozenQuote>
-          ))}
+          {data.quotes.map((q) => {
+            const DraftAction = q.reviewStatus === "approved" ? Send : Review;
+            return (
+              <FrozenQuote key={q.id} quote={q}>
+                {copy && data.teamID === teamID && q.status === "draft" && (
+                  <DraftAction
+                    key={[data.teamID, data.caseRevision, q.updatedAt].join(":")}
+                    data={data}
+                    quote={q}
+                    submit={copy.submit}
+                    locked={
+                      copy.locked ||
+                      copy.work?.binding ===
+                        [staffID, caseID, data.teamID, data.caseRevision].join(":")
+                    }
+                    scopeChanged={scopeChanged}
+                    settled={(message) => {
+                      setNotice(message);
+                      reload();
+                    }}
+                  />
+                )}
+              </FrozenQuote>
+            );
+          })}
           {copy && <Editor {...copy} data={data} scopeChanged={scopeChanged} reload={reload} />}
         </>
       ) : (

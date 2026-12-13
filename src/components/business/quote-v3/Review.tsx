@@ -1,25 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
 import type { readQuoteV3Private } from "../../../server/business/quote-v3-projection";
 import type { QuoteV3ReviewSets, QuoteV3StaffCommand } from "../../../lib/quote-v3-types";
 import { quoteV3RoleKeys } from "../../../lib/quote-v3-types";
-import { randomClientID } from "../../../lib/client-id";
-import type { CopyControls } from "./Editor";
+import { staffQuoteCommand, type QuoteActionProps } from "./staff-command";
 import { roleLabels } from "./copy-agreement";
 import { money } from "./copy-pricing";
 
 type Checklist = NonNullable<Awaited<ReturnType<typeof readQuoteV3Private>>["checklist"]>;
-type Quote = StaffFrozenContracts["quotes"][number];
 type Decision = Pick<
   Extract<QuoteV3StaffCommand, { action: "review" }>,
   "decision" | "reason" | "selfReview" | "confirmations"
 >;
-type Props = Pick<CopyControls, "locked" | "submit"> & {
-  data: StaffFrozenContracts;
-  quote: Quote;
-  settled: (message: string) => void;
-  scopeChanged: (status: number) => void;
-};
+type Props = QuoteActionProps & { scopeChanged: (status: number) => void };
 const labels = {
   responsibility: "已核对六方责任和依据",
   priceAdjustment: "已核对调价及对客说明",
@@ -102,14 +94,7 @@ export function Review({ data, quote, locked, submit, settled, scopeChanged }: P
   async function write(decision?: Decision) {
     if (locked || document.hidden || !document.hasFocus()) return;
     const body = {
-      protocol: "quote-v3",
-      action: decision ? "review" : "submit-review",
-      expectedActorID: data.actorID,
-      caseID: data.caseID,
-      expectedCaseRevision: data.caseRevision,
-      quote: quote.id,
-      expectedQuoteUpdatedAt: quote.updatedAt,
-      operationKey: randomClientID(),
+      ...staffQuoteCommand(data, quote, decision ? "review" : "submit-review"),
       ...decision,
     };
     const result = await submit(JSON.stringify(body));
@@ -121,7 +106,6 @@ export function Review({ data, quote, locked, submit, settled, scopeChanged }: P
       setError("暂时无法提交。请重新核对，原审核输入可在核验后继续使用。");
     } else if (result === "blocked") setError("暂时无法提交，请核对身份及未决请求。");
   }
-  if (quote.reviewStatus === "approved") return null;
   if (quote.reviewStatus === "rejected") return <p>如需修订，请另存新版后重新送审。</p>;
   return (
     <section aria-label="报价审核">
@@ -151,7 +135,7 @@ function ReviewDecision({
   write,
 }: {
   material: Checklist & { draft?: Decision };
-  quote: Quote;
+  quote: QuoteActionProps["quote"];
   write: (decision: Decision) => Promise<void>;
 }) {
   const [confirmations, setConfirmed] = useState<QuoteV3ReviewSets>(
