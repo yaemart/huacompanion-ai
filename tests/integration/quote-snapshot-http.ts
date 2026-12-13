@@ -424,6 +424,27 @@ try {
   console.log(
     "PASS B13a actor and case bound frozen read, strict parameters, public fields and zero writes",
   );
+  assert.equal(exact.teamID, f.team.id);
+  const currentOptions = options({ expectedCaseRevision: exact.caseRevision });
+  assert.ok(
+    (await json(get(currentOptions, { ...operator, "X-Quote-Team": String(f.team.id) }))).price,
+  );
+  await json(get(currentOptions, { ...operator, "X-Quote-Team": String(f.foreign.id) }), 409);
+  await json(get(currentOptions, { ...operator, "X-Quote-Team": "invalid" }), 400);
+  assert.equal(
+    exact.quotes.find((q: { id: number }) => q.id === saved.quote).updatedAt,
+    (await read()).quote.updatedAt,
+  );
+  console.log(
+    "PASS B13d native copy source timestamp and case revision, original team required for catalog lookup",
+  );
+  const { staffCopyBrowser } = await import("../helpers/quote-v3-copy-browser");
+  await staffCopyBrowser(f.own.c.id, saved.quote, operator, manager, f.intent.quote.title);
+  assert.deepEqual(
+    await databaseFingerprints(db),
+    beforeRead,
+    "preparing a new version is read-only",
+  );
   await staffFrozenBrowser(
     f.own.c.id,
     f.operator.id,
@@ -442,6 +463,39 @@ try {
       });
     },
   );
+  const renewed = await login(f.operator.email);
+  const createVersion = async (title: string) => {
+    const { revision } = await readWithRenewed();
+    const lines = [1, 2].map((n) => ({
+      ...f.intent.quote.lines[0],
+      clientLineKey: randomUUID(),
+      label: "Fictional service " + n,
+    }));
+    return json(
+      acceptancePost(
+        staffPath,
+        {
+          ...f.intent,
+          expectedCaseRevision: revision,
+          operationKey: randomUUID(),
+          quote: { ...f.intent.quote, title, lines },
+        },
+        renewed,
+      ),
+    );
+  };
+  async function readWithRenewed() {
+    return (await json(get("/api/business" + qs({ id: f.own.c.id }), renewed))).case;
+  }
+  const sourceTitle = "V".repeat(200);
+  await createVersion(sourceTitle);
+  const { staffCopyRevisionBrowser } = await import("../helpers/quote-v3-copy-browser");
+  let afterConcurrentSave: Awaited<ReturnType<typeof databaseFingerprints>> | undefined;
+  await staffCopyRevisionBrowser(f.own.c.id, renewed, sourceTitle, async () => {
+    await createVersion("Concurrent independent quote");
+    afterConcurrentSave = await databaseFingerprints(db);
+  });
+  assert.deepEqual(await databaseFingerprints(db), afterConcurrentSave);
   console.log(
     "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",
   );

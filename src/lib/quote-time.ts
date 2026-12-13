@@ -12,9 +12,11 @@ export function quoteTime(value: unknown): number {
   return Date.parse(local + fraction + zone);
 }
 
-export function quoteLocalTime(value: string): string {
+export function quoteLocalTime(value: string, precise = false): string {
   const time = quoteTime(value);
-  return Number.isFinite(time) ? new Date(time + chinaOffset).toISOString().slice(0, 16) : "";
+  return Number.isFinite(time)
+    ? new Date(time + chinaOffset).toISOString().slice(0, precise ? 23 : 16)
+    : "";
 }
 
 export function quoteTimeLabel(value: string, locale = "zh"): string {

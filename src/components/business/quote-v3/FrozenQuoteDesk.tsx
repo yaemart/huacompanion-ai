@@ -2,20 +2,32 @@
 import { useEffect, useState } from "react";
 import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
 import { FrozenQuote } from "./FrozenQuote";
+import { Editor, type CopyControls } from "./Editor";
 
 export function FrozenQuoteDesk({
   caseID,
   staffID,
   onDenied,
   onUnavailable,
+  copy,
 }: {
   caseID: number;
   staffID: number;
   onDenied: () => void;
   onUnavailable: () => void;
+  copy?: CopyControls;
 }) {
   const [data, setData] = useState<StaffFrozenContracts | null>();
   const [refresh, setRefresh] = useState(0);
+  function reload() {
+    setData(undefined);
+    setRefresh((n) => n + 1);
+  }
+  function scopeChanged(status: number) {
+    if (status === 409) reload();
+    else if (status === 404) onUnavailable();
+    else onDenied();
+  }
   useEffect(() => {
     let active: AbortController | undefined;
     const hide = () => {
@@ -77,13 +89,7 @@ export function FrozenQuoteDesk({
   return (
     <section aria-label="冻结报价">
       <h1>服务单 #{caseID} 的冻结报价</h1>
-      <button
-        type="button"
-        onClick={() => {
-          setData(undefined);
-          setRefresh((n) => n + 1);
-        }}
-      >
+      <button type="button" onClick={reload}>
         重新核验报价
       </button>
       {data === null ? (
@@ -91,7 +97,12 @@ export function FrozenQuoteDesk({
       ) : !data ? (
         <p role="status">正在核验员工身份和服务单…</p>
       ) : data.quotes.length ? (
-        data.quotes.map((q) => <FrozenQuote key={q.id} quote={q} />)
+        <>
+          {data.quotes.map((q) => (
+            <FrozenQuote key={q.id} quote={q} />
+          ))}
+          {copy && <Editor {...copy} data={data} scopeChanged={scopeChanged} />}
+        </>
       ) : (
         <p>此服务单没有冻结报价。</p>
       )}

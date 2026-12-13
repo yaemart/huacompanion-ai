@@ -14,7 +14,8 @@ export function GET(request: Request) {
       return quoteCatalogCostOptions(p, actor, fields);
     }
     const { quoteCatalogOptions } = await import("@/server/business/quote-v3-catalog");
-    return quoteCatalogOptions(p, actor, fields);
+    const team = request.headers.get("X-Quote-Team");
+    return quoteCatalogOptions(p, actor, fields, team === null ? undefined : quoteRecoveryID(team));
   });
 }
 

@@ -8,6 +8,7 @@ import { useUnsavedDraft } from "@/components/admin/useDraftProtection";
 import { businessStages, stageLabels } from "../../lib/business";
 import { useStaffQuotePanel } from "./quote-v3/useStaffQuotePanel";
 import { FrozenQuoteDesk } from "./quote-v3/FrozenQuoteDesk";
+import type { CopyWork } from "./quote-v3/copy-draft";
 import QuoteReview from "./QuoteReview";
 import { QuoteMarginAmounts } from "./QuoteMargin";
 import BusinessAI from "./BusinessAI";
@@ -123,7 +124,11 @@ export default function BusinessDesk({
           ? { kind: "service-case", id }
           : undefined;
   const [accessExpired, setAccessExpired] = useState(false);
-  const expireAccess = useCallback(() => setAccessExpired(true), []);
+  const [copyWork, setCopyWork] = useState<CopyWork | null>(null);
+  const expireAccess = useCallback(() => {
+    setCopyWork(null);
+    setAccessExpired(true);
+  }, []);
   const recovery = useAccessRecovery(staffID, accessTarget, expireAccess, busy);
   const [withdrawnView, setWithdrawnView] = useState<object>();
   if (recovery.targetUnavailable && withdrawnView !== view) setWithdrawnView(view);
@@ -155,7 +160,7 @@ export default function BusinessDesk({
   const [quoteFieldsChanged, setQuoteFieldsChanged] = useState(false);
   const quoteDirty = quote !== quoteBaseline.current || quoteFieldsChanged || !!source;
   const caseDirty = !id && !!(inquiry || title);
-  const { confirmDiscard } = useUnsavedDraft(quoteDirty || caseDirty);
+  const { confirmDiscard } = useUnsavedDraft(quoteDirty || caseDirty || !!copyWork);
   function resetQuote() {
     const clean = initialQuote(randomClientID());
     quoteBaseline.current = clean;
@@ -328,6 +333,15 @@ export default function BusinessDesk({
             staffID={staffID}
             onDenied={recovery.denyStaff}
             onUnavailable={recovery.unavailable}
+            copy={
+              quoteRecoveryEnabled
+                ? {
+                    work: copyWork,
+                    setWork: setCopyWork,
+                    locked: quotePanel.locked || recovery.locked,
+                  }
+                : undefined
+            }
           />
         ) : (
           <p role="alert">请先核验当前员工身份与服务单，再查看冻结报价。</p>
