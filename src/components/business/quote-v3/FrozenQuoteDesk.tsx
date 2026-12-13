@@ -101,7 +101,7 @@ export function FrozenQuoteDesk({
           {data.quotes.map((q) => (
             <FrozenQuote key={q.id} quote={q} />
           ))}
-          {copy && <Editor {...copy} data={data} scopeChanged={scopeChanged} />}
+          {copy && <Editor {...copy} data={data} scopeChanged={scopeChanged} reload={reload} />}
         </>
       ) : (
         <p>此服务单没有冻结报价。</p>

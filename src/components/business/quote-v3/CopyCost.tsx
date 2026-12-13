@@ -14,6 +14,7 @@ export type CostBook = ReturnType<typeof useCopyCosts>;
 
 type Props = {
   book: CostBook;
+  decide: (chosen: boolean) => void;
   line: CopyLine;
   team: number;
   reference: string;
@@ -21,14 +22,18 @@ type Props = {
   scopeChanged: (status: number) => void;
 };
 
-export function CopyCost({ book, line, team, reference, capability, scopeChanged }: Props) {
-  const { setRows } = book;
-  const key = line.key;
+export function costContext(line: CopyLine, team: number, capability: number, reference: string) {
   const query = new URLSearchParams(line.query);
   query.set("resource", "cost-options");
   query.set("fulfillment", line.fulfillment);
   query.set("capabilityID", String(capability));
   const scope = JSON.stringify([team, reference, query.toString()]);
+  return { query, scope };
+}
+export function CopyCost({ book, line, team, reference, capability, scopeChanged, decide }: Props) {
+  const { setRows } = book;
+  const key = line.key;
+  const { query, scope } = costContext(line, team, capability, reference);
   const currency = query.get("currency")!;
   const row = book.rows[key]?.scope === scope ? book.rows[key] : undefined;
   const active = useRef<AbortController | undefined>(undefined);
@@ -93,6 +98,13 @@ export function CopyCost({ book, line, team, reference, capability, scopeChanged
   }
   const option = row?.message ? undefined : row?.option;
   const total = row?.chosen && option ? lineTotal(option.unitCostMinor, line.quantity) : null;
+  function choose(chosen: boolean) {
+    decide(chosen);
+    if (row)
+      setRows((current) =>
+        current[key] === row ? { ...current, [key]: { ...row, chosen } } : current,
+      );
+  }
   return (
     <fieldset aria-label="主管预计成本">
       <legend>主管预计成本</legend>
@@ -100,19 +112,21 @@ export function CopyCost({ book, line, team, reference, capability, scopeChanged
         核验可用成本版本
       </button>
       {row?.message && <p role="status">{row.message}</p>}
+      {line.requireSelectedCost && (!row?.chosen || row.message) && (
+        <button type="button" onClick={() => choose(false)}>
+          改为成本未知
+        </button>
+      )}
       {row && option && (
         <label>
           成本版本
           <select
             value={row.chosen ? option.id : ""}
-            onChange={(e) => {
-              const chosen = e.target.value === String(option.id);
-              setRows((current) =>
-                current[key] === row ? { ...current, [key]: { ...row, chosen } } : current,
-              );
-            }}
+            onChange={(e) => choose(e.target.value === String(option.id))}
           >
-            <option value="">成本未知／待核对</option>
+            <option value="">
+              {line.requireSelectedCost && !row.chosen ? "请重新选择成本版本" : "成本未知／待核对"}
+            </option>
             <option value={option.id}>
               第 {option.version} 版 · 单位预计成本 {money(option.unitCostMinor!, currency)}
             </option>

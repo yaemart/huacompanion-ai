@@ -1,4 +1,4 @@
-import { CopyCost, type CostBook } from "./CopyCost";
+import { CopyCost, costContext, type CostBook } from "./CopyCost";
 import { CopyPricing } from "./CopyPricing";
 import { clearedCatalog, newPricing } from "./copy-pricing";
 import { CopyAgreement } from "./CopyAgreement";
@@ -9,18 +9,31 @@ import {
   type Choice,
   type Directory,
 } from "./copy-agreement";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type Ref,
+} from "react";
 import { CopyCatalogFields } from "./CopyCatalogFields";
 import { quoteTime } from "../../../lib/quote-time";
 import type { quoteCatalogOptions } from "../../../server/business/quote-v3-catalog";
 import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
 import type { CopyLine } from "./copy-draft";
 
+import type { CopySelection } from "./copy-contract";
 type Options = Awaited<ReturnType<typeof quoteCatalogOptions>>;
-function executionChoice({ id, subject, reference }: Options["capabilities"][number]) {
+function executionChoice({
+  id,
+  subject,
+  catalogReference: reference,
+}: Options["capabilities"][number]) {
   return { key: `cap:${id}/${subject.kind}:${subject.id}`, name: subject.name, reference };
 }
 type LineEditorProps = {
+  selectionRef: Ref<() => CopySelection | undefined>;
   costs?: CostBook;
   directory: Directory | null;
   beginDirectoryRead: (
@@ -34,6 +47,7 @@ type LineEditorProps = {
 };
 export function CopyLineEditor({
   line,
+  selectionRef,
   costs,
   update,
   context,
@@ -138,6 +152,23 @@ export function CopyLineEditor({
   const selected = candidates.find(
     (c) => String(c.id) === capability && executionChoice(c).key === execution?.key,
   );
+  useImperativeHandle(selectionRef, () => () => {
+    if (!price || !selected?.catalogReference || !directory) return;
+    const entry = costs?.rows[line.key];
+    let costVersionID: number | undefined;
+    if (entry?.chosen) {
+      const { scope } = costContext(line, context.teamID, selected.id, selected.catalogReference);
+      if (entry.scope !== scope || entry.message || !entry.option)
+        throw Error("请重新核验已选成本版本。");
+      costVersionID = entry.option.id;
+    }
+    return {
+      price,
+      capabilityID: selected.id,
+      catalogReference: selected.catalogReference,
+      costVersionID,
+    };
+  });
   function choose(id: string) {
     const member = candidates.find((c) => String(c.id) === id);
     const choice = member && executionChoice(member);
@@ -227,6 +258,7 @@ export function CopyLineEditor({
           {costs && selected?.reference && line.pricing && directory && (
             <CopyCost
               book={costs}
+              decide={(requireSelectedCost) => update({ requireSelectedCost })}
               line={line}
               team={context.teamID}
               reference={selected.reference}

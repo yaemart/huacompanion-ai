@@ -66,7 +66,13 @@ export function useStaffQuotePanel(
         },
       ),
       changed: () => {
-        if (current.current === owner) redraw();
+        if (current.current !== owner) return;
+        if (engine.snapshot().phase === "sending") {
+          const seal = caseSeal(targetID);
+          if (seal) observed.current.set(targetID, seal);
+          owner.pending = true;
+        }
+        redraw();
       },
     });
     const owner: Owner = { binding, engine, pending: false, check };
@@ -160,6 +166,36 @@ export function useStaffQuotePanel(
       release();
     }
   }
+  async function submit(body: string): Promise<"saved" | "pending" | "rejected" | "blocked"> {
+    if (!owner || !caseID || !canWrite() || document.hidden || !document.hasFocus())
+      return "blocked";
+    const release = access.acquireForQuote();
+    if (!release) return "blocked";
+    try {
+      if (
+        window.sessionStorage.getItem(staffQuoteSlot) !== null ||
+        !(await owner.engine.check()) ||
+        current.current !== owner ||
+        owner.engine.snapshot().phase !== "idle"
+      )
+        return "blocked";
+      const saved = await owner.engine.submit(body);
+      if (current.current !== owner) return "blocked";
+      if (saved || owner.engine.snapshot().phase === "rejected") {
+        owner.pending = false;
+        observed.current.delete(caseID);
+        redraw();
+        return saved ? "saved" : "rejected";
+      }
+      const raw = window.sessionStorage.getItem(staffQuoteSlot);
+      if (raw && savedStaffQuote(raw).body === body) return "pending";
+      return "blocked";
+    } catch {
+      return "blocked";
+    } finally {
+      release();
+    }
+  }
   const panel =
     owner?.pending && access.targetVisible ? (
       <section
@@ -197,5 +233,5 @@ export function useStaffQuotePanel(
         </button>
       </section>
     ) : null;
-  return { panel, locked, canWrite };
+  return { panel, locked, canWrite, submit };
 }

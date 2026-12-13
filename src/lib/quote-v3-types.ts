@@ -7,6 +7,14 @@ export type QuoteV3Currency = (typeof quoteCurrencies)[number];
 export type QuoteV3Unit = "per-action" | "per-hour";
 export type QuoteV3Fulfillment = "direct" | "supplier" | "professional-coordination";
 type PartyBasis = { basisRef: string; duty: string };
+export const quoteV3RoleKeys = [
+  "execution",
+  "undertaking",
+  "contracting",
+  "payee",
+  "aftercare",
+  "huaCommitment",
+] as const;
 export type PartyIntent = PartyBasis &
   (
     | { kind: "company" }
@@ -63,6 +71,7 @@ export type QuoteV3LineIntent = {
   adjustment: QuoteV3Adjustment | null;
   conditionsAcknowledgement: string | null;
   costVersionID?: number | null;
+  selection?: { catalog: string; names: string[] };
 };
 export type QuoteV3CommandIdentity = {
   protocol: "quote-v3";

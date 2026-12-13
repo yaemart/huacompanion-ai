@@ -336,6 +336,7 @@ export default function BusinessDesk({
             copy={
               quoteRecoveryEnabled
                 ? {
+                    submit: quotePanel.submit,
                     work: copyWork,
                     setWork: setCopyWork,
                     locked: quotePanel.locked || recovery.locked,

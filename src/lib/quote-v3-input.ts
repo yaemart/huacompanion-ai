@@ -1,6 +1,6 @@
 import { quoteCurrencies } from "./business.ts";
 import { catalogLanguages } from "./catalog-options.ts";
-import { catalogInstant } from "./catalog-pricing.ts";
+import { catalogInstant } from "./quote-time.ts";
 import { serviceProductMap, type ProductKey } from "./catalog-pricing-options.ts";
 import type { PartyIntent, QuoteV3CreateIntent, QuoteV3LineIntent } from "./quote-v3-types.ts";
 
@@ -101,6 +101,7 @@ function readLine(value: unknown, now: string): QuoteV3LineIntent {
     "adjustment",
     "conditionsAcknowledgement",
     "costVersionID",
+    "selection",
   ]);
   const productKey = choice(row.productKey, Object.keys(serviceProductMap) as ProductKey[]);
   const window = object(row.serviceWindow, ["city", "language", "startsAt", "endsAt"]);
@@ -162,8 +163,24 @@ function readLine(value: unknown, now: string): QuoteV3LineIntent {
       customerNote: text(detail.customerNote, 2000),
     };
   }
+  let selection: QuoteV3LineIntent["selection"];
+  if (Object.hasOwn(row, "selection")) {
+    const binding = object(row.selection, ["catalog", "names"]);
+    const names = binding.names;
+    const count = collection ? 7 : 6;
+    if (
+      typeof binding.catalog !== "string" ||
+      !/^[a-f0-9]{64}$/.test(binding.catalog) ||
+      !Array.isArray(names) ||
+      names.length !== count ||
+      Reflect.ownKeys(names).length !== count + 1
+    )
+      return invalid();
+    selection = { catalog: binding.catalog, names: Array.from(names, (v) => text(v, 200)) };
+  }
   return {
     clientLineKey: text(row.clientLineKey, 100),
+    ...(selection && { selection }),
     label: text(row.label, 200),
     quantity: integer(row.quantity, 10000),
     productKey,

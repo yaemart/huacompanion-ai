@@ -711,6 +711,67 @@ try {
   });
   await staffPricingBrowser({ ...target, headers: renewed, fixed: false });
   assert.deepEqual(await databaseFingerprints(db), pricingBefore);
+  const { staffSaveBrowser } = await import("../helpers/quote-v3-save-browser");
+  for (const width of [1440, 390]) {
+    await staffSaveBrowser({
+      caseID: target.caseID,
+      capability: target.capability,
+      headers: width === 1440 ? pricingManager : renewed,
+      costID: width === 1440 ? target.costID : undefined,
+      width,
+      restart: async () => {
+        const pid = server!.processID();
+        await server!.restart();
+        assert.notEqual(server!.processID(), pid);
+      },
+      fingerprint: () => databaseFingerprints(db),
+      revise: async (changed) => {
+        const { capabilityWriteToken } = await import("../../src/cms/catalog-pricing/capabilities");
+        const row = await p.findByID({
+          collection: "provider-capabilities",
+          id: target.capability,
+        });
+        await p.update({
+          collection: "provider-capabilities",
+          id: row.id,
+          context: { capabilityWriteToken },
+          data: {
+            revision: row.revision + 1,
+            qualificationBasis: changed
+              ? "Changed after editor selection"
+              : f.alternative.qualificationBasis,
+          },
+        });
+      },
+      replaceCost: async () => {
+        const { versionStorageToken } = await import("../../src/cms/catalog-pricing/versions");
+        const row = await p.findByID({ collection: "catalog-cost-versions", id: target.costID });
+        await p.update({
+          collection: "catalog-cost-versions",
+          id: row.id,
+          context: { versionStorageToken },
+          data: {
+            state: "retired",
+            revision: row.revision + 1,
+            retireReason: "Replace selected cost for B13h",
+          },
+        });
+        return (await assemblyCost(f, { subjectID: f.other.id, capabilityID: target.capability }))
+          .id;
+      },
+      rejectChanged: async (raw) => {
+        for (const change of ["catalog", "name"]) {
+          const body = JSON.parse(raw);
+          body.expectedCaseRevision = (await readWithRenewed()).revision;
+          body.operationKey = randomUUID();
+          const original = body.quote.lines[0].selection;
+          if (change === "catalog") original.catalog = "0".repeat(64);
+          else original.names[1] = "Previously selected party name";
+          await json(acceptancePost(staffPath, body, pricingManager), 409);
+        }
+      },
+    });
+  }
   console.log(
     "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",
   );

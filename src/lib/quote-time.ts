@@ -33,3 +33,18 @@ export function quoteTimeLabel(value: string, locale = "zh"): string {
   }).format(time);
   return `${text} (UTC+08:00)`;
 }
+
+export function catalogInstant(value: unknown): string {
+  const invalid = (): never => {
+    throw new Error("Invalid catalog pricing input");
+  };
+  if (typeof value !== "string" || value.length > 100) return invalid();
+  const input = value.trim();
+  const fraction = /\.(\d+)/.exec(input)?.[1] ?? "";
+  if (/[1-9]/.test(fraction.slice(3))) return invalid();
+  if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(input)) return invalid();
+  const time = quoteTime(input);
+  if (!Number.isFinite(time)) return invalid();
+  const canonical = new Date(time).toISOString();
+  return /^[0-9]{4}-/.test(canonical) && !canonical.startsWith("0000-") ? canonical : invalid();
+}

@@ -307,11 +307,15 @@ export async function quoteCatalogOptions(
       return {
         price: result.price,
         ...(includeParties && { parties }),
-        capabilities: result.capabilities.map((c) => ({
-          id: c.id,
-          subject: c.subject,
-          ...(includeParties && scope.manager && { reference: quoteOptionReference(result, c) }),
-        })),
+        capabilities: result.capabilities.map((c) => {
+          const catalogReference = includeParties ? quoteOptionReference(result, c) : undefined;
+          return {
+            id: c.id,
+            subject: c.subject,
+            ...(catalogReference && { catalogReference }),
+            ...(catalogReference && scope.manager && { reference: catalogReference }),
+          };
+        }),
       };
     },
     { readOnly: true },
@@ -373,6 +377,7 @@ export async function resolveQuoteCatalogReferencesInTransaction(
       !result.reference ||
       result.price.id !== line.priceID ||
       !capability ||
+      (line.selection && line.selection.catalog !== quoteOptionReference(result, capability)) ||
       capability.subject.kind !== line.responsibility.execution.kind ||
       capability.subject.id !== line.responsibility.execution.id
     )

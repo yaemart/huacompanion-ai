@@ -9,6 +9,7 @@ export type CopyLine = {
   query?: string;
   checked?: { seq: number; choices: Choice[]; priceID: number | null };
   pricing?: Pricing;
+  requireSelectedCost?: boolean;
   key: string;
   label: string;
   quantity: string;

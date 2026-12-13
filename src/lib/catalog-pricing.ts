@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { quoteCurrencies } from "./business.ts";
 import { serviceProductMap, type ProductKey } from "./catalog-pricing-options.ts";
-import { quoteTime } from "./quote-time.ts";
+import { catalogInstant } from "./quote-time.ts";
+export { catalogInstant } from "./quote-time.ts";
 export { serviceProductMap } from "./catalog-pricing-options.ts";
 export type { ProductKey } from "./catalog-pricing-options.ts";
 export type VersionKind = "price" | "cost";
@@ -62,16 +63,6 @@ function choice<T extends string>(value: unknown, choices: readonly T[]): T {
 }
 function nullable<T>(value: unknown, read: (value: unknown) => T, complete: boolean): T | null {
   return value == null && !complete ? null : read(value);
-}
-export function catalogInstant(value: unknown): string {
-  const input = text(value, 100);
-  const fraction = /\.(\d+)/.exec(input)?.[1] ?? "";
-  if (/[1-9]/.test(fraction.slice(3))) return invalid();
-  if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(input)) return invalid();
-  const time = quoteTime(input);
-  if (!Number.isFinite(time)) return invalid();
-  const canonical = new Date(time).toISOString();
-  return /^[0-9]{4}-/.test(canonical) && !canonical.startsWith("0000-") ? canonical : invalid();
 }
 const commonFields = [
   "productKey",
