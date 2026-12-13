@@ -2,6 +2,7 @@ import { useRef, type Dispatch, type SetStateAction } from "react";
 import { quoteCurrencies } from "../../../lib/business";
 import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
 import { newCopyDraft, newCopyLine, type CopyDraft, type CopyWork } from "./copy-draft";
+import { refreshedAgreement, type Directory, type Choice } from "./copy-agreement";
 import { CopyLineEditor } from "./CopyLineEditor";
 
 export type CopyControls = {
@@ -22,6 +23,7 @@ type EditorProps = CopyControls & {
   scopeChanged: (status: number) => void;
 };
 export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProps) {
+  const sequence = useRef(work?.draft.read?.seq ?? 0);
   const titleField = useRef<HTMLTextAreaElement>(null);
   const binding = [data.actorID, data.caseID, data.teamID, data.caseRevision].join(":");
   const draft =
@@ -46,6 +48,37 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
         ? { binding, draft: apply(current.draft) }
         : current,
     );
+  }
+  function beginDirectoryRead(query: string) {
+    const seq = ++sequence.current;
+    return (directory: Directory | null, choices: Choice[]) =>
+      edit((current) => {
+        const read = current.read && current.read.seq > seq ? current.read : { seq, directory };
+        const names = new Map(read.directory?.members.map((m) => [m.key, m.name]));
+        const lines = current.lines.map((row) => {
+          let checked = row.checked;
+          if (row.query === query && seq >= (checked?.seq ?? 0)) checked = { seq, choices };
+          if (checked && read.directory) {
+            const kind =
+              row.fulfillment === "direct"
+                ? "staff:"
+                : row.fulfillment === "supplier"
+                  ? "provider:"
+                  : "";
+            const eligible = checked.choices.filter((c) => {
+              const subject = c.key.split("/")[1];
+              return subject.startsWith(kind) && names.get(subject) === c.name;
+            });
+            checked = { ...checked, choices: eligible };
+          }
+          const agreement =
+            row.agreement && read.directory
+              ? refreshedAgreement(row.agreement, read.directory, checked?.choices)
+              : row.agreement;
+          return { ...row, checked, agreement };
+        });
+        return { ...current, read, lines };
+      });
   }
   function update(fields: Partial<CopyDraft>) {
     edit((current) => ({ ...current, ...fields }));
@@ -135,6 +168,8 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
                 line={line}
                 currency={draft.currency}
                 context={data}
+                directory={draft.read?.directory ?? null}
+                beginDirectoryRead={beginDirectoryRead}
                 scopeChanged={scopeChanged}
                 update={(fields) =>
                   edit((current) => ({

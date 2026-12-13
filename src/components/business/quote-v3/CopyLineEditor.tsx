@@ -1,3 +1,5 @@
+import { CopyAgreement } from "./CopyAgreement";
+import { blankRole, emptyAgreement, type Choice, type Directory } from "./copy-agreement";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { CopyCatalogFields } from "./CopyCatalogFields";
 import { quoteTime } from "../../../lib/quote-time";
@@ -6,21 +8,36 @@ import type { StaffFrozenContracts } from "../../../server/business/quote-v3-sta
 import type { CopyLine } from "./copy-draft";
 
 type Options = Awaited<ReturnType<typeof quoteCatalogOptions>>;
+function executionChoice(c: Options["capabilities"][number]) {
+  return { key: `cap:${c.id}/${c.subject.kind}:${c.subject.id}`, name: c.subject.name };
+}
 type LineEditorProps = {
+  directory: Directory | null;
+  beginDirectoryRead: (query: string) => (next: Directory | null, executors: Choice[]) => void;
   line: CopyLine;
   update: (fields: Partial<CopyLine>) => void;
   context: StaffFrozenContracts;
   currency: string;
   scopeChanged: (status: number) => void;
 };
-export function CopyLineEditor({ line, update, context, currency, scopeChanged }: LineEditorProps) {
+export function CopyLineEditor({
+  line,
+  update,
+  context,
+  currency,
+  scopeChanged,
+  directory,
+  beginDirectoryRead,
+}: LineEditorProps) {
   const [options, setOptions] = useState<Options>();
+  const [capability, setCapability] = useState("");
   const [message, setMessage] = useState("");
   const active = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => active.current?.abort(), []);
   const invalidate = () => {
     active.current?.abort();
     setOptions(undefined);
+    setCapability("");
     setMessage("");
   };
   function field(key: "label" | "quantity" | "startsAt" | "endsAt") {
@@ -60,13 +77,15 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
       startsAt: new Date(start).toISOString(),
       endsAt: new Date(end).toISOString(),
     });
+    update({ query: query.toString() });
+    const applyDirectory = beginDirectoryRead(query.toString());
     setMessage("正在核验目录…");
     try {
       const r = await fetch("/api/business/quotes-v3?" + query, {
         signal: attempt.signal,
         cache: "no-store",
         redirect: "error",
-        headers: { "X-Quote-Team": String(context.teamID) },
+        headers: { "X-Quote-Team": String(context.teamID), "X-Quote-Parties": "1" },
       });
       if (attempt.signal.aborted) return;
       if ([401, 403, 404, 409].includes(r.status)) return scopeChanged(r.status);
@@ -78,6 +97,7 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
           line.fulfillment === "professional-coordination" ||
           c.subject.kind === (line.fulfillment === "direct" ? "staff" : "provider"),
       );
+      applyDirectory(result.parties ?? null, result.capabilities.map(executionChoice));
       if (!result.price || result.price.baseMinor === null || !candidates.length) {
         setMessage("此服务窗口没有可选价格或执行方。");
         return;
@@ -90,6 +110,30 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
     }
   }
   const price = options?.price;
+  const names = new Map(line.checked?.choices.map((c) => [c.key, c.name]));
+  const candidates =
+    options?.capabilities.filter((c) => {
+      const choice = executionChoice(c);
+      return names.get(choice.key) === choice.name;
+    }) ?? [];
+  const execution = line.agreement?.roles.execution;
+  const selected = candidates.find(
+    (c) => String(c.id) === capability && executionChoice(c).key === execution?.key,
+  );
+  function choose(id: string) {
+    const member = candidates.find((c) => String(c.id) === id);
+    const choice = member && executionChoice(member);
+    const agreement = line.agreement ?? emptyAgreement();
+    if (choice?.key !== execution?.key || choice?.name !== execution?.name) {
+      update({
+        agreement: {
+          ...agreement,
+          roles: { ...agreement.roles, execution: choice && { ...blankRole, ...choice } },
+        },
+      });
+    }
+    setCapability(id);
+  }
   return (
     <>
       <label>
@@ -135,15 +179,25 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
           </p>
           <label>
             执行方
-            <select required defaultValue="">
+            <select required value={selected?.id ?? ""} onChange={(e) => choose(e.target.value)}>
               <option value="">请选择</option>
-              {options.capabilities.map((c) => (
+              {candidates.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.subject.kind === "staff" ? "员工" : "服务商"} · {c.subject.name} · 能力 #{c.id}
                 </option>
               ))}
             </select>
           </label>
+          {directory ? (
+            <CopyAgreement
+              directory={directory}
+              executor={selected && executionChoice(selected)}
+              agreement={line.agreement}
+              change={(agreement) => update({ agreement })}
+            />
+          ) : (
+            <p>责任主体目录暂不可用，请核验后重新查询。</p>
+          )}
         </fieldset>
       )}
     </>

@@ -420,6 +420,15 @@ try {
     provider: provider.id,
   });
   const subjects = { name: subjectName, staff: f.alternative.id, supplier: supplier.id };
+  const payee = await assemblyProvider(f);
+  const foreignPayee = await assemblyProvider(f, f.foreign.id);
+  const aliasPayee = await assemblyProvider(f);
+  await p.update({
+    collection: "providers",
+    id: aliasPayee.id,
+    user: f.admin,
+    data: { organisation: "Hua Companion" },
+  });
   const beforeRead = await databaseFingerprints(db);
   const frozen = (fields = {}) =>
     "/api/business" +
@@ -448,6 +457,32 @@ try {
   const currentOptions = options({ expectedCaseRevision: exact.caseRevision });
   assert.ok(
     (await json(get(currentOptions, { ...operator, "X-Quote-Team": String(f.team.id) }))).price,
+  );
+  const directoryHeaders = {
+    ...operator,
+    "X-Quote-Team": String(f.team.id),
+    "X-Quote-Parties": "1",
+  };
+  assert.equal((await json(get(currentOptions, operator))).parties, undefined);
+  await json(get(currentOptions, { ...operator, "X-Quote-Parties": "1" }), 400);
+  await json(
+    get(currentOptions, { ...directoryHeaders, "X-Quote-Team": String(f.foreign.id) }),
+    409,
+  );
+  const directory = (await json(get(currentOptions, directoryHeaders))).parties;
+  assert.deepEqual(Object.keys(directory).sort(), ["collect", "company", "members"]);
+  assert.ok(directory.members.every((m: object) => Object.keys(m).sort().join() === "key,name"));
+  const memberKeys = directory.members.map((m: { key: string }) => m.key);
+  assert.ok(memberKeys.includes("provider:" + payee.id));
+  for (const forbidden of [
+    "staff:" + f.foreignOperator.id,
+    "provider:" + foreignPayee.id,
+    "provider:" + aliasPayee.id,
+  ])
+    assert.ok(!memberKeys.includes(forbidden));
+  assert.deepEqual(await databaseFingerprints(db), beforeRead);
+  console.log(
+    "PASS B13f team-bound responsibility choices use only approved in-scope names and IDs, independent of execution capability",
   );
   await json(get(currentOptions, { ...operator, "X-Quote-Team": String(f.foreign.id) }), 409);
   await json(get(currentOptions, { ...operator, "X-Quote-Team": "invalid" }), 400);
@@ -523,6 +558,53 @@ try {
     afterConcurrentSave = await databaseFingerprints(db);
   });
   assert.deepEqual(await databaseFingerprints(db), afterConcurrentSave);
+  const { staffAgreementBrowser } = await import("../helpers/quote-v3-agreement-browser");
+  let beforeAgreement = await databaseFingerprints(db);
+  await staffAgreementBrowser(
+    f.own.c.id,
+    renewed,
+    {
+      provider: payee.id,
+      staff: f.other.id,
+      foreignStaff: f.foreignOperator.id,
+      capability: f.capability.id,
+    },
+    async (enabled) => {
+      assert.deepEqual(await databaseFingerprints(db), beforeAgreement);
+      await p.updateGlobal({
+        slug: "public-company-settings",
+        data: { allowQuoteCollection: enabled },
+      });
+      beforeAgreement = await databaseFingerprints(db);
+    },
+    async (change) => {
+      assert.deepEqual(await databaseFingerprints(db), beforeAgreement);
+      if (change === "unknown" || change === "known") {
+        await p.updateGlobal({
+          slug: "public-company-settings",
+          data: { companyName: change === "unknown" ? "" : "Fictional verified HUA company" },
+        });
+      } else if (change === "rename" || change === "restore") {
+        await p.update({
+          collection: "staff",
+          id: f.other.id,
+          user: f.admin,
+          data: { name: change === "rename" ? "已更名的执行人" : subjectName },
+        });
+      } else {
+        const { capabilityWriteToken } = await import("../../src/cms/catalog-pricing/capabilities");
+        const row = await p.findByID({ collection: "provider-capabilities", id: f.alternative.id });
+        await p.update({
+          collection: "provider-capabilities",
+          id: row.id,
+          context: { capabilityWriteToken },
+          data: { accepting: change === "pause" ? "paused" : "open", revision: row.revision + 1 },
+        });
+      }
+      beforeAgreement = await databaseFingerprints(db);
+    },
+  );
+  assert.deepEqual(await databaseFingerprints(db), beforeAgreement);
   console.log(
     "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",
   );

@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [P2b B13f 六方责任与收款编辑](handoffs/shanghai-p2b-quote-parties.md) · [一页小结](shanghai-p2b-quote-parties-summary.md)。#238 合并至 `7f8ccdd`，[main CI #1228](https://github.com/yaemart/huacompanion-ai/actions/runs/49088475269) 六项通过。
+
 - [P2b B13e 格式 3 费用行与目录参数编辑](handoffs/shanghai-p2b-quote-line-editor.md) · [一页小结](shanghai-p2b-quote-line-editor-summary.md)。#237 合并至 `a896102`，[main CI #1223](https://github.com/yaemart/huacompanion-ai/actions/runs/49074696640) 六项通过。
 
 - [P2b B13d 格式 3 另存编辑准备](handoffs/shanghai-p2b-staff-save-as.md)、[一页小结](shanghai-p2b-staff-save-as-summary.md)。#236 合并至 `ad225ac`，main CI #1218 六项通过。本批接入内存编辑与同团队目录核对。
