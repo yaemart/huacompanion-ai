@@ -166,7 +166,9 @@ export function useStaffQuotePanel(
       release();
     }
   }
-  async function submit(body: string): Promise<"saved" | "pending" | "rejected" | "blocked"> {
+  async function submit(
+    body: string,
+  ): Promise<"saved" | "pending" | "rejected" | "not-sent" | "blocked"> {
     if (!owner || !caseID || !canWrite() || document.hidden || !document.hasFocus())
       return "blocked";
     const release = access.acquireForQuote();
@@ -189,6 +191,7 @@ export function useStaffQuotePanel(
       }
       const raw = window.sessionStorage.getItem(staffQuoteSlot);
       if (raw && savedStaffQuote(raw).body === body) return "pending";
+      if (raw === null && !owner.pending && !observed.current.has(caseID)) return "not-sent";
       return "blocked";
     } catch {
       return "blocked";

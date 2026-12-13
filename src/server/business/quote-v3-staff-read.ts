@@ -5,8 +5,9 @@ import { currentNativeActor, type CrmActor } from "../crm/access";
 import { requireAccessTarget } from "../customer/access-auth";
 import { frozenStaffContract, readProjectionRows } from "./quote-v3-projection";
 import { quoteV3Transaction } from "./quote-v3-transaction";
+import { canSubmitQuoteV3Review } from "./quote-v3-review";
 
-import { isAdmin, isManager } from "../../cms/access";
+import { isAdmin, isManager, relationID } from "../../cms/access";
 
 export async function readFrozenStaffContracts(p: Payload, user: CrmActor, query: URLSearchParams) {
   const scopeOnly = query.get("resource") === "quote-scope";
@@ -51,6 +52,7 @@ export async function readFrozenStaffContracts(p: Payload, user: CrmActor, query
       );
       const quotes = rows.map((q) => ({
         ...frozenStaffContract(q),
+        isAuthor: relationID(q.createdBy) === native.id,
         updatedAt: catalogInstant(q.updatedAt),
       }));
       if (quotes.some((q) => q.serviceCase !== caseID)) throw new CrmError("报价读取不可用", 503);
@@ -58,7 +60,7 @@ export async function readFrozenStaffContracts(p: Payload, user: CrmActor, query
         collection: "service-cases",
         id: caseID,
         depth: 0,
-        select: { revision: true },
+        select: { revision: true, stage: true },
         req,
       });
       return {
@@ -66,6 +68,8 @@ export async function readFrozenStaffContracts(p: Payload, user: CrmActor, query
         caseID,
         teamID: target.teamID,
         caseRevision: serviceCase.revision,
+        canSubmitReview: canSubmitQuoteV3Review(serviceCase.stage),
+        admin: isAdmin(native),
         manager: isManager(native),
         quotes,
       };

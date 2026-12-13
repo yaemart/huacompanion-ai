@@ -46,7 +46,13 @@ function frozenTime(value: string) {
   return milliseconds ? time + "." + String(milliseconds).padStart(3, "0") : time;
 }
 
-export function FrozenQuote({ quote: q }: { quote: Contract }) {
+export function FrozenQuote({
+  quote: q,
+  children,
+}: {
+  quote: Contract;
+  children?: React.ReactNode;
+}) {
   const amount = (minor: number) => (minor / 100).toFixed(2) + " " + q.currency;
   return (
     <article className="support-panel frozen-quote" id={`quote-${q.id}`} tabIndex={-1}>
@@ -152,6 +158,7 @@ export function FrozenQuote({ quote: q }: { quote: Contract }) {
           ? q.termsSource.note
           : `模板 ${q.termsSource.templateKey} · ${frozenTime(q.termsSource.sourceUpdatedAt)}（北京时间）`}
       </p>
+      {children}
     </article>
   );
 }

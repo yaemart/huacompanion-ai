@@ -1,5 +1,6 @@
 import { quoteHTTP, quoteHTTPQuery, quoteRecoveryID } from "@/server/business/quote-v3-http";
 import { quoteV3StaffBodyLimit } from "@/lib/quote-v3-protocol";
+import { CrmError } from "@/lib/crm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +11,21 @@ export function GET(request: Request) {
     const actor = await authenticateCrm(p, request.headers);
     const { resource, fields } = quoteHTTPQuery(request.url);
     const team = request.headers.get("X-Quote-Team");
+    if (resource === "review-checklist") {
+      const { expectedQuoteUpdatedAt: updatedAt, ...target } = fields;
+      if (
+        typeof updatedAt !== "string" ||
+        !Number.isFinite(Date.parse(updatedAt)) ||
+        new Date(updatedAt).toISOString() !== updatedAt
+      )
+        throw new CrmError("报价更新时间无效", 400);
+      const { readQuoteV3Private } = await import("@/server/business/quote-v3-projection");
+      const result = await readQuoteV3Private(p, actor, target, {
+        teamID: quoteRecoveryID(team),
+        updatedAt,
+      });
+      return result.checklist;
+    }
     if (resource === "cost-options") {
       const { quoteCatalogCostOptions } = await import("@/server/business/quote-v3-cost");
       const original = request.headers.get("X-Quote-Reference") ?? undefined;

@@ -218,7 +218,12 @@ export function projectBusinessEvent(e: ServiceEvent, quotes: ServiceQuote[], ca
   }
 }
 
-export async function readQuoteV3Private(p: Payload, actor: CrmActor, query: unknown) {
+export async function readQuoteV3Private(
+  p: Payload,
+  actor: CrmActor,
+  query: unknown,
+  review?: { teamID: number; updatedAt: string },
+) {
   let parsed = false;
   try {
     const target = quoteV3Shape({
@@ -234,12 +239,14 @@ export async function readQuoteV3Private(p: Payload, actor: CrmActor, query: unk
         const scope = await quoteCatalogContext(p, actor, target, req);
         if (scope.caseID !== target.caseID) return unavailable();
         if (!scope.manager) return unavailable(403);
-        const { bundle, proof } = await readQuoteV3PrivateMaterial(
+        if (review && scope.teamID !== review.teamID) return unavailable(409);
+        const { bundle, proof, required, selfReview } = await readQuoteV3PrivateMaterial(
           p,
           actor,
           req,
           scope,
           target.quote,
+          review?.updatedAt,
         );
         const q = bundle.quote;
         const saved = await p.db.find<ServiceQuoteCostSnapshot>({
@@ -271,6 +278,32 @@ export async function readQuoteV3Private(p: Payload, actor: CrmActor, query: unk
         }
         const thirdParty = q.lines.some((line) => line.paymentArrangement.kind !== "pay-hua");
         return {
+          ...(review && {
+            checklist: {
+              actorID: scope.actorID,
+              caseID: scope.caseID,
+              teamID: scope.teamID,
+              caseRevision: scope.revision,
+              quote: q.id,
+              updatedAt: review.updatedAt,
+              fingerprint: q.contractFingerprint,
+              required,
+              selfReview,
+              lines: bundle.lines.map(({ lineId, reference, cost }) => ({
+                lineId,
+                costMinor: cost.lineCostMinor,
+                basis: Object.fromEntries(
+                  Object.entries(reference.responsibilitySources).map(([role, source]) => [
+                    role,
+                    source.basisRef,
+                  ]),
+                ),
+                adjustmentReason: reference.adjustmentReason,
+                collectionReason: reference.collectionReason,
+                beneficiaryBasis: reference.collectionBeneficiary?.basisRef ?? null,
+              })),
+            },
+          }),
           case: scope.caseID,
           quote: q.id,
           quoteRevision: q.revision,

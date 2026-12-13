@@ -557,10 +557,20 @@ export async function readQuoteV3PrivateMaterial(
   req: PayloadRequest,
   scope: QuoteCatalogScope,
   quote: number,
+  pendingAt?: string,
 ) {
   return safeProof(async () => {
-    await authority(p, user, req, scope, true);
-    const state = await loadQuoteV3ReviewState(p, req, scope, quote, undefined, "history");
+    const reviewer = await authority(p, user, req, scope, true);
+    const state = await loadQuoteV3ReviewState(
+      p,
+      req,
+      scope,
+      quote,
+      pendingAt,
+      pendingAt ? "pending" : "history",
+    );
+    const selfReview = relationID(state.meta.createdBy) === reviewer.id;
+    if (pendingAt && selfReview && !isAdmin(reviewer)) return fail(403);
     const status = quoteV3Choice(["unsubmitted", "pending", "approved", "rejected"] as const)(
       state.meta.reviewStatus ?? "unsubmitted",
     );
@@ -587,6 +597,8 @@ export async function readQuoteV3PrivateMaterial(
       return fail();
     return {
       bundle: state.bundle,
+      required: state.required,
+      selfReview,
       proof: reviewed ? await verifyDecision(p, user, req, scope, quote) : null,
     };
   });

@@ -331,6 +331,7 @@ export default function BusinessDesk({
             key={staffID + ":" + c.id}
             caseID={c.id}
             staffID={staffID}
+            teamID={view.inquiry?.team}
             onDenied={recovery.denyStaff}
             onUnavailable={recovery.unavailable}
             copy={
