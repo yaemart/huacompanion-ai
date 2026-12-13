@@ -10,7 +10,10 @@ export const roleLabels = {
   beneficiary: "代收受益方",
 } satisfies Record<keyof QuoteV3Responsibilities<unknown> | "beneficiary", string>;
 export type Role = keyof typeof roleLabels;
-export type Choice = { key: string; name: string };
+export type Choice = { key: string; name: string; reference?: string };
+export function sameChoice(a?: Choice, b?: Choice) {
+  return a?.key === b?.key && a?.name === b?.name && a?.reference === b?.reference;
+}
 export type Directory = { company: string; collect: boolean; members: Choice[] };
 export const paymentLabels = {
   "pay-hua": "支付给华伴",
@@ -21,7 +24,7 @@ export type Method = keyof typeof paymentLabels | "";
 export const manualParty = { key: "manual", name: "手填主体（待审核）" };
 export const blankRole = { key: "", name: "", manual: "", duty: "", basis: "" };
 export type Agreement = {
-  roles: Partial<Record<Role, typeof blankRole>>;
+  roles: Partial<Record<Role, typeof blankRole & Choice>>;
   method: Method;
   limits: string;
   fee: string;
@@ -52,7 +55,8 @@ export function refreshedAgreement(
     const execution = role === "execution";
     const allowed = execution && executors ? executors : choices;
     const key = execution && !executors ? row.key.split("/")[1] : row.key;
-    if (allowed.some((c) => c.key === key && c.name === row.name)) continue;
+    const match = allowed.find((c) => c.key === key && c.name === row.name);
+    if (match && (!execution || !executors || sameChoice(match, row))) continue;
     const roles = { ...next.roles };
     delete roles[role];
     next = { ...next, roles };

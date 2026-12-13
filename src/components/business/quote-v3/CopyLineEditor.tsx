@@ -1,5 +1,14 @@
+import { CopyCost, type CostBook } from "./CopyCost";
+import { CopyPricing } from "./CopyPricing";
+import { clearedCatalog, newPricing } from "./copy-pricing";
 import { CopyAgreement } from "./CopyAgreement";
-import { blankRole, emptyAgreement, type Choice, type Directory } from "./copy-agreement";
+import {
+  blankRole,
+  emptyAgreement,
+  sameChoice,
+  type Choice,
+  type Directory,
+} from "./copy-agreement";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { CopyCatalogFields } from "./CopyCatalogFields";
 import { quoteTime } from "../../../lib/quote-time";
@@ -8,12 +17,15 @@ import type { StaffFrozenContracts } from "../../../server/business/quote-v3-sta
 import type { CopyLine } from "./copy-draft";
 
 type Options = Awaited<ReturnType<typeof quoteCatalogOptions>>;
-function executionChoice(c: Options["capabilities"][number]) {
-  return { key: `cap:${c.id}/${c.subject.kind}:${c.subject.id}`, name: c.subject.name };
+function executionChoice({ id, subject, reference }: Options["capabilities"][number]) {
+  return { key: `cap:${id}/${subject.kind}:${subject.id}`, name: subject.name, reference };
 }
 type LineEditorProps = {
+  costs?: CostBook;
   directory: Directory | null;
-  beginDirectoryRead: (query: string) => (next: Directory | null, executors: Choice[]) => void;
+  beginDirectoryRead: (
+    query: string,
+  ) => (next: Directory | null, executors: Choice[], priceID: number | null) => void;
   line: CopyLine;
   update: (fields: Partial<CopyLine>) => void;
   context: StaffFrozenContracts;
@@ -22,6 +34,7 @@ type LineEditorProps = {
 };
 export function CopyLineEditor({
   line,
+  costs,
   update,
   context,
   currency,
@@ -44,8 +57,9 @@ export function CopyLineEditor({
     return {
       value: line[key],
       onChange(event: ChangeEvent<HTMLInputElement>) {
-        if (key === "startsAt" || key === "endsAt") invalidate();
-        update({ [key]: event.target.value });
+        const windowChanged = key === "startsAt" || key === "endsAt";
+        if (windowChanged) invalidate();
+        update({ [key]: event.target.value, ...(windowChanged && clearedCatalog) });
       },
     };
   }
@@ -97,7 +111,11 @@ export function CopyLineEditor({
           line.fulfillment === "professional-coordination" ||
           c.subject.kind === (line.fulfillment === "direct" ? "staff" : "provider"),
       );
-      applyDirectory(result.parties ?? null, result.capabilities.map(executionChoice));
+      applyDirectory(
+        result.parties ?? null,
+        result.capabilities.map(executionChoice),
+        result.price?.id ?? null,
+      );
       if (!result.price || result.price.baseMinor === null || !candidates.length) {
         setMessage("此服务窗口没有可选价格或执行方。");
         return;
@@ -109,12 +127,12 @@ export function CopyLineEditor({
         setMessage("目录核验未完成，请核对服务单版本和服务窗口后重新查询。");
     }
   }
-  const price = options?.price;
-  const names = new Map(line.checked?.choices.map((c) => [c.key, c.name]));
+  const price = options?.price?.id === line.checked?.priceID ? options?.price : null;
+  const checked = new Map(line.checked?.choices.map((c) => [c.key, c]));
   const candidates =
     options?.capabilities.filter((c) => {
       const choice = executionChoice(c);
-      return names.get(choice.key) === choice.name;
+      return sameChoice(checked.get(choice.key), choice);
     }) ?? [];
   const execution = line.agreement?.roles.execution;
   const selected = candidates.find(
@@ -124,7 +142,7 @@ export function CopyLineEditor({
     const member = candidates.find((c) => String(c.id) === id);
     const choice = member && executionChoice(member);
     const agreement = line.agreement ?? emptyAgreement();
-    if (choice?.key !== execution?.key || choice?.name !== execution?.name) {
+    if (!sameChoice(choice, execution)) {
       update({
         agreement: {
           ...agreement,
@@ -148,7 +166,7 @@ export function CopyLineEditor({
         line={line}
         change={(fields) => {
           invalidate();
-          update(fields);
+          update({ ...fields, ...clearedCatalog });
         }}
       />
       {(["startsAt", "endsAt"] as const).map((k, i) => (
@@ -160,13 +178,23 @@ export function CopyLineEditor({
       <button type="button" onClick={lookup}>
         查询可用价格与执行方
       </button>
-      <p role="status">{message}</p>
+      <p role="status">
+        {options?.price && !price ? "原目录价格已变化，请重新查询并选择。" : message}
+      </p>
       {price && options && (
         <fieldset>
           <legend>本次可选目录引用</legend>
           <label>
             目录价格
-            <select required defaultValue="">
+            <select
+              required
+              value={line.pricing?.priceID ?? ""}
+              onChange={(e) =>
+                update({
+                  pricing: e.target.value === String(price.id) ? newPricing(price.id) : undefined,
+                })
+              }
+            >
               <option value="">请选择</option>
               <option value={price.id}>
                 第 {price.version} 版 · {price.priceMode === "from" ? "起价" : "固定价"}{" "}
@@ -188,6 +216,24 @@ export function CopyLineEditor({
               ))}
             </select>
           </label>
+          {line.pricing && (
+            <CopyPricing
+              price={price}
+              draft={line.pricing}
+              quantity={line.quantity}
+              change={(pricing) => update({ pricing })}
+            />
+          )}
+          {costs && selected?.reference && line.pricing && directory && (
+            <CopyCost
+              book={costs}
+              line={line}
+              team={context.teamID}
+              reference={selected.reference}
+              capability={selected.id}
+              scopeChanged={scopeChanged}
+            />
+          )}
           {directory ? (
             <CopyAgreement
               directory={directory}

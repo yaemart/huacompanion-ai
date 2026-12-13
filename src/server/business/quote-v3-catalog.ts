@@ -279,6 +279,14 @@ export async function quoteOptionsContext(
   }
   return { scope, query };
 }
+export function quoteOptionReference(
+  result: Awaited<ReturnType<typeof quoteCatalogCandidates>>,
+  capability: { id: number; definitionDigest: string },
+) {
+  return createHash("sha256")
+    .update(JSON.stringify([result.reference, capability.id, capability.definitionDigest]))
+    .digest("hex");
+}
 export async function quoteCatalogOptions(
   p: Payload,
   user: CrmActor,
@@ -299,7 +307,11 @@ export async function quoteCatalogOptions(
       return {
         price: result.price,
         ...(includeParties && { parties }),
-        capabilities: result.capabilities.map(({ id, subject }) => ({ id, subject })),
+        capabilities: result.capabilities.map((c) => ({
+          id: c.id,
+          subject: c.subject,
+          ...(includeParties && scope.manager && { reference: quoteOptionReference(result, c) }),
+        })),
       };
     },
     { readOnly: true },

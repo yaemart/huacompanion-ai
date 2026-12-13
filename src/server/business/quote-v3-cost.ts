@@ -12,6 +12,7 @@ import {
   quoteCatalogFail as fail,
   requireQuoteCatalogScope,
   quoteOptionsContext,
+  quoteOptionReference,
   quoteCatalogCandidates,
   type QuoteCatalogScope,
 } from "./quote-v3-catalog";
@@ -123,13 +124,20 @@ export async function resolveQuoteCost(
 }
 
 /** The execution subject and team are derived from the authorized case and exact capability. */
-export async function quoteCatalogCostOptions(p: Payload, user: CrmActor, input: unknown) {
+export async function quoteCatalogCostOptions(
+  p: Payload,
+  user: CrmActor,
+  input: unknown,
+  expectedTeam?: number,
+  original?: string,
+) {
   return quoteV3Transaction(
     p,
     async (req) => {
       const { capabilityID: rawID, fulfillment: rawMode, ...common } = quoteV3Record(input);
       const { scope, query } = await quoteOptionsContext(p, req, user, common);
       if (!scope.manager) return fail(403);
+      if (expectedTeam !== undefined && expectedTeam !== scope.teamID) return fail(409);
       let capabilityID: number, fulfillment: CostLine["fulfillment"];
       try {
         capabilityID = quoteV3Integer(2147483647)(rawID);
@@ -141,6 +149,11 @@ export async function quoteCatalogCostOptions(p: Payload, user: CrmActor, input:
       }
       const candidates = await quoteCatalogCandidates(p, req, scope, query, capabilityID);
       const candidate = candidates.capabilities.find((c) => c.id === capabilityID);
+      if (
+        original !== undefined &&
+        (!candidate || quoteOptionReference(candidates, candidate) !== original)
+      )
+        return fail(409);
       if (!candidate || !candidates.price || !candidates.reference) return { costs: [] };
       const { subject } = candidate;
       const { scopeRevision } = candidates.reference;

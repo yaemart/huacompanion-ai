@@ -9,12 +9,15 @@ export function GET(request: Request) {
     const { authenticateCrm } = await import("@/server/crm/access");
     const actor = await authenticateCrm(p, request.headers);
     const { resource, fields } = quoteHTTPQuery(request.url);
+    const team = request.headers.get("X-Quote-Team");
     if (resource === "cost-options") {
       const { quoteCatalogCostOptions } = await import("@/server/business/quote-v3-cost");
-      return quoteCatalogCostOptions(p, actor, fields);
+      const original = request.headers.get("X-Quote-Reference") ?? undefined;
+      const expectedTeam =
+        team === null && original === undefined ? undefined : quoteRecoveryID(team);
+      return quoteCatalogCostOptions(p, actor, fields, expectedTeam, original);
     }
     const { quoteCatalogOptions } = await import("@/server/business/quote-v3-catalog");
-    const team = request.headers.get("X-Quote-Team");
     return quoteCatalogOptions(
       p,
       actor,
