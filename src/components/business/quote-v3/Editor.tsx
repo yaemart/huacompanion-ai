@@ -1,7 +1,7 @@
 import { useRef, type Dispatch, type SetStateAction } from "react";
 import { quoteCurrencies } from "../../../lib/business";
 import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
-import { newCopyDraft, type CopyDraft, type CopyWork } from "./copy-draft";
+import { newCopyDraft, newCopyLine, type CopyDraft, type CopyWork } from "./copy-draft";
 import { CopyLineEditor } from "./CopyLineEditor";
 
 export type CopyControls = {
@@ -40,12 +40,37 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
   function discard() {
     if (window.confirm("放弃当前新版报价的编辑？")) setWork(null);
   }
-  function update(fields: Partial<CopyDraft>) {
+  function edit(apply: (current: CopyDraft) => CopyDraft) {
     setWork((current) =>
-      current?.binding === binding && current.draft === draft
-        ? { binding, draft: { ...current.draft, ...fields } }
+      !locked && current?.binding === binding && current.draft.source === draft?.source
+        ? { binding, draft: apply(current.draft) }
         : current,
     );
+  }
+  function update(fields: Partial<CopyDraft>) {
+    edit((current) => ({ ...current, ...fields }));
+  }
+  function focusLine(key: string) {
+    requestAnimationFrame(() => document.getElementById(`copy-fee-${key}`)?.focus());
+  }
+  function addLine() {
+    if (!draft || draft.lines.length >= 30) return;
+    const line = newCopyLine();
+    edit((current) =>
+      current.lines.length < 30 ? { ...current, lines: [...current.lines, line] } : current,
+    );
+    focusLine(line.key);
+  }
+  function removeLine(index: number) {
+    if (!draft || draft.lines.length <= 1) return;
+    const target = draft.lines[index];
+    const neighbor = draft.lines[index + 1] ?? draft.lines[index - 1];
+    edit((current) =>
+      current.lines.length > 1
+        ? { ...current, lines: current.lines.filter((row) => row.key !== target.key) }
+        : current,
+    );
+    focusLine(neighbor.key);
   }
   return (
     <section className="support-panel frozen-quote" aria-label="另存报价新版">
@@ -111,12 +136,28 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
                 currency={draft.currency}
                 context={data}
                 scopeChanged={scopeChanged}
-                update={(next) =>
-                  update({ lines: draft.lines.map((row) => (row.key === line.key ? next : row)) })
+                update={(fields) =>
+                  edit((current) => ({
+                    ...current,
+                    lines: current.lines.map((row) =>
+                      row.key === line.key ? { ...row, ...fields } : row,
+                    ),
+                  }))
                 }
               />
+              <button
+                type="button"
+                disabled={draft.lines.length <= 1}
+                aria-label={`移除费用 ${i + 1}`}
+                onClick={() => removeLine(i)}
+              >
+                移除费用行
+              </button>
             </fieldset>
           ))}
+          <button type="button" disabled={draft.lines.length >= 30} onClick={addLine}>
+            添加费用行
+          </button>
           <button type="button" onClick={discard}>
             放弃本次编辑
           </button>

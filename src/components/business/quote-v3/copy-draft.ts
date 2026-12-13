@@ -2,18 +2,31 @@ import { randomClientID } from "../../../lib/client-id.ts";
 import { quoteLocalTime } from "../../../lib/quote-time.ts";
 import type { QuoteV3FrozenLine, QuoteV3Public } from "../../../lib/quote-v3-types.ts";
 
-function newCopyLine(line: QuoteV3FrozenLine) {
+export type CopyLine = {
+  key: string;
+  label: string;
+  quantity: string;
+  productKey: QuoteV3FrozenLine["productKey"] | "";
+  actionCode: string;
+  unit: QuoteV3FrozenLine["unit"] | "";
+  language: QuoteV3FrozenLine["serviceWindow"]["language"] | "";
+  startsAt: string;
+  endsAt: string;
+  fulfillment: QuoteV3FrozenLine["fulfillment"] | "";
+};
+
+export function newCopyLine(line?: QuoteV3FrozenLine): CopyLine {
   return {
     key: randomClientID(),
-    label: line.label,
-    quantity: String(line.quantity),
-    productKey: line.productKey,
-    actionCode: line.actionCode,
-    unit: line.unit,
-    language: line.serviceWindow.language,
-    startsAt: quoteLocalTime(line.serviceWindow.startsAt, true),
-    endsAt: quoteLocalTime(line.serviceWindow.endsAt, true),
-    fulfillment: line.fulfillment,
+    label: line?.label ?? "",
+    quantity: String(line?.quantity ?? 1),
+    productKey: line?.productKey ?? "",
+    actionCode: line?.actionCode ?? "",
+    unit: line?.unit ?? "",
+    language: line?.serviceWindow.language ?? "",
+    startsAt: line ? quoteLocalTime(line.serviceWindow.startsAt, true) : "",
+    endsAt: line ? quoteLocalTime(line.serviceWindow.endsAt, true) : "",
+    fulfillment: line?.fulfillment ?? "",
   };
 }
 
@@ -32,6 +45,5 @@ export function newCopyDraft(q: QuoteV3Public & { updatedAt: string }) {
     lines: q.lines.map(newCopyLine),
   };
 }
-export type CopyLine = ReturnType<typeof newCopyLine>;
 export type CopyDraft = ReturnType<typeof newCopyDraft>;
 export type CopyWork = { binding: string; draft: CopyDraft };

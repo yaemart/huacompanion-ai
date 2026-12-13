@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [P2b B13e 格式 3 费用行与目录参数编辑](handoffs/shanghai-p2b-quote-line-editor.md) · [一页小结](shanghai-p2b-quote-line-editor-summary.md)。#237 合并至 `a896102`，[main CI #1223](https://github.com/yaemart/huacompanion-ai/actions/runs/49074696640) 六项通过。
+
 - [P2b B13d 格式 3 另存编辑准备](handoffs/shanghai-p2b-staff-save-as.md)、[一页小结](shanghai-p2b-staff-save-as-summary.md)。#236 合并至 `ad225ac`，main CI #1218 六项通过。本批接入内存编辑与同团队目录核对。
 
 - [P2b B13c 员工报价恢复面板](handoffs/shanghai-p2b-staff-recovery-panel.md)、[一页小结](shanghai-p2b-staff-recovery-panel-summary.md)。#235 已合并至 `0e9986c`，[main CI #1211](https://github.com/yaemart/huacompanion-ai/actions/runs/49046072272) 六项通过。本批接入员工可见的原键重试和同单写入保护。

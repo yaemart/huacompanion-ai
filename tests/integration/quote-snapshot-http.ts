@@ -53,7 +53,7 @@ async function lostAndRestart(
 let server: Awaited<ReturnType<typeof acceptanceServer>> | undefined;
 try {
   const { quoteCommandFixture } = await import("../helpers/quote-command-fixture");
-  const { assemblyCost } = await import("../helpers/quote-assembly-fixture");
+  const { assemblyCost, assemblyProvider } = await import("../helpers/quote-assembly-fixture");
   const { businessGrant } = await import("../helpers/customer-business-fixture");
   const { customerHash } = await import("../../src/lib/customer");
   const f = await quoteCommandFixture(p);
@@ -400,6 +400,26 @@ try {
   assert.deepEqual(replay, { case: f.own.c.id, quote: saved.quote, duplicate: true });
   assert.equal((await read()).quote.status, "accepted");
   const { staffFrozenBrowser } = await import("../helpers/quote-v3-staff-browser");
+  const subjectName = "同名执行主体" + "文".repeat(150);
+  const provider = await assemblyProvider(f);
+  await p.update({
+    collection: "staff",
+    id: f.other.id,
+    user: f.admin,
+    data: { name: subjectName },
+  });
+  await p.update({
+    collection: "providers",
+    id: provider.id,
+    user: f.admin,
+    data: { organisation: subjectName },
+  });
+  const supplier = await f.createCapability(f.operator, {
+    subjectType: "provider",
+    staff: null,
+    provider: provider.id,
+  });
+  const subjects = { name: subjectName, staff: f.alternative.id, supplier: supplier.id };
   const beforeRead = await databaseFingerprints(db);
   const frozen = (fields = {}) =>
     "/api/business" +
@@ -439,7 +459,14 @@ try {
     "PASS B13d native copy source timestamp and case revision, original team required for catalog lookup",
   );
   const { staffCopyBrowser } = await import("../helpers/quote-v3-copy-browser");
-  await staffCopyBrowser(f.own.c.id, saved.quote, operator, manager, f.intent.quote.title);
+  await staffCopyBrowser(
+    f.own.c.id,
+    saved.quote,
+    operator,
+    manager,
+    f.intent.quote.title,
+    subjects,
+  );
   assert.deepEqual(
     await databaseFingerprints(db),
     beforeRead,

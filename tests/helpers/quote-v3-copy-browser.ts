@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { entryBrowserDriver } from "./inquiry-entry-browser-driver";
+import { checkCopyLines, type CopySubjectFixture } from "./quote-v3-copy-lines-browser";
 import { acceptanceBase } from "./customer-acceptance-server";
 import { staffQuoteSlot } from "../../src/components/business/quote-v3/recovery";
 
@@ -9,6 +10,7 @@ export async function staffCopyBrowser(
   headers: Record<string, string>,
   other: Record<string, string>,
   title: string,
+  subjects: CopySubjectFixture,
 ) {
   for (const width of [1440, 390]) {
     await entryBrowserDriver(async ({ send, evaluate, until }) => {
@@ -93,6 +95,7 @@ export async function staffCopyBrowser(
         true,
         "copy editor fits " + width,
       );
+      await checkCopyLines({ evaluate, send, until }, change, width, subjects);
       await evaluate("window.holdNext=true;" + button("查询可用价格与执行方") + ".click()");
       await visible("typeof window.releaseCopy==='function'");
       const currency = control("报价币种");
@@ -122,6 +125,9 @@ export async function staffCopyBrowser(
       assert.equal(await evaluate(titleInput + "===undefined"), true);
     });
   }
+  console.log(
+    "PASS B13e 1440/390 fee rows, catalog filters, isolated selections and late responses",
+  );
   console.log(
     "PASS B13d actual 1440/390 keyboard copy editor, exact catalog choices, A-B-A stale options, focus reauthentication, actor denial and zero writes",
   );
