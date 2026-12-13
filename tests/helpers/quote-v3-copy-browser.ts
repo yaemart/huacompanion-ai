@@ -126,3 +126,97 @@ export async function staffCopyBrowser(
     "PASS B13d actual 1440/390 keyboard copy editor, exact catalog choices, A-B-A stale options, focus reauthentication, actor denial and zero writes",
   );
 }
+
+export async function staffCopyRevisionBrowser(
+  caseID: number,
+  headers: Record<string, string>,
+  sourceTitle: string,
+  advance: () => Promise<void>,
+) {
+  await entryBrowserDriver(async ({ send, evaluate, until }) => {
+    await send("Network.setExtraHTTPHeaders", { headers });
+    await send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 900,
+      mobile: false,
+      deviceScaleFactor: 1,
+    });
+    await send("Page.navigate", { url: acceptanceBase + "/business-center?id=" + caseID });
+    const source =
+      "[...document.querySelectorAll('button')].find(b=>b.textContent==='另存新版' && b.parentElement.textContent.includes(" +
+      JSON.stringify(sourceTitle) +
+      "))";
+    const lookups =
+      "[...document.querySelectorAll('button')].filter(b=>b.textContent==='查询可用价格与执行方')";
+    const choices =
+      "[...document.querySelectorAll('legend')].filter(l=>l.textContent==='本次可选目录引用').map(l=>l.parentElement)";
+    await until(async () => (await evaluate(source + "?.disabled")) === false);
+    const fits = await evaluate("document.documentElement.scrollWidth<=innerWidth");
+    const named = await evaluate(
+      source + ".getAttribute('aria-label')?.includes(" + JSON.stringify(sourceTitle) + ")??false",
+    );
+    await evaluate(source + ".focus()");
+    for (const type of ["keyDown", "keyUp"])
+      await send("Input.dispatchKeyEvent", {
+        type,
+        key: "Enter",
+        code: "Enter",
+        windowsVirtualKeyCode: 13,
+        ...(type === "keyDown" ? { text: "\r" } : {}),
+      });
+    await until(async () => (await evaluate(lookups + ".length")) === 2);
+    await evaluate(
+      "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
+    );
+    const focused = await evaluate(
+      "document.activeElement===document.querySelector('[aria-label=新版报价标题]')",
+    );
+    assert.deepEqual(
+      { fits, named, focused },
+      { fits: true, named: true, focused: true },
+      "B13d long source fits mobile and keyboard opens the named version at its title",
+    );
+    await evaluate(lookups + ".forEach(b=>b.click())");
+    await until(async () => (await evaluate(choices + ".length")) === 2);
+    await evaluate(
+      choices +
+        ".forEach(s=>s.querySelectorAll('select').forEach(c=>{c.selectedIndex=1;c.dispatchEvent(new Event('change',{bubbles:true}))}))",
+    );
+    assert.equal(
+      await evaluate(
+        choices + ".every(s=>[...s.querySelectorAll('select')].every(c=>c.value!==''))",
+      ),
+      true,
+    );
+    await advance();
+    await evaluate(`(()=>{
+      const request=window.fetch;
+      window.fetch=async(url,init)=>{
+        const r=await request(url,init);
+        if(String(url).includes('resource=options'))window.actualLookupStatus=r.status;
+        return r;
+      };
+    })()`);
+    await evaluate(lookups + "[0].click()");
+    await until(async () => (await evaluate("window.actualLookupStatus")) === 409);
+    await until(
+      async () =>
+        (await evaluate(
+          "!document.querySelector('[aria-label=新版报价标题]') && document.body.innerText.includes('服务单或来源版本已变化')",
+        )) === true,
+    ).catch(() => {
+      throw Error(
+        "B13d native 409 must retire the entire old editor and both lines' selections before reopening",
+      );
+    });
+    assert.equal(await evaluate(choices + ".length"), 0);
+    await evaluate(source + ".click()");
+    await until(async () => (await evaluate(lookups + ".length")) === 2);
+    await evaluate(lookups + "[0].click()");
+    await until(async () => (await evaluate(choices + ".length")) === 1);
+    assert.equal(await evaluate("window.actualLookupStatus"), 200);
+  });
+  console.log(
+    "PASS B13d a concurrent native save invalidates both old editor rows on 409, refreshed case can look up again",
+  );
+}

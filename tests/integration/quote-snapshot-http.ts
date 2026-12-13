@@ -463,6 +463,39 @@ try {
       });
     },
   );
+  const renewed = await login(f.operator.email);
+  const createVersion = async (title: string) => {
+    const { revision } = await readWithRenewed();
+    const lines = [1, 2].map((n) => ({
+      ...f.intent.quote.lines[0],
+      clientLineKey: randomUUID(),
+      label: "Fictional service " + n,
+    }));
+    return json(
+      acceptancePost(
+        staffPath,
+        {
+          ...f.intent,
+          expectedCaseRevision: revision,
+          operationKey: randomUUID(),
+          quote: { ...f.intent.quote, title, lines },
+        },
+        renewed,
+      ),
+    );
+  };
+  async function readWithRenewed() {
+    return (await json(get("/api/business" + qs({ id: f.own.c.id }), renewed))).case;
+  }
+  const sourceTitle = "V".repeat(200);
+  await createVersion(sourceTitle);
+  const { staffCopyRevisionBrowser } = await import("../helpers/quote-v3-copy-browser");
+  let afterConcurrentSave: Awaited<ReturnType<typeof databaseFingerprints>> | undefined;
+  await staffCopyRevisionBrowser(f.own.c.id, renewed, sourceTitle, async () => {
+    await createVersion("Concurrent independent quote");
+    afterConcurrentSave = await databaseFingerprints(db);
+  });
+  assert.deepEqual(await databaseFingerprints(db), afterConcurrentSave);
   console.log(
     "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",
   );

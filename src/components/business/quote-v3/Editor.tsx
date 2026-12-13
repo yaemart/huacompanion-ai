@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useRef, type Dispatch, type SetStateAction } from "react";
 import { quoteCurrencies } from "../../../lib/business";
 import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
 import { newCopyDraft, type CopyDraft, type CopyWork } from "./copy-draft";
@@ -17,13 +17,12 @@ const texts = {
   terms: "变更与取消条款",
   termsNote: "新版条款来源说明",
 } as const;
-export function Editor({
-  data,
-  work,
-  setWork,
-  locked,
-  denied,
-}: CopyControls & { data: StaffFrozenContracts; denied: (status: number) => void }) {
+type EditorProps = CopyControls & {
+  data: StaffFrozenContracts;
+  scopeChanged: (status: number) => void;
+};
+export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProps) {
+  const titleField = useRef<HTMLTextAreaElement>(null);
   const binding = [data.actorID, data.caseID, data.teamID, data.caseRevision].join(":");
   const draft =
     work?.binding === binding &&
@@ -36,6 +35,10 @@ export function Editor({
   function replace(quote: StaffFrozenContracts["quotes"][number]) {
     if (locked || (draft && !window.confirm("放弃当前编辑，重新从选定报价另存？"))) return;
     setWork({ binding, draft: newCopyDraft(quote) });
+    requestAnimationFrame(() => titleField.current?.focus());
+  }
+  function discard() {
+    if (window.confirm("放弃当前新版报价的编辑？")) setWork(null);
   }
   function update(fields: Partial<CopyDraft>) {
     setWork((current) =>
@@ -45,13 +48,18 @@ export function Editor({
     );
   }
   return (
-    <section className="support-panel" aria-label="另存报价新版">
+    <section className="support-panel frozen-quote" aria-label="另存报价新版">
       <h2>准备新版报价</h2>
       <p>编辑内容仅在本页保留。生成新版本还需完成责任、收款与成本核对。</p>
       {data.quotes.map((q) => (
         <div key={q.id}>
           第 {q.revision} 版 · {q.title}{" "}
-          <button type="button" disabled={locked} onClick={() => replace(q)}>
+          <button
+            type="button"
+            disabled={locked}
+            aria-label={`从第 ${q.revision} 版「${q.title}」另存新版`}
+            onClick={() => replace(q)}
+          >
             另存新版
           </button>
         </div>
@@ -66,6 +74,7 @@ export function Editor({
               {texts[k]}
               <textarea
                 required
+                ref={k === "title" ? titleField : undefined}
                 aria-label={texts[k]}
                 value={draft[k]}
                 onChange={(e) => update({ [k]: e.target.value })}
@@ -101,19 +110,14 @@ export function Editor({
                 line={line}
                 currency={draft.currency}
                 context={data}
-                denied={denied}
+                scopeChanged={scopeChanged}
                 update={(next) =>
                   update({ lines: draft.lines.map((row) => (row.key === line.key ? next : row)) })
                 }
               />
             </fieldset>
           ))}
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm("放弃当前新版报价的编辑？")) setWork(null);
-            }}
-          >
+          <button type="button" onClick={discard}>
             放弃本次编辑
           </button>
         </fieldset>

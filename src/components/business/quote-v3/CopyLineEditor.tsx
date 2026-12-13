@@ -6,20 +6,14 @@ import type { StaffFrozenContracts } from "../../../server/business/quote-v3-sta
 import type { CopyLine } from "./copy-draft";
 
 type Options = Awaited<ReturnType<typeof quoteCatalogOptions>>;
-type Context = Pick<StaffFrozenContracts, "actorID" | "caseID" | "caseRevision" | "teamID">;
-export function CopyLineEditor({
-  line,
-  update,
-  context,
-  currency,
-  denied,
-}: {
+type LineEditorProps = {
   line: CopyLine;
   update: (line: CopyLine) => void;
-  context: Context;
+  context: StaffFrozenContracts;
   currency: string;
-  denied: (status: number) => void;
-}) {
+  scopeChanged: (status: number) => void;
+};
+export function CopyLineEditor({ line, update, context, currency, scopeChanged }: LineEditorProps) {
   const [options, setOptions] = useState<Options>();
   const [message, setMessage] = useState("");
   const active = useRef<AbortController | undefined>(undefined);
@@ -71,7 +65,7 @@ export function CopyLineEditor({
         headers: { "X-Quote-Team": String(context.teamID) },
       });
       if (attempt.signal.aborted) return;
-      if ([401, 403, 404].includes(r.status)) return denied(r.status);
+      if ([401, 403, 404, 409].includes(r.status)) return scopeChanged(r.status);
       if (!r.ok) throw Error();
       const result: Options = await r.json();
       if (attempt.signal.aborted) return;

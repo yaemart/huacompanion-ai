@@ -19,6 +19,15 @@ export function FrozenQuoteDesk({
 }) {
   const [data, setData] = useState<StaffFrozenContracts | null>();
   const [refresh, setRefresh] = useState(0);
+  function reload() {
+    setData(undefined);
+    setRefresh((n) => n + 1);
+  }
+  function scopeChanged(status: number) {
+    if (status === 409) reload();
+    else if (status === 404) onUnavailable();
+    else onDenied();
+  }
   useEffect(() => {
     let active: AbortController | undefined;
     const hide = () => {
@@ -80,13 +89,7 @@ export function FrozenQuoteDesk({
   return (
     <section aria-label="冻结报价">
       <h1>服务单 #{caseID} 的冻结报价</h1>
-      <button
-        type="button"
-        onClick={() => {
-          setData(undefined);
-          setRefresh((n) => n + 1);
-        }}
-      >
+      <button type="button" onClick={reload}>
         重新核验报价
       </button>
       {data === null ? (
@@ -98,13 +101,7 @@ export function FrozenQuoteDesk({
           {data.quotes.map((q) => (
             <FrozenQuote key={q.id} quote={q} />
           ))}
-          {copy && (
-            <Editor
-              {...copy}
-              data={data}
-              denied={(status) => (status === 404 ? onUnavailable() : onDenied())}
-            />
-          )}
+          {copy && <Editor {...copy} data={data} scopeChanged={scopeChanged} />}
         </>
       ) : (
         <p>此服务单没有冻结报价。</p>
