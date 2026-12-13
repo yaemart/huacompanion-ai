@@ -25,12 +25,12 @@ import type { CopyLine } from "./copy-draft";
 
 import type { CopySelection } from "./copy-contract";
 type Options = Awaited<ReturnType<typeof quoteCatalogOptions>>;
-function executionChoice({ id, subject, catalogReference }: Options["capabilities"][number]) {
-  return {
-    key: `cap:${id}/${subject.kind}:${subject.id}`,
-    name: subject.name,
-    reference: catalogReference,
-  };
+function executionChoice({
+  id,
+  subject,
+  catalogReference: reference,
+}: Options["capabilities"][number]) {
+  return { key: `cap:${id}/${subject.kind}:${subject.id}`, name: subject.name, reference };
 }
 type LineEditorProps = {
   selectionRef: Ref<() => CopySelection | undefined>;
@@ -258,6 +258,7 @@ export function CopyLineEditor({
           {costs && selected?.reference && line.pricing && directory && (
             <CopyCost
               book={costs}
+              decide={(requireSelectedCost) => update({ requireSelectedCost })}
               line={line}
               team={context.teamID}
               reference={selected.reference}

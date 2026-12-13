@@ -160,3 +160,14 @@ test("fixed catalog prices retain null adjustment and all lines count toward the
   draft.lines.push({ ...draft.lines[0], key: "additional", quantity: "1" });
   assert.throws(() => prepareCopyContract(draft, scope, () => selected, key, now));
 });
+
+test("a previously requested cost cannot become unknown until the employee changes the decision", () => {
+  const draft = setup();
+  const missing = { ...selection, costVersionID: undefined };
+  draft.lines[0].requireSelectedCost = true;
+  assert.throws(() => prepareCopyContract(draft, scope, () => missing, key, now));
+  draft.lines[0].requireSelectedCost = false;
+  const intent = prepareCopyContract(draft, scope, () => missing, key, now);
+  assert.ok(!Object.hasOwn(intent.quote.lines[0], "costVersionID"));
+  assert.ok(!JSON.stringify(intent).includes("requireSelectedCost"));
+});

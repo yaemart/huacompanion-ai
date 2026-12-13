@@ -12,6 +12,7 @@ export async function staffSaveBrowser(f: {
   costID?: number;
   restart: () => Promise<void>;
   revise: (changed: boolean) => Promise<void>;
+  replaceCost: () => Promise<number>;
   fingerprint: () => Promise<unknown>;
   rejectChanged: (body: string) => Promise<void>;
 }) {
@@ -97,6 +98,7 @@ export async function staffSaveBrowser(f: {
     }
     assert.deepEqual(await f.fingerprint(), before);
     let rejectedKey: string | undefined;
+    let finalCost = f.costID;
     if (f.costID) {
       await f.revise(true);
       const changed = await f.fingerprint();
@@ -122,6 +124,48 @@ export async function staffSaveBrowser(f: {
         String(f.costID),
         "confirmed original cost survives the rejected save",
       );
+      const row = rows + "[0]";
+      finalCost = await f.replaceCost();
+      await evaluate(button(row, "核验可用成本版本") + ".click()");
+      await wait(
+        field(row, "成本版本") + `?.options[1]?.value===${JSON.stringify(String(finalCost))}`,
+      );
+      const replacementRequiresChoice = !!(await evaluate("!!" + button(row, "改为成本未知")));
+      if (replacementRequiresChoice) {
+        await evaluate(save + ".click()");
+        assert.equal(
+          await evaluate("window.saveReads.length"),
+          2,
+          "a replacement cost remains undecided",
+        );
+      }
+      await set(row, "成本版本", String(finalCost));
+      await f.revise(true);
+      for (let i = 0; i < count; i++) {
+        const affected = rows + "[" + i + "]";
+        await evaluate(button(affected, "查询可用价格与执行方") + ".click()");
+        await wait("!!" + field(affected, "目录价格"));
+        await set(affected, "执行方", String(f.capability));
+        await set(affected, "执行方对客职责", "执行方本次职责");
+        await set(affected, "执行方内部依据", "PRIVATE_BASIS");
+      }
+      const refreshedRequiresChoice = !!(await evaluate("!!" + button(row, "改为成本未知")));
+      assert.deepEqual(
+        { replacementRequiresChoice, refreshedRequiresChoice },
+        { replacementRequiresChoice: true, refreshedRequiresChoice: true },
+        "a prior chosen cost requires an explicit decision across replacement and catalog refresh",
+      );
+      await evaluate(save + ".click()");
+      assert.equal(
+        await evaluate("window.saveReads.length"),
+        2,
+        "changed catalog cannot silently turn the chosen cost into unknown",
+      );
+      await evaluate(button(row, "改为成本未知") + ".click()");
+      assert.equal(await evaluate("!!" + button(row, "改为成本未知")), false);
+      await evaluate(button(row, "核验可用成本版本") + ".click()");
+      await wait("!!" + field(row, "成本版本") + "?.options[1]");
+      await set(row, "成本版本", String(finalCost));
       await evaluate("window.saveReads=[]");
     }
     if (f.costID)
@@ -142,7 +186,14 @@ export async function staffSaveBrowser(f: {
     const slot = "sessionStorage.getItem(" + JSON.stringify(staffQuoteSlot) + ")";
     const article = `[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent===${JSON.stringify(title)})`;
     if (f.costID) {
-      await wait(`JSON.parse(${slot})?.state==='unknown'`);
+      const status = desk + "?.querySelector('[role=alert]')?.textContent";
+      await wait(`JSON.parse(${slot})?.state==='unknown' || !!${status}`);
+      assert.equal(
+        await evaluate(`JSON.parse(${slot})?.state`),
+        "unknown",
+        String(await evaluate(status)),
+      );
+
       const record = JSON.parse(String(await evaluate(slot)));
       const posts = (await evaluate("window.saveReads")) as string[][];
       assert.deepEqual(
@@ -154,7 +205,7 @@ export async function staffSaveBrowser(f: {
       assert.notEqual(record.operationKey, rejectedKey);
       assert.ok(body.source.baseQuoteID && body.source.sourceUpdatedAt);
       assert.equal(body.quote.lines.length, count);
-      assert.equal(body.quote.lines[0].costVersionID, f.costID);
+      assert.equal(body.quote.lines[0].costVersionID, finalCost);
       assert.equal(body.quote.lines[0].adjustment.unitMinor, 1709);
       assert.doesNotMatch(record.body, /unitCostMinor|definitionDigest/);
       const committed = await f.fingerprint();

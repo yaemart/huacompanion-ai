@@ -34,11 +34,12 @@ export function prepareCopyContract(
   operationKey: string,
   now = new Date().toISOString(),
 ) {
+  const { source, expiresAt, termsNote, lines: fees, read: catalog, ...header } = draft;
   let total = 0;
-  const lines = draft.lines.map((line, index) => {
+  const lines = fees.map((line, index) => {
     const choice = read(line);
     const a = line.agreement;
-    const directory = draft.read?.directory;
+    const directory = catalog?.directory;
     const pricing = line.pricing;
     const execution = a?.roles.execution;
     if (
@@ -51,12 +52,18 @@ export function prepareCopyContract(
       refreshedAgreement(a, directory, line.checked.choices) !== a ||
       choice.price.id !== pricing.priceID ||
       line.checked.priceID !== pricing.priceID ||
-      choice.price.currency !== draft.currency ||
+      choice.price.currency !== header.currency ||
       execution.reference !== choice.catalogReference ||
       execution.key.split("/")[0] !== "cap:" + choice.capabilityID ||
       (!scope.manager && choice.costVersionID !== undefined)
     )
       throw Error(`请重新核对费用 ${index + 1} 的目录价格、执行方和责任主体。`);
+    if (line.requireSelectedCost && choice.costVersionID === undefined)
+      throw Error(
+        scope.manager
+          ? "请重新核验成本并选择版本，或明确改为成本未知。"
+          : "请从来源报价重新另存，或重新填写原费用行。",
+      );
     const { price } = choice;
     const amounts = priceForPreview(price.priceMode, price.baseMinor, pricing, line.quantity);
     if (!amounts) throw Error(`请补全费用 ${index + 1} 的成交价格、数量和条件。`);
@@ -106,7 +113,6 @@ export function prepareCopyContract(
       ...(choice.costVersionID !== undefined && { costVersionID: choice.costVersionID }),
     };
   });
-  const { title, scope: description, included, excluded, terms, currency, source } = draft;
   return parseQuoteV3Create(
     {
       protocol: "quote-v3",
@@ -117,14 +123,9 @@ export function prepareCopyContract(
       operationKey,
       source,
       quote: {
-        title,
-        scope: description,
-        included,
-        excluded,
-        terms,
-        currency,
-        expiresAt: iso(draft.expiresAt),
-        termsSource: { kind: "manual", note: draft.termsNote },
+        ...header,
+        expiresAt: iso(expiresAt),
+        termsSource: { kind: "manual", note: termsNote },
         lines,
       },
     },

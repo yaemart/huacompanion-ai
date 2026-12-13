@@ -743,6 +743,22 @@ try {
           },
         });
       },
+      replaceCost: async () => {
+        const { versionStorageToken } = await import("../../src/cms/catalog-pricing/versions");
+        const row = await p.findByID({ collection: "catalog-cost-versions", id: target.costID });
+        await p.update({
+          collection: "catalog-cost-versions",
+          id: row.id,
+          context: { versionStorageToken },
+          data: {
+            state: "retired",
+            revision: row.revision + 1,
+            retireReason: "Replace selected cost for B13h",
+          },
+        });
+        return (await assemblyCost(f, { subjectID: f.other.id, capabilityID: target.capability }))
+          .id;
+      },
       rejectChanged: async (raw) => {
         for (const change of ["catalog", "name"]) {
           const body = JSON.parse(raw);
