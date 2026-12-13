@@ -368,7 +368,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
                       margin: "16px 0",
                     }}
                   >
-                    <QuoteRead quote={q} locale={locale} />
+                    <QuoteRead quote={q} locale={locale} caseID={c.id} />
                     <LegacyQuoteConfirm
                       key={String(q.id) + ":" + q.updatedAt}
                       customerID={data.customerID}

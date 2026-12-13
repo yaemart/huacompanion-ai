@@ -1,3 +1,4 @@
+import CustomerQuoteRead from "./quote-v3/Read";
 import type { Locale } from "../../lib/locales";
 import { customerCopy, customerStatus } from "../../lib/customer-copy";
 import { quoteAmounts, quoteCurrencies } from "../../lib/business";
@@ -6,16 +7,18 @@ import type { AccessQuoteView } from "../../server/customer/business-projection"
 export default function QuoteRead({
   quote: q,
   locale,
+  caseID,
 }: {
   quote: AccessQuoteView;
   locale: Locale;
+  caseID: number;
 }) {
+  if (q.lineFormat === 3) return <CustomerQuoteRead quote={q} locale={locale} caseID={caseID} />;
   const t = customerCopy(locale),
     zh = locale === "zh";
   const text = (value: unknown) => (typeof value === "string" ? value : "");
   try {
     if (
-      q.lineFormat === 3 ||
       !quoteCurrencies.some((code) => code === q.currency) ||
       quoteAmounts(q.lines).totalMinor !== q.totalMinor
     )
