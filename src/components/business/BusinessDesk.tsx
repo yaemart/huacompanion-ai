@@ -1,6 +1,6 @@
 "use client";
 import { staffDateTime, staffVersion } from "@/lib/staff-display";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { MobileSaveBar, StaffEditorGroup } from "@/components/admin/StaffMobileEditor";
 import { StaffActionButton } from "@/components/admin/StaffActionButton";
 import { actionInProgress, quoteSendReason } from "@/lib/staff-action-reasons";
@@ -51,6 +51,29 @@ type DraftOrigin = {
   ai: boolean;
   editorKey: string;
 };
+function CaseWorkArea({
+  children,
+  grantLocked,
+  quoteEnabled,
+  quoteLocked,
+}: {
+  children: ReactNode;
+  grantLocked: boolean;
+  quoteEnabled: boolean;
+  quoteLocked: boolean;
+}) {
+  return (
+    <section className="support-panel" inert={grantLocked}>
+      {quoteEnabled ? (
+        <fieldset className="quote-recovery-controls" disabled={quoteLocked}>
+          {children}
+        </fieldset>
+      ) : (
+        children
+      )}
+    </section>
+  );
+}
 export default function BusinessDesk({
   quoteRecoveryEnabled = false,
   initialCaseID,
@@ -439,7 +462,11 @@ export default function BusinessDesk({
               </button>
             )}
         </aside>
-        <fieldset className="support-panel" disabled={quotePanel.locked} inert={recovery.locked}>
+        <CaseWorkArea
+          grantLocked={recovery.locked}
+          quoteEnabled={quoteRecoveryEnabled}
+          quoteLocked={quotePanel.locked}
+        >
           {!id ? (
             <form
               onInvalid={(event) => invalid(event, "case")}
@@ -995,7 +1022,7 @@ export default function BusinessDesk({
               {recovery.targetUnavailable ? "当前目标不可用，请安全刷新重新核验。" : "正在读取…"}
             </p>
           )}
-        </fieldset>
+        </CaseWorkArea>
       </div>
     </main>
   );
