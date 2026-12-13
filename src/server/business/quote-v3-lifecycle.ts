@@ -6,7 +6,7 @@ import type {
   QuoteV3StaffResult,
   QuoteV3Stored,
 } from "../../lib/quote-v3-types";
-import { allowedTransition } from "../../lib/business";
+import { allowedTransition, allowsQuoteV3SubmissionAndSend } from "../../lib/business";
 import { quoteV3Integer } from "../../lib/quote-v3-contract";
 import { relationID } from "../../cms/access";
 import type { CrmActor } from "../crm/access";
@@ -54,9 +54,7 @@ export async function lifecycleQuoteV3(
     if (intent.action === "send") {
       if (!q || !meta) return fail();
       if (
-        !["received", "discovery", "quoting", "awaiting-confirmation", "accepted"].includes(
-          c.stage,
-        ) ||
+        !allowsQuoteV3SubmissionAndSend(c.stage) ||
         meta.status !== "draft" ||
         meta.reviewStatus !== "approved" ||
         Date.parse(q.expiresAt) <= Date.now()

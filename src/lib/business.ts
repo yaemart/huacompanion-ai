@@ -101,6 +101,10 @@ export function canConfirmQuote(q: any, latest: unknown, now = Date.now()) {
     Date.parse(q.expiresAt) > now
   );
 }
+export function allowsQuoteV3SubmissionAndSend(stage: string) {
+  return ["received", "discovery", "quoting", "awaiting-confirmation", "accepted"].includes(stage);
+}
+
 export function allowedTransition(from: string, to: string, confirmed: boolean, arranged: boolean) {
   const next: Record<string, string[]> = {
     received: ["discovery", "quoting", "paused", "cancelled"],

@@ -451,7 +451,58 @@ try {
       manager,
     ),
   );
-  await json(acceptancePost(staffPath, await command("send"), operator));
+  const { staffSendBrowser, pausedSendBrowser } = await import("../helpers/quote-v3-send-browser");
+  const stage = async (value: "paused" | "discovery") =>
+    json(
+      acceptancePost(
+        staffPath,
+        {
+          action: "stage",
+          protocol: "quote-v3",
+          expectedActorID: f.operator.id,
+          caseID: f.own.c.id,
+          expectedCaseRevision: (await read()).revision,
+          operationKey: randomUUID(),
+          stage: value,
+          reason: "核实此服务单的发出条件",
+        },
+        operator,
+      ),
+    );
+  await stage("paused");
+  const paused = await databaseFingerprints(db);
+  await pausedSendBrowser(f.own.c.id, saved.quote, operator);
+  assert.deepEqual(await databaseFingerprints(db), paused);
+  await stage("discovery");
+  const approved = await read();
+  const firstSend = await staffSendBrowser(
+    {
+      actor: f.operator.id,
+      caseID: f.own.c.id,
+      team: f.team.id,
+      quote: saved.quote,
+      updatedAt: approved.quote.updatedAt,
+      revision: approved.revision,
+      expiresAt: approved.quote.expiresAt,
+      headers: operator,
+      fingerprint: () => databaseFingerprints(db),
+    },
+    {
+      pause: async (paused) => {
+        const { capabilityWriteToken } = await import("../../src/cms/catalog-pricing/capabilities");
+        const row = await p.findByID({ collection: "provider-capabilities", id: f.capability.id });
+        await p.update({
+          collection: "provider-capabilities",
+          id: row.id,
+          context: { capabilityWriteToken },
+          data: { revision: row.revision + 1, accepting: paused ? "paused" : "open" },
+        });
+      },
+    },
+  );
+  const afterSend = await databaseFingerprints(db);
+  assert.equal((await json(acceptancePost(staffPath, firstSend, operator))).duplicate, true);
+  assert.deepEqual(await databaseFingerprints(db), afterSend);
   const listing = await json(
     get(
       "/api/business/customer" +
@@ -886,8 +937,111 @@ try {
     assert.equal(record.selfReview, self);
     assert.equal(record.reason, self ? "PRIVATE_B13I_SELF" : "PRIVATE_B13I_APPROVAL");
     assert.equal(record.decision, self ? "rejected" : "approved");
-    if (!self) assert.deepEqual(record.confirmed, record.required);
-    else {
+    if (!self) {
+      assert.deepEqual(record.confirmed, record.required);
+      const approved = await json(get(frozen(), renewed));
+      const previous = approved.quotes.find((q: { id: number }) => q.id === saved.quote);
+      const next = approved.quotes.find((q: { id: number }) => q.id === made.quote);
+      assert.equal(previous.status, "accepted");
+      assert.ok(previous.confirmedAt);
+      assert.equal(previous.contractFingerprint, sent.contractFingerprint);
+      assert.equal(next.reviewStatus, "approved");
+      const sibling = await json(
+        acceptancePost(
+          staffPath,
+          { ...original, expectedCaseRevision: revision, operationKey: randomUUID() },
+          authorHeaders,
+        ),
+      );
+      const nativeDraft = async () => {
+        const view = await json(get(frozen(), renewed));
+        const quote = view.quotes.find((q: { id: number }) => q.id === sibling.quote);
+        return {
+          protocol: "quote-v3",
+          caseID: f.own.c.id,
+          expectedCaseRevision: view.caseRevision,
+          quote: sibling.quote,
+          expectedQuoteUpdatedAt: quote.updatedAt,
+        };
+      };
+      await json(
+        acceptancePost(
+          staffPath,
+          {
+            ...(await nativeDraft()),
+            action: "submit-review",
+            expectedActorID: f.operator.id,
+            operationKey: randomUUID(),
+          },
+          renewed,
+        ),
+      );
+      const pending = await nativeDraft();
+      const admin = await login(f.admin.email);
+      const list = await json(
+        get(
+          checklist(f.admin.id, {
+            expectedCaseRevision: pending.expectedCaseRevision,
+            expectedQuoteUpdatedAt: pending.expectedQuoteUpdatedAt,
+            quote: sibling.quote,
+          }),
+          { ...admin, "X-Quote-Team": String(f.team.id) },
+        ),
+      );
+      await json(
+        acceptancePost(
+          staffPath,
+          {
+            ...pending,
+            action: "review",
+            expectedActorID: f.admin.id,
+            operationKey: randomUUID(),
+            decision: "approved",
+            reason: "核对同一服务单的下一份独立报价",
+            selfReview: false,
+            confirmations: list.required,
+          },
+          admin,
+        ),
+      );
+      const ready = await nativeDraft();
+      await staffSendBrowser(
+        {
+          actor: f.operator.id,
+          caseID: f.own.c.id,
+          team: f.team.id,
+          quote: sibling.quote,
+          updatedAt: ready.expectedQuoteUpdatedAt,
+          revision: ready.expectedCaseRevision + 1,
+          expiresAt: next.expiresAt,
+          headers: renewed,
+          fingerprint: () => databaseFingerprints(db),
+        },
+        {
+          first: made.quote,
+          previous: saved.quote,
+          restart: async () => {
+            const pid = server!.processID();
+            await server!.restart();
+            assert.notEqual(server!.processID(), pid);
+          },
+        },
+      );
+      const after = await json(get(frozen(), renewed));
+      const superseded = after.quotes.find((q: { id: number }) => q.id === saved.quote);
+      assert.equal(superseded.status, "superseded");
+      assert.equal(superseded.confirmedAt, previous.confirmedAt);
+      assert.equal(superseded.contractFingerprint, previous.contractFingerprint);
+      const current = await p.findByID({ collection: "service-cases", id: f.own.c.id, depth: 0 });
+      assert.equal(current.stage, "awaiting-confirmation");
+      assert.equal(current.latestQuote, sibling.quote);
+      assert.equal(current.acceptedQuote, null);
+      assert.equal(current.revision, ready.expectedCaseRevision + 2);
+      assert.equal(
+        after.quotes.find((q: { id: number }) => q.id === made.quote).status,
+        "superseded",
+      );
+    } else {
       assert.equal(record.confirmed.responsibility.length, 1);
       assert.deepEqual(record.confirmed.unknownCost, []);
     }

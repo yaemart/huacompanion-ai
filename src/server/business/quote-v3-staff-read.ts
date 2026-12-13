@@ -5,7 +5,7 @@ import { currentNativeActor, type CrmActor } from "../crm/access";
 import { requireAccessTarget } from "../customer/access-auth";
 import { frozenStaffContract, readProjectionRows } from "./quote-v3-projection";
 import { quoteV3Transaction } from "./quote-v3-transaction";
-import { canSubmitQuoteV3Review } from "./quote-v3-review";
+import { allowsQuoteV3SubmissionAndSend } from "../../lib/business";
 
 import { isAdmin, isManager, relationID } from "../../cms/access";
 
@@ -63,12 +63,14 @@ export async function readFrozenStaffContracts(p: Payload, user: CrmActor, query
         select: { revision: true, stage: true },
         req,
       });
+      const quotingStage = allowsQuoteV3SubmissionAndSend(serviceCase.stage);
       return {
         actorID: native.id,
         caseID,
         teamID: target.teamID,
         caseRevision: serviceCase.revision,
-        canSubmitReview: canSubmitQuoteV3Review(serviceCase.stage),
+        canSubmitReview: quotingStage,
+        canSend: quotingStage,
         admin: isAdmin(native),
         manager: isManager(native),
         quotes,

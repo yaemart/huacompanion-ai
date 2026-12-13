@@ -1,5 +1,7 @@
 ## 当前进度索引
 
+- [B13j 格式 3 报价的员工发送与回执恢复](handoffs/shanghai-p2b-staff-send.md) · [一页小结](shanghai-p2b-staff-send-summary.md)。#242 已合并至 `ca8ebb6`，[main CI #1248](https://github.com/yaemart/huacompanion-ai/actions/runs/49152056138) 六个作业通过。
+
 - [P2b B13i 格式 3 报价送审与审核](handoffs/shanghai-p2b-staff-review.md) · [一页小结](shanghai-p2b-staff-review-summary.md)。#241 合并至 `50b34c1`，[main CI #1243 第二次运行](https://github.com/yaemart/huacompanion-ai/actions/runs/49113005226/attempts/2) 六项通过。
 
 - [P2b B13h 完整合同原键保存](handoffs/shanghai-p2b-quote-save.md) · [一页小结](shanghai-p2b-quote-save-summary.md)。#240 合并至 `8b52240`，[main CI #1238](https://github.com/yaemart/huacompanion-ai/actions/runs/49104635075) 六项通过。

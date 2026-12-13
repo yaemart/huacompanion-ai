@@ -261,6 +261,10 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 接 B13h。草稿送审后，主管按冻结费用行核对六方责任、调价、代收及未知成本，明确填写意见后批准或退回。管理员自审须显式确认例外。原键恢复沿用员工报价协议。发送控件由下一批实施。[实施交接](../../handoffs/shanghai-p2b-staff-review.md)
 
+#### Task 13j：格式 3 报价的员工发送控件
+
+接 B13i。员工在已批准草稿上发出指定冻结版本。收讫后读取当前报价状态，明确零写冲突后重新核对，结果未知沿原请求、原键恢复。验证新旧版本状态、当前身份和团队、桌面及窄屏键盘操作。[实施交接](../../handoffs/shanghai-p2b-staff-send.md)
+
 ### B14：客户完整展示、双槽协调及确认UI
 
 **Files:** Create `src/components/customer/quote-v3/Read.tsx`、`Confirm.tsx`、`draft.ts`、`recovery.ts`、`coordinator.ts`、`tests/quote-v3-customer-draft.test.ts`、`tests/quote-v3-customer-recovery.test.ts`、`tests/quote-v3-coordinator.test.ts`、`tests/integration/quote-v3-customer-render.tsx`、`tests/helpers/quote-v3-customer-browser.ts`；Modify `src/components/customer/QuoteRead.tsx`、`ScopedPortal.tsx`／`CustomerPortal.tsx`按格式显式挂载。旧v1解析／body生成函数不重写。
