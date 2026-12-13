@@ -240,6 +240,8 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 **B13d 另存编辑。** #236 合并后先在原有格式 3 的费用行上准备新版合同，在当前服务窗口内显式选择价格及执行方。编辑入口与目录参数全量原型已达 453 行，按每批 400 行上限，将费用结构调整、六方责任／收款、主管成本及完整原键保存留给顺序子批。完整写入验收仍按本节要求执行。[B13d 交接](../../handoffs/shanghai-p2b-staff-save-as.md)
 
+**B13e 费用行与目录参数。** 从 #237 合并后的 main 接续。员工可在另存草稿增加、移除费用行，并逐行选择目录产品、动作、单位、服务语言与执行方式。下一批接续六方责任及收款。验收与边界见[独立交接](../../handoffs/shanghai-p2b-quote-line-editor.md)。
+
 **Files:** Create `src/components/business/quote-v3/Editor.tsx`、`Review.tsx`、`intent.ts`、`recovery.ts`、`tests/quote-v3-staff-recovery.test.ts`、`tests/integration/quote-v3-staff-render.tsx`、`tests/helpers/quote-v3-staff-browser.ts`；Modify `src/components/business/BusinessDesk.tsx`显式格式入口。不改旧QuoteLineParties/QuoteReview契约。
 
 **Interfaces:** `createStaffQuoteV3Recovery(options)`提供submit/check/retry/snapshot/dispose，注入storage/request/原生verify回调和actor/team/case绑定；staff sessionStorage键hua-staff-quote-v3-intent:v1绑定actor/team/case/action/body/key/digest/attempt；只存原意图，不存Cookie／成本定义；B12原生身份和case核验前不显示旧正文。新合同只另存，不自动更新价格。

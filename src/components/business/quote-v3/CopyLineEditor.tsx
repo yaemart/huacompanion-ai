@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { catalogLanguages } from "../../../lib/catalog-options";
+import { CopyCatalogFields } from "./CopyCatalogFields";
 import { quoteTime } from "../../../lib/quote-time";
 import type { quoteCatalogOptions } from "../../../server/business/quote-v3-catalog";
 import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
@@ -8,7 +8,7 @@ import type { CopyLine } from "./copy-draft";
 type Options = Awaited<ReturnType<typeof quoteCatalogOptions>>;
 type LineEditorProps = {
   line: CopyLine;
-  update: (line: CopyLine) => void;
+  update: (fields: Partial<CopyLine>) => void;
   context: StaffFrozenContracts;
   currency: string;
   scopeChanged: (status: number) => void;
@@ -28,12 +28,16 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
       value: line[key],
       onChange(event: ChangeEvent<HTMLInputElement>) {
         if (key === "startsAt" || key === "endsAt") invalidate();
-        update({ ...line, [key]: event.target.value });
+        update({ [key]: event.target.value });
       },
     };
   }
   async function lookup() {
     invalidate();
+    if (!line.productKey || !line.actionCode || !line.unit || !line.language || !line.fulfillment) {
+      setMessage("请先选齐目录产品、服务动作、计费单位、服务语言和执行方式。");
+      return;
+    }
     const start = quoteTime(line.startsAt),
       end = quoteTime(line.endsAt);
     if (!Number.isFinite(start) || !Number.isFinite(end) || start < Date.now() || end <= start) {
@@ -90,17 +94,19 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
     <>
       <label>
         费用名称
-        <input required {...field("label")} />
+        <input id={`copy-fee-${line.key}`} required {...field("label")} />
       </label>
       <label>
         数量
         <input required type="number" min="1" max="10000" {...field("quantity")} />
       </label>
-      <p>
-        上海 · {line.productKey} ／ {line.actionCode} ·{" "}
-        {line.unit === "per-hour" ? "按小时" : "按项"} ·{" "}
-        {catalogLanguages.find((l) => l.code === line.language)?.zh}
-      </p>
+      <CopyCatalogFields
+        line={line}
+        change={(fields) => {
+          invalidate();
+          update(fields);
+        }}
+      />
       {(["startsAt", "endsAt"] as const).map((k, i) => (
         <label key={k}>
           {i ? "服务结束" : "服务开始"}（北京时间）

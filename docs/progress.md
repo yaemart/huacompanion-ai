@@ -1,5 +1,7 @@
 ## 当前进度索引
 
+- [P2b B13e 格式 3 费用行与目录参数编辑](handoffs/shanghai-p2b-quote-line-editor.md) · [一页小结](shanghai-p2b-quote-line-editor-summary.md)。#237 合并至 `a896102`，[main CI #1223](https://github.com/yaemart/huacompanion-ai/actions/runs/49074696640) 六项通过。
+
 - [P2b B13d 格式 3 另存编辑准备](handoffs/shanghai-p2b-staff-save-as.md)。#236 合并后 main CI #1218 六项通过，员工可从冻结报价准备新版并核对目录，正式保存顺序接续。
 
 - [P2b B13c 员工报价恢复面板](handoffs/shanghai-p2b-staff-recovery-panel.md)。#235 合并后 main CI #1211 六项通过；在业务中心接入原键恢复和同单写入保护。
