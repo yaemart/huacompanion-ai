@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import ts from "typescript";
+import { checkLegacyQuoteFence, replayInQuotePanel } from "./quote-v3-panel-browser";
 import type { Client } from "pg";
 import { acceptanceBase, type acceptanceServer } from "./customer-acceptance-server";
 import { entryBrowserDriver } from "./inquiry-entry-browser-driver";
@@ -19,6 +20,8 @@ export async function recoverStaffSave(
   prepareOriginal: () => Promise<string>,
   setManager: (value: boolean) => Promise<void>,
   transfer: {
+    otherCaseID: number;
+    customerID: number;
     adminID: number;
     headers: Record<string, string>;
     move: (away: boolean) => Promise<void>;
@@ -34,7 +37,8 @@ export async function recoverStaffSave(
     return "(()=>{const exports={};" + js + ";return exports;})()";
   });
   let saved: { case: number; quote: number; duplicate: boolean } | undefined;
-  await entryBrowserDriver(async ({ send, evaluate, until }) => {
+  await entryBrowserDriver(async (browser) => {
+    const { send, evaluate, until } = browser;
     const open = async (staffID = actorID) => {
       await send("Page.navigate", { url: acceptanceBase + "/business-center?id=" + caseID });
       await until(
@@ -80,6 +84,7 @@ export async function recoverStaffSave(
     assert.equal(await evaluate("sessionStorage.getItem(" + slot + ")"), null);
     assert.deepEqual(await databaseFingerprints(db), afterTransfer);
     await transfer.move(false);
+    await checkLegacyQuoteFence(browser, stage, teamID, transfer.otherCaseID);
     console.log(
       "PASS B13b original desk team survives actual case transfer; admin sends neither private body nor write",
     );
@@ -119,6 +124,14 @@ export async function recoverStaffSave(
     assert.notEqual(server.processID(), oldPid);
     await send("Network.setExtraHTTPHeaders", { headers: manager });
     await open();
+    await until(
+      async () =>
+        (await evaluate("!!document.querySelector('[aria-label=恢复未决报价]')")) === true,
+    );
+    assert.equal(
+      await evaluate("document.querySelector('[aria-label=恢复未决报价] textarea')===null"),
+      true,
+    );
     assert.equal(await evaluate("window.b13.check()"), false);
     assert.equal(await evaluate("window.b13.snapshot().body ?? null"), null);
     assert.equal(await evaluate("window.b13.retry()"), false);
@@ -128,14 +141,14 @@ export async function recoverStaffSave(
     assert.equal(await evaluate("window.b13.snapshot().body ?? null"), null);
     assert.equal(await evaluate("window.b13.check()"), true);
     assert.equal(await evaluate("window.b13.snapshot().body"), body);
-    assert.equal(await evaluate("window.b13.retry()"), true);
+    saved = await replayInQuotePanel(browser, body, String(raw), transfer.customerID);
     assert.equal(await evaluate("sessionStorage.getItem(" + slot + ")"), null);
-    saved = (await evaluate("window.b13Result")) as typeof saved;
     assert.equal(saved?.duplicate, true);
     assert.equal(saved?.case, caseID);
     assert.deepEqual(await databaseFingerprints(db), before);
     await setManager(true);
     await send("Network.setExtraHTTPHeaders", { headers: operator });
+    await open();
     const privateIntent = JSON.parse(body);
     privateIntent.quote.lines[0].costVersionID = null;
     const privateBody = JSON.stringify(privateIntent);
@@ -155,9 +168,39 @@ export async function recoverStaffSave(
     });
     await evaluate("sessionStorage.setItem(" + slot + "," + JSON.stringify(protectedRaw) + ")");
     assert.equal(await evaluate("window.b13.check()"), true);
+    await evaluate("window.dispatchEvent(new Event('focus'))");
+    const privatePreview = "document.querySelector('[aria-label=恢复未决报价] textarea')";
+    await until(async () => (await evaluate(privatePreview + "?.value")) === privateBody);
+    await evaluate(`(()=>{
+      const request=window.fetch;
+      window.fetch=async(url,init)=>{
+        const response=await request(url,init);
+        if(String(url)==='/api/business/quotes-v3/inspect' && !window.releaseQuoteProof)
+          await new Promise(resolve=>{window.releaseQuoteProof=resolve});
+        return response;
+      };
+      window.dispatchEvent(new Event('focus'));
+    })()`);
+    await until(async () => (await evaluate("typeof window.releaseQuoteProof")) === "function");
+    await evaluate("window.dispatchEvent(new Event('blur'))");
+    await until(async () => (await evaluate(privatePreview + " === null")) === true);
     await setManager(false);
     await send("Network.setExtraHTTPHeaders", { headers: operator });
     const afterDemotion = await databaseFingerprints(db);
+    await evaluate("window.dispatchEvent(new Event('focus'))");
+    await until(
+      async () =>
+        (await evaluate(
+          "document.querySelector('[aria-label=恢复未决报价]')?.textContent.includes('暂时无法核验')",
+        )) === true,
+    );
+    assert.equal(await evaluate(privatePreview + " === null"), true);
+
+    await evaluate("window.releaseQuoteProof()");
+    await evaluate(
+      "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
+    );
+    assert.equal(await evaluate(privatePreview + " === null"), true);
     const posts = await evaluate("window.b13Posts");
     assert.equal(await evaluate("window.b13.retry()"), false);
     assert.equal(await evaluate("window.b13Posts"), posts);

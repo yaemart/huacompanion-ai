@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { quoteSnapshotReleased } from "@/server/business/quote-v3-release";
 import { supportAuth } from "@/server/support/auth";
 import { isAdmin } from "@/cms/access";
 import InquiryAccessDesk from "@/components/customer/InquiryAccessDesk";
@@ -16,12 +17,13 @@ export default async function Page({
     inquiryID?: string | string[];
   }>;
 }) {
-  let staff;
+  let auth;
   try {
-    staff = (await supportAuth(await headers())).user;
+    auth = await supportAuth(await headers());
   } catch {
     redirect("/admin/login");
   }
+  const staff = auth.user;
   const query = await searchParams;
   if (Object.hasOwn(query, "inquiryID")) {
     const inquiryID = inquiryCaseID(query.inquiryID);
@@ -43,6 +45,7 @@ export default async function Page({
   const recoveryInquiryID = inquiryCaseID(query.recoverInquiry);
   return (
     <BusinessDesk
+      quoteRecoveryEnabled={await quoteSnapshotReleased(auth.p)}
       initialCaseID={inquiryCaseID(query.id)}
       initialAccessKind={query.access === "inquiry" ? "inquiry" : "service-case"}
       initialRecoveryInquiryID={

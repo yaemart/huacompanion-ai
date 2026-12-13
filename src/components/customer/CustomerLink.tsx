@@ -17,6 +17,7 @@ export default function CustomerLink({
   confirmation,
   confirmedKey,
   standalone = false,
+  writeLocked = false,
   onLookupUnavailable,
 }: {
   inquiryID: string | number;
@@ -30,6 +31,7 @@ export default function CustomerLink({
   confirmation?: number;
   confirmedKey?: string;
   standalone?: boolean;
+  writeLocked?: boolean;
   onLookupUnavailable?: () => void;
 }) {
   const [email, setEmail] = useState(""),
@@ -104,7 +106,7 @@ export default function CustomerLink({
     }
   }
   return (
-    <fieldset aria-busy={busy}>
+    <fieldset aria-busy={busy} disabled={writeLocked}>
       <legend>客户业务授权</legend>
       <p>
         目标：{target.kind === "service-case" ? "服务单" : "咨询"} #{target.id}

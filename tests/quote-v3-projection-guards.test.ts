@@ -49,6 +49,8 @@ for (const expired of [false, true])
             useEffect() {},
             useRef: <T>(value: T) => ({ current: value }),
           };
+        if (name.includes("useStaffQuotePanel"))
+          return { useStaffQuotePanel: () => ({ locked: false }) };
         if (name.includes("useAccessRecovery"))
           return {
             useAccessRecovery: () => ({
