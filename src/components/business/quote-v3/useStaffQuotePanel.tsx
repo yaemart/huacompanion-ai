@@ -14,15 +14,18 @@ type Owner = {
 type Access = {
   targetVisible: boolean;
   locked: boolean;
+  denyStaff: () => void;
+  unavailable: () => void;
   acquireForQuote: () => (() => void) | undefined;
 };
 
-function concernsCase(caseID: number) {
+function caseSeal(caseID: number) {
   try {
     const raw = window.sessionStorage.getItem(staffQuoteSlot);
-    return raw !== null && savedStaffQuote(raw).caseID === caseID;
+    const record = raw === null ? null : savedStaffQuote(raw);
+    return record?.caseID === caseID ? record.seal : null;
   } catch {
-    return true;
+    return undefined;
   }
 }
 
@@ -34,6 +37,8 @@ export function useStaffQuotePanel(
   access: Access,
 ) {
   const current = useRef<Owner | undefined>(undefined);
+  const observed = useRef(new Map<number, string>());
+  const { denyStaff, unavailable } = access;
   const [, redraw] = useReducer((revision: number) => revision + 1, 0);
   const binding = [staffID, caseID, teamID].join(":");
   useEffect(() => {
@@ -50,7 +55,16 @@ export function useStaffQuotePanel(
       teamID: teamID ?? 0,
       storage,
       request: (url, init) => fetch(url, init),
-      verify: staffIntentVerifier(staffID, caseID, (url, init) => fetch(url, init)),
+      verify: staffIntentVerifier(
+        staffID,
+        caseID,
+        (url, init) => fetch(url, init),
+        (status) => {
+          if (current.current !== owner) return;
+          if (status === 404) unavailable();
+          else denyStaff();
+        },
+      ),
       changed: () => {
         if (current.current === owner) redraw();
       },
@@ -60,7 +74,11 @@ export function useStaffQuotePanel(
       if (current.current !== owner) return;
       engine.hide();
       if (document.hidden || !document.hasFocus()) return;
-      owner.pending ||= concernsCase(targetID);
+      const seal = caseSeal(targetID);
+      const original = observed.current.get(targetID);
+      owner.pending ||= seal !== null || original !== undefined;
+      if (original !== undefined && seal !== original) return;
+      if (seal) observed.current.set(targetID, seal);
       if (owner.pending) {
         void engine.check().then((verified) => {
           if (verified && current.current === owner && engine.snapshot().phase === "idle") {
@@ -72,7 +90,13 @@ export function useStaffQuotePanel(
     }
     const hide = () => engine.hide();
     const storageChanged = (e: StorageEvent) => {
-      if (e.key === staffQuoteSlot || e.key === null) check();
+      if (e.key !== staffQuoteSlot && e.key !== null) return;
+      try {
+        if (e.storageArea === window.sessionStorage) check();
+      } catch {
+        owner.pending = true;
+        hide();
+      }
     };
     current.current = owner;
     check();
@@ -92,14 +116,14 @@ export function useStaffQuotePanel(
       window.removeEventListener("storage", storageChanged);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [binding, caseID, teamID, enabled, staffID]);
+  }, [binding, caseID, teamID, enabled, staffID, denyStaff, unavailable]);
 
   const owner = enabled && current.current?.binding === binding ? current.current : undefined;
   // Read the slot again at the write boundary, including changes between a render and click.
   function canWrite() {
     if (!enabled || !caseID) return true;
     if (!owner || owner !== current.current || owner.pending) return false;
-    if (!concernsCase(caseID)) return true;
+    if (!observed.current.has(caseID) && caseSeal(caseID) === null) return true;
     owner?.check();
     return false;
   }
@@ -113,15 +137,25 @@ export function useStaffQuotePanel(
       !owner ||
       current.current !== owner ||
       !body ||
+      !caseID ||
       owner.engine.snapshot().body !== body ||
       document.hidden ||
       !document.hasFocus()
     )
       return;
+    const seal = caseSeal(caseID);
+    if (!seal || observed.current.get(caseID) !== seal) return;
     const release = access.acquireForQuote();
     if (!release) return;
     try {
-      if ((await owner.engine.retry()) && current.current === owner) window.location.reload();
+      if (
+        (await owner.engine.retry()) &&
+        current.current === owner &&
+        observed.current.get(caseID) === seal
+      ) {
+        observed.current.delete(caseID);
+        window.location.reload();
+      }
     } finally {
       release();
     }

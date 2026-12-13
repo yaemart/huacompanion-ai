@@ -51,13 +51,105 @@ export async function checkClosedQuotePanel(caseID: number, headers: Record<stri
   });
 }
 
-export async function checkLegacyQuoteFence(
+async function verifyDeskLifetime(
   b: EntryBrowser,
-  body: string,
-  teamID: number,
+  caseID: number,
   otherCaseID: number,
+  body: string,
+  raw: string,
+  replacement: string,
+  originalAuth: Record<string, string>,
+  otherAuth: Record<string, string>,
 ) {
-  const intent = JSON.parse(body);
+  async function selectCase(id: number) {
+    const button =
+      "[...document.querySelectorAll('aside li button')].find(x=>x.textContent.trim().startsWith(" +
+      JSON.stringify("#" + id + " ") +
+      "))";
+    await b.evaluate(button + ".click()");
+    await b.until(
+      async () =>
+        (await b.evaluate(
+          "new URL(location.href).searchParams.get('id')===" +
+            JSON.stringify(String(id)) +
+            " && !!" +
+            stageControl,
+        )) === true,
+    );
+    await b.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))");
+  }
+  await b.evaluate(
+    "sessionStorage.removeItem(" +
+      slot +
+      ");window.dispatchEvent(new StorageEvent('storage',{key:" +
+      slot +
+      ",storageArea:sessionStorage}))",
+  );
+  await b.until(async () => (await b.evaluate(original + "===null")) === true);
+  await selectCase(otherCaseID);
+  assert.equal(await b.evaluate(stageControl + ".matches(':disabled')"), false);
+  await selectCase(caseID);
+  const originalStillLocked = await b.evaluate(stageControl + ".matches(':disabled')");
+  await selectCase(otherCaseID);
+  await b.evaluate("sessionStorage.setItem(" + slot + "," + JSON.stringify(replacement) + ")");
+  await selectCase(caseID);
+  assert.equal(
+    await b.evaluate(stageControl + ".matches(':disabled') && " + original + "===null"),
+    true,
+  );
+  await b.evaluate(
+    "sessionStorage.setItem(" +
+      slot +
+      "," +
+      JSON.stringify(raw) +
+      ");window.dispatchEvent(new Event('focus'))",
+  );
+  await b.until(async () => (await b.evaluate(original + "?.value")) === body);
+  await navigate(b, caseID, 390);
+  await b.until(async () => (await b.evaluate(original + "?.value")) === body);
+  await b.evaluate(`(()=>{
+    const request=window.fetch;
+    window.fetch=async(url,init)=>{
+      const r=await request(url,init);
+      if(String(url).includes('resource=quote-scope'))window.b13cScopeStatus=r.status;
+      if(String(url).endsWith('/quotes-v3/inspect') && !window.b13cHold) {
+        window.b13cSignal=init.signal;
+        await new Promise(resolve=>{window.b13cHold=resolve});
+      }
+      return r;
+    };
+    window.dispatchEvent(new Event('focus'));
+  })()`);
+  await b.until(async () => (await b.evaluate("typeof window.b13cHold")) === "function");
+  const readSurvived = await b.evaluate(
+    "window.dispatchEvent(new StorageEvent('storage',{key:null,storageArea:localStorage}));!window.b13cSignal.aborted",
+  );
+  await b.evaluate("window.b13cHold()");
+  await b.until(async () => (await b.evaluate(original + "?.value")) === body);
+  await b.send("Network.setExtraHTTPHeaders", { headers: otherAuth });
+  await b.evaluate(
+    "window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'))",
+  );
+  await b.until(async () => (await b.evaluate("window.b13cScopeStatus")) === 403);
+  await b.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))");
+  const oldCaseWithdrawn = await b.evaluate(
+    stageControl + "===null && document.body.innerText.includes('登录身份已失效')",
+  );
+  assert.equal(await b.evaluate("sessionStorage.getItem(" + slot + ")"), raw);
+  await b.send("Network.setExtraHTTPHeaders", { headers: originalAuth });
+  await navigate(b, caseID, 390);
+  await b.until(async () => (await b.evaluate(original + "?.value")) === body);
+  assert.deepEqual(
+    { originalStillLocked, readSurvived, oldCaseWithdrawn },
+    { originalStillLocked: true, readSurvived: true, oldCaseWithdrawn: true },
+    "B13c retained case through sidebar navigation, ignored unrelated storage and withdrew denied legacy actor",
+  );
+  console.log(
+    "PASS B13c sidebar A-B-A retains missing intent, unrelated storage preserves current verification, native actor denial withdraws legacy case",
+  );
+}
+
+async function signedSlot(b: EntryBrowser, body: string, teamID: number) {
   const proof = await b.evaluate(
     "window.inspectIntent(" +
       JSON.stringify(body) +
@@ -65,13 +157,73 @@ export async function checkLegacyQuoteFence(
       teamID +
       ",new AbortController().signal)",
   );
-  const raw = JSON.stringify({
+  return JSON.stringify({
     ...(proof as object),
     protocol: "quote-v3",
     body,
     attempt: 1,
     state: "unknown",
   });
+}
+
+export async function checkTransferredQuoteScope(
+  b: EntryBrowser,
+  body: string,
+  teamID: number,
+  move: (away: boolean) => Promise<void>,
+) {
+  const raw = await signedSlot(b, body, teamID);
+  await b.evaluate(
+    "sessionStorage.setItem(" +
+      slot +
+      "," +
+      JSON.stringify(raw) +
+      ");window.dispatchEvent(new Event('focus'))",
+  );
+  await b.until(async () => (await b.evaluate(original + "?.value")) === body);
+  await b.evaluate(`(()=>{
+    const request=window.fetch;
+    window.fetch=async(url,init)=>{
+      const r=await request(url,init);
+      if(String(url).includes('resource=quote-scope'))window.b13cScopeStatus=r.status;
+      return r;
+    };
+  })()`);
+  await move(true);
+  try {
+    await b.evaluate("window.dispatchEvent(new Event('focus'))");
+    await b.until(async () => (await b.evaluate("window.b13cScopeStatus")) === 404);
+    await b.until(
+      async () =>
+        (await b.evaluate(
+          stageControl + "===null && document.body.innerText.includes('当前目标不可用')",
+        )) === true,
+    );
+    assert.equal(await b.evaluate("sessionStorage.getItem(" + slot + ")"), raw);
+    console.log(
+      "PASS B13c native 404 after transfer withdraws selected legacy case and retains original record",
+    );
+  } finally {
+    await move(false);
+    await b.evaluate("sessionStorage.removeItem(" + slot + ")");
+  }
+}
+
+export async function checkLegacyQuoteFence(
+  b: EntryBrowser,
+  body: string,
+  teamID: number,
+  otherCaseID: number,
+  originalAuth: Record<string, string>,
+  otherAuth: Record<string, string>,
+) {
+  const intent = JSON.parse(body);
+  const raw = await signedSlot(b, body, teamID);
+  const replacement = await signedSlot(
+    b,
+    JSON.stringify({ ...intent, operationKey: randomUUID() }),
+    teamID,
+  );
   await navigate(b, intent.caseID, 1440);
   await b.until(
     async () =>
@@ -138,6 +290,16 @@ export async function checkLegacyQuoteFence(
   await b.evaluate("window.dispatchEvent(new Event('focus'))");
   await b.until(async () => (await b.evaluate(original + "?.value")) === body);
   assert.equal(await b.evaluate("sessionStorage.getItem(" + slot + ")"), raw);
+  await verifyDeskLifetime(
+    b,
+    intent.caseID,
+    otherCaseID,
+    body,
+    raw,
+    replacement,
+    originalAuth,
+    otherAuth,
+  );
   await b.evaluate("sessionStorage.setItem(" + slot + ",'invalid quote record')");
   await navigate(b, intent.caseID, 390);
   await b.until(
@@ -252,7 +414,9 @@ export async function replayInQuotePanel(
     window.fetch=async (url,init)=>{
       const r=await nativeFetch(url,init);
       if (String(url)==='/api/business/quotes-v3' && init?.method==='POST') {
-        sessionStorage.setItem('test-b13c-reply',JSON.stringify({body:init.body,result:await r.clone().json()}));
+        const result=await r.clone().json();
+        window.dispatchEvent(new StorageEvent('storage',{key:null,storageArea:localStorage}));
+        sessionStorage.setItem('test-b13c-reply',JSON.stringify({body:init.body,result,aborted:init.signal.aborted}));
       }
       return r;
     };
@@ -281,6 +445,7 @@ export async function replayInQuotePanel(
   const reply = JSON.parse(String(await b.evaluate("sessionStorage.getItem('test-b13c-reply')")));
   assert.equal(reply.body, body);
   assert.equal(reply.result.duplicate, true);
+  assert.equal(reply.aborted, false);
   console.log(
     "PASS B13c mounted recovery button replays original bytes and key by keyboard after real committed response loss and server restart",
   );

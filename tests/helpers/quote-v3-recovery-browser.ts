@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import ts from "typescript";
-import { checkLegacyQuoteFence, replayInQuotePanel } from "./quote-v3-panel-browser";
+import {
+  checkLegacyQuoteFence,
+  checkTransferredQuoteScope,
+  replayInQuotePanel,
+} from "./quote-v3-panel-browser";
 import type { Client } from "pg";
 import { acceptanceBase, type acceptanceServer } from "./customer-acceptance-server";
 import { entryBrowserDriver } from "./inquiry-entry-browser-driver";
@@ -28,7 +32,7 @@ export async function recoverStaffSave(
   },
 ) {
   const slot = JSON.stringify(staffQuoteSlot);
-  // Run the shipped modules in Chromium. The editor and recovery panel have their own later batch.
+  // Exercise the shipped protocol directly as well as the recovery panel in Chromium.
   const modules = ["recovery", "intent"].map((name) => {
     const tsSource = readFileSync("src/components/business/quote-v3/" + name + ".ts", "utf8");
     const js = ts.transpileModule(tsSource, {
@@ -84,11 +88,25 @@ export async function recoverStaffSave(
     assert.equal(await evaluate("sessionStorage.getItem(" + slot + ")"), null);
     assert.deepEqual(await databaseFingerprints(db), afterTransfer);
     await transfer.move(false);
-    await checkLegacyQuoteFence(browser, stage, teamID, transfer.otherCaseID);
+    await checkLegacyQuoteFence(
+      browser,
+      stage,
+      teamID,
+      transfer.otherCaseID,
+      transfer.headers,
+      operator,
+    );
     console.log(
       "PASS B13b original desk team survives actual case transfer; admin sends neither private body nor write",
     );
     await send("Network.setExtraHTTPHeaders", { headers: operator });
+    await open();
+    await checkTransferredQuoteScope(
+      browser,
+      JSON.stringify({ ...JSON.parse(stage), expectedActorID: actorID }),
+      teamID,
+      transfer.move,
+    );
     await open();
     const beforeLarge = await databaseFingerprints(db);
     assert.equal(await evaluate("window.b13.submit(" + JSON.stringify(oversizedBody) + ")"), false);
