@@ -105,6 +105,20 @@ for (const value of [
     value,
   );
 }
+const longValidity = {
+  ...fixture,
+  lines: [
+    { ...line, priceSnapshot: { ...line.priceSnapshot, validUntil: "9999-12-31T18:20:30.007Z" } },
+  ],
+};
+const longView = render({
+  ...longValidity,
+  contractFingerprint: quoteContractFingerprintV3(longValidity),
+});
+assert.ok(
+  longView.includes("10000-01-01 02:20:30.007 (UTC+08:00)"),
+  "legal price validity retains all milliseconds across the Shanghai year boundary",
+);
 for (const broken of [
   {
     ...fixture,

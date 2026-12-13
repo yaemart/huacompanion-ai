@@ -32,11 +32,35 @@ export async function customerQuoteBrowser(
     );
     await send("Page.navigate", { url });
     const wait = (expr: string) => until(async () => (await evaluate(expr)) === true);
+    async function key(name: string, code: number) {
+      for (const type of ["keyDown", "keyUp"])
+        await send("Input.dispatchKeyEvent", {
+          type,
+          key: name,
+          code: name,
+          windowsVirtualKeyCode: code,
+          ...(name === "Enter" && type === "keyDown" ? { text: "\r" } : {}),
+        });
+    }
+    async function tabTo(element: string) {
+      const limit =
+        Number(
+          await evaluate(
+            "document.querySelectorAll('a,button,input,summary,select,textarea,[tabindex]').length",
+          ),
+        ) + 2;
+      for (let i = 0; i < limit; i++) {
+        if (await evaluate("document.activeElement===(" + element + ")")) return;
+        await key("Tab", 9);
+      }
+      assert.fail("keyboard could not reach " + element);
+    }
     if (!legacy) {
       const button =
         "[...document.querySelectorAll('button')].find(b=>b.textContent==='View quotes')";
       await wait("!!" + button);
-      await evaluate(button + ".click()");
+      await tabTo(button);
+      await key("Enter", 13);
     }
     const article = "document.getElementById('customer-quote-" + current + "')";
     await wait(
@@ -55,22 +79,7 @@ export async function customerQuoteBrowser(
     assert.equal(await evaluate(article + ".lang"), "en");
     if (legacy)
       assert.ok(String(await evaluate(article + ".innerText")).includes("shown in English"));
-    await evaluate(article + ".focus()");
-    async function key(name: string, code: number) {
-      for (const type of ["keyDown", "keyUp"])
-        await send("Input.dispatchKeyEvent", {
-          type,
-          key: name,
-          code: name,
-          windowsVirtualKeyCode: code,
-          ...(name === "Enter" && type === "keyDown" ? { text: "\r" } : {}),
-        });
-    }
-    await key("Tab", 9);
-    assert.equal(
-      await evaluate("document.activeElement===" + article + ".querySelector('summary')"),
-      true,
-    );
+    await tabTo(article + ".querySelector('summary')");
     await key("Enter", 13);
     await wait(article + ".querySelector('details').open===true");
     assert.ok(
@@ -88,6 +97,15 @@ export async function customerQuoteBrowser(
       "UTC+08:00",
     ])
       assert.ok(visible.includes(part), part);
+    for (const original of [
+      "Changes require notice.\n  Refunds follow the written schedule.",
+      "Provide a handover.\nAnswer follow-up questions.",
+      "约定代收\n分两次转付。",
+    ])
+      assert.ok(
+        visible.includes(original),
+        "customer sees the original line breaks and indentation: " + original,
+      );
     assert.doesNotMatch(
       visible,
       /PRIVATE_PARTY_BASIS|PRIVATE_B13I|COLLECTION_INTERNAL|COST_ONLY_SECRET|costVersion/,

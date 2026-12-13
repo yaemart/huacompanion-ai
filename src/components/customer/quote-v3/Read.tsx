@@ -2,7 +2,8 @@ import { quoteAmounts, quoteCurrencies } from "../../../lib/business";
 import { catalogLanguages } from "../../../lib/catalog-options";
 import { serviceProductMap } from "../../../lib/catalog-pricing-options";
 import type { Locale } from "../../../lib/locales";
-import { catalogInstant, quoteLocalTime } from "../../../lib/quote-time";
+import { catalogInstant } from "../../../lib/quote-time";
+import { staffDateTime } from "../../../lib/staff-display";
 import type { PublicParty, QuoteV3Public } from "../../../lib/quote-v3-types";
 import type { AccessQuoteView } from "../../../server/customer/business-projection";
 
@@ -53,11 +54,9 @@ function requiredText(value: string) {
   return value;
 }
 function instant(value: string) {
-  return (
-    quoteLocalTime(catalogInstant(value), true)
-      .replace("T", " ")
-      .replace(/\.000$/, "") + " (UTC+08:00)"
-  );
+  const utc = catalogInstant(value);
+  const fraction = utc.slice(-5, -1);
+  return staffDateTime(utc, true) + (fraction === ".000" ? "" : fraction) + " (UTC+08:00)";
 }
 type Published = QuoteV3Public & {
   status: keyof typeof statuses;
@@ -132,7 +131,7 @@ export default function CustomerQuoteRead({
         lang={lang}
         dir="ltr"
         tabIndex={-1}
-        style={{ overflowWrap: "anywhere" }}
+        style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}
       >
         <h3>
           {requiredText(q.title)} · {t("Version", "版本")} {q.revision} ·{" "}

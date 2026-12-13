@@ -948,10 +948,21 @@ try {
       assert.ok(previous.confirmedAt);
       assert.equal(previous.contractFingerprint, sent.contractFingerprint);
       assert.equal(next.reviewStatus, "approved");
+      const secondContract = structuredClone(original.quote);
+      secondContract.terms = "Changes require notice.\n  Refunds follow the written schedule.";
+      secondContract.lines[0].responsibility.aftercare.duty =
+        "Provide a handover.\nAnswer follow-up questions.";
+      secondContract.lines[1].paymentArrangement.collection!.customerNote =
+        "约定代收\n分两次转付。";
       const sibling = await json(
         acceptancePost(
           staffPath,
-          { ...original, expectedCaseRevision: revision, operationKey: randomUUID() },
+          {
+            ...original,
+            quote: secondContract,
+            expectedCaseRevision: revision,
+            operationKey: randomUUID(),
+          },
           authorHeaders,
         ),
       );
