@@ -257,6 +257,10 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 - [ ] 接UI到B12，普通运营无私有成本／证明视图，转格式3后旧控件关闭并提示新入口；上一步意图未核实时同页冲突写冻结。
 - [ ] `node --experimental-strip-types --test tests/quote-v3-staff-recovery.test.ts`、`node --import tsx tests/integration/quote-v3-staff-render.tsx`及`node scripts/test-crm.mjs quote-snapshot-http`浏览器用例GREEN；旧业务中心／报价模板／复制／AI来源回归、check和通用结束步骤。超预算在编辑、审核、恢复控件边界拆，不删原键测试。
 
+#### Task 13i：格式 3 员工送审与审核
+
+接 B13h。草稿送审后，主管按冻结费用行核对六方责任、调价、代收及未知成本，明确填写意见后批准或退回。管理员自审须显式确认例外。原键恢复沿用员工报价协议。发送控件由下一批实施。[实施交接](../../handoffs/shanghai-p2b-staff-review.md)
+
 ### B14：客户完整展示、双槽协调及确认UI
 
 **Files:** Create `src/components/customer/quote-v3/Read.tsx`、`Confirm.tsx`、`draft.ts`、`recovery.ts`、`coordinator.ts`、`tests/quote-v3-customer-draft.test.ts`、`tests/quote-v3-customer-recovery.test.ts`、`tests/quote-v3-coordinator.test.ts`、`tests/integration/quote-v3-customer-render.tsx`、`tests/helpers/quote-v3-customer-browser.ts`；Modify `src/components/customer/QuoteRead.tsx`、`ScopedPortal.tsx`／`CustomerPortal.tsx`按格式显式挂载。旧v1解析／body生成函数不重写。

@@ -114,6 +114,7 @@ try {
     await checkClosedQuotePanel(f.own.c.id, operator);
     for (const headers of [{}, operator, manager, admin]) {
       await json(get(options(), headers), 503);
+      await json(get(staffPath + "?resource=review-checklist", headers), 503);
       await json(acceptancePost(staffPath + "/inspect", f.intent, headers), 503);
       await json(get("/api/business?resource=frozen-quotes&id=bad", headers), 503);
       await json(acceptancePost(staffPath, f.intent, headers), 503);
@@ -382,8 +383,56 @@ try {
       expectedQuoteUpdatedAt: quote.updatedAt,
     };
   };
+  const { reviewDraftEntry } = await import("../helpers/quote-v3-review-browser");
+  await reviewDraftEntry(f.own.c.id, saved.quote, operator);
   await json(acceptancePost(staffPath, await command("submit-review"), operator));
   const ids = (await read()).quote.lines.map((l: { lineId: string }) => l.lineId);
+  const pending = await read();
+  const checklist = (actor: number, overrides = {}) =>
+    staffPath +
+    qs({
+      resource: "review-checklist",
+      expectedActorID: actor,
+      caseID: f.own.c.id,
+      expectedCaseRevision: pending.revision,
+      quote: saved.quote,
+      expectedQuoteUpdatedAt: pending.quote.updatedAt,
+      ...overrides,
+    });
+  const bound = { ...manager, "X-Quote-Team": String(f.team.id) };
+  const prior = await databaseFingerprints(db);
+  const material = await json(get(checklist(f.manager.id), bound));
+  assert.deepEqual(material.required, {
+    responsibility: ids,
+    unknownCost: ids,
+    priceAdjustment: [],
+    collection: [],
+  });
+  assert.equal(material.lines[0].costMinor, null);
+  assert.equal(material.lines[0].basis.execution, "PRIVATE_PARTY_BASIS");
+  assert.doesNotMatch(
+    JSON.stringify(material),
+    /costVersion|definitionDigest|privateIntentDigest|signature/,
+  );
+  await json(
+    get(checklist(f.operator.id), { ...operator, "X-Quote-Team": String(f.team.id) }),
+    403,
+  );
+  await json(get(checklist(f.manager.id), manager), 400);
+  await json(
+    get(checklist(f.manager.id), { ...manager, "X-Quote-Team": String(f.foreign.id) }),
+    409,
+  );
+  await json(
+    get(checklist(f.manager.id, { expectedCaseRevision: pending.revision + 1 }), bound),
+    409,
+  );
+  await json(get(checklist(f.manager.id, { expectedQuoteUpdatedAt: f.at(2) }), bound), 409);
+  await json(get(checklist(f.manager.id) + "&quote=1", bound), 400);
+  assert.deepEqual(await databaseFingerprints(db), prior);
+  console.log(
+    "PASS B13i pending checklist binds reviewer, team, revision and frozen quote; zero writes",
+  );
   await json(
     acceptancePost(
       staffPath,
@@ -712,8 +761,10 @@ try {
   await staffPricingBrowser({ ...target, headers: renewed, fixed: false });
   assert.deepEqual(await databaseFingerprints(db), pricingBefore);
   const { staffSaveBrowser } = await import("../helpers/quote-v3-save-browser");
+  let sample = "";
+  let chosenCost = target.costID;
   for (const width of [1440, 390]) {
-    await staffSaveBrowser({
+    sample = await staffSaveBrowser({
       caseID: target.caseID,
       capability: target.capability,
       headers: width === 1440 ? pricingManager : renewed,
@@ -756,8 +807,10 @@ try {
             retireReason: "Replace selected cost for B13h",
           },
         });
-        return (await assemblyCost(f, { subjectID: f.other.id, capabilityID: target.capability }))
-          .id;
+        chosenCost = (
+          await assemblyCost(f, { subjectID: f.other.id, capabilityID: target.capability })
+        ).id;
+        return chosenCost;
       },
       rejectChanged: async (raw) => {
         for (const change of ["catalog", "name"]) {
@@ -771,6 +824,73 @@ try {
         }
       },
     });
+  }
+  const { reviewWorkflow } = await import("../helpers/quote-v3-review-browser");
+  for (const self of [false, true]) {
+    const author = self ? f.admin : f.manager;
+    const original: typeof f.intent = JSON.parse(sample);
+    delete original.source;
+    original.expectedActorID = author.id;
+    original.operationKey = randomUUID();
+    original.expectedCaseRevision = (await readWithRenewed()).revision;
+    const line = original.quote.lines[0];
+    delete line.selection;
+    line.costVersionID = chosenCost;
+    const unknown = structuredClone(line);
+    unknown.clientLineKey = randomUUID();
+    delete unknown.costVersionID;
+    unknown.paymentArrangement.kind = "hua-collects-for-third-party";
+    unknown.paymentArrangement.collection = {
+      beneficiary: {
+        kind: "provider",
+        id: payee.id,
+        basisRef: "BENEFICIARY_BASIS",
+        duty: "转付受益方",
+      },
+      reason: "COLLECTION_INTERNAL",
+      customerNote: "约定代收",
+    };
+    original.quote.lines = [line, unknown];
+    await p.updateGlobal({ slug: "public-company-settings", data: { allowQuoteCollection: true } });
+    const authorHeaders = await login(author.email);
+    const made = await json(acceptancePost(staffPath, original, authorHeaders));
+    await reviewWorkflow({
+      caseID: f.own.c.id,
+      quote: made.quote,
+      self,
+      operator: renewed,
+      manager: self ? undefined : authorHeaders,
+      admin: await login(f.admin.email),
+      fingerprint: () => databaseFingerprints(db),
+      restart: async () => {
+        const pid = server!.processID();
+        await server!.restart();
+        assert.notEqual(server!.processID(), pid);
+      },
+    });
+    const revision = (await readWithRenewed()).revision;
+    assert.equal(
+      revision,
+      original.expectedCaseRevision + 3,
+      "one create, submission and decision",
+    );
+    const { readQuoteV3Private } = await import("../../src/server/business/quote-v3-projection");
+    const verified = await readQuoteV3Private(p, f.actors.get(f.admin.id)!, {
+      expectedActorID: f.admin.id,
+      caseID: f.own.c.id,
+      expectedCaseRevision: revision,
+      quote: made.quote,
+    });
+    assert.equal(verified.proof?.reviewer, f.admin.id);
+    const record = verified.proof!.record;
+    assert.equal(record.selfReview, self);
+    assert.equal(record.reason, self ? "PRIVATE_B13I_SELF" : "PRIVATE_B13I_APPROVAL");
+    assert.equal(record.decision, self ? "rejected" : "approved");
+    if (!self) assert.deepEqual(record.confirmed, record.required);
+    else {
+      assert.equal(record.confirmed.responsibility.length, 1);
+      assert.deepEqual(record.confirmed.unknownCost, []);
+    }
   }
   console.log(
     "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",

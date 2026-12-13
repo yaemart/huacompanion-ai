@@ -17,6 +17,7 @@ export async function staffSaveBrowser(f: {
   rejectChanged: (body: string) => Promise<void>;
 }) {
   const title = "B13h complete contract " + f.width;
+  let original = "";
   await entryBrowserDriver(async ({ send, evaluate, until }) => {
     await send("Network.setExtraHTTPHeaders", { headers: f.headers });
     await send("Emulation.setDeviceMetricsOverride", {
@@ -225,6 +226,7 @@ export async function staffSaveBrowser(f: {
       assert.equal(posts.length, 2);
       assert.equal(posts[0][1], posts[1][1]);
       assert.doesNotMatch(posts[1][1], /costVersionID/);
+      original = posts[1][1];
     }
     assert.equal(await evaluate(slot), null);
     const frozen = String(await evaluate(article + ".textContent"));
@@ -235,4 +237,5 @@ export async function staffSaveBrowser(f: {
     ? "selected private cost and original receipt after response loss and restart"
     : "ordinary staff save with public price and no cost field";
   console.log(`PASS B13h complete editor save at ${f.width}, ${scenario}`);
+  return original;
 }

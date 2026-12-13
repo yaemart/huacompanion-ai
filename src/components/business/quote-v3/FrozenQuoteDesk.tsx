@@ -3,22 +3,26 @@ import { useEffect, useState } from "react";
 import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
 import { FrozenQuote } from "./FrozenQuote";
 import { Editor, type CopyControls } from "./Editor";
+import { Review } from "./Review";
 
 export function FrozenQuoteDesk({
   caseID,
   staffID,
+  teamID,
   onDenied,
   onUnavailable,
   copy,
 }: {
   caseID: number;
   staffID: number;
+  teamID: number | undefined;
   onDenied: () => void;
   onUnavailable: () => void;
   copy?: CopyControls;
 }) {
   const [data, setData] = useState<StaffFrozenContracts | null>();
   const [refresh, setRefresh] = useState(0);
+  const [notice, setNotice] = useState("");
   function reload() {
     setData(undefined);
     setRefresh((n) => n + 1);
@@ -92,6 +96,7 @@ export function FrozenQuoteDesk({
       <button type="button" onClick={reload}>
         重新核验报价
       </button>
+      {notice && data && <p role="status">{notice}</p>}
       {data === null ? (
         <p role="alert">暂时无法核验此员工和服务单的报价，请重新登录或刷新。</p>
       ) : !data ? (
@@ -99,7 +104,26 @@ export function FrozenQuoteDesk({
       ) : data.quotes.length ? (
         <>
           {data.quotes.map((q) => (
-            <FrozenQuote key={q.id} quote={q} />
+            <FrozenQuote key={q.id} quote={q}>
+              {copy && data.teamID === teamID && q.status === "draft" && (
+                <Review
+                  key={[data.teamID, data.caseRevision, q.updatedAt].join(":")}
+                  data={data}
+                  quote={q}
+                  submit={copy.submit}
+                  locked={
+                    copy.locked ||
+                    copy.work?.binding ===
+                      [staffID, caseID, data.teamID, data.caseRevision].join(":")
+                  }
+                  scopeChanged={scopeChanged}
+                  settled={(message) => {
+                    setNotice(message);
+                    reload();
+                  }}
+                />
+              )}
+            </FrozenQuote>
           ))}
           {copy && <Editor {...copy} data={data} scopeChanged={scopeChanged} reload={reload} />}
         </>

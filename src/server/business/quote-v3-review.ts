@@ -12,6 +12,10 @@ import {
 } from "./quote-v3-revalidate";
 import { writeQuoteV3Receipt } from "./quote-v3-receipts";
 
+export function canSubmitQuoteV3Review(stage: string) {
+  return ["received", "discovery", "quoting", "awaiting-confirmation", "accepted"].includes(stage);
+}
+
 export async function reviewQuoteV3(
   p: Payload,
   user: CrmActor,
@@ -23,10 +27,7 @@ export async function reviewQuoteV3(
     const scope = await quoteCatalogContext(p, user, intent, req, true);
     const c = await p.findByID({ collection: "service-cases", id: scope.caseID, depth: 0, req });
     if (
-      (intent.action === "submit-review" &&
-        !["received", "discovery", "quoting", "awaiting-confirmation", "accepted"].includes(
-          c.stage,
-        )) ||
+      (intent.action === "submit-review" && !canSubmitQuoteV3Review(c.stage)) ||
       !Number.isSafeInteger(c.revision + 1)
     )
       return fail(409);

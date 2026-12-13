@@ -35,20 +35,15 @@ export async function quoteHTTP(request: Request, handle: (p: Payload) => Promis
 export function quoteHTTPQuery(url: string) {
   const params = new URL(url).searchParams;
   const resource = params.get("resource");
-  if (resource !== "options" && resource !== "cost-options")
+  if (resource !== "options" && resource !== "cost-options" && resource !== "review-checklist")
     throw new ContentError("Invalid resource");
   const fields: Record<string, number | string> = {};
   const numbers = ["expectedActorID", "caseID", "expectedCaseRevision"];
-  const strings = [
-    "productKey",
-    "actionCode",
-    "currency",
-    "unit",
-    "city",
-    "language",
-    "startsAt",
-    "endsAt",
-  ];
+  const strings =
+    resource === "review-checklist"
+      ? ["expectedQuoteUpdatedAt"]
+      : ["productKey", "actionCode", "currency", "unit", "city", "language", "startsAt", "endsAt"];
+  if (resource === "review-checklist") numbers.push("quote");
   if (resource === "cost-options") {
     numbers.push("capabilityID");
     strings.push("fulfillment");

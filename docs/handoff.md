@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [P2b B13i 格式 3 报价送审与审核](handoffs/shanghai-p2b-staff-review.md) · [一页小结](shanghai-p2b-staff-review-summary.md)。#241 合并至 `50b34c1`，[main CI #1243 第二次运行](https://github.com/yaemart/huacompanion-ai/actions/runs/49113005226/attempts/2) 六项通过。
+
 - [P2b B13h 完整合同原键保存](handoffs/shanghai-p2b-quote-save.md) · [一页小结](shanghai-p2b-quote-save-summary.md)。#240 合并至 `8b52240`，[main CI #1238](https://github.com/yaemart/huacompanion-ai/actions/runs/49104635075) 六项通过。
 
 - [P2b B13g 逐行调价与主管成本](handoffs/shanghai-p2b-quote-pricing.md) · [一页小结](shanghai-p2b-quote-pricing-summary.md)。#239 合并至 `9f3fc16`，[main CI #1233](https://github.com/yaemart/huacompanion-ai/actions/runs/49097256281) 六项通过。
