@@ -17,14 +17,7 @@ import {
   type QuoteCatalogScope,
 } from "./quote-v3-catalog";
 
-const roles = [
-  "execution",
-  "undertaking",
-  "contracting",
-  "payee",
-  "aftercare",
-  "huaCommitment",
-] as const;
+import { quoteV3RoleKeys as roles } from "../../lib/quote-v3-types";
 const nameKey = (name: string) =>
   companyNameKey(name)
     .replace(/[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/gu, "")
@@ -179,6 +172,11 @@ export async function quotePartyResolver(
         beneficiary: { ...beneficiary, kind: "provider" },
         customerNote: payment.collection.customerNote,
       };
+    }
+    if (line.selection) {
+      const names = resolved.map(([, member]) => member.name);
+      if (collection) names.push(collection.beneficiary.name);
+      if (names.some((name, i) => name !== line.selection!.names[i])) return fail(409);
     }
     return {
       snapshot,

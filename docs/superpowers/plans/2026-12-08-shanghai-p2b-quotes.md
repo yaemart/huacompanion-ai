@@ -246,6 +246,8 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 **B13g 调价与主管成本。** 逐行准备固定价／起价成交金额、适用条件和独立对客说明，主管显式选择原执行场景的成本版本。下一批接完整合同原键保存。[独立交接](../../handoffs/shanghai-p2b-quote-pricing.md)
 
+**B13h 完整合同原键保存。** 员工在另存编辑器完成全部费用行后，复用 B13b/B13c 的原意图核验、存储与回放。生成新的格式 3 草稿，后续接审核与发送控件。[实施交接](../../handoffs/shanghai-p2b-quote-save.md)
+
 **Files:** Create `src/components/business/quote-v3/Editor.tsx`、`Review.tsx`、`intent.ts`、`recovery.ts`、`tests/quote-v3-staff-recovery.test.ts`、`tests/integration/quote-v3-staff-render.tsx`、`tests/helpers/quote-v3-staff-browser.ts`；Modify `src/components/business/BusinessDesk.tsx`显式格式入口。不改旧QuoteLineParties/QuoteReview契约。
 
 **Interfaces:** `createStaffQuoteV3Recovery(options)`提供submit/check/retry/snapshot/dispose，注入storage/request/原生verify回调和actor/team/case绑定；staff sessionStorage键hua-staff-quote-v3-intent:v1绑定actor/team/case/action/body/key/digest/attempt；只存原意图，不存Cookie／成本定义；B12原生身份和case核验前不显示旧正文。新合同只另存，不自动更新价格。

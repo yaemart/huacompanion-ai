@@ -21,14 +21,18 @@ type Props = {
   scopeChanged: (status: number) => void;
 };
 
-export function CopyCost({ book, line, team, reference, capability, scopeChanged }: Props) {
-  const { setRows } = book;
-  const key = line.key;
+export function costContext(line: CopyLine, team: number, capability: number, reference: string) {
   const query = new URLSearchParams(line.query);
   query.set("resource", "cost-options");
   query.set("fulfillment", line.fulfillment);
   query.set("capabilityID", String(capability));
   const scope = JSON.stringify([team, reference, query.toString()]);
+  return { query, scope };
+}
+export function CopyCost({ book, line, team, reference, capability, scopeChanged }: Props) {
+  const { setRows } = book;
+  const key = line.key;
+  const { query, scope } = costContext(line, team, capability, reference);
   const currency = query.get("currency")!;
   const row = book.rows[key]?.scope === scope ? book.rows[key] : undefined;
   const active = useRef<AbortController | undefined>(undefined);
@@ -100,6 +104,18 @@ export function CopyCost({ book, line, team, reference, capability, scopeChanged
         核验可用成本版本
       </button>
       {row?.message && <p role="status">{row.message}</p>}
+      {row?.chosen && row.message && (
+        <button
+          type="button"
+          onClick={() =>
+            setRows((current) =>
+              current[key] === row ? { ...current, [key]: { ...row, chosen: false } } : current,
+            )
+          }
+        >
+          改为成本未知
+        </button>
+      )}
       {row && option && (
         <label>
           成本版本

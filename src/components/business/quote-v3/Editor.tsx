@@ -1,6 +1,8 @@
+import { prepareCopyContract, type CopySelection } from "./copy-contract";
+import { randomClientID } from "../../../lib/client-id";
 import { clearedCatalog } from "./copy-pricing";
 import { useCopyCosts } from "./CopyCost";
-import { useRef, type Dispatch, type SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { quoteCurrencies } from "../../../lib/business";
 import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
 import { newCopyDraft, newCopyLine, type CopyDraft, type CopyWork } from "./copy-draft";
@@ -8,6 +10,7 @@ import { refreshedAgreement, type Directory, type Choice } from "./copy-agreemen
 import { CopyLineEditor } from "./CopyLineEditor";
 
 export type CopyControls = {
+  submit: (body: string) => Promise<"saved" | "pending" | "rejected" | "blocked">;
   work: CopyWork | null;
   setWork: Dispatch<SetStateAction<CopyWork | null>>;
   locked: boolean;
@@ -21,11 +24,14 @@ const texts = {
   termsNote: "新版条款来源说明",
 } as const;
 type EditorProps = CopyControls & {
+  reload: () => void;
   data: StaffFrozenContracts;
   scopeChanged: (status: number) => void;
 };
-export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProps) {
+export function Editor({ data, work, setWork, locked, scopeChanged, submit, reload }: EditorProps) {
   const costs = useCopyCosts();
+  const readers = useRef(new Map<string, () => CopySelection | undefined>());
+  const [saveError, setSaveError] = useState("");
   const sequence = useRef(work?.draft.read?.seq ?? 0);
   const titleField = useRef<HTMLTextAreaElement>(null);
   const binding = [data.actorID, data.caseID, data.teamID, data.caseRevision].join(":");
@@ -39,6 +45,7 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
       : undefined;
   function replace(quote: StaffFrozenContracts["quotes"][number]) {
     if (locked || (draft && !window.confirm("放弃当前编辑，重新从选定报价另存？"))) return;
+    setSaveError("");
     setWork({ binding, draft: newCopyDraft(quote) });
     requestAnimationFrame(() => titleField.current?.focus());
   }
@@ -88,6 +95,50 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
   function update(fields: Partial<CopyDraft>) {
     edit((current) => ({ ...current, ...fields }));
   }
+  async function save() {
+    if (locked || !draft || document.hidden || !document.hasFocus()) return;
+    setSaveError("");
+    let body: string;
+    try {
+      const intent = prepareCopyContract(
+        draft,
+        data,
+        (line) => readers.current.get(line.key)?.(),
+        randomClientID(),
+      );
+      body = JSON.stringify(intent);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      setSaveError(
+        /^(请|报价)/.test(message)
+          ? message
+          : "请核对合同文字、有效期、服务日期、各方职责、依据和收款说明。",
+      );
+      return;
+    }
+    const outcome = await submit(body);
+    if (outcome === "saved" || outcome === "pending") {
+      setWork((current) =>
+        current?.binding === binding && current.draft.source === draft.source ? null : current,
+      );
+      if (outcome === "saved") reload();
+    } else {
+      const previous = Object.fromEntries(
+        Object.entries(costs.rows)
+          .filter(([, entry]) => entry.chosen)
+          .map(([key, entry]) => [
+            key,
+            { ...entry, message: "请重新核验上次选择的成本版本，或明确改为成本未知。" },
+          ]),
+      );
+      costs.setRows((current) => ({ ...previous, ...current }));
+      setSaveError(
+        outcome === "rejected"
+          ? "本次未写入。请核对服务单版本、目录引用及合同内容后再保存。"
+          : "本次未取得保存回执，请核对登录身份及未决请求。",
+      );
+    }
+  }
   function focusLine(key: string) {
     requestAnimationFrame(() => document.getElementById(`copy-fee-${key}`)?.focus());
   }
@@ -113,7 +164,7 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
   return (
     <section className="support-panel frozen-quote" aria-label="另存报价新版">
       <h2>准备新版报价</h2>
-      <p>编辑内容仅在本页保留。生成新版本还需完成责任、收款与成本核对。</p>
+      <p>核对合同内容、各行责任和收款安排后，可保存为新版本。</p>
       {data.quotes.map((q) => (
         <div key={q.id}>
           第 {q.revision} 版 · {q.title}{" "}
@@ -177,6 +228,10 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
               <legend>费用 {i + 1}</legend>
               <CopyLineEditor
                 key={draft.currency}
+                selectionRef={(read) => {
+                  if (read) readers.current.set(line.key, read);
+                  else readers.current.delete(line.key);
+                }}
                 line={line}
                 currency={draft.currency}
                 context={data}
@@ -205,6 +260,10 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
           ))}
           <button type="button" disabled={draft.lines.length >= 30} onClick={addLine}>
             添加费用行
+          </button>
+          {saveError && <p role="alert">{saveError}</p>}
+          <button type="button" onClick={save}>
+            保存新版报价
           </button>
           <button type="button" onClick={discard}>
             放弃本次编辑
