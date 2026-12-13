@@ -10,7 +10,7 @@ import { refreshedAgreement, type Directory, type Choice } from "./copy-agreemen
 import { CopyLineEditor } from "./CopyLineEditor";
 
 export type CopyControls = {
-  submit: (body: string) => Promise<"saved" | "pending" | "rejected" | "blocked">;
+  submit: (body: string) => Promise<"saved" | "pending" | "rejected" | "not-sent" | "blocked">;
   work: CopyWork | null;
   setWork: Dispatch<SetStateAction<CopyWork | null>>;
   locked: boolean;

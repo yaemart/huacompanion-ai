@@ -30,7 +30,8 @@ type Group = keyof QuoteV3ReviewSets;
 const groups = Object.keys(labels) as Group[];
 
 export function Review({ data, quote, locked, submit, settled, scopeChanged }: Props) {
-  const [material, setMaterial] = useState<Checklist>();
+  const [material, setMaterial] = useState<Checklist & { draft?: Decision }>();
+  const unsent = useRef<Decision | undefined>(undefined);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
@@ -87,7 +88,10 @@ export function Review({ data, quote, locked, submit, settled, scopeChanged }: P
         !m.lines.every((line, i) => line.lineId === quote.lines[i].lineId)
       )
         throw Error();
-      if (!attempt.signal.aborted) setMaterial(m);
+      if (!attempt.signal.aborted) {
+        setMaterial({ ...m, draft: unsent.current });
+        unsent.current = undefined;
+      }
     } catch {
       if (!attempt.signal.aborted) setError("审核材料暂时不可用，请重新核对。");
     } finally {
@@ -111,7 +115,11 @@ export function Review({ data, quote, locked, submit, settled, scopeChanged }: P
     const result = await submit(JSON.stringify(body));
     if (result === "saved") settled(decision ? "已记录审核决定。" : "报价已提交审核。");
     else if (result === "rejected") settled("本次未写入，请核对最新报价和原引用。");
-    else if (result === "blocked") setError("暂时无法提交，请核对身份及未决请求。");
+    else if (result === "not-sent") {
+      unsent.current = decision;
+      setMaterial(undefined);
+      setError("暂时无法提交。请重新核对，原审核输入可在核验后继续使用。");
+    } else if (result === "blocked") setError("暂时无法提交，请核对身份及未决请求。");
   }
   if (quote.reviewStatus === "approved") return null;
   if (quote.reviewStatus === "rejected") return <p>如需修订，请另存新版后重新送审。</p>;
@@ -142,18 +150,20 @@ function ReviewDecision({
   quote,
   write,
 }: {
-  material: Checklist;
+  material: Checklist & { draft?: Decision };
   quote: Quote;
   write: (decision: Decision) => Promise<void>;
 }) {
-  const [confirmations, setConfirmed] = useState<QuoteV3ReviewSets>({
-    responsibility: [],
-    priceAdjustment: [],
-    collection: [],
-    unknownCost: [],
-  });
-  const [exception, setException] = useState(false);
-  const [reason, setReason] = useState("");
+  const [confirmations, setConfirmed] = useState<QuoteV3ReviewSets>(
+    material.draft?.confirmations ?? {
+      responsibility: [],
+      priceAdjustment: [],
+      collection: [],
+      unknownCost: [],
+    },
+  );
+  const [exception, setException] = useState(material.draft?.selfReview ?? false);
+  const [reason, setReason] = useState(material.draft?.reason ?? "");
   const ready =
     /[^\p{C}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\s\u2800]/u.test(reason) &&
     reason.isWellFormed() &&
@@ -171,7 +181,7 @@ function ReviewDecision({
   }
   function decide(decision: Decision["decision"]) {
     if (ready && (decision === "rejected" || complete))
-      void write({ decision, reason: reason.trim(), selfReview: exception, confirmations });
+      void write({ decision, reason, selfReview: exception, confirmations });
   }
   return (
     <fieldset>

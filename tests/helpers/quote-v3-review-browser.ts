@@ -100,7 +100,7 @@ export async function reviewWorkflow(f: {
     const approve = button("批准报价"),
       reject = button("退回报价");
     await wait(approve + "?.disabled===true && " + reject + "?.disabled===true");
-    const reason = "PRIVATE_B13I_" + (f.self ? "SELF" : "APPROVAL");
+    const reason = f.self ? "  PRIVATE_B13I_SELF  " : "PRIVATE_B13I_APPROVAL";
     await evaluate(`(()=>{const e=${article}.querySelector('textarea');
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,${JSON.stringify(reason)});
       e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
@@ -127,6 +127,44 @@ export async function reviewWorkflow(f: {
     }
     assert.deepEqual(await f.fingerprint(), prior);
     const action = f.self ? reject : approve;
+    const checked = "Array.from(" + sets + ", e=>e.checked)";
+    const originalChecks = await evaluate(checked);
+    await evaluate(`(() => {const native=window.fetch.bind(window); let failed=false;
+      window.preflightWrites=0; window.fetch=async (url,init)=>{
+        if(String(url)==='/api/business/quotes-v3' && init?.method==='POST') window.preflightWrites++;
+        const response=await native(url,init);
+        if(String(url).endsWith('/quotes-v3/inspect') && !failed && response.ok) {
+          failed=true; return new Response(null,{status:503});
+        } return response;};})()`);
+    await evaluate(action + ".click()");
+    await wait(has("暂时无法提交"));
+    assert.equal(await evaluate("window.preflightWrites"), 0);
+    assert.equal(
+      await evaluate("sessionStorage.getItem(" + JSON.stringify(staffQuoteSlot) + ")"),
+      null,
+    );
+    await evaluate(`(() => {const native=window.fetch.bind(window); window.fetch=async (url,init)=>{
+      const response=await native(url,init);
+      if(String(url).includes('resource=review-checklist') && !window.resumeChecklist) {
+        await new Promise(resolve=>window.resumeChecklist=resolve);
+      } return response;};})()`);
+    await evaluate(openReview + ".click()");
+    await wait("typeof window.resumeChecklist==='function'");
+    assert.equal(await evaluate(article + ".querySelector('textarea')===null"), true);
+    await evaluate("window.resumeChecklist()");
+    await wait(has("COLLECTION_INTERNAL"));
+    assert.equal(
+      await evaluate(article + ".querySelector('textarea').value"),
+      reason,
+      "a verified retry restores the original review reason",
+    );
+    assert.deepEqual(
+      await evaluate(checked),
+      originalChecks,
+      "verified retry restores only the actual checked items",
+    );
+    await wait(action + ".disabled===false");
+    assert.deepEqual(await f.fingerprint(), prior);
     if (!f.self)
       writeFileSync(
         ".local/d4c-drop-response.json",
