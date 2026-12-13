@@ -237,6 +237,24 @@ try {
     privateOptions.costs.map((c: { id: number }) => c.id),
     [cost.id],
   );
+  assert.deepEqual(
+    await json(get(costOptions(f.manager.id), { ...manager, "X-Quote-Team": String(f.team.id) })),
+    privateOptions,
+    "team-only cost callers retain their compatible options",
+  );
+  const boundCost = {
+    ...manager,
+    "X-Quote-Team": String(f.team.id),
+    "X-Quote-Price": String(f.price.id),
+    "X-Quote-Subject": `staff:${f.operator.id}:${encodeURIComponent(f.operator.name)}`,
+  };
+  assert.deepEqual(await json(get(costOptions(f.manager.id), boundCost)), privateOptions);
+  for (const mismatch of [
+    { "X-Quote-Team": String(f.foreign.id) },
+    { "X-Quote-Price": String(f.foreignPrice.id) },
+    { "X-Quote-Subject": `staff:${f.other.id}:other` },
+  ])
+    await json(get(costOptions(f.manager.id), { ...boundCost, ...mismatch }), 409);
   assert.doesNotMatch(
     JSON.stringify(privateOptions),
     /COST_ONLY_SECRET|reviewReason|definitionDigest/,
@@ -605,6 +623,43 @@ try {
     },
   );
   assert.deepEqual(await databaseFingerprints(db), beforeAgreement);
+  const { staffPricingBrowser } = await import("../helpers/quote-v3-pricing-browser");
+  const alternativeCost = await assemblyCost(f, {
+    subjectID: f.other.id,
+    capabilityID: f.alternative.id,
+  });
+  const pricingManager = await login(f.manager.email);
+  const actorQuery = new URL(costOptions(f.manager.id), acceptanceBase);
+  actorQuery.searchParams.set("expectedCaseRevision", String((await readWithRenewed()).revision));
+  actorQuery.searchParams.set("capabilityID", String(f.alternative.id));
+  const costResult = await json(get(actorQuery.pathname + actorQuery.search, pricingManager));
+  assert.equal(costResult.costs[0].id, alternativeCost.id);
+  const target = {
+    caseID: f.own.c.id,
+    team: f.team.id,
+    capability: f.alternative.id,
+    costID: alternativeCost.id,
+    amount: costResult.costs[0].unitCostMinor,
+  };
+  let pricingBefore = await databaseFingerprints(db);
+  const activePrice = await p.findByID({
+    collection: "catalog-price-versions",
+    id: f.intent.quote.lines[0].priceID,
+  });
+  await staffPricingBrowser({
+    ...target,
+    headers: pricingManager,
+    changedIdentity: renewed,
+    fixed: true,
+    replacePrice: async () => {
+      assert.deepEqual(await databaseFingerprints(db), pricingBefore);
+      await f.retirePrice(activePrice);
+      await f.createPrice({ priceMode: "from", priceConditions: "需核对实际服务时间" });
+      pricingBefore = await databaseFingerprints(db);
+    },
+  });
+  await staffPricingBrowser({ ...target, headers: renewed, fixed: false });
+  assert.deepEqual(await databaseFingerprints(db), pricingBefore);
   console.log(
     "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",
   );

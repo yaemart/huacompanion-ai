@@ -1,3 +1,4 @@
+import type { Pricing } from "./copy-pricing.ts";
 import type { Agreement, Choice, Directory } from "./copy-agreement.ts";
 import { randomClientID } from "../../../lib/client-id.ts";
 import { quoteLocalTime } from "../../../lib/quote-time.ts";
@@ -6,7 +7,8 @@ import type { QuoteV3FrozenLine, QuoteV3Public } from "../../../lib/quote-v3-typ
 export type CopyLine = {
   agreement?: Agreement;
   query?: string;
-  checked?: { seq: number; choices: Choice[] };
+  checked?: { seq: number; choices: Choice[]; priceID: number | null };
+  pricing?: Pricing;
   key: string;
   label: string;
   quantity: string;

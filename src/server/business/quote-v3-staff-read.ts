@@ -66,6 +66,7 @@ export async function readFrozenStaffContracts(p: Payload, user: CrmActor, query
         caseID,
         teamID: target.teamID,
         caseRevision: serviceCase.revision,
+        manager: isManager(native),
         quotes,
       };
     },

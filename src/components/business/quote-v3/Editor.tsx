@@ -1,3 +1,4 @@
+import { useCopyCosts } from "./CopyCost";
 import { useRef, type Dispatch, type SetStateAction } from "react";
 import { quoteCurrencies } from "../../../lib/business";
 import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
@@ -23,6 +24,7 @@ type EditorProps = CopyControls & {
   scopeChanged: (status: number) => void;
 };
 export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProps) {
+  const costs = useCopyCosts();
   const sequence = useRef(work?.draft.read?.seq ?? 0);
   const titleField = useRef<HTMLTextAreaElement>(null);
   const binding = [data.actorID, data.caseID, data.teamID, data.caseRevision].join(":");
@@ -51,13 +53,14 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
   }
   function beginDirectoryRead(query: string) {
     const seq = ++sequence.current;
-    return (directory: Directory | null, choices: Choice[]) =>
+    return (directory: Directory | null, choices: Choice[], priceID: number | null) =>
       edit((current) => {
         const read = current.read && current.read.seq > seq ? current.read : { seq, directory };
         const names = new Map(read.directory?.members.map((m) => [m.key, m.name]));
         const lines = current.lines.map((row) => {
           let checked = row.checked;
-          if (row.query === query && seq >= (checked?.seq ?? 0)) checked = { seq, choices };
+          if (row.query === query && seq >= (checked?.seq ?? 0))
+            checked = { seq, choices, priceID };
           if (checked && read.directory) {
             const kind =
               row.fulfillment === "direct"
@@ -75,7 +78,8 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
             row.agreement && read.directory
               ? refreshedAgreement(row.agreement, read.directory, checked?.choices)
               : row.agreement;
-          return { ...row, checked, agreement };
+          const pricing = row.pricing?.priceID === checked?.priceID ? row.pricing : undefined;
+          return { ...row, checked, agreement, pricing };
         });
         return { ...current, read, lines };
       });
@@ -153,7 +157,19 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
             报价币种
             <select
               value={draft.currency}
-              onChange={(e) => update({ currency: e.target.value as CopyDraft["currency"] })}
+              onChange={(e) => {
+                const currency = e.target.value as CopyDraft["currency"];
+                edit((current) => ({
+                  ...current,
+                  currency,
+                  lines: current.lines.map((row) => ({
+                    ...row,
+                    pricing: undefined,
+                    query: undefined,
+                    checked: undefined,
+                  })),
+                }));
+              }}
             >
               {quoteCurrencies.map((c) => (
                 <option key={c}>{c}</option>
@@ -168,6 +184,7 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
                 line={line}
                 currency={draft.currency}
                 context={data}
+                costs={data.manager && !locked ? costs : undefined}
                 directory={draft.read?.directory ?? null}
                 beginDirectoryRead={beginDirectoryRead}
                 scopeChanged={scopeChanged}
