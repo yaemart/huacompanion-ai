@@ -9,7 +9,7 @@ import { authenticateCrm } from "@/server/crm/access";
 export const runtime = "nodejs";
 export async function GET(req: Request) {
   const query = new URL(req.url).searchParams;
-  if (query.getAll("resource").includes("frozen-quotes")) {
+  if (query.getAll("resource").some((r) => r === "frozen-quotes" || r === "quote-scope")) {
     const { quoteHTTP } = await import("@/server/business/quote-v3-http");
     return quoteHTTP(req, async (p) => {
       const user = await authenticateCrm(p, req.headers);

@@ -1,4 +1,4 @@
-import { quoteHTTP, quoteHTTPQuery } from "@/server/business/quote-v3-http";
+import { quoteHTTP, quoteHTTPQuery, quoteRecoveryID } from "@/server/business/quote-v3-http";
 import { quoteV3StaffBodyLimit } from "@/lib/quote-v3-protocol";
 
 export const runtime = "nodejs";
@@ -18,12 +18,26 @@ export function GET(request: Request) {
   });
 }
 
-export function POST(request: Request) {
-  return quoteHTTP(request, async (p) => {
+export async function POST(request: Request) {
+  const team = request.headers.get("X-Quote-Team");
+  let key: string | undefined;
+  const response = await quoteHTTP(request, async (p) => {
     const { authenticateCrm } = await import("@/server/crm/access");
     const actor = await authenticateCrm(p, request.headers);
     const { limitedJSON } = await import("@/server/content/auth");
     const { quoteV3Action } = await import("@/server/business/quote-v3-service");
-    return quoteV3Action(p, actor, await limitedJSON(request, quoteV3StaffBodyLimit));
+    const input = await limitedJSON(request, quoteV3StaffBodyLimit);
+    const result = await quoteV3Action(
+      p,
+      actor,
+      input,
+      team === null ? undefined : quoteRecoveryID(team),
+    );
+    if (team !== null) key = input.operationKey.toLowerCase();
+    return result;
   });
+  if (key) response.headers.set("X-Quote-Key", key);
+  if (team !== null && [400, 409].includes(response.status))
+    response.headers.set("X-Quote-Outcome", "not-applied");
+  return response;
 }

@@ -3,6 +3,12 @@ import { CrmError } from "../../lib/crm";
 import { ContentError } from "../content/error";
 import { quoteSnapshotEnvironmentMatches, quoteSnapshotReleased } from "./quote-v3-release";
 
+export function quoteRecoveryID(value: string | null) {
+  if (!value || !/^[1-9]\d*$/.test(value) || Number(value) > 2147483647)
+    throw new CrmError("Invalid team", 400);
+  return Number(value);
+}
+
 const headers = { "Cache-Control": "no-store" };
 export async function quoteHTTP(request: Request, handle: (p: Payload) => Promise<unknown>) {
   try {

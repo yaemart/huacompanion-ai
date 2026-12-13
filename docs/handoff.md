@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [P2b B13b 员工报价原键恢复](handoffs/shanghai-p2b-staff-recovery.md)、[一页小结](shanghai-p2b-staff-recovery-summary.md)。#234 已合并至 `e05987c`，[main CI #1206](https://github.com/yaemart/huacompanion-ai/actions/runs/49034870891) 六项及 CRM 两步通过。本批接续原始正文、原键和权限复核。
+
 - [P2b B13a 员工冻结报价只读视图](handoffs/shanghai-p2b-staff-read.md)、[一页小结](shanghai-p2b-staff-read-summary.md)。#233 已合并至 `aacb2e6`，[main CI #1201](https://github.com/yaemart/huacompanion-ai/actions/runs/49024356452) 六项及 CRM 两步通过。B13 从业务中心的已保存合同读取开始，原键恢复及写控件顺序接续。
 
 - [P2b B12 报价 HTTP 入口](handoffs/shanghai-p2b-quote-http.md)、[一页小结](shanghai-p2b-quote-http-summary.md)。#232 已合并，main `7d41051` 的 [CI #1196](https://github.com/yaemart/huacompanion-ai/actions/runs/48990857554) 六项及 CRM 两步通过。B12 在专属随机库验证员工保存与客户确认的真实 HTTP 重启回放。

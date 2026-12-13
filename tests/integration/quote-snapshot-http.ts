@@ -112,6 +112,7 @@ try {
     const before = await databaseFingerprints(db);
     for (const headers of [{}, operator, manager, admin]) {
       await json(get(options(), headers), 503);
+      await json(acceptancePost(staffPath + "/inspect", f.intent, headers), 503);
       await json(get("/api/business?resource=frozen-quotes&id=bad", headers), 503);
       await json(acceptancePost(staffPath, f.intent, headers), 503);
     }
@@ -136,6 +137,56 @@ try {
   }
   await server.restart();
   const before = await databaseFingerprints(db);
+  const scopePath =
+    "/api/business" +
+    qs({ resource: "quote-scope", id: f.own.c.id, expectedActorID: f.operator.id });
+  assert.deepEqual(await json(get(scopePath, operator)), {
+    actorID: f.operator.id,
+    caseID: f.own.c.id,
+    teamID: f.team.id,
+    manager: false,
+    admin: false,
+  });
+  await json(get(scopePath, manager), 403);
+  await json(get(scopePath + "&id=1", operator), 400);
+  const headers = { ...operator, "X-Quote-Team": String(f.team.id) };
+  const inspect = (value: unknown, auth: Auth = headers) =>
+    acceptancePost(staffPath + "/inspect", value, auth);
+  const raw = JSON.stringify(f.intent);
+  const prepared = await json(inspect(raw));
+  const spaced = await json(inspect(JSON.stringify(f.intent, null, 2)));
+  assert.equal(prepared.digest, spaced.digest);
+  assert.notEqual(prepared.seal, spaced.seal);
+  assert.deepEqual(Object.keys(prepared).sort(), [
+    "action",
+    "actorID",
+    "caseID",
+    "digest",
+    "operationKey",
+    "seal",
+    "teamID",
+  ]);
+  const duplicate = '{"quote":{"costDefinition":"DO_NOT_STORE"},' + raw.slice(1);
+  await json(inspect(duplicate), 400);
+  await json(inspect({ ...f.intent, privateCostDefinition: "DO_NOT_STORE" }), 400);
+  const badCost = structuredClone(f.intent);
+  Object.assign(badCost.quote.lines[0], { costVersionID: null });
+  await json(inspect(badCost), 403);
+  await json(inspect(raw, { ...headers, "X-Quote-Team": "0" }), 400);
+  const wrongTeam = { ...headers, "X-Quote-Team": String(f.team.id + 1) };
+  await json(inspect(raw, wrongTeam), 403);
+  await json(acceptancePost(staffPath, raw, wrongTeam), 403);
+  const known = await acceptancePost(
+    staffPath,
+    { ...f.intent, expectedCaseRevision: 2147483647 },
+    headers,
+  );
+  assert.equal(known.status, 409);
+  assert.equal(known.headers.get("X-Quote-Outcome"), "not-applied");
+  assert.deepEqual(await databaseFingerprints(db), before);
+  console.log(
+    "PASS B13b authorized scope and canonical digest, exact byte seal, cost and team rejection, known zero-write conflict",
+  );
   await json(get(options()), 401);
   await json(acceptancePost(customerPath, {}), 401);
   await json(
@@ -144,6 +195,7 @@ try {
   );
   await json(acceptancePost(customerPath, "{", customer), 400);
   await json(acceptancePost(staffPath, "x".repeat(1000001), operator), 413);
+  await json(acceptancePost(staffPath, "x".repeat(1000001), headers), 413);
   await json(acceptancePost(customerPath, "x".repeat(5001), customer), 413);
   for (const [path, auth, limit] of [
     [staffPath, operator, 1000000],
@@ -229,10 +281,55 @@ try {
   console.log(
     "PASS B12 in-limit intent, expanded frozen snapshots exceed staff limit, 413 and no writes",
   );
-  await f.retirePrice(largePrice);
-  const freshPrice = await f.createPrice();
-  f.intent.quote.lines[0].priceID = freshPrice.id;
-  const saved = await lostAndRestart(server, staffPath, JSON.stringify(f.intent), operator);
+  const { recoverStaffSave } = await import("../helpers/quote-v3-recovery-browser");
+  const saved = await recoverStaffSave(
+    server,
+    db,
+    f.operator.id,
+    f.own.c.id,
+    f.team.id,
+    operator,
+    manager,
+    JSON.stringify({ ...heavy, operationKey: randomUUID() }),
+    async () => {
+      await f.retirePrice(largePrice);
+      const freshPrice = await f.createPrice();
+      f.intent.quote.lines[0].priceID = freshPrice.id;
+      return JSON.stringify(f.intent, null, 2);
+    },
+    async (enabled) => {
+      await p.update({
+        collection: "staff",
+        id: f.operator.id,
+        user: f.admin,
+        data: { additionalRoles: enabled ? ["manager"] : [] },
+      });
+      await json(get(scopePath, operator), 401);
+      Object.assign(operator, await login(f.operator.email));
+      assert.equal((await json(get(scopePath, operator))).manager, enabled);
+    },
+    {
+      adminID: f.admin.id,
+      headers: admin,
+      move: async (away) => {
+        const team = away ? f.foreign.id : f.team.id;
+        await p.update({
+          collection: "inquiries",
+          id: f.own.inquiry.id,
+          user: f.admin,
+          data: { team, owner: away ? f.foreignOperator.id : f.operator.id },
+        });
+        const path =
+          "/api/business" +
+          qs({ resource: "quote-scope", id: f.own.c.id, expectedActorID: f.admin.id });
+        assert.equal((await json(get(path, admin))).teamID, team);
+        assert.equal(
+          (await p.findByID({ collection: "service-cases", id: f.own.c.id })).revision,
+          f.own.c.revision,
+        );
+      },
+    },
+  );
   console.log(
     "PASS B12 original native staff intent replays after lost 200 and new Next process, zero extra writes",
   );
