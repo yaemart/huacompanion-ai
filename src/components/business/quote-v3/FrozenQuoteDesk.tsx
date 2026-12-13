@@ -2,17 +2,20 @@
 import { useEffect, useState } from "react";
 import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
 import { FrozenQuote } from "./FrozenQuote";
+import { Editor, type CopyControls } from "./Editor";
 
 export function FrozenQuoteDesk({
   caseID,
   staffID,
   onDenied,
   onUnavailable,
+  copy,
 }: {
   caseID: number;
   staffID: number;
   onDenied: () => void;
   onUnavailable: () => void;
+  copy?: CopyControls;
 }) {
   const [data, setData] = useState<StaffFrozenContracts | null>();
   const [refresh, setRefresh] = useState(0);
@@ -91,7 +94,18 @@ export function FrozenQuoteDesk({
       ) : !data ? (
         <p role="status">正在核验员工身份和服务单…</p>
       ) : data.quotes.length ? (
-        data.quotes.map((q) => <FrozenQuote key={q.id} quote={q} />)
+        <>
+          {data.quotes.map((q) => (
+            <FrozenQuote key={q.id} quote={q} />
+          ))}
+          {copy && (
+            <Editor
+              {...copy}
+              data={data}
+              denied={(status) => (status === 404 ? onUnavailable() : onDenied())}
+            />
+          )}
+        </>
       ) : (
         <p>此服务单没有冻结报价。</p>
       )}

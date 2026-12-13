@@ -1,5 +1,7 @@
 ## 当前进度索引
 
+- [P2b B13d 格式 3 另存编辑准备](handoffs/shanghai-p2b-staff-save-as.md)。#236 合并后 main CI #1218 六项通过，员工可从冻结报价准备新版并核对目录，正式保存顺序接续。
+
 - [P2b B13c 员工报价恢复面板](handoffs/shanghai-p2b-staff-recovery-panel.md)。#235 合并后 main CI #1211 六项通过；在业务中心接入原键恢复和同单写入保护。
 
 - [P2b B13b 员工报价原键恢复](handoffs/shanghai-p2b-staff-recovery.md)、[一页小结](shanghai-p2b-staff-recovery-summary.md)。#234 已合并至 `e05987c`，[main CI #1206](https://github.com/yaemart/huacompanion-ai/actions/runs/49034870891) 六项及 CRM 两步通过。本批接续原始正文、原键和权限复核。

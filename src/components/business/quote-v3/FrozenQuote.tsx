@@ -1,6 +1,6 @@
 import { catalogLanguages } from "../../../lib/catalog-options";
 import { staffDateTime, staffVersion } from "../../../lib/staff-display";
-import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
+import type { frozenStaffContract } from "../../../server/business/quote-v3-projection";
 
 const roles = {
   execution: "执行方",
@@ -37,7 +37,7 @@ const payments = {
   "hua-collects-for-third-party": "华伴代第三方收款",
 };
 const partyKinds = { company: "公司", provider: "服务商", staff: "员工", manual: "指定主体" };
-type Contract = StaffFrozenContracts["quotes"][number];
+type Contract = ReturnType<typeof frozenStaffContract>;
 
 function frozenTime(value: string) {
   const date = new Date(value);

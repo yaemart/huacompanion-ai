@@ -1,5 +1,6 @@
 import type { Payload } from "payload";
 import { CrmError } from "../../lib/crm";
+import { catalogInstant } from "../../lib/catalog-pricing";
 import { currentNativeActor, type CrmActor } from "../crm/access";
 import { requireAccessTarget } from "../customer/access-auth";
 import { frozenStaffContract, readProjectionRows } from "./quote-v3-projection";
@@ -48,9 +49,25 @@ export async function readFrozenStaffContracts(p: Payload, user: CrmActor, query
         },
         req,
       );
-      const quotes = rows.map(frozenStaffContract);
+      const quotes = rows.map((q) => ({
+        ...frozenStaffContract(q),
+        updatedAt: catalogInstant(q.updatedAt),
+      }));
       if (quotes.some((q) => q.serviceCase !== caseID)) throw new CrmError("报价读取不可用", 503);
-      return { actorID: native.id, caseID, quotes };
+      const serviceCase = await p.findByID({
+        collection: "service-cases",
+        id: caseID,
+        depth: 0,
+        select: { revision: true },
+        req,
+      });
+      return {
+        actorID: native.id,
+        caseID,
+        teamID: target.teamID,
+        caseRevision: serviceCase.revision,
+        quotes,
+      };
     },
     { readOnly: true },
   );
