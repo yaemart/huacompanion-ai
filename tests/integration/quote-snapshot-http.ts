@@ -242,17 +242,25 @@ try {
     privateOptions,
     "team-only cost callers retain their compatible options",
   );
+  const mgrCatalog = await json(
+    get(options({ expectedActorID: f.manager.id }), {
+      ...manager,
+      "X-Quote-Team": String(f.team.id),
+      "X-Quote-Parties": "1",
+    }),
+  );
+  const selectedRef = (id: number) =>
+    mgrCatalog.capabilities.find((c: { id: number }) => c.id === id).reference;
+  assert.match(selectedRef(f.capability.id), /^[0-9a-f]{64}$/);
   const boundCost = {
     ...manager,
     "X-Quote-Team": String(f.team.id),
-    "X-Quote-Price": String(f.price.id),
-    "X-Quote-Subject": `staff:${f.operator.id}:${encodeURIComponent(f.operator.name)}`,
+    "X-Quote-Reference": selectedRef(f.capability.id),
   };
   assert.deepEqual(await json(get(costOptions(f.manager.id), boundCost)), privateOptions);
   for (const mismatch of [
     { "X-Quote-Team": String(f.foreign.id) },
-    { "X-Quote-Price": String(f.foreignPrice.id) },
-    { "X-Quote-Subject": `staff:${f.other.id}:other` },
+    { "X-Quote-Reference": selectedRef(f.alternative.id) },
   ])
     await json(get(costOptions(f.manager.id), { ...boundCost, ...mismatch }), 409);
   assert.doesNotMatch(
@@ -488,6 +496,8 @@ try {
     409,
   );
   const directory = (await json(get(currentOptions, directoryHeaders))).parties;
+  const publicChoices = await json(get(currentOptions, directoryHeaders));
+  assert.ok(publicChoices.capabilities.every((c: object) => !Object.hasOwn(c, "reference")));
   assert.deepEqual(Object.keys(directory).sort(), ["collect", "company", "members"]);
   assert.ok(directory.members.every((m: object) => Object.keys(m).sort().join() === "key,name"));
   const memberKeys = directory.members.map((m: { key: string }) => m.key);
@@ -646,11 +656,52 @@ try {
     collection: "catalog-price-versions",
     id: f.intent.quote.lines[0].priceID,
   });
+  let overlap: typeof alternativeCost | undefined;
   await staffPricingBrowser({
     ...target,
     headers: pricingManager,
     changedIdentity: renewed,
     fixed: true,
+    mutate: async (op) => {
+      assert.deepEqual(await databaseFingerprints(db), pricingBefore);
+      if (op === "overlap") {
+        overlap = await assemblyCost(f, {
+          subjectID: f.other.id,
+          capabilityID: f.alternative.id,
+          validUntil: f.at(24.5),
+        });
+      } else if (op === "restoreCost") {
+        const { versionStorageToken } = await import("../../src/cms/catalog-pricing/versions");
+        assert.ok(overlap);
+        await p.update({
+          collection: "catalog-cost-versions",
+          id: overlap.id,
+          context: { versionStorageToken },
+          data: {
+            state: "retired",
+            revision: overlap.revision + 1,
+            retireReason: "End transient fixture overlap",
+          },
+        });
+      } else {
+        const { capabilityWriteToken } = await import("../../src/cms/catalog-pricing/capabilities");
+        const actual = await p.findByID({
+          collection: "provider-capabilities",
+          id: f.alternative.id,
+        });
+        await p.update({
+          collection: "provider-capabilities",
+          id: actual.id,
+          context: { capabilityWriteToken },
+          data: {
+            revision: actual.revision + 1,
+            qualificationBasis:
+              op === "revise" ? "Reverified changed basis" : f.alternative.qualificationBasis,
+          },
+        });
+      }
+      pricingBefore = await databaseFingerprints(db);
+    },
     replacePrice: async () => {
       assert.deepEqual(await databaseFingerprints(db), pricingBefore);
       await f.retirePrice(activePrice);

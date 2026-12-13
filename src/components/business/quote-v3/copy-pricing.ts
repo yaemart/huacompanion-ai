@@ -1,6 +1,8 @@
-export function newPricing(priceID: number) {
-  return { priceID, adjusted: false, amount: "", reason: "", note: "", conditions: "" };
+export function newPricing(priceID: number, conditions = "", adjusted = false) {
+  return { priceID, adjusted, amount: "", reason: "", note: "", conditions };
 }
+
+export const clearedCatalog = { pricing: undefined, query: undefined, checked: undefined };
 
 export type Pricing = ReturnType<typeof newPricing>;
 

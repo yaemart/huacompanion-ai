@@ -12,6 +12,7 @@ export function CopyPricing({ price, draft, quantity, change }: Props) {
   const from = price.priceMode === "from";
   const adjusting = from || draft.adjusted;
   const amounts = priceForPreview(price.priceMode, price.baseMinor, draft, quantity);
+  const format = (minor: number) => money(minor, price.currency);
   function note(label: string, key: "reason" | "note" | "conditions", required: boolean) {
     return (
       <label>
@@ -34,13 +35,7 @@ export function CopyPricing({ price, draft, quantity, change }: Props) {
           <input
             type="checkbox"
             checked={draft.adjusted}
-            onChange={(e) =>
-              change({
-                ...newPricing(price.id),
-                conditions: draft.conditions,
-                adjusted: e.target.checked,
-              })
-            }
+            onChange={(e) => change(newPricing(price.id, draft.conditions, e.target.checked))}
           />
         </label>
       )}
@@ -51,7 +46,6 @@ export function CopyPricing({ price, draft, quantity, change }: Props) {
             <input
               required
               inputMode="decimal"
-              maxLength={10}
               value={draft.amount}
               onChange={(e) => change({ ...draft, amount: e.target.value })}
             />
@@ -64,14 +58,14 @@ export function CopyPricing({ price, draft, quantity, change }: Props) {
       <section aria-label="本行对客价格预览">
         <h3>本行对客价格预览</h3>
         <p>
-          目录{from ? "起价" : "单价"}：{money(price.baseMinor!, price.currency)}
+          目录{from ? "起价" : "单价"}：{format(price.baseMinor!)}
         </p>
         {price.priceConditions && <p>目录价格条件：{price.priceConditions}</p>}
         <p>税费说明：{price.taxNote}</p>
         {amounts ? (
           <p>
-            成交单价：{money(amounts.unit, price.currency)} · 小计：
-            {money(amounts.total, price.currency)}
+            成交单价：{format(amounts.unit)} · 小计：
+            {format(amounts.total)}
           </p>
         ) : (
           <p>成交价待核对，请补全金额、数量和所需说明。</p>

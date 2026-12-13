@@ -12,11 +12,9 @@ export function GET(request: Request) {
     const team = request.headers.get("X-Quote-Team");
     if (resource === "cost-options") {
       const { quoteCatalogCostOptions } = await import("@/server/business/quote-v3-cost");
-      const price = request.headers.get("X-Quote-Price");
-      const subject = request.headers.get("X-Quote-Subject");
-      const original =
-        price === null && subject === null ? undefined : { price: quoteRecoveryID(price), subject };
-      const expectedTeam = team === null && !original ? undefined : quoteRecoveryID(team);
+      const original = request.headers.get("X-Quote-Reference") ?? undefined;
+      const expectedTeam =
+        team === null && original === undefined ? undefined : quoteRecoveryID(team);
       return quoteCatalogCostOptions(p, actor, fields, expectedTeam, original);
     }
     const { quoteCatalogOptions } = await import("@/server/business/quote-v3-catalog");

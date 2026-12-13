@@ -1,3 +1,4 @@
+import { clearedCatalog } from "./copy-pricing";
 import { useCopyCosts } from "./CopyCost";
 import { useRef, type Dispatch, type SetStateAction } from "react";
 import { quoteCurrencies } from "../../../lib/business";
@@ -162,12 +163,7 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
                 edit((current) => ({
                   ...current,
                   currency,
-                  lines: current.lines.map((row) => ({
-                    ...row,
-                    pricing: undefined,
-                    query: undefined,
-                    checked: undefined,
-                  })),
+                  lines: current.lines.map((row) => ({ ...row, ...clearedCatalog })),
                 }));
               }}
             >

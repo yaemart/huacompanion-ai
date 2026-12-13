@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { lineTotal, money } from "./copy-pricing";
 import type { CopyLine } from "./copy-draft";
-import type { PriceOption } from "../../../lib/catalog-version-options";
-import type { quoteCatalogOptions } from "../../../server/business/quote-v3-catalog";
 import type { quoteCatalogCostOptions } from "../../../server/business/quote-v3-cost";
 
 type Option = Awaited<ReturnType<typeof quoteCatalogCostOptions>>["costs"][number];
@@ -18,21 +16,20 @@ type Props = {
   book: CostBook;
   line: CopyLine;
   team: number;
-  price: PriceOption;
-  capability: Awaited<ReturnType<typeof quoteCatalogOptions>>["capabilities"][number];
+  reference: string;
+  capability: number;
   scopeChanged: (status: number) => void;
 };
 
-export function CopyCost({ book, line, team, price, capability, scopeChanged }: Props) {
+export function CopyCost({ book, line, team, reference, capability, scopeChanged }: Props) {
   const { setRows } = book;
   const key = line.key;
-  const { kind, id, name } = capability.subject;
-  const subject = `${kind}:${id}:${encodeURIComponent(name)}`;
   const query = new URLSearchParams(line.query);
   query.set("resource", "cost-options");
   query.set("fulfillment", line.fulfillment);
-  query.set("capabilityID", String(capability.id));
-  const scope = JSON.stringify([team, price.id, subject, query.toString()]);
+  query.set("capabilityID", String(capability));
+  const scope = JSON.stringify([team, reference, query.toString()]);
+  const currency = query.get("currency")!;
   const row = book.rows[key]?.scope === scope ? book.rows[key] : undefined;
   const active = useRef<AbortController | undefined>(undefined);
   useEffect(
@@ -40,9 +37,7 @@ export function CopyCost({ book, line, team, price, capability, scopeChanged }: 
       active.current?.abort();
       setRows((current) => {
         if (current[key]?.scope !== scope) return current;
-        const next = { ...current };
-        delete next[key];
-        return next;
+        return Object.fromEntries(Object.entries(current).filter(([id]) => id !== key));
       });
     },
     [key, scope, setRows],
@@ -54,14 +49,15 @@ export function CopyCost({ book, line, team, price, capability, scopeChanged }: 
     const seq = ++book.sequence.current;
     setRows((current) => ({
       ...current,
-      [key]: { scope, seq, chosen: false, message: "正在核验成本…" },
+      [key]: { chosen: false, ...row, scope, seq, message: "正在核验成本…" },
     }));
-    function settle(option: Option | undefined, message: string) {
+    function settle(option: Option | null | undefined, message: string) {
       if (attempt.signal.aborted) return;
       setRows((current) =>
         Object.fromEntries(
           Object.entries(current).map(([id, entry]) => {
             if (entry.scope !== scope || entry.seq > seq) return [id, entry];
+            if (option === null) return [id, { ...entry, seq, message }];
             const chosen =
               entry.chosen &&
               !!option &&
@@ -78,33 +74,24 @@ export function CopyCost({ book, line, team, price, capability, scopeChanged }: 
         cache: "no-store",
         redirect: "error",
         signal: attempt.signal,
-        headers: {
-          "X-Quote-Team": String(team),
-          "X-Quote-Price": String(price.id),
-          "X-Quote-Subject": subject,
-        },
+        headers: { "X-Quote-Team": String(team), "X-Quote-Reference": reference },
       });
       if (attempt.signal.aborted) return;
       if ([401, 403, 404, 409].includes(response.status)) return scopeChanged(response.status);
       if (!response.ok) throw Error();
       const { costs }: Awaited<ReturnType<typeof quoteCatalogCostOptions>> = await response.json();
       const option = costs[0];
-      if (
-        costs.length > 1 ||
-        (option &&
-          (!Number.isSafeInteger(option.id) ||
-            option.id < 1 ||
-            !Number.isSafeInteger(option.version) ||
-            option.version < 1 ||
-            lineTotal(option.unitCostMinor, "1") === null))
-      )
-        throw Error();
+      if (!Array.isArray(costs) || costs.length > 1) throw Error();
+      if (option) {
+        const validIDs = [option.id, option.version].every((n) => Number.isSafeInteger(n) && n > 0);
+        if (!validIDs || lineTotal(option.unitCostMinor, "1") === null) throw Error();
+      }
       settle(option, option ? "" : "此执行场景没有可用成本版本。");
     } catch {
-      settle(undefined, "成本核验未完成，请重新查询。");
+      settle(null, "成本核验未完成，请重新查询。");
     }
   }
-  const option = row?.option;
+  const option = row?.message ? undefined : row?.option;
   const total = row?.chosen && option ? lineTotal(option.unitCostMinor, line.quantity) : null;
   return (
     <fieldset aria-label="主管预计成本">
@@ -113,7 +100,7 @@ export function CopyCost({ book, line, team, price, capability, scopeChanged }: 
         核验可用成本版本
       </button>
       {row?.message && <p role="status">{row.message}</p>}
-      {option && (
+      {row && option && (
         <label>
           成本版本
           <select
@@ -127,12 +114,12 @@ export function CopyCost({ book, line, team, price, capability, scopeChanged }: 
           >
             <option value="">成本未知／待核对</option>
             <option value={option.id}>
-              第 {option.version} 版 · 单位预计成本 {money(option.unitCostMinor!, price.currency)}
+              第 {option.version} 版 · 单位预计成本 {money(option.unitCostMinor!, currency)}
             </option>
           </select>
         </label>
       )}
-      <p>{total === null ? "预计成本待核对" : "本行预计成本：" + money(total, price.currency)}</p>
+      <p>{total === null ? "预计成本待核对" : "本行预计成本：" + money(total, currency)}</p>
     </fieldset>
   );
 }

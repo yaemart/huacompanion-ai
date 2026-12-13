@@ -12,6 +12,7 @@ import {
   quoteCatalogFail as fail,
   requireQuoteCatalogScope,
   quoteOptionsContext,
+  quoteOptionReference,
   quoteCatalogCandidates,
   type QuoteCatalogScope,
 } from "./quote-v3-catalog";
@@ -128,7 +129,7 @@ export async function quoteCatalogCostOptions(
   user: CrmActor,
   input: unknown,
   expectedTeam?: number,
-  original?: { price: number; subject: string | null },
+  original?: string,
 ) {
   return quoteV3Transaction(
     p,
@@ -148,14 +149,13 @@ export async function quoteCatalogCostOptions(
       }
       const candidates = await quoteCatalogCandidates(p, req, scope, query, capabilityID);
       const candidate = candidates.capabilities.find((c) => c.id === capabilityID);
-      if (original && original.price !== candidates.price?.id) return fail(409);
-      if (!candidate || !candidates.price || !candidates.reference) {
-        if (original) return fail(409);
-        return { costs: [] };
-      }
+      if (
+        original !== undefined &&
+        (!candidate || quoteOptionReference(candidates, candidate) !== original)
+      )
+        return fail(409);
+      if (!candidate || !candidates.price || !candidates.reference) return { costs: [] };
       const { subject } = candidate;
-      const identity = `${subject.kind}:${subject.id}:${encodeURIComponent(subject.name)}`;
-      if (original && original.subject !== identity) return fail(409);
       const { scopeRevision } = candidates.reference;
       const scenarioKey = [fulfillment, subject.kind, subject.id, capabilityID].join(":");
       const now = new Date().toISOString();
