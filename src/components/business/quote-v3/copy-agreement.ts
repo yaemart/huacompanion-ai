@@ -47,7 +47,8 @@ export function refreshedAgreement(
     !directory.collect && a.method === "hua-collects-for-third-party" ? paymentChange(a, "") : a;
   const choices = [manualParty, { key: "company", name: directory.company }, ...directory.members];
   for (const role of Object.keys(next.roles) as Role[]) {
-    const row = next.roles[role]!;
+    const row = next.roles[role];
+    if (!row) continue;
     const execution = role === "execution";
     const allowed = execution && executors ? executors : choices;
     const key = execution && !executors ? row.key.split("/")[1] : row.key;

@@ -1,5 +1,5 @@
 import { CopyAgreement } from "./CopyAgreement";
-import type { Choice, Directory } from "./copy-agreement";
+import { blankRole, emptyAgreement, type Choice, type Directory } from "./copy-agreement";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { CopyCatalogFields } from "./CopyCatalogFields";
 import { quoteTime } from "../../../lib/quote-time";
@@ -13,7 +13,7 @@ function executionChoice(c: Options["capabilities"][number]) {
 }
 type LineEditorProps = {
   directory: Directory | null;
-  beginDirectoryRead: (lineKey: string) => (next: Directory | null, executors: Choice[]) => void;
+  beginDirectoryRead: (query: string) => (next: Directory | null, executors: Choice[]) => void;
   line: CopyLine;
   update: (fields: Partial<CopyLine>) => void;
   context: StaffFrozenContracts;
@@ -61,7 +61,6 @@ export function CopyLineEditor({
       setMessage("请选择有效的未来服务起止时间。");
       return;
     }
-    const applyDirectory = beginDirectoryRead(line.key);
     const attempt = new AbortController();
     active.current = attempt;
     const query = new URLSearchParams({
@@ -78,6 +77,8 @@ export function CopyLineEditor({
       startsAt: new Date(start).toISOString(),
       endsAt: new Date(end).toISOString(),
     });
+    update({ query: query.toString() });
+    const applyDirectory = beginDirectoryRead(query.toString());
     setMessage("正在核验目录…");
     try {
       const r = await fetch("/api/business/quotes-v3?" + query, {
@@ -96,7 +97,7 @@ export function CopyLineEditor({
           line.fulfillment === "professional-coordination" ||
           c.subject.kind === (line.fulfillment === "direct" ? "staff" : "provider"),
       );
-      applyDirectory(result.parties ?? null, candidates.map(executionChoice));
+      applyDirectory(result.parties ?? null, result.capabilities.map(executionChoice));
       if (!result.price || result.price.baseMinor === null || !candidates.length) {
         setMessage("此服务窗口没有可选价格或执行方。");
         return;
@@ -109,13 +110,30 @@ export function CopyLineEditor({
     }
   }
   const price = options?.price;
-  const selected = options?.capabilities.find(
-    (c) =>
-      String(c.id) === capability &&
-      directory?.members.some(
-        (m) => m.key === c.subject.kind + ":" + c.subject.id && m.name === c.subject.name,
-      ),
+  const names = new Map(line.checked?.choices.map((c) => [c.key, c.name]));
+  const candidates =
+    options?.capabilities.filter((c) => {
+      const choice = executionChoice(c);
+      return names.get(choice.key) === choice.name;
+    }) ?? [];
+  const execution = line.agreement?.roles.execution;
+  const selected = candidates.find(
+    (c) => String(c.id) === capability && executionChoice(c).key === execution?.key,
   );
+  function choose(id: string) {
+    const member = candidates.find((c) => String(c.id) === id);
+    const choice = member && executionChoice(member);
+    const agreement = line.agreement ?? emptyAgreement();
+    if (choice?.key !== execution?.key || choice?.name !== execution?.name) {
+      update({
+        agreement: {
+          ...agreement,
+          roles: { ...agreement.roles, execution: choice && { ...blankRole, ...choice } },
+        },
+      });
+    }
+    setCapability(id);
+  }
   return (
     <>
       <label>
@@ -161,25 +179,9 @@ export function CopyLineEditor({
           </p>
           <label>
             执行方
-            <select
-              required
-              value={capability}
-              onChange={(e) => {
-                const id = e.target.value;
-                const member = options.capabilities.find((c) => String(c.id) === id);
-                if (
-                  line.agreement?.roles.execution &&
-                  (!member || executionChoice(member).key !== line.agreement.roles.execution.key)
-                ) {
-                  const roles = { ...line.agreement.roles };
-                  delete roles.execution;
-                  update({ agreement: { ...line.agreement, roles } });
-                }
-                setCapability(id);
-              }}
-            >
+            <select required value={selected?.id ?? ""} onChange={(e) => choose(e.target.value)}>
               <option value="">请选择</option>
-              {options.capabilities.map((c) => (
+              {candidates.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.subject.kind === "staff" ? "员工" : "服务商"} · {c.subject.name} · 能力 #{c.id}
                 </option>

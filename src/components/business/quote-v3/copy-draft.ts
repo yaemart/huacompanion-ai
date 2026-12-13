@@ -1,10 +1,12 @@
-import type { Agreement } from "./copy-agreement.ts";
+import type { Agreement, Choice, Directory } from "./copy-agreement.ts";
 import { randomClientID } from "../../../lib/client-id.ts";
 import { quoteLocalTime } from "../../../lib/quote-time.ts";
 import type { QuoteV3FrozenLine, QuoteV3Public } from "../../../lib/quote-v3-types.ts";
 
 export type CopyLine = {
   agreement?: Agreement;
+  query?: string;
+  checked?: { seq: number; choices: Choice[] };
   key: string;
   label: string;
   quantity: string;
@@ -47,5 +49,7 @@ export function newCopyDraft(q: QuoteV3Public & { updatedAt: string }) {
     lines: q.lines.map(newCopyLine),
   };
 }
-export type CopyDraft = ReturnType<typeof newCopyDraft>;
+export type CopyDraft = ReturnType<typeof newCopyDraft> & {
+  read?: { seq: number; directory: Directory | null };
+};
 export type CopyWork = { binding: string; draft: CopyDraft };

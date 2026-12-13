@@ -577,6 +577,32 @@ try {
       });
       beforeAgreement = await databaseFingerprints(db);
     },
+    async (change) => {
+      assert.deepEqual(await databaseFingerprints(db), beforeAgreement);
+      if (change === "unknown" || change === "known") {
+        await p.updateGlobal({
+          slug: "public-company-settings",
+          data: { companyName: change === "unknown" ? "" : "Fictional verified HUA company" },
+        });
+      } else if (change === "rename" || change === "restore") {
+        await p.update({
+          collection: "staff",
+          id: f.other.id,
+          user: f.admin,
+          data: { name: change === "rename" ? "已更名的执行人" : subjectName },
+        });
+      } else {
+        const { capabilityWriteToken } = await import("../../src/cms/catalog-pricing/capabilities");
+        const row = await p.findByID({ collection: "provider-capabilities", id: f.alternative.id });
+        await p.update({
+          collection: "provider-capabilities",
+          id: row.id,
+          context: { capabilityWriteToken },
+          data: { accepting: change === "pause" ? "paused" : "open", revision: row.revision + 1 },
+        });
+      }
+      beforeAgreement = await databaseFingerprints(db);
+    },
   );
   assert.deepEqual(await databaseFingerprints(db), beforeAgreement);
   console.log(

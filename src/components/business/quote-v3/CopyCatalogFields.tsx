@@ -21,7 +21,7 @@ const actionLabels = {
   "rental-handover": "取还车沟通",
 } satisfies Record<(typeof serviceProductMap)[ProductKey]["actions"][number], string>;
 
-function select<T extends string>(
+export function select<T extends string>(
   label: string,
   value: string,
   choices: readonly T[],

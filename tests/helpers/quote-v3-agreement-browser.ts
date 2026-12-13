@@ -7,6 +7,9 @@ export async function staffAgreementBrowser(
   headers: Record<string, string>,
   subjects: { provider: number; staff: number; foreignStaff: number; capability: number },
   collection: (enabled: boolean) => Promise<void>,
+  fixture: (
+    change: "unknown" | "known" | "pause" | "resume" | "rename" | "restore",
+  ) => Promise<void>,
 ) {
   for (const width of [1440, 390]) {
     await entryBrowserDriver(async ({ send, evaluate, until }) => {
@@ -167,9 +170,127 @@ export async function staffAgreementBrowser(
       await set("执行方", alternate);
       assert.equal(await evaluate(field("执行方内部依据") + ".value"), "");
       assert.equal(await evaluate(field("承接方内部依据") + ".value"), "ONLY_INTERNAL_BASIS");
+      await collection(true);
+      const second = async () => {
+        await evaluate(secondLookup + ".click()");
+        await wait(
+          "!!" + row2 + ".querySelector('select option[value=hua-collects-for-third-party]')",
+        );
+      };
+      await second();
+      await set(method, "hua-collects-for-third-party");
+      await set("收款方主体", "company");
+      await set("代收内部原因", "先写依据再选主体");
+      await set("对客代收说明", "先写披露再选主体");
+      await set("代收受益方主体", provider);
+      const firstBeneficiary = [
+        await evaluate(field("代收内部原因") + ".value"),
+        await evaluate(field("对客代收说明") + ".value"),
+      ];
+      await set("代收受益方主体", "");
+      assert.equal(await evaluate(field("代收内部原因") + ".value"), "");
+      assert.equal(await evaluate(field("对客代收说明") + ".value"), "");
+      await set("代收受益方主体", provider);
+      await set("代收内部原因", "保留代收依据");
+      await set("对客代收说明", "保留代收说明");
+      await set("执行方对客职责", "待复核执行职责");
+      await set("执行方内部依据", "待复核执行依据");
+      await fixture("unknown");
+      await evaluate(secondLookup + ".click()");
+      await wait(row2 + ".innerText.includes('责任主体目录暂不可用')");
+      assert.equal(await evaluate("!!" + preview), false);
+      await fixture("known");
+      await second();
+      const retained = await evaluate(
+        "[" +
+          [
+            "执行方内部依据",
+            "承接方内部依据",
+            "华伴承诺限制",
+            "收款方主体",
+            "代收受益方主体",
+            "代收内部原因",
+            "对客代收说明",
+          ]
+            .map((l) => field(l) + "?.value")
+            .join(",") +
+          "]",
+      );
+      const shiftWindow = (minutes: number) =>
+        evaluate(`(()=>{
+        const e=${row2}.querySelector('input[type=datetime-local]');
+        const at=new Date(e.value+'Z');
+        at.setUTCMinutes(at.getUTCMinutes()+${minutes});
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,at.toISOString().slice(0,-1));
+        e.dispatchEvent(new Event('input',{bubbles:true}));
+      })()`);
+      await set("执行方对客职责", "停用后应撤下");
+      await shiftWindow(1);
+      await fixture("pause");
+      await second();
+      const otherWindow = await evaluate(field("执行方") + ".value");
+      await shiftWindow(-1);
+      await second();
+      const revoked = {
+        offered: (await choices("执行方")).includes(alternate),
+        selected: await evaluate(field("执行方") + ".value"),
+        disclosed: String(await evaluate(preview + ".textContent")).includes("停用后应撤下"),
+      };
+      await fixture("resume");
+      await second();
+      const reselected = await evaluate(field("执行方") + ".value");
+      await evaluate("window.releaseDirectory=undefined;window.holdDirectory=true");
+      await evaluate(secondLookup + ".click()");
+      await wait("typeof window.releaseDirectory==='function'");
+      await fixture("pause");
+      await lookup();
+      await evaluate("window.releaseDirectory()");
+      await wait("!!" + row2 + ".querySelector('[data-quote-agreement]')");
+      const late = await evaluate(
+        field("执行方").replace(row1, row2) +
+          ".querySelector('option[value=\"" +
+          alternate +
+          "\"]')!==null",
+      );
+      await fixture("resume");
+      await lookup();
+      await set("执行方", alternate);
+      assert.equal(await evaluate(field("执行方内部依据") + ".value"), "");
+      await set("执行方对客职责", "旧名称对应职责");
+      await shiftWindow(1);
+      await fixture("rename");
+      await second();
+      const renamed = (await choices("执行方")).includes(alternate);
+      await fixture("restore");
+      await collection(false);
+      assert.deepEqual(
+        { retained, revoked, reselected, renamed, late, otherWindow },
+        {
+          retained: [
+            "待复核执行依据",
+            "ONLY_INTERNAL_BASIS",
+            "不保证第三方结果",
+            "company",
+            provider,
+            "保留代收依据",
+            "保留代收说明",
+          ],
+          revoked: { offered: false, selected: "", disclosed: false },
+          reselected: "",
+          renamed: false,
+          otherWindow: alternate,
+          late: false,
+        },
+        "B13f preserves unresolved drafts and retires precisely revoked sibling capabilities",
+      );
+      assert.deepEqual(
+        firstBeneficiary,
+        ["先写依据再选主体", "先写披露再选主体"],
+        "first beneficiary keeps pending disclosure",
+      );
     });
   }
   console.log(
-    "PASS B13f 1440/390 six responsibilities, separate internal evidence and public preview, payment and collection revalidation, zero quote writes",
+    "PASS B13f 1440/390 six responsibilities, public preview, collection, exact sibling capability retirement, directory recovery, preserved first disclosure, zero quote writes",
   );
 }

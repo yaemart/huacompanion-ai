@@ -1,3 +1,4 @@
+import { select } from "./CopyCatalogFields";
 import {
   blankRole,
   emptyAgreement,
@@ -8,7 +9,6 @@ import {
   type Agreement,
   type Choice,
   type Directory,
-  type Method,
   type Role,
 } from "./copy-agreement";
 
@@ -69,11 +69,12 @@ export function CopyAgreement({ agreement, directory, executor, change }: Props)
             ? [company]
             : []
           : [company, ...directory.members, manualParty];
+    const byKey = new Map(choices.map((c) => [c.key, c]));
     function setRow(next: typeof row, replace = false) {
       change({
         ...a,
         roles: { ...a.roles, [role]: next },
-        ...(replace && role === "beneficiary" && { reason: "", note: "" }),
+        ...(replace && row.key && role === "beneficiary" && { reason: "", note: "" }),
       });
     }
     return (
@@ -82,24 +83,18 @@ export function CopyAgreement({ agreement, directory, executor, change }: Props)
         {fixed ? (
           <p>{row.key ? `${kindLabel(row.key)} · ${row.name}` : "请先选择本行目录执行方"}</p>
         ) : (
-          <label>
-            {label + "主体"}
-            <select
-              required
-              value={row.key}
-              onChange={(e) =>
-                setRow({ ...blankRole, ...choices.find((c) => c.key === e.target.value) }, true)
-              }
-            >
-              <option value="">请选择</option>
-              {choices.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.key.includes(":") ? kindLabel(c.key) + " #" + c.key.split(":")[1] + " · " : ""}
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          select(
+            label + "主体",
+            row.key,
+            choices.map((c) => c.key),
+            (key) => {
+              const prefix = key.includes(":")
+                ? kindLabel(key) + " #" + key.split(":")[1] + " · "
+                : "";
+              return prefix + byKey.get(key)!.name;
+            },
+            (key) => setRow({ ...blankRole, ...byKey.get(key) }, true),
+          )
         )}
         {row.key === "manual" &&
           textField(label + "手填名称", row.manual, (v) => setRow({ ...row, manual: v }), 200)}
@@ -119,23 +114,15 @@ export function CopyAgreement({ agreement, directory, executor, change }: Props)
   return (
     <details data-quote-agreement>
       <summary>编辑六方责任与收款</summary>
-      <label>
-        收款安排
-        <select
-          required
-          value={a.method}
-          onChange={(e) => change(paymentChange(a, e.target.value as Method))}
-        >
-          <option value="">请选择</option>
-          {(Object.keys(paymentLabels) as (keyof typeof paymentLabels)[])
-            .filter((m) => m !== "hua-collects-for-third-party" || directory.collect)
-            .map((m) => (
-              <option key={m} value={m}>
-                {paymentLabels[m]}
-              </option>
-            ))}
-        </select>
-      </label>
+      {select(
+        "收款安排",
+        a.method,
+        (Object.keys(paymentLabels) as (keyof typeof paymentLabels)[]).filter(
+          (m) => m !== "hua-collects-for-third-party" || directory.collect,
+        ),
+        (m) => paymentLabels[m],
+        (m) => change(paymentChange(a, m)),
+      )}
       {roles.map(roleEditor)}
       {collecting && (
         <>
