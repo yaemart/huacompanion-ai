@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import type { EntryBrowser } from "./inquiry-entry-browser-driver";
 
+export type CopySubjectFixture = { name: string; staff: number; supplier: number };
+
 export async function checkCopyLines(
   { evaluate, send, until }: Pick<EntryBrowser, "evaluate" | "send" | "until">,
   change: (element: string, value: string, kind?: string) => Promise<void>,
   width: number,
+  subjects: CopySubjectFixture,
 ) {
   const editor = "document.querySelector('[aria-label=另存报价新版]')";
   const button = (root: string, label: string) =>
@@ -75,11 +78,29 @@ export async function checkCopyLines(
     assert.equal(await read(0, "目录价格"), reference);
     if (name === "执行方式") {
       assert.equal(other, "supplier");
-      await evaluate(lookup(1) + ".click()");
-      await visible(row(1) + ".innerText.includes('没有可选价格或执行方')");
-      assert.equal(await evaluate("!!" + field(1, "执行方")), false);
+      await selectOptions();
+      const options = (index: number) => `[...${field(index, "执行方")}.options]`;
+      const ids = (index: number) =>
+        evaluate(options(index) + ".filter(o=>o.value).map(o=>Number(o.value))");
+      assert.deepEqual(await ids(1), [subjects.supplier]);
+      assert.ok(!((await ids(0)) as number[]).includes(subjects.supplier));
       await change(control, "professional-coordination", "change");
       await selectOptions();
+      const labels = (await evaluate(
+        options(1) + ".map(o=>[o.value,o.textContent])",
+      )) as string[][];
+      const labelFor = (id: number) => labels.find(([value]) => Number(value) === id)?.[1] ?? "";
+      const staff = labelFor(subjects.staff);
+      const supplier = labelFor(subjects.supplier);
+      assert.deepEqual(
+        {
+          staff: staff.includes(subjects.name) && staff.includes("员工"),
+          supplier: supplier.includes(subjects.name) && supplier.includes("服务商"),
+          fits: await evaluate("document.documentElement.scrollWidth<=innerWidth"),
+        },
+        { staff: true, supplier: true, fits: true },
+        "B13e coordination identifies same-name staff and provider by role and original capability",
+      );
     }
     await change(control, source.get(name)!, "change");
     await selectOptions();

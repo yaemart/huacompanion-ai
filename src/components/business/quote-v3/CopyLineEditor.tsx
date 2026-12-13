@@ -139,7 +139,7 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
               <option value="">请选择</option>
               {options.capabilities.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.subject.name} · 能力 #{c.id}
+                  {c.subject.kind === "staff" ? "员工" : "服务商"} · {c.subject.name} · 能力 #{c.id}
                 </option>
               ))}
             </select>
