@@ -147,6 +147,16 @@ export function useAccessRecovery(
     deny,
     canWrite,
     acquire,
+    acquireForQuote: () => {
+      try {
+        const draft = engine.current?.snapshot().draft;
+        const raw = window.sessionStorage.getItem(accessRecoveryKey);
+        if (raw !== (draft ? JSON.stringify(draft) : null)) return;
+        return acquire();
+      } catch {
+        return;
+      }
+    },
     confirmation: current?.confirmation ?? 0,
     confirmedKey: current?.confirmedKey,
     start: (async (customerID, input, started, expectedReceipt, imported) => {

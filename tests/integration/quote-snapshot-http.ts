@@ -110,6 +110,8 @@ try {
   ] as const) {
     await server.restart(env);
     const before = await databaseFingerprints(db);
+    const { checkClosedQuotePanel } = await import("../helpers/quote-v3-panel-browser");
+    await checkClosedQuotePanel(f.own.c.id, operator);
     for (const headers of [{}, operator, manager, admin]) {
       await json(get(options(), headers), 503);
       await json(acceptancePost(staffPath + "/inspect", f.intent, headers), 503);
@@ -310,6 +312,8 @@ try {
     },
     {
       adminID: f.admin.id,
+      otherCaseID: f.neighbor.c.id,
+      customerID: account.id,
       headers: admin,
       move: async (away) => {
         const team = away ? f.foreign.id : f.team.id;

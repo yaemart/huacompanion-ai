@@ -1,6 +1,11 @@
 import type { StaffQuoteProof } from "./recovery.ts";
 
-export function staffIntentVerifier(actorID: number, caseID: number, request: typeof fetch) {
+export function staffIntentVerifier(
+  actorID: number,
+  caseID: number,
+  request: typeof fetch,
+  onScopeDenied?: (status: number) => void,
+) {
   return async (body: string, team: number, signal: AbortSignal): Promise<StaffQuoteProof> => {
     const path = "/api/business/quotes-v3/inspect";
     const init = { signal, cache: "no-store", redirect: "error" } as const;
@@ -8,7 +13,10 @@ export function staffIntentVerifier(actorID: number, caseID: number, request: ty
       "/api/business?resource=quote-scope&expectedActorID=" + actorID + "&id=" + caseID,
       init,
     );
-    if (r.status !== 200) throw Error("Scope unavailable");
+    if (r.status !== 200) {
+      if (!signal.aborted && [401, 403, 404].includes(r.status)) onScopeDenied?.(r.status);
+      throw Error("Scope unavailable");
+    }
     const scope = await r.json();
     const b = JSON.parse(body);
     if (

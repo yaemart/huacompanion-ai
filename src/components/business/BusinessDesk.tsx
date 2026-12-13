@@ -1,11 +1,12 @@
 "use client";
 import { staffDateTime, staffVersion } from "@/lib/staff-display";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { MobileSaveBar, StaffEditorGroup } from "@/components/admin/StaffMobileEditor";
 import { StaffActionButton } from "@/components/admin/StaffActionButton";
 import { actionInProgress, quoteSendReason } from "@/lib/staff-action-reasons";
 import { useUnsavedDraft } from "@/components/admin/useDraftProtection";
 import { businessStages, stageLabels } from "../../lib/business";
+import { useStaffQuotePanel } from "./quote-v3/useStaffQuotePanel";
 import { FrozenQuoteDesk } from "./quote-v3/FrozenQuoteDesk";
 import QuoteReview from "./QuoteReview";
 import { QuoteMarginAmounts } from "./QuoteMargin";
@@ -50,13 +51,38 @@ type DraftOrigin = {
   ai: boolean;
   editorKey: string;
 };
+function CaseWorkArea({
+  children,
+  grantLocked,
+  quoteEnabled,
+  quoteLocked,
+}: {
+  children: ReactNode;
+  grantLocked: boolean;
+  quoteEnabled: boolean;
+  quoteLocked: boolean;
+}) {
+  return (
+    <section className="support-panel" inert={grantLocked}>
+      {quoteEnabled ? (
+        <fieldset className="quote-recovery-controls" disabled={quoteLocked}>
+          {children}
+        </fieldset>
+      ) : (
+        children
+      )}
+    </section>
+  );
+}
 export default function BusinessDesk({
+  quoteRecoveryEnabled = false,
   initialCaseID,
   initialAccessKind = "service-case",
   initialRecoveryInquiryID,
   staffID,
   administrator,
 }: {
+  quoteRecoveryEnabled?: boolean;
   initialCaseID?: number;
   initialAccessKind?: "inquiry" | "service-case";
   initialRecoveryInquiryID?: number;
@@ -101,6 +127,17 @@ export default function BusinessDesk({
   const recovery = useAccessRecovery(staffID, accessTarget, expireAccess, busy);
   const [withdrawnView, setWithdrawnView] = useState<object>();
   if (recovery.targetUnavailable && withdrawnView !== view) setWithdrawnView(view);
+  const c = recovery.targetUnavailable || withdrawnView === view ? undefined : view?.case;
+  const quotePanel = useStaffQuotePanel(
+    quoteRecoveryEnabled && !accessExpired,
+    staffID,
+    id,
+    c && c.id === id ? view.inquiry?.team : undefined,
+    recovery,
+  );
+  const beginWrite = () => (quotePanel.canWrite() ? recovery.acquire() : undefined);
+  const startGrant: typeof recovery.start = (...args) =>
+    quotePanel.canWrite() ? recovery.start(...args) : Promise.resolve(false);
   useEffect(() => {
     const url = new URL(window.location.href);
     if ((id || recoveryInquiryID) && accessKind === "inquiry")
@@ -127,7 +164,7 @@ export default function BusinessDesk({
     setQuoteFieldsChanged(false);
   }
   function copyQuote(original: DraftSource, origin: Omit<DraftOrigin, "editorKey">) {
-    if (busy || accessExpired || !recovery.canWrite()) return;
+    if (busy || accessExpired || !quotePanel.canWrite() || !recovery.canWrite()) return;
     if (quoteDirty && !window.confirm("替换当前未保存的报价内容？")) return;
     setError("");
     const { title, scope, included, excluded, terms, currency, expiresAt, lines } = original;
@@ -213,7 +250,7 @@ export default function BusinessDesk({
   }
   async function act(action: string, extra: any = {}) {
     if (busy || accessExpired) return false;
-    const release = recovery.acquire();
+    const release = beginWrite();
     if (!release) return false;
     setBusy(true);
     setError("");
@@ -264,7 +301,6 @@ export default function BusinessDesk({
       setBusy(false);
     }
   }
-  const c = recovery.targetUnavailable || withdrawnView === view ? undefined : view?.case;
   const errorIsInline =
     (errorAt === "case" && !id) ||
     (errorAt === "draft" && c?.id === id) ||
@@ -304,6 +340,7 @@ export default function BusinessDesk({
         >
           返回服务单列表
         </a>
+        {quotePanel.panel}
         {recovery.panel}
         {c?.id === id && customerCenter && accessTarget && !recoveryInquiryID && (
           <CustomerLink
@@ -311,9 +348,10 @@ export default function BusinessDesk({
             target={accessTarget}
             staffID={staffID}
             administrator={administrator}
+            writeLocked={quotePanel.locked}
             onDenied={recovery.deny}
-            beginWrite={recovery.acquire}
-            onGrant={recovery.start}
+            beginWrite={beginWrite}
+            onGrant={startGrant}
             onUnavailable={recovery.unavailable}
             confirmation={recovery.confirmation}
             confirmedKey={recovery.confirmedKey}
@@ -335,6 +373,7 @@ export default function BusinessDesk({
         发送记录不代表邮件已送达。客户确认不代表预约、付款或资源已落实。
       </p>
       {error && !errorIsInline && <p role="alert">{error}</p>}
+      {quotePanel.panel}
       {recovery.panel}
       <div className="support-grid">
         <aside className="support-panel">
@@ -423,7 +462,11 @@ export default function BusinessDesk({
               </button>
             )}
         </aside>
-        <section className="support-panel" inert={recovery.locked}>
+        <CaseWorkArea
+          grantLocked={recovery.locked}
+          quoteEnabled={quoteRecoveryEnabled}
+          quoteLocked={quotePanel.locked}
+        >
           {!id ? (
             <form
               onInvalid={(event) => invalid(event, "case")}
@@ -486,8 +529,8 @@ export default function BusinessDesk({
                   staffID={staffID}
                   administrator={administrator}
                   onDenied={recovery.deny}
-                  beginWrite={recovery.acquire}
-                  onGrant={recovery.start}
+                  beginWrite={beginWrite}
+                  onGrant={startGrant}
                   onUnavailable={recovery.unavailable}
                   confirmation={recovery.confirmation}
                   confirmedKey={recovery.confirmedKey}
@@ -499,7 +542,7 @@ export default function BusinessDesk({
                 revision={c.revision}
                 onCopy={(draft, task) => copyQuote(draft, { kind: "task", ...task, ai: true })}
                 onChange={() => refresh(id)}
-                beginWrite={recovery.acquire}
+                beginWrite={beginWrite}
                 onRejected={recovery.denyStaff}
               />
               {customerCenter && (
@@ -979,7 +1022,7 @@ export default function BusinessDesk({
               {recovery.targetUnavailable ? "当前目标不可用，请安全刷新重新核验。" : "正在读取…"}
             </p>
           )}
-        </section>
+        </CaseWorkArea>
       </div>
     </main>
   );

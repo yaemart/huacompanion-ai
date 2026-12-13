@@ -2715,6 +2715,12 @@ html[dir="rtl"] .guide-copy {
   margin: 15px 0;
   border: 1px solid #c3cbbb;
 }
+.support-panel > .quote-recovery-controls {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .support-panel .button {
   background: #345640;
   color: white;
