@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
+import { staffVersion } from "../../../lib/staff-display";
 import { FrozenQuote } from "./FrozenQuote";
 import { Editor, type CopyControls } from "./Editor";
 import { Review } from "./Review";
@@ -23,7 +24,7 @@ export function FrozenQuoteDesk({
 }) {
   const [data, setData] = useState<StaffFrozenContracts | null>();
   const [refresh, setRefresh] = useState(0);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ quote: number; message: string }>();
   function reload() {
     setData(undefined);
     setRefresh((n) => n + 1);
@@ -97,7 +98,6 @@ export function FrozenQuoteDesk({
       <button type="button" onClick={reload}>
         重新核验报价
       </button>
-      {notice && data && <p role="status">{notice}</p>}
       {data === null ? (
         <p role="alert">暂时无法核验此员工和服务单的报价，请重新登录或刷新。</p>
       ) : !data ? (
@@ -108,12 +108,20 @@ export function FrozenQuoteDesk({
             const DraftAction = q.reviewStatus === "approved" ? Send : Review;
             return (
               <FrozenQuote key={q.id} quote={q}>
+                {notice?.quote === q.id && (
+                  <p role="status">
+                    {staffVersion(q.revision)} · {notice.message}
+                  </p>
+                )}
                 {copy && data.teamID === teamID && q.status === "draft" && (
                   <DraftAction
                     key={[data.teamID, data.caseRevision, q.updatedAt].join(":")}
                     data={data}
                     quote={q}
-                    submit={copy.submit}
+                    submit={(body) => {
+                      setNotice(undefined);
+                      return copy.submit(body);
+                    }}
                     locked={
                       copy.locked ||
                       copy.work?.binding ===
@@ -121,7 +129,7 @@ export function FrozenQuoteDesk({
                     }
                     scopeChanged={scopeChanged}
                     settled={(message) => {
-                      setNotice(message);
+                      setNotice({ quote: q.id, message });
                       reload();
                     }}
                   />

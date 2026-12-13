@@ -19,7 +19,7 @@ export async function staffSendBrowser(
   f: Target,
   scenario:
     | { pause: (paused: boolean) => Promise<void> }
-    | { restart: () => Promise<void>; previous: number },
+    | { restart: () => Promise<void>; previous: number; first: number },
 ) {
   const lost = "restart" in scenario;
   const width = lost ? 1440 : 390;
@@ -74,6 +74,17 @@ export async function staffSendBrowser(
       await scenario.pause(false);
       await evaluate("window.sentBodies=[]");
     } else {
+      const firstArticle = "document.getElementById('quote-" + scenario.first + "')";
+      const firstButton = `[...${firstArticle}.querySelectorAll('button')].find(b=>b.textContent.trim()==='发出此版本')`;
+      await evaluate(firstButton + ".click()");
+      await wait(firstArticle + "?.innerText.includes('发出时间')===true");
+      assert.match(
+        String(await evaluate(firstArticle + ".querySelector('[role=status]')?.textContent")),
+        /第 [0-9]+ 版.*已取得发送回执/,
+      );
+      assert.equal(await evaluate(article + ".innerText.includes('已取得发送回执')"), false);
+      await wait(button + "?.disabled===false");
+      await evaluate("window.sentBodies=[]");
       assert.ok(String(await evaluate(article + ".innerText")).includes("替代"));
       writeFileSync(
         ".local/d4c-drop-response.json",
@@ -110,6 +121,11 @@ export async function staffSendBrowser(
     });
     transmitted = body;
     if (lost) {
+      assert.equal(
+        await evaluate("document.body.innerText.includes('已取得发送回执')"),
+        false,
+        "the first quote's success notice must clear while the second send is unknown",
+      );
       const r = JSON.parse(String(await evaluate(slot)));
       assert.equal(r.body, body);
       assert.equal(r.operationKey, operationKey);

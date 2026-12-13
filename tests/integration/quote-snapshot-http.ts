@@ -946,19 +946,79 @@ try {
       assert.ok(previous.confirmedAt);
       assert.equal(previous.contractFingerprint, sent.contractFingerprint);
       assert.equal(next.reviewStatus, "approved");
+      const sibling = await json(
+        acceptancePost(
+          staffPath,
+          { ...original, expectedCaseRevision: revision, operationKey: randomUUID() },
+          authorHeaders,
+        ),
+      );
+      const nativeDraft = async () => {
+        const view = await json(get(frozen(), renewed));
+        const quote = view.quotes.find((q: { id: number }) => q.id === sibling.quote);
+        return {
+          protocol: "quote-v3",
+          caseID: f.own.c.id,
+          expectedCaseRevision: view.caseRevision,
+          quote: sibling.quote,
+          expectedQuoteUpdatedAt: quote.updatedAt,
+        };
+      };
+      await json(
+        acceptancePost(
+          staffPath,
+          {
+            ...(await nativeDraft()),
+            action: "submit-review",
+            expectedActorID: f.operator.id,
+            operationKey: randomUUID(),
+          },
+          renewed,
+        ),
+      );
+      const pending = await nativeDraft();
+      const admin = await login(f.admin.email);
+      const list = await json(
+        get(
+          checklist(f.admin.id, {
+            expectedCaseRevision: pending.expectedCaseRevision,
+            expectedQuoteUpdatedAt: pending.expectedQuoteUpdatedAt,
+            quote: sibling.quote,
+          }),
+          { ...admin, "X-Quote-Team": String(f.team.id) },
+        ),
+      );
+      await json(
+        acceptancePost(
+          staffPath,
+          {
+            ...pending,
+            action: "review",
+            expectedActorID: f.admin.id,
+            operationKey: randomUUID(),
+            decision: "approved",
+            reason: "核对同一服务单的下一份独立报价",
+            selfReview: false,
+            confirmations: list.required,
+          },
+          admin,
+        ),
+      );
+      const ready = await nativeDraft();
       await staffSendBrowser(
         {
           actor: f.operator.id,
           caseID: f.own.c.id,
           team: f.team.id,
-          quote: made.quote,
-          updatedAt: next.updatedAt,
-          revision,
+          quote: sibling.quote,
+          updatedAt: ready.expectedQuoteUpdatedAt,
+          revision: ready.expectedCaseRevision + 1,
           expiresAt: next.expiresAt,
           headers: renewed,
           fingerprint: () => databaseFingerprints(db),
         },
         {
+          first: made.quote,
           previous: saved.quote,
           restart: async () => {
             const pid = server!.processID();
@@ -974,9 +1034,13 @@ try {
       assert.equal(superseded.contractFingerprint, previous.contractFingerprint);
       const current = await p.findByID({ collection: "service-cases", id: f.own.c.id, depth: 0 });
       assert.equal(current.stage, "awaiting-confirmation");
-      assert.equal(current.latestQuote, made.quote);
+      assert.equal(current.latestQuote, sibling.quote);
       assert.equal(current.acceptedQuote, null);
-      assert.equal(current.revision, revision + 1);
+      assert.equal(current.revision, ready.expectedCaseRevision + 2);
+      assert.equal(
+        after.quotes.find((q: { id: number }) => q.id === made.quote).status,
+        "superseded",
+      );
     } else {
       assert.equal(record.confirmed.responsibility.length, 1);
       assert.deepEqual(record.confirmed.unknownCost, []);
