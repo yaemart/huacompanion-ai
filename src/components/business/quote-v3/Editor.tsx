@@ -1,7 +1,8 @@
-import { useRef, type Dispatch, type SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { quoteCurrencies } from "../../../lib/business";
 import type { StaffFrozenContracts } from "../../../server/business/quote-v3-staff-read";
 import { newCopyDraft, newCopyLine, type CopyDraft, type CopyWork } from "./copy-draft";
+import { refreshedAgreement, type Directory, type Choice } from "./copy-agreement";
 import { CopyLineEditor } from "./CopyLineEditor";
 
 export type CopyControls = {
@@ -22,6 +23,8 @@ type EditorProps = CopyControls & {
   scopeChanged: (status: number) => void;
 };
 export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProps) {
+  const [directory, setDirectory] = useState<Directory | null>(null);
+  const reads = useRef({ started: 0, applied: 0 });
   const titleField = useRef<HTMLTextAreaElement>(null);
   const binding = [data.actorID, data.caseID, data.teamID, data.caseRevision].join(":");
   const draft =
@@ -46,6 +49,30 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
         ? { binding, draft: apply(current.draft) }
         : current,
     );
+  }
+  function beginDirectoryRead(lineKey: string) {
+    const seq = ++reads.current.started;
+    return (next: Directory | null, executors: Choice[]) => {
+      if (seq < reads.current.applied) return;
+      reads.current.applied = seq;
+      setDirectory(next);
+      const available = next ?? { company: "", collect: false, members: [] };
+      edit((current) => ({
+        ...current,
+        lines: current.lines.map((row) =>
+          row.agreement
+            ? {
+                ...row,
+                agreement: refreshedAgreement(
+                  row.agreement,
+                  available,
+                  row.key === lineKey ? executors : undefined,
+                ),
+              }
+            : row,
+        ),
+      }));
+    };
   }
   function update(fields: Partial<CopyDraft>) {
     edit((current) => ({ ...current, ...fields }));
@@ -135,6 +162,8 @@ export function Editor({ data, work, setWork, locked, scopeChanged }: EditorProp
                 line={line}
                 currency={draft.currency}
                 context={data}
+                directory={directory}
+                beginDirectoryRead={beginDirectoryRead}
                 scopeChanged={scopeChanged}
                 update={(fields) =>
                   edit((current) => ({

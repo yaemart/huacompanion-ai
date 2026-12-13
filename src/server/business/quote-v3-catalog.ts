@@ -284,15 +284,21 @@ export async function quoteCatalogOptions(
   user: CrmActor,
   input: unknown,
   expectedTeam?: number,
+  includeParties = false,
 ) {
   return quoteV3Transaction(
     p,
     async (req) => {
       const { scope, query } = await quoteOptionsContext(p, req, user, input);
       if (expectedTeam !== undefined && scope.teamID !== expectedTeam) return quoteCatalogFail(409);
+      if (includeParties && expectedTeam === undefined) return quoteCatalogFail(400);
       const result = await quoteCatalogCandidates(p, req, scope, query);
+      const parties = includeParties
+        ? await (await import("./quote-v3-parties")).quotePartyDirectory(p, req, scope)
+        : null;
       return {
         price: result.price,
+        ...(includeParties && { parties }),
         capabilities: result.capabilities.map(({ id, subject }) => ({ id, subject })),
       };
     },

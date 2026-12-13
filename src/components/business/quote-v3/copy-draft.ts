@@ -1,8 +1,10 @@
+import type { Agreement } from "./copy-agreement.ts";
 import { randomClientID } from "../../../lib/client-id.ts";
 import { quoteLocalTime } from "../../../lib/quote-time.ts";
 import type { QuoteV3FrozenLine, QuoteV3Public } from "../../../lib/quote-v3-types.ts";
 
 export type CopyLine = {
+  agreement?: Agreement;
   key: string;
   label: string;
   quantity: string;

@@ -44,6 +44,51 @@ export async function quoteCompanyAliasCheck(p: Payload, req: PayloadRequest, co
   for (const row of rows) if (typeof row.name === "string") aliases.add(nameKey(row.name));
   return (name: string) => aliases.has(nameKey(name));
 }
+export async function quotePartyDirectory(
+  p: Payload,
+  req: PayloadRequest,
+  scope: QuoteCatalogScope,
+) {
+  await requireQuoteCatalogScope(p, req, scope);
+  const settings = await p.findGlobal({
+    slug: "public-company-settings",
+    req,
+    select: { companyName: true, allowQuoteCollection: true },
+  });
+  const name = (value: unknown) => {
+    try {
+      return quoteV3Text(200)(value);
+    } catch {
+      return "";
+    }
+  };
+  const company = name(settings.companyName);
+  if (!company) return null;
+  const alias = await quoteCompanyAliasCheck(p, req, company);
+  const common = { req, depth: 0, limit: 1001, sort: "id" };
+  const team = { equals: scope.teamID };
+  const staff = await p.find({
+    ...common,
+    collection: "staff",
+    where: { team, active: { equals: true } },
+    select: { name: true },
+  });
+  const providers = await p.find({
+    ...common,
+    collection: "providers",
+    where: { team, status: { in: ["verified", "contracted"] } },
+    select: { organisation: true },
+  });
+  if ([staff, providers].some((r) => r.totalDocs > 1000 || r.totalDocs !== r.docs.length))
+    return null;
+  const members = [
+    ...staff.docs.map((s) => ({ key: "staff:" + s.id, name: name(s.name) })),
+    ...providers.docs
+      .map((s) => ({ key: "provider:" + s.id, name: name(s.organisation) }))
+      .filter((s) => !alias(s.name)),
+  ].filter((s) => s.name);
+  return { company, collect: settings.allowQuoteCollection === true, members };
+}
 export async function quotePartyResolver(
   p: Payload,
   req: PayloadRequest,

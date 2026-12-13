@@ -1,3 +1,5 @@
+import { CopyAgreement } from "./CopyAgreement";
+import type { Choice, Directory } from "./copy-agreement";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { CopyCatalogFields } from "./CopyCatalogFields";
 import { quoteTime } from "../../../lib/quote-time";
@@ -6,21 +8,36 @@ import type { StaffFrozenContracts } from "../../../server/business/quote-v3-sta
 import type { CopyLine } from "./copy-draft";
 
 type Options = Awaited<ReturnType<typeof quoteCatalogOptions>>;
+function executionChoice(c: Options["capabilities"][number]) {
+  return { key: `cap:${c.id}/${c.subject.kind}:${c.subject.id}`, name: c.subject.name };
+}
 type LineEditorProps = {
+  directory: Directory | null;
+  beginDirectoryRead: (lineKey: string) => (next: Directory | null, executors: Choice[]) => void;
   line: CopyLine;
   update: (fields: Partial<CopyLine>) => void;
   context: StaffFrozenContracts;
   currency: string;
   scopeChanged: (status: number) => void;
 };
-export function CopyLineEditor({ line, update, context, currency, scopeChanged }: LineEditorProps) {
+export function CopyLineEditor({
+  line,
+  update,
+  context,
+  currency,
+  scopeChanged,
+  directory,
+  beginDirectoryRead,
+}: LineEditorProps) {
   const [options, setOptions] = useState<Options>();
+  const [capability, setCapability] = useState("");
   const [message, setMessage] = useState("");
   const active = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => active.current?.abort(), []);
   const invalidate = () => {
     active.current?.abort();
     setOptions(undefined);
+    setCapability("");
     setMessage("");
   };
   function field(key: "label" | "quantity" | "startsAt" | "endsAt") {
@@ -44,6 +61,7 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
       setMessage("请选择有效的未来服务起止时间。");
       return;
     }
+    const applyDirectory = beginDirectoryRead(line.key);
     const attempt = new AbortController();
     active.current = attempt;
     const query = new URLSearchParams({
@@ -66,7 +84,7 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
         signal: attempt.signal,
         cache: "no-store",
         redirect: "error",
-        headers: { "X-Quote-Team": String(context.teamID) },
+        headers: { "X-Quote-Team": String(context.teamID), "X-Quote-Parties": "1" },
       });
       if (attempt.signal.aborted) return;
       if ([401, 403, 404, 409].includes(r.status)) return scopeChanged(r.status);
@@ -78,6 +96,7 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
           line.fulfillment === "professional-coordination" ||
           c.subject.kind === (line.fulfillment === "direct" ? "staff" : "provider"),
       );
+      applyDirectory(result.parties ?? null, candidates.map(executionChoice));
       if (!result.price || result.price.baseMinor === null || !candidates.length) {
         setMessage("此服务窗口没有可选价格或执行方。");
         return;
@@ -90,6 +109,13 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
     }
   }
   const price = options?.price;
+  const selected = options?.capabilities.find(
+    (c) =>
+      String(c.id) === capability &&
+      directory?.members.some(
+        (m) => m.key === c.subject.kind + ":" + c.subject.id && m.name === c.subject.name,
+      ),
+  );
   return (
     <>
       <label>
@@ -135,7 +161,23 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
           </p>
           <label>
             执行方
-            <select required defaultValue="">
+            <select
+              required
+              value={capability}
+              onChange={(e) => {
+                const id = e.target.value;
+                const member = options.capabilities.find((c) => String(c.id) === id);
+                if (
+                  line.agreement?.roles.execution &&
+                  (!member || executionChoice(member).key !== line.agreement.roles.execution.key)
+                ) {
+                  const roles = { ...line.agreement.roles };
+                  delete roles.execution;
+                  update({ agreement: { ...line.agreement, roles } });
+                }
+                setCapability(id);
+              }}
+            >
               <option value="">请选择</option>
               {options.capabilities.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -144,6 +186,16 @@ export function CopyLineEditor({ line, update, context, currency, scopeChanged }
               ))}
             </select>
           </label>
+          {directory ? (
+            <CopyAgreement
+              directory={directory}
+              executor={selected && executionChoice(selected)}
+              agreement={line.agreement}
+              change={(agreement) => update({ agreement })}
+            />
+          ) : (
+            <p>责任主体目录暂不可用，请核验后重新查询。</p>
+          )}
         </fieldset>
       )}
     </>
