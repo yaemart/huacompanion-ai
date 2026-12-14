@@ -59,6 +59,8 @@ try {
   const f = await quoteCommandFixture(p);
   await p.updateGlobal({ slug: "customer-settings", data: { enabled: true } });
   const cost = await assemblyCost(f);
+  // Exercise English fallback on an enabled Arabic route in this isolated Next process.
+  process.env.SITE_LOCALES = "en,zh,ar";
   server = await acceptanceServer();
   await server.restart();
   async function login(email: string) {
@@ -946,10 +948,21 @@ try {
       assert.ok(previous.confirmedAt);
       assert.equal(previous.contractFingerprint, sent.contractFingerprint);
       assert.equal(next.reviewStatus, "approved");
+      const secondContract = structuredClone(original.quote);
+      secondContract.terms = "Changes require notice.\n  Refunds follow the written schedule.";
+      secondContract.lines[0].responsibility.aftercare.duty =
+        "Provide a handover.\nAnswer follow-up questions.";
+      secondContract.lines[1].paymentArrangement.collection!.customerNote =
+        "约定代收\n分两次转付。";
       const sibling = await json(
         acceptancePost(
           staffPath,
-          { ...original, expectedCaseRevision: revision, operationKey: randomUUID() },
+          {
+            ...original,
+            quote: secondContract,
+            expectedCaseRevision: revision,
+            operationKey: randomUUID(),
+          },
           authorHeaders,
         ),
       );
@@ -1045,6 +1058,33 @@ try {
       assert.equal(record.confirmed.responsibility.length, 1);
       assert.deepEqual(record.confirmed.unknownCost, []);
     }
+  }
+  const legacy = await (
+    await import("../helpers/customer-business-fixture")
+  ).businessCustomer(p, false);
+  await p.create({
+    collection: "customer-inquiry-links",
+    data: {
+      customer: legacy.account.id,
+      inquiry: f.own.inquiry.id,
+      active: true,
+      verificationReason: "Fictional B14a history",
+      verifiedBy: f.admin.id,
+      verifiedAt: new Date().toISOString(),
+      dedupe: randomUUID(),
+    },
+  });
+  const current = await readWithRenewed();
+  const { customerQuoteBrowser } = await import("../helpers/quote-v3-customer-browser");
+  const beforeCustomerRead = await databaseFingerprints(db);
+  for (const historicalTrack of [false, true]) {
+    await customerQuoteBrowser(
+      historicalTrack ? { cookie: "hua-customer=" + legacy.token } : customer,
+      current.latestQuote,
+      saved.quote,
+      historicalTrack,
+    );
+    assert.deepEqual(await databaseFingerprints(db), beforeCustomerRead);
   }
   console.log(
     "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",

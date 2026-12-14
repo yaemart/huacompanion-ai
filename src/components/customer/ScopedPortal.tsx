@@ -188,7 +188,7 @@ export default function ScopedPortal({
           render={(q) =>
             q && typeof q === "object" ? (
               <>
-                <QuoteRead quote={q} locale={locale} />
+                <QuoteRead quote={q} locale={locale} caseID={selected.id} />
                 <QuoteConfirm
                   key={String(q.id) + ":" + q.updatedAt}
                   customerID={customerID}

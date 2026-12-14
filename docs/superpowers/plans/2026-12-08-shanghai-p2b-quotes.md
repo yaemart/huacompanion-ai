@@ -276,6 +276,10 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 - [ ] 客户英文控件／中文后台保留，其他已支持语言采用现有locale回退并明确未译控件，不隐藏任何责任／披露；不新增真实邮件登录豁免。
 - [ ] `node --experimental-strip-types --test tests/quote-v3-customer-draft.test.ts tests/quote-v3-customer-recovery.test.ts tests/quote-v3-coordinator.test.ts`、`node --import tsx tests/integration/quote-v3-customer-render.tsx`及`node scripts/test-crm.mjs quote-snapshot-http` GREEN，完整CRM/modules和相关旧customer UI回归，aggregate及通用结束步骤。实体手机及实际人员另记，不冒充Chromium视口已覆盖。
 
+#### Task 14a：客户只读冻结合同
+
+在分项授权和历史授权门户按格式展示完整公开合同。核对服务单归属、价格、逐行责任、收款、有效期和历史状态，保持格式 1/2 的读取与确认契约。验收包括完整与损坏投影、两种门户、1440/390、键盘与零写入。下一批再接同页双槽协调、原键恢复与确认写控件。[实施交接](../../handoffs/shanghai-p2b-customer-quote-read.md)
+
 ### B15：组合验收、升级与收口
 
 **Files:** Create `tests/integration/quote-snapshot-acceptance.ts`及专用fixture、注册quote-snapshot-acceptance和aggregate；Create本批独立交接／中文小结，串行补公共简短索引。无计划新增业务能力。

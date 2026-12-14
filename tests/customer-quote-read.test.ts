@@ -23,17 +23,23 @@ const quote = (status = "sent") => ({
 });
 const render = (value: object, locale = "en") => {
   const C = loadPortalModule("src/components/customer/QuoteRead.tsx", (id) =>
-    id.includes("customer-copy")
-      ? request("../src/lib/customer-copy.ts")
-      : id.includes("quote-time")
-        ? request("../src/lib/quote-time.ts")
-        : id.includes("/business")
-          ? request("../src/lib/business.ts")
-          : request(id),
+    id === "./quote-v3/Read"
+      ? loadPortalModule("src/components/customer/quote-v3/Read.tsx", (path) =>
+          path.startsWith("../../../lib/")
+            ? request("../src/lib/" + path.split("/").pop() + ".ts")
+            : request(path),
+        )
+      : id.includes("customer-copy")
+        ? request("../src/lib/customer-copy.ts")
+        : id.includes("quote-time")
+          ? request("../src/lib/quote-time.ts")
+          : id.includes("/business")
+            ? request("../src/lib/business.ts")
+            : request(id),
   ).default;
   return renderToStaticMarkup(createElement(C, { quote: value, locale }));
 };
-test("old customer renderer refuses format3 before showing a partial fee or responsibility", () => {
+test("customer renderer refuses incomplete format3 before showing a partial fee or responsibility", () => {
   const html = render({ ...quote(), lineFormat: 3 });
   assert.match(html, /role="alert"/);
   assert.doesNotMatch(html, /Arrival assistance|125.50|62.75|<article/);
