@@ -5,7 +5,7 @@ import type pg from "pg";
 import type { ServiceQuote } from "../../payload-types";
 import { validateQuoteV3Stored } from "../../src/lib/quote-v3-contract";
 import { quoteV3Action } from "../../src/server/business/quote-v3-service";
-import { businessRead } from "../../src/server/business/service";
+import { businessRead, customerBusinessRead } from "../../src/server/business/service";
 import { readQuoteV3Private } from "../../src/server/business/quote-v3-projection";
 import { providerCapabilityCommand } from "../../src/server/catalog/capabilities";
 import { confirmQuoteV3 } from "../../src/server/customer/quote-v3-confirm";
@@ -14,6 +14,7 @@ import { readAccessQuotes } from "../../src/server/customer/business-projection"
 import { reportingExport } from "../../src/server/reporting/service";
 import { businessCase, businessCustomer, businessGrant } from "./customer-business-fixture";
 import { approveSingleUnknownLifecycle, quoteLifecycleFixture } from "./quote-lifecycle-fixture";
+import { acceptancePrices } from "./quote-acceptance-prices";
 import { databaseFingerprints } from "./database-fingerprints";
 
 export async function quoteAcceptanceLifecycle(p: Payload, db: pg.Client) {
@@ -35,8 +36,9 @@ export async function quoteAcceptanceLifecycle(p: Payload, db: pg.Client) {
     await assert.rejects(work, { status: 409 });
     assert.deepEqual(await databaseFingerprints(db), before);
   }
-  await f.retirePrice(f.price);
-  const priceB = await f.createPrice({ baseMinor: 22222 });
+  const prices = acceptancePrices(p, f);
+  await prices.retire(f.price);
+  const priceB = await prices.createReplacement();
   await denied(async () => quoteV3Action(p, f.actor, await a.send()));
   assert.equal((await row(a.quote.id)).status, "draft");
   assert.deepEqual(validateQuoteV3Stored(await row(a.quote.id)), a.quote);
@@ -110,7 +112,22 @@ export async function quoteAcceptanceLifecycle(p: Payload, db: pg.Client) {
   };
   const sibling = await approveSingleUnknownLifecycle(p, f, otherIntent);
   await quoteV3Action(p, f.actor, await sibling.send());
-  await f.retirePrice(priceB);
+  await prices.retire(priceB);
+  const catalogEvents = await db.query(
+    "SELECT price_id, action FROM catalog_version_events WHERE price_id=ANY($1) ORDER BY id",
+    [[f.price.id, priceB.id]],
+  );
+  assert.deepEqual(
+    catalogEvents.rows,
+    [
+      { price_id: f.price.id, action: "retire" },
+      ...["create-draft", "submit", "approve", "retire"].map((action) => ({
+        price_id: priceB.id,
+        action,
+      })),
+    ],
+    "both retirements and the new price must have durable catalog command receipts",
+  );
   const customer = await businessCustomer(p);
   for (const id of [caseID, other.c.id])
     for (const capability of ["view", "confirm-quote"] as const)
@@ -168,7 +185,10 @@ export async function quoteAcceptanceLifecycle(p: Payload, db: pg.Client) {
   });
   assert.ok(normalCsv.csv.includes(f.own.inquiry.reference));
   assert.ok(adminCsv.csv.includes(f.own.inquiry.reference));
-  assert.ok(adminCsv.csv.includes("v1 / CNY / 10000 / 1234"));
+  const exportedInquiry = adminCsv.csv
+    .split("\r\n")
+    .find((line) => line.startsWith('"' + f.own.inquiry.reference + '",'));
+  assert.ok(exportedInquiry?.includes("v1 / CNY / 10000 / 1234"));
   const excluded = `v${accepted.revision} / ${accepted.currency} / ${accepted.totalMinor} /`;
   for (const csv of [normalCsv.csv, adminCsv.csv]) assert.equal(csv.includes(excluded), false);
   for (const projection of [published, staff.quotes, staff.events, normalCsv.csv, adminCsv.csv])
@@ -176,6 +196,14 @@ export async function quoteAcceptanceLifecycle(p: Payload, db: pg.Client) {
       JSON.stringify(projection),
       /B15_PRIVATE_UNKNOWN_APPROVAL|QUALIFICATION_ONLY_SECRET|PRIVATE_PARTY_BASIS|costDigest|unknownCost|costVersionID/,
     );
+  const offer = () =>
+    customerBusinessRead(
+      p,
+      customer.identity,
+      new URLSearchParams({ resource: "quotes", caseID: String(other.c.id) }),
+      { confirmationSession: "B15-eligibility-probe" },
+    );
+  assert.equal(Reflect.get(await offer(), "confirmationSession"), "B15-eligibility-probe");
   await providerCapabilityCommand(p, a.manager, {
     action: "pause",
     operationKey: randomUUID(),
@@ -185,9 +213,10 @@ export async function quoteAcceptanceLifecycle(p: Payload, db: pg.Client) {
     id: f.capability.id,
     reason: "Fictional post-send qualification pause",
   });
+  assert.equal(Object.hasOwn(await offer(), "confirmationSession"), false);
   await denied(() => confirmQuoteV3(p, principal, later));
   assert.equal((await row(sibling.quote.id)).status, "sent");
-  await denied(() => confirmQuoteV3(p, principal, { ...original, key: randomUUID() }));
+  await denied(async () => confirmQuoteV3(p, principal, await intent(quoteID)));
   const stable = await databaseFingerprints(db);
   assert.deepEqual(await confirmQuoteV3(p, principal, original), { ...result, duplicate: true });
   assert.deepEqual(await publicView(), published);

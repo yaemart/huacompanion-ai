@@ -1,5 +1,9 @@
 # 首批订单总计划实施位置
 
+## 2026-12-15 P2b 报价组合验收
+
+#246 合并后的 main CI 六项通过。B01–B14 已合并，员工创建／审核／发送、客户明确确认与原键恢复均已有隔离验收。B15 在 [PR #247](https://github.com/yaemart/huacompanion-ai/pull/247) 新增退价重审、已确认历史、前版升级与 P2a S01 的原入口断言。Q01–Q12 和尚待完成的 S02、实体设备及经营验收见 [B15 交接](../../handoffs/shanghai-p2b-quote-acceptance.md)。现有运营看板会漏计格式 3 的发送／确认历史，已在 B15 交接登记；准确经营统计与 P2c 分项交付分别跟进。
+
 ## 2026-12-10 B05b接续入口（北京时间）
 
 PR221合并main656138d，[CI run1133](https://github.com/yaemart/huacompanion-ai/actions/runs/48533944681)工作流及6作业成功已核后，接续[B05b签名回执／独立提交核实](../../handoffs/shanghai-p2b-receipts.md)。当前无报价命令或HTTP/UI放行；本批实际闭合B05且经用户合并、核新main CI后才进入B06。

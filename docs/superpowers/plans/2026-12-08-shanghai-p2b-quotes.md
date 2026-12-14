@@ -297,7 +297,7 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 **Interfaces:** 在新随机库／前版虚构副本上跑完整Q01–Q12；明确原价、能力及成本正常失效的不同状态处理，保存失败／提交未知／重复确认不混淆。故障只注入测试owned连接／进程。
 
 - [x] 先写组合反例：保存后A退役→发送拒绝→显式B重审→已发B正常退役仍确认；另一case能力变更→确认拒绝→已确认原历史不改；unknown成本主管确认与无私有数据外泄（Q04–Q08）。
-- [ ] 跑`node scripts/test-crm.mjs quote-snapshot`，Expected：已注册所有子模式无跳过、真实DB/HTTP/Chromium/重启回放成功；空库／前版up／重复迁移／旧原键与历史成本指纹／非空down保护通过（Q12）。
+- [x] 跑`node scripts/test-crm.mjs quote-snapshot`，Expected：已注册所有子模式无跳过、真实DB/HTTP/Chromium/重启回放成功；空库／前版up／重复迁移／旧原键与历史成本指纹／非空down保护通过（Q12）。
 - [ ] 运行check、完整CRM后modules、生产build与六作业精确SHA CI；fetch最新main评估组合，确认预算、未完成实体手机／经营项及所有失败记录。若真实失败，先定位并单轮修正，不只重跑掩盖。
 - [ ] 中文小结核销实际可用范围，Q01–Q12只按证据勾选，S01/S02原项有独立证据才销；用户决定合并。P2c、P3、P4及真实开放继续后置。
 
