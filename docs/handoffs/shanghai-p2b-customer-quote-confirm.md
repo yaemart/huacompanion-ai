@@ -21,6 +21,10 @@
 
 #245 合并基线上的首次确认渲染测试先因缺少同意框失败。旧渲染测试的手动模块加载器也已接入新组件。业务源码新增 322 行、删除 78 行，共 400 行，达到本批上限。无新增环境变量、依赖或数据库迁移。
 
-完整验收还包括旧客户 HTTP、报价聚合、CRM、全新库模块与生产构建。各命令退出码、本次最终提交及两套远端 CI 的逐项结果由本分支统一维护在 [PR #246 验收记录](https://github.com/yaemart/huacompanion-ai/pull/246)。本机原始日志位于 `.local/b14c-review/245/`，报告与截图未提交 Git。
+修订提交 `57300de` 的六个本地隔离命令均以 0 退出，依次为报价 HTTP（`quote-snapshot-http`）、旧客户 HTTP（`customer-access-http`）、报价聚合（`quote-snapshot`）、`npm run test:crm`、`npm run test:modules` 和生产构建（`build`）。格式 3 草稿、恢复及协调器三组定向单测 15/15 通过。容器内 1,576 个源码／配置文件的 SHA-256 与分支一致。已归档报告并回收本次专属容器，回收前核实无非默认测试数据库、无活动测试进程。
+
+实施提交 `57300de` 的 [push CI #1266](https://github.com/yaemart/huacompanion-ai/actions/runs/49297175812) 与 [PR CI #1267](https://github.com/yaemart/huacompanion-ai/actions/runs/49297185463) 各六项成功，均含 CRM 主回归及全新库附加模块。
+
+本机原始日志位于 `.local/b14c-review/245/`，报告与截图未提交 Git。最终提交的 push／PR CI 及作业链接见 [PR #246 验收记录](https://github.com/yaemart/huacompanion-ai/pull/246)。
 
 本分支串行更新公共交接索引。B15 接续全链组合、升级及核销。实体手机、真实人员及营业验收另行安排。
