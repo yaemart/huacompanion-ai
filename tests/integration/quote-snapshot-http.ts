@@ -530,9 +530,15 @@ try {
     expectedQuoteUpdatedAt: sent.updatedAt,
     expectedQuoteFingerprint: sent.contractFingerprint,
   });
+  const funnel = async () => (await json(get("/api/reporting", operator))).summary.funnel;
+  const beforeConfirmation = await funnel();
   const replay = await lostAndRestart(server, customerPath, original, customer);
   assert.deepEqual(replay, { case: f.own.c.id, quote: saved.quote, duplicate: true });
   assert.equal((await read()).quote.status, "accepted");
+  assert.deepEqual(await funnel(), { ...beforeConfirmation, won: beforeConfirmation.won + 1 });
+  console.log(
+    "PASS B15 original reporting HTTP counts one native confirmation after lost response, restart and replay",
+  );
   const { staffFrozenBrowser } = await import("../helpers/quote-v3-staff-browser");
   const subjectName = "同名执行主体" + "文".repeat(150);
   const provider = await assemblyProvider(f);

@@ -15,6 +15,8 @@ try {
   const { quoteAcceptanceLifecycle } = await import("../helpers/quote-acceptance-lifecycle");
   await quoteAcceptanceUpgrade(p, db);
   await quoteAcceptanceLifecycle(p, db);
+  const { quoteAcceptanceReporting } = await import("../helpers/quote-acceptance-reporting");
+  await quoteAcceptanceReporting(p, db);
   const { quoteAcceptanceRaces } = await import("../helpers/quote-acceptance-races");
   await quoteAcceptanceRaces(p, db);
 } finally {

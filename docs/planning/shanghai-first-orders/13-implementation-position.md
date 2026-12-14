@@ -2,7 +2,7 @@
 
 ## 2026-12-15 P2b 报价组合验收
 
-#246 合并后的 main CI 六项通过。B01–B14 已合并，员工创建／审核／发送、客户明确确认与原键恢复均已有隔离验收。B15 在 [PR #247](https://github.com/yaemart/huacompanion-ai/pull/247) 新增退价重审、已确认历史、前版升级与 P2a S01 的原入口断言。Q01–Q12 和尚待完成的 S02、实体设备及经营验收见 [B15 交接](../../handoffs/shanghai-p2b-quote-acceptance.md)。现有运营看板会漏计格式 3 的发送／确认历史，已在 B15 交接登记；准确经营统计与 P2c 分项交付分别跟进。
+#246 合并后的 main CI 六项通过。B01–B14 已合并，员工创建／审核／发送、客户明确确认与原键恢复均已有隔离验收。B15 在 [PR #247](https://github.com/yaemart/huacompanion-ai/pull/247) 新增退价重审、已确认历史、前版升级与 P2a S01 的原入口断言。Q01–Q12 和尚待完成的 S02、实体设备及经营验收见 [B15 交接](../../handoffs/shanghai-p2b-quote-acceptance.md)。用户将运营看板漏计纳入 B15，现已接入格式 3 有效发送／确认，原 CSV 仍保留旧口径。下一阶段为 P2c 分项交付。
 
 ## 2026-12-10 B05b接续入口（北京时间）
 
