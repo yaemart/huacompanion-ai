@@ -187,6 +187,7 @@ export type QuoteV3StaffCommand =
       stage: "discovery" | "quoting" | "paused" | "cancelled";
       reason: string;
     });
+export const quoteConfirmationSessionHeader = "X-Quote-Confirmation-Session";
 export type QuoteV3ConfirmIntent = {
   action: "confirm";
   quote: number;

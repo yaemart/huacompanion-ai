@@ -5,7 +5,10 @@ import {
 } from "../quote-confirm-draft.ts";
 
 export const quoteV3CustomerStorageKey = "hua-customer-quote-confirm:v2";
-export type QuoteV3CustomerTarget = QuoteConfirmTarget & { expectedQuoteFingerprint: string };
+export type QuoteV3CustomerTarget = QuoteConfirmTarget & {
+  expectedQuoteFingerprint: string;
+  sessionBinding: string;
+};
 export type QuoteV3CustomerDraft = QuoteConfirmDraft &
   QuoteV3CustomerTarget & {
     confirmationVersion: 2;
@@ -15,9 +18,11 @@ export function quoteV3CustomerDraft(
   target: QuoteV3CustomerTarget,
   key: string,
 ): QuoteV3CustomerDraft {
-  const { expectedQuoteFingerprint, ...common } = target;
+  const { expectedQuoteFingerprint, sessionBinding, ...common } = target;
   const base = quoteConfirmDraft(common, key);
   if (
+    typeof sessionBinding !== "string" ||
+    !/^[a-f0-9]{64}$/.test(sessionBinding) ||
     typeof expectedQuoteFingerprint !== "string" ||
     !/^[a-f0-9]{64}$/.test(expectedQuoteFingerprint) ||
     common.expectedQuoteUpdatedAt.startsWith("0000-")
@@ -35,10 +40,11 @@ export function quoteV3CustomerDraft(
   });
   return {
     ...base,
+    sessionBinding,
     expectedQuoteFingerprint,
     confirmationVersion: 2,
     body,
-    binding: JSON.stringify([base.caseID, body]),
+    binding: JSON.stringify([base.caseID, sessionBinding, body]),
   };
 }
 

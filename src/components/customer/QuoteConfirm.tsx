@@ -145,21 +145,23 @@ export function useQuoteConfirmation(
               {zh ? "原服务单／报价" : "Original service / quote"}: #{d.caseID} / #{d.quoteID}
             </p>
           )}
-          {d && !(state?.format3 && d.state === "conflict") ? (
-            <button disabled={busy || state?.busy} onClick={() => void run((c) => c.retry())}>
+          {d ? (
+            <button
+              hidden={state?.format3 && d.state === "conflict"}
+              disabled={busy || state?.busy}
+              onClick={() => void run((c) => c.retry())}
+            >
               {zh ? "重试原提交" : "Retry original confirmation"}
             </button>
           ) : (
-            !d && (
-              <button
-                disabled={busy || !state || state.busy || state.blocked}
-                onClick={() => {
-                  if (!paused.current) void verify();
-                }}
-              >
-                {zh ? "重新核验" : "Check again"}
-              </button>
-            )
+            <button
+              disabled={busy || !state || state.busy || state.blocked}
+              onClick={() => {
+                if (!paused.current) void verify();
+              }}
+            >
+              {zh ? "重新核验" : "Check again"}
+            </button>
           )}
           {d?.state === "conflict" && (
             <button

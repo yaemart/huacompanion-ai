@@ -6,6 +6,7 @@ import {
   restoreQuoteV3CustomerDraft,
 } from "../src/components/customer/quote-v3/draft.ts";
 const target = {
+  sessionBinding: "a".repeat(64),
   customerID: 4,
   caseID: 8,
   quoteID: 12,
@@ -27,6 +28,7 @@ for (const track of [undefined, "legacy"] as const)
     assert.deepEqual(restore({}), { ...d, state: "unknown" });
     for (const patch of [
       { caseID: 9 },
+      { sessionBinding: "b".repeat(64) },
       { customerID: 3 },
       { quoteID: 7 },
       { key: crypto.randomUUID() },

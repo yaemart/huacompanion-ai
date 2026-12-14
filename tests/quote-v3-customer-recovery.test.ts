@@ -7,6 +7,7 @@ import {
 } from "../src/components/customer/quote-v3/draft.ts";
 import { quoteConfirmStorageKey as oldSlot } from "../src/components/customer/quote-confirm-draft.ts";
 const target = {
+  sessionBinding: "a".repeat(64),
   customerID: 4,
   caseID: 8,
   quoteID: 12,
@@ -29,7 +30,13 @@ function harness(track?: "legacy") {
   const p = (docs: unknown[]) =>
     Response.json({ page: 1, totalDocs: docs.length, hasMore: false, docs });
   const writes: string[] = [];
-  const h = { post: async () => Response.json({ case: 8, quote: 12, duplicate: true }) };
+  const h = {
+    marker: "a".repeat(64),
+    deniedAtQuotes: false,
+    expire: 0,
+    native: () => Response.json(native),
+    post: async () => Response.json({ case: 8, quote: 12, duplicate: true }),
+  };
   const storage = {
     getItem: (k: string) => slots.get(k) ?? null,
     setItem: (k: string, v: string) => {
@@ -44,15 +51,33 @@ function harness(track?: "legacy") {
       customerID: 4,
       track,
       storage,
+      expired: () => {
+        h.expire++;
+      },
       request: async (url, init) => {
         if (init?.method === "POST") {
           assert.equal(url, "/api/business/customer/quote-v3");
+          assert.equal(
+            new Headers(init.headers).get("X-Quote-Confirmation-Session"),
+            t.sessionBinding,
+          );
           writes.push(String(init.body));
           return h.post();
         }
-        if (url.startsWith("/api/customer?")) return Response.json(native);
-        if (track) return Response.json({ cases: [{ ...c, quotes: [q] }] });
-        return url.includes("resource=cases") ? p([c]) : p([q]);
+        if (url.startsWith("/api/customer?")) return h.native();
+        if (track)
+          return Response.json(
+            { cases: [{ ...c, quotes: [q] }] },
+            { headers: { "X-Quote-Confirmation-Session": h.marker } },
+          );
+        if (url.includes("resource=cases")) return p([c]);
+        const protectedRead =
+          new Headers(init?.headers).get("X-Quote-Confirmation-Session") === "read";
+        if (protectedRead && (h.deniedAtQuotes || !c.capabilities.confirmQuote))
+          return new Response(null, { status: 404 });
+        const result = p([q]);
+        if (protectedRead) result.headers.set("X-Quote-Confirmation-Session", h.marker);
+        return result;
       },
     });
   const d = quoteV3CustomerDraft(t, key);
@@ -158,4 +183,49 @@ test("revoked access after a definitive conflict cannot turn it into a retryable
   await e.retry();
   assert.equal(writes.length, 1);
   assert.equal(e.snapshot().state, "conflict");
+});
+
+test("late loss of confirm permission is checked on the frozen quote read", async () => {
+  const { h, make, slots, d, writes } = harness();
+  slots.set(slot, JSON.stringify(d));
+  h.deniedAtQuotes = true;
+  const e = make();
+  await e.check();
+  assert.equal(e.snapshot().draft, undefined);
+  await e.retry();
+  assert.equal(writes.length, 0);
+  assert.ok(slots.get(slot));
+});
+test("a fresh page and a new native session of the same account cannot restore the old intent", async () => {
+  const { h, make, slots, d, writes } = harness();
+  slots.set(slot, JSON.stringify(d));
+  h.marker = "b".repeat(64);
+  const e = make();
+  await e.check();
+  assert.equal(e.snapshot().draft, undefined);
+  await e.retry();
+  assert.equal(writes.length, 0);
+});
+test("an origin-refused POST preserves an unknown intent of the still-authenticated customer", async () => {
+  const { h, make, slots, d } = harness();
+  slots.set(slot, JSON.stringify(d));
+  h.post = async () =>
+    Response.json({ error: "Quote request could not be completed" }, { status: 403 });
+  const e = make();
+  await e.retry();
+  assert.equal(h.expire, 0);
+  assert.equal(JSON.parse(slots.get(slot)!).body, d.body);
+  assert.equal(e.snapshot().state, "unknown");
+});
+test("a peer appearing during native verification cannot keep an anonymous portal signed in", async () => {
+  const { h, make, slots, d } = harness();
+  slots.set(slot, JSON.stringify(d));
+  h.native = () => {
+    slots.set(oldSlot, "peer");
+    return Response.json({ authenticated: false, available: true });
+  };
+  const e = make();
+  await e.check();
+  assert.equal(h.expire, 1);
+  assert.equal(e.snapshot().draft, undefined);
 });

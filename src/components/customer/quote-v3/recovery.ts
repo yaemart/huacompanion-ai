@@ -1,4 +1,4 @@
-import { quoteConfirmationRecovery } from "../quote-confirm-recovery.ts";
+import { quoteConfirmationRecovery, type QuoteRecoveryOptions } from "../quote-confirm-recovery.ts";
 import { quoteV3CustomerDraft, restoreQuoteV3CustomerDraft } from "./draft.ts";
 
 const format3 = {
@@ -18,8 +18,6 @@ const format3 = {
 };
 export type QuoteV3RecoveryProtocol = typeof format3;
 
-export function createQuoteV3CustomerRecovery(
-  options: Parameters<typeof quoteConfirmationRecovery>[0],
-) {
+export function createQuoteV3CustomerRecovery(options: QuoteRecoveryOptions) {
   return quoteConfirmationRecovery(options, format3);
 }

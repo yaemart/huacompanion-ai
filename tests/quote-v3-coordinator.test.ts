@@ -41,7 +41,7 @@ test("a failed logout removal cannot be recovered as a valid prior confirmation 
     await import("../src/components/customer/quote-v3/draft.ts");
   const saved = JSON.stringify(
     quoteV3CustomerDraft(
-      { ...oldTarget, expectedQuoteFingerprint: "f".repeat(64) },
+      { ...oldTarget, sessionBinding: "a".repeat(64), expectedQuoteFingerprint: "f".repeat(64) },
       crypto.randomUUID(),
     ),
   );
@@ -67,7 +67,11 @@ test("logout during a storage read failure still invalidates the former record o
       modern,
       JSON.stringify(
         quoteV3CustomerDraft(
-          { ...oldTarget, expectedQuoteFingerprint: "f".repeat(64) },
+          {
+            ...oldTarget,
+            sessionBinding: "a".repeat(64),
+            expectedQuoteFingerprint: "f".repeat(64),
+          },
           crypto.randomUUID(),
         ),
       ),

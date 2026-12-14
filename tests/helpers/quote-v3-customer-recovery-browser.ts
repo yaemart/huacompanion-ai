@@ -8,7 +8,7 @@ import { entryBrowserDriver } from "./inquiry-entry-browser-driver";
 export async function recoverCustomerQuoteInBrowser(
   headers: Record<string, string>,
   draft: QuoteV3CustomerDraft,
-  afterFirst?: () => Promise<() => Promise<void>>,
+  afterFirst?: (() => Promise<() => Promise<void>>) | "session-changed",
 ) {
   await entryBrowserDriver(async ({ send, evaluate, until }) => {
     await send("Network.setExtraHTTPHeaders", { headers });
@@ -44,6 +44,18 @@ export async function recoverCustomerQuoteInBrowser(
       "[...document.querySelectorAll('button')].find(b=>b.textContent==='Retry original confirmation')";
     const stored = "sessionStorage.getItem(" + JSON.stringify(slot) + ")";
     const records = "JSON.parse(sessionStorage.getItem('fixture-receipts') || '[]')";
+    if (afterFirst === "session-changed") {
+      await wait(
+        "location.origin===" +
+          JSON.stringify(acceptanceBase) +
+          " && sessionStorage.getItem('fixture-initialised')==='1' && " +
+          stored +
+          "===null",
+      );
+      assert.equal(await evaluate("!!(" + button + ")"), false);
+      assert.equal(await evaluate(records + ".length"), 0);
+      return;
+    }
     const retry = async () => {
       await wait("!!(" + button + ") && !(" + button + ").disabled");
       assert.equal(await evaluate("JSON.parse(" + stored + ").body"), draft.body);
@@ -89,7 +101,9 @@ export async function recoverCustomerQuoteInBrowser(
   console.log(
     "PASS B14b customer portal original-key recovery " +
       (afterFirst
-        ? "after lost success, reload and restart"
+        ? afterFirst === "session-changed"
+          ? "withdrawn for another session of the same account"
+          : "after lost success, reload and restart"
         : "of previously confirmed frozen quote"),
   );
 }

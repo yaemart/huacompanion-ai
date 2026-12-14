@@ -7,21 +7,23 @@ import {
   type QuoteConfirmTarget,
   type QuoteConfirmDraft,
 } from "./quote-confirm-draft.ts";
+import { quoteConfirmationSessionHeader } from "../../lib/quote-v3-types.ts";
 import { quoteV3CustomerStorageKey, type QuoteV3CustomerTarget } from "./quote-v3/draft.ts";
 import { quoteV3PendingCoordinator } from "./quote-v3/coordinator.ts";
 import type { QuoteV3RecoveryProtocol } from "./quote-v3/recovery.ts";
 
+export type QuoteRecoveryOptions = {
+  customerID: number;
+  track?: "legacy";
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  request: (url: string, init?: RequestInit) => Promise<Response>;
+  changed?: () => void;
+  expired?: () => void;
+  invalid?: () => void;
+  unavailable?: (caseID: number) => void;
+};
 export function quoteConfirmationRecovery(
-  o: {
-    customerID: number;
-    track?: "legacy";
-    storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
-    request: (url: string, init?: RequestInit) => Promise<Response>;
-    changed?: () => void;
-    expired?: () => void;
-    invalid?: () => void;
-    unavailable?: (caseID: number) => void;
-  },
+  o: QuoteRecoveryOptions,
   format3?: QuoteV3RecoveryProtocol,
 ) {
   let slot = quoteConfirmStorageKey;
@@ -117,7 +119,7 @@ export function quoteConfirmationRecovery(
   }
   function replaced() {
     try {
-      return !ownsSlots();
+      return o.storage.getItem(slot) !== raw;
     } catch {
       // A current native refusal still withdraws access when storage is unreadable.
       return false;
@@ -155,11 +157,26 @@ export function quoteConfirmationRecovery(
           q.serviceCase === original.caseID &&
           "contractFingerprint" in q &&
           q.contractFingerprint === original.expectedQuoteFingerprint));
+    const binding = "sessionBinding" in original ? original.sessionBinding : undefined;
+    const options: RequestInit = {
+      cache: "no-store",
+      ...(frozen && { headers: { [quoteConfirmationSessionHeader]: "read" } }),
+    };
+    function sameSession(r: Response) {
+      if (!frozen) return true;
+      const currentBinding = r.headers.get(quoteConfirmationSessionHeader);
+      if (!currentBinding || !/^[a-f0-9]{64}$/.test(currentBinding)) return fail();
+      if (binding === currentBinding) return true;
+      remove();
+      return false;
+    }
     if (o.track === "legacy") {
-      const r = await o.request("/api/business/customer?expectedCustomerID=" + o.customerID, {
-        cache: "no-store",
-      });
-      if (!current(stamp) || refused(r.status) || !matches() || r.status !== 200) return false;
+      const r = await o.request(
+        "/api/business/customer?expectedCustomerID=" + o.customerID,
+        options,
+      );
+      if (!current(stamp) || refused(r.status) || !matches() || r.status !== 200 || !sameSession(r))
+        return false;
       const d: { cases?: { id?: unknown; quotes?: unknown }[] } | null = await r.json();
       if (!current(stamp) || !matches() || !Array.isArray(d?.cases)) return false;
       const c = d.cases.find((c) => c && c.id === original.caseID);
@@ -167,42 +184,18 @@ export function quoteConfirmationRecovery(
       unavailable(original);
       return false;
     }
-    if (
-      frozen &&
-      !(await pages(
-        stamp,
-        original,
-        "cases",
-        (c) =>
-          c?.id === original.caseID &&
-          c.capabilities?.view === true &&
-          c.capabilities.confirmQuote === true,
-      ))
-    )
-      return false;
-    return pages(stamp, original, "quotes&caseID=" + original.caseID, matchesQuote);
-  }
-
-  async function pages(
-    stamp: number,
-    original: QuoteConfirmDraft,
-    resource: string,
-    match: (
-      row: { id?: unknown; capabilities?: { view?: boolean; confirmQuote?: boolean } } | null,
-    ) => boolean,
-  ) {
     for (let page = 1; ; page++) {
       const r = await o.request(
-        "/api/business/customer?resource=" +
-          resource +
+        "/api/business/customer?resource=quotes&caseID=" +
+          original.caseID +
           "&expectedCustomerID=" +
           o.customerID +
           "&limit=100&page=" +
           page,
-        { cache: "no-store" },
+        options,
       );
       if (!current(stamp) || refused(r.status) || !matches()) return false;
-      if (r.status !== 200) return false;
+      if (r.status !== 200 || !sameSession(r)) return false;
       const d: unknown = await r.json();
       if (!current(stamp) || !matches()) return false;
       if (
@@ -222,7 +215,7 @@ export function quoteConfirmationRecovery(
         d.docs.length !== Math.min(100, Math.max(0, d.totalDocs - (page - 1) * 100))
       )
         return false;
-      if (d.docs.some(match)) return true;
+      if (d.docs.some(matchesQuote)) return true;
       if (!d.hasMore) {
         unavailable(original);
         return false;
@@ -301,11 +294,22 @@ export function quoteConfirmationRecovery(
         {
           method: "POST",
           cache: "no-store",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...("sessionBinding" in original &&
+              typeof original.sessionBinding === "string" && {
+                [quoteConfirmationSessionHeader]: original.sessionBinding,
+              }),
+          },
           body: original.body,
         },
       );
-      if (!current(stamp) || refused(r.status) || !matches()) return false;
+      if (!current(stamp)) return false;
+      if (slot === quoteV3CustomerStorageKey && (r.status === 401 || r.status === 403)) {
+        if (write({ ...original, state: "unknown" })) await identity(stamp);
+        return false;
+      }
+      if (refused(r.status) || !matches()) return false;
       if (r.status === 200) {
         const result: unknown = await r.json();
         if (!current(stamp) || !matches()) return false;
