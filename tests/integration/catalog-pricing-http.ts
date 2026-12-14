@@ -7,6 +7,7 @@ import type { PostgresAdapter } from "@payloadcms/db-postgres";
 import { getPayload } from "payload";
 import { assertCrmTarget } from "../../scripts/lib/crm-test-target.mjs";
 import { databaseFingerprints } from "../helpers/database-fingerprints";
+import { verifyCatalogDatabaseMarker } from "../helpers/catalog-maintenance-marker";
 import { catalogMaintenanceBrowser } from "../helpers/catalog-maintenance-browser";
 
 assertCrmTarget(process.env.DATABASE_URL ?? "");
@@ -224,6 +225,7 @@ try {
       headers: { ...headers, origin: base, "content-type": "application/json" },
       body: JSON.stringify(body),
     });
+  await verifyCatalogDatabaseMarker(p, base, headers, body);
   mkdirSync(".local/crm-a2", { recursive: true });
   const lostResponseFlag = ".local/crm-a2/drop-catalog-version-response";
   writeFileSync(lostResponseFlag, "drop once", { mode: 0o600 });

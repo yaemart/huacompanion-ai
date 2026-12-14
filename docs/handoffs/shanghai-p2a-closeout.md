@@ -38,7 +38,9 @@
 
 ### S01：运行环境匹配、实际数据库身份不符的独立HTTP拒绝断言
 
-状态：**待补强，本批仅登记，未新增测试或宣称通过。**
+2026-12-15 补记。B15 在原目录版本维护 POST 入口完成了实际数据库运行注释不符的独立验收，恢复注释后同一正文、原键可成功。角色和 data_directory 的单独失配场景仍按各自证据登记。[B15 验收记录](shanghai-p2b-quote-acceptance.md)
+
+以下为 2026-12-07 登记的原验收要求。
 
 - 现有`tests/catalog-maintenance-release.test.ts`验证纯环境组合和目标URL；`tests/integration/catalog-pricing-http.ts`验证默认关闭时匿名／经理／管理员及异常Origin、JSON、大小均503且全表不变。二者不能替代运行时数据库身份不符的独立HTTP反例。
 - `src/server/catalog/maintenance-release.ts`已核对pool连接串、实际数据库名、`crm_owner`、PG15、数据库运行注释及实际data_directory；route在Origin／正文／员工认证前执行该门禁。这里记录的是覆盖缺口，不是已证实的门禁绕过。
