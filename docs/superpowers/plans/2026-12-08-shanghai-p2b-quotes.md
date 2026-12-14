@@ -290,7 +290,7 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 ### Task 15：B15 组合验收、升级与收口
 
-本阶段以 [B15 验收记录](../../handoffs/shanghai-p2b-quote-acceptance.md) 核对 Q01–Q12 与延期项。上文分批勾选保留各批编制时的状态。
+本阶段以 [B15 验收记录](../../handoffs/shanghai-p2b-quote-acceptance.md) 核对 Q01–Q12 与延期项。上文分批勾选保留各批编制时的状态。 用户在验收时确认将原运营看板的格式 3 漏计纳入 B15，按可见询盘复核已报价、成交、首次响应和原键重试。
 
 **Files:** Create `tests/integration/quote-snapshot-acceptance.ts`及专用fixture、注册quote-snapshot-acceptance和aggregate；Create本批独立交接／中文小结，串行补公共简短索引。无计划新增业务能力。
 
@@ -298,8 +298,8 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 - [x] 先写组合反例：保存后A退役→发送拒绝→显式B重审→已发B正常退役仍确认；另一case能力变更→确认拒绝→已确认原历史不改；unknown成本主管确认与无私有数据外泄（Q04–Q08）。
 - [x] 跑`node scripts/test-crm.mjs quote-snapshot`，Expected：已注册所有子模式无跳过、真实DB/HTTP/Chromium/重启回放成功；空库／前版up／重复迁移／旧原键与历史成本指纹／非空down保护通过（Q12）。
-- [ ] 运行check、完整CRM后modules、生产build与六作业精确SHA CI；fetch最新main评估组合，确认预算、未完成实体手机／经营项及所有失败记录。若真实失败，先定位并单轮修正，不只重跑掩盖。
-- [ ] 中文小结核销实际可用范围，Q01–Q12只按证据勾选，S01/S02原项有独立证据才销；用户决定合并。P2c、P3、P4及真实开放继续后置。
+- [x] 运行check、完整CRM后modules、生产build与六作业精确SHA CI；fetch最新main评估组合，确认预算、未完成实体手机／经营项及所有失败记录。若真实失败，先定位并单轮修正，不只重跑掩盖。
+- [x] 中文小结核销实际可用范围，Q01–Q12只按证据勾选，S01/S02原项有独立证据才销；用户决定合并。P2c、P3、P4及真实开放继续后置。
 
 ## 3. 自检、停止与恢复
 

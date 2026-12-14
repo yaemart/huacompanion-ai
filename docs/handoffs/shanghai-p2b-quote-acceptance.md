@@ -23,7 +23,7 @@
 | Q06 审核       | 普通自审被拒，管理员须显式自审并提供原因；审核绑定准确的责任、调价、收款及未知成本集合。本批再核缺项拒绝及批准后的私有证明。[审核证明](shanghai-p2b-review-proof.md)                                                                                    |
 | Q07 历史       | 正常退价、能力暂停、报价自身到期各有独立断言。已发 B 按冻结价确认；随后能力变化保留可读的已确认历史及原回执。[生命周期](shanghai-p2b-lifecycle.md)                                                                                                      |
 | Q08 原键       | 同键同文、异文冲突、跨身份拒绝、提交丢响应后的跨进程恢复。B15 另核同一次能力暂停后的新键拒绝与原键零写回放。[持久确认](shanghai-p2b-confirm-command.md)、[原键保存](shanghai-p2b-quote-save.md)                                                         |
-| Q09 竞争       | 完整锁序、目录／授权变化和业务动作的真实 PG 双连接两种顺序；旧发送、stage、AI 与新发送分别覆盖先后次序。`quote-core-locks.ts`、`quote-lifecycle-legacy-races.ts`、`quote-confirm-races.ts`。                                                            |
+| Q09 竞争       | 完整锁序、目录／授权变化和业务动作的真实 PG 双连接两种顺序；旧发送、阶段变更、AI 采纳对首次格式 3 保存各验两种顺序，另有新发送竞争专项。`quote-core-locks.ts`、`quote-lifecycle-legacy-races.ts`、`quote-confirm-races.ts`。                            |
 | Q10 新旧协议   | 旧三／五／六字段和新七／八字段、原 Cookie 与版本绑定，以及首次／回放的时间条件。旧五字段回执另经实际前版升级复验。[纯协议](shanghai-p2b-protocol.md)、[确认基础](shanghai-p2b-confirm.md)                                                               |
 | Q11 浏览器     | Chromium 1440／390 与键盘、原请求重载、双槽保护、重新同意、双标签只确认一次及跨页换号后的旧响应。真实 PG 和浏览器由 `quote-snapshot-http` 运行。[首次确认](shanghai-p2b-customer-quote-confirm.md)、[原键恢复](shanghai-p2b-customer-quote-recovery.md) |
 | Q12 迁移与门禁 | 空库、构造的前版库升级／重复迁移、旧值及原键、非空 down 保护；新写默认关闭与真实库归属核对。[公开存储](shanghai-p2b-storage.md)、`quote-acceptance-upgrade.ts`、[目录 S01](shanghai-p2a-closeout.md)。                                                  |
@@ -47,5 +47,22 @@
 看板修订后，Node 24.22.1 的 `npm run check` 通过，单测 1530/1530，ESLint 0 错误、440 条既有警告。两组专属运行器的 1584 个源码／配置文件均与任务分支逐文件 SHA-256 一致。统计修复初版在 Next 构建的类型检查暴露两个错误（查询条件类型和发送时间类型）；显式收窄后通过完整 check。计入脚本的业务增删为 339 行。
 
 独立运行 `quote-snapshot-acceptance`，前版升级、组合报价链、运营看板和六种并发均通过。独立 `catalog-version-http` 的原生目录 S01 拒绝与恢复通过。
+
+## 最终回归
+
+看板实施提交 `375e8de` 在两组独立 Node 24.22.1／PG15 容器完成下列命令，均正常退出。CRM 主回归完成后另建随机库执行 modules，再做生产构建。
+
+| 检查                              | 验收结果                                                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `quote-snapshot-acceptance`       | 前版升级、A/B 与未知成本、看板、三种旧操作各两种竞争顺序通过。                                                        |
+| `quote-snapshot-http`             | 原生 GET /api/reporting 在实际客户确认、丢失响应、Next 重启和原键回放后，成交恰好增加一次；员工和客户浏览器流程通过。 |
+| `quote-snapshot`                  | 全部 13 个子模式依次执行，含额外的升级子进程。                                                                        |
+| `npm run test:crm`                | 完整 CRM 通过，含旧格式、权限、客户会话及 HTTP／Chromium。                                                            |
+| `npm run test:modules`            | 全新随机库通过；目录原生 POST 的 S01 三个拒绝请求、恢复后原键再提交通过。                                             |
+| `node scripts/test-crm.mjs build` | 隔离环境的 Next 生产构建通过。                                                                                        |
+
+实施提交 `375e8de` 的分支 CI 六项成功，CRM 主回归及全新库 modules 都通过。同一提交的 PR CI 有五项成功，CRM 主回归成功，进入 modules 后触及该作业 30 分钟上限，终态为取消。两条 CI 的迁移与集成作业均通过原运营报表和 CSV 回归。最终提交的两条运行单独核实并记录在 PR。[分支 CI #1275](https://github.com/yaemart/huacompanion-ai/actions/runs/49404853998) · [PR CI #1276](https://github.com/yaemart/huacompanion-ai/actions/runs/49404866064)
+
+两组专属容器已回收。回收前核实非默认数据库和活动业务进程均为零，保留本机忽略的报告归档。最终提交、两条 CI 及原报表集成回执见 [PR #247](https://github.com/yaemart/huacompanion-ai/pull/247)。
 
 原始报告保存在忽略目录 `.local/b15/246/` 与 `.local/b15/247/`，原始日志和截图保存在本机。报价链使用虚构账号，浏览器覆盖桌面／窄屏。实体手机、独立自然人、真实资格与价格、供应商合同及生产放行继续单列。P2a 尚有 S02 目录工作台退出、换号及撤权后的三种迟到响应；B11b-M01、B12-M01/M02 以及前批保留项按原交接追踪。后续阶段依次为 P2c 履约、P3、P4，须由用户决定启动。[一页小结](../shanghai-p2b-quote-acceptance-summary.md)
