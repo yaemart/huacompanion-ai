@@ -4,7 +4,8 @@ import type { Locale } from "@/lib/locales";
 import { customerCopy, customerStatus, customerNotificationCopy } from "@/lib/customer-copy";
 import ScopedPortal from "./ScopedPortal";
 import { LegacyConfirmation, LegacyQuoteConfirm } from "./LegacyConfirmation";
-import { quoteAnonymous, retainQuoteCustomer } from "./quote-confirm-draft.ts";
+import { quoteAnonymous } from "./quote-confirm-draft.ts";
+import { retainCustomerConfirmations } from "./quote-v3/coordinator.ts";
 import { portalEpoch } from "./portal-session";
 import QuoteRead from "./QuoteRead";
 export default function CustomerPortal({ locale }: { locale: Locale }) {
@@ -30,7 +31,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
   const expired = useCallback(
     (expected?: number, status?: number) => {
       if (expected !== undefined && !epoch.current.current(expected)) return;
-      if (status === 401 || status === 403) retainQuoteCustomer(undefined);
+      if (status === 401 || status === 403) retainCustomerConfirmations(undefined);
       epoch.current.invalidate();
       clear();
       setEmail("");
@@ -88,7 +89,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
               (d.track !== "legacy" && !(d.track === "v1" && d.authenticated === true)))
           )
             throw Error();
-          if (!retainQuoteCustomer(!anonymous ? d.customerID : undefined) && !anonymous)
+          if (!retainCustomerConfirmations(!anonymous ? d.customerID : undefined) && !anonymous)
             throw Error();
           setData(
             anonymous
@@ -155,7 +156,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
     authPending.current = true;
     const stamp = epoch.current.begin();
     if (action !== "request") {
-      if (action !== "logout") retainQuoteCustomer(undefined);
+      if (action !== "logout") retainCustomerConfirmations(undefined);
       clear();
     }
     setBusy(true);

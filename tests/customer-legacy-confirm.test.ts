@@ -180,9 +180,9 @@ test("current native track refusal withdraws parent even if storage becomes unre
     customerID: 4,
     track: "legacy",
     storage: {
-      getItem: () => {
+      getItem: (k) => {
         if (denied) throw Error("MOCK unreadable");
-        return raw;
+        return k === quoteConfirmStorageKey ? raw : null;
       },
       setItem: (_k, value) => {
         raw = value;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/locales";
 import { customerCopy } from "../../lib/customer-copy";
 import { validateQuote } from "../../lib/business";
-import { quoteConfirmationRecovery } from "./quote-confirm-recovery.ts";
+import { createQuoteV3CustomerRecovery } from "./quote-v3/recovery.ts";
 import { quoteConfirmDraft, type QuoteConfirmTarget } from "./quote-confirm-draft.ts";
 import type { AccessCaseView, AccessQuoteView } from "../../server/customer/business-projection";
 type ConfirmCase = Pick<AccessCaseView, "id" | "stage" | "latestQuote" | "capabilities">;
@@ -38,7 +38,7 @@ export function quoteConfirmable(
     return;
   }
 }
-type Engine = ReturnType<typeof quoteConfirmationRecovery>;
+type Engine = ReturnType<typeof createQuoteV3CustomerRecovery>;
 export function useQuoteConfirmation(
   customerID: number,
   onExpired: (status?: number) => void,
@@ -68,7 +68,7 @@ export function useQuoteConfirmation(
   useEffect(() => {
     ready.current = false;
     const abort = new AbortController();
-    const current = quoteConfirmationRecovery({
+    const current = createQuoteV3CustomerRecovery({
       customerID,
       track,
       storage: {
@@ -145,19 +145,21 @@ export function useQuoteConfirmation(
               {zh ? "原服务单／报价" : "Original service / quote"}: #{d.caseID} / #{d.quoteID}
             </p>
           )}
-          {d ? (
+          {d && !(state?.format3 && d.state === "conflict") ? (
             <button disabled={busy || state?.busy} onClick={() => void run((c) => c.retry())}>
               {zh ? "重试原提交" : "Retry original confirmation"}
             </button>
           ) : (
-            <button
-              disabled={busy || !state || state.busy || state.blocked}
-              onClick={() => {
-                if (!paused.current) void verify();
-              }}
-            >
-              {zh ? "重新核验" : "Check again"}
-            </button>
+            !d && (
+              <button
+                disabled={busy || !state || state.busy || state.blocked}
+                onClick={() => {
+                  if (!paused.current) void verify();
+                }}
+              >
+                {zh ? "重新核验" : "Check again"}
+              </button>
+            )
           )}
           {d?.state === "conflict" && (
             <button

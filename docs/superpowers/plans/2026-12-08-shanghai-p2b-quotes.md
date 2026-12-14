@@ -280,6 +280,10 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 在分项授权和历史授权门户按格式展示完整公开合同。核对服务单归属、价格、逐行责任、收款、有效期和历史状态，保持格式 1/2 的读取与确认契约。验收包括完整与损坏投影、两种门户、1440/390、键盘与零写入。下一批再接同页双槽协调、原键恢复与确认写控件。[实施交接](../../handoffs/shanghai-p2b-customer-quote-read.md)
 
+#### Task 14b：客户确认原键恢复与同页双槽协调
+
+在两个客户门户恢复格式 3 的原确认，先核实客户、服务单权限及冻结报价，再用原请求和原键重试。同页 v1/v2 互斥，明确冲突须重新读取和同意。首次确认控件接续 B14c。[实施交接](../../handoffs/shanghai-p2b-customer-quote-recovery.md)
+
 ### B15：组合验收、升级与收口
 
 **Files:** Create `tests/integration/quote-snapshot-acceptance.ts`及专用fixture、注册quote-snapshot-acceptance和aggregate；Create本批独立交接／中文小结，串行补公共简短索引。无计划新增业务能力。

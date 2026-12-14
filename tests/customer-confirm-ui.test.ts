@@ -233,9 +233,9 @@ test("missing original target refreshes scoped reads without expiring the signed
   const mod = loadPortalModule("src/components/customer/QuoteConfirm.tsx", (id) =>
     id === "react"
       ? react
-      : id.includes("quote-confirm-recovery")
+      : id.includes("quote-v3/recovery")
         ? {
-            quoteConfirmationRecovery: (o: { unavailable: (id: number) => void }) => ({
+            createQuoteV3CustomerRecovery: (o: { unavailable: (id: number) => void }) => ({
               check: async () => {
                 o.unavailable(8);
                 return false;
@@ -294,9 +294,9 @@ for (const intent of ["unknown", "conflict", "empty"] as const)
     const mod = loadPortalModule("src/components/customer/QuoteConfirm.tsx", (id) =>
       id === "react"
         ? fake
-        : id.includes("quote-confirm-recovery")
+        : id.includes("quote-v3/recovery")
           ? {
-              quoteConfirmationRecovery: () => ({
+              createQuoteV3CustomerRecovery: () => ({
                 check: async () => {
                   checks++;
                   return true;

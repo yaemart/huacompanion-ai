@@ -1,5 +1,7 @@
 ## 当前进度索引
 
+- [B14b 客户报价确认原键恢复](handoffs/shanghai-p2b-customer-quote-recovery.md) · [一页小结](shanghai-p2b-customer-quote-recovery-summary.md)。#244 已合并至 `b3f0d6c`，[main CI #1258](https://github.com/yaemart/huacompanion-ai/actions/runs/49271454120) 六项通过。两个客户门户共用原键恢复和同页双槽互斥，首次确认控件接 B14c。
+
 - [B14a 客户查看格式 3 冻结报价](handoffs/shanghai-p2b-customer-quote-read.md) · [一页小结](shanghai-p2b-customer-quote-read-summary.md)。#243 合并至 `d96b16f`，[main CI #1253](https://github.com/yaemart/huacompanion-ai/actions/runs/49176197383) 六个作业通过。
 
 - [B13j 格式 3 报价的员工发送与回执恢复](handoffs/shanghai-p2b-staff-send.md) · [一页小结](shanghai-p2b-staff-send-summary.md)。#242 已合并至 `ca8ebb6`，[main CI #1248](https://github.com/yaemart/huacompanion-ai/actions/runs/49152056138) 六个作业通过。

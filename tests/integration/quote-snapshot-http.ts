@@ -1086,6 +1086,49 @@ try {
     );
     assert.deepEqual(await databaseFingerprints(db), beforeCustomerRead);
   }
+  const { recoverCustomerQuoteInBrowser } =
+    await import("../helpers/quote-v3-customer-recovery-browser");
+  const { quoteV3CustomerDraft } = await import("../../src/components/customer/quote-v3/draft");
+  const scopedOriginal = quoteV3CustomerDraft(
+    {
+      customerID: account.id,
+      caseID: f.own.c.id,
+      quoteID: saved.quote,
+      expectedQuoteUpdatedAt: sent.updatedAt,
+      expectedQuoteFingerprint: sent.contractFingerprint,
+    },
+    JSON.parse(original).key,
+  );
+  assert.equal(scopedOriginal.body, original);
+  await recoverCustomerQuoteInBrowser(customer, scopedOriginal);
+  assert.deepEqual(await databaseFingerprints(db), beforeCustomerRead);
+  const latest = (await json(get(frozen(), renewed))).quotes.find(
+    (q: { id: number }) => q.id === current.latestQuote,
+  );
+  assert.equal(latest.status, "sent");
+  await recoverCustomerQuoteInBrowser(
+    { cookie: "hua-customer=" + legacy.token },
+    quoteV3CustomerDraft(
+      {
+        customerID: legacy.account.id,
+        caseID: f.own.c.id,
+        quoteID: latest.id,
+        track: "legacy",
+        expectedQuoteUpdatedAt: latest.updatedAt,
+        expectedQuoteFingerprint: latest.contractFingerprint,
+      },
+      randomUUID(),
+    ),
+    async () => {
+      const afterFirst = await databaseFingerprints(db);
+      assert.notDeepEqual(afterFirst, beforeCustomerRead);
+      assert.equal((await readWithRenewed()).acceptedQuote, latest.id);
+      const oldPID = server!.processID();
+      await server!.restart();
+      assert.notEqual(oldPID, server!.processID());
+      return async () => assert.deepEqual(await databaseFingerprints(db), afterFirst);
+    },
+  );
   console.log(
     "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",
   );
