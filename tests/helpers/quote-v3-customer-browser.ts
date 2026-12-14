@@ -110,7 +110,9 @@ export async function customerQuoteBrowser(
       visible,
       /PRIVATE_PARTY_BASIS|PRIVATE_B13I|COLLECTION_INTERNAL|COST_ONLY_SECRET|costVersion/,
     );
-    assert.equal(await evaluate(article + ".querySelectorAll('form, input, button').length"), 0);
+    assert.equal(await evaluate(history + ".querySelectorAll('input,button').length"), 0);
+    assert.equal(await evaluate(article + ".querySelector('input')?.checked"), false);
+    assert.equal(await evaluate(article + ".querySelector('button')?.disabled"), true);
     assert.equal(await evaluate("window.quoteWrites"), 0);
   });
   console.log(

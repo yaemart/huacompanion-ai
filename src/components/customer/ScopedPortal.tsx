@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { quoteConfirmationSessionHeader } from "../../lib/quote-v3-types";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../lib/locales";
 import { customerCopy, customerStatus, customerNotificationCopy } from "../../lib/customer-copy";
 import QuoteRead from "./QuoteRead";
@@ -8,25 +9,36 @@ import type { AccessNoticeView } from "../../server/customer/access-notification
 import type { AccessQuoteView } from "../../server/customer/business-projection";
 import type { AccessCaseView } from "../../server/customer/business-projection";
 import type { AccessInquiryView, AccessMessageView } from "../../server/customer/access-types";
-type Page<T> = { docs: T[]; page: number; totalDocs: number; hasMore: boolean };
+type Page<T> = {
+  confirmationSession?: string;
+  docs: T[];
+  page: number;
+  totalDocs: number;
+  hasMore: boolean;
+};
 function Resource<T>({
   url,
+  initialTarget,
+  offer = false,
   zh,
   customerID,
   title,
   render,
   onExpired,
 }: {
+  initialTarget?: number | null;
+  offer?: boolean;
   url: string;
   zh: boolean;
   customerID: number;
   title: string;
-  render: (item: T) => ReactNode;
+  render: (item: T, sessionBinding?: string) => ReactNode;
   onExpired: (status?: number) => void;
 }) {
   const [page, setPage] = useState(1),
     [data, setData] = useState<{ scope: string; value: Page<T> }>(),
     [error, setError] = useState(false);
+  const seeking = useRef(initialTarget);
   const scope = customerID + ":" + url + ":" + page;
   const value = data?.scope === scope ? data.value : undefined;
   useEffect(() => {
@@ -37,7 +49,11 @@ function Resource<T>({
       try {
         const r = await fetch(
           url + "&page=" + page + "&limit=25&expectedCustomerID=" + customerID,
-          { cache: "no-store", signal: c.signal },
+          {
+            cache: "no-store",
+            signal: c.signal,
+            headers: offer ? { [quoteConfirmationSessionHeader]: "offer" } : undefined,
+          },
         );
         if (c.signal.aborted) return;
         if ([401, 403, 404].includes(r.status)) {
@@ -53,13 +69,25 @@ function Resource<T>({
           typeof d.hasMore !== "boolean"
         )
           throw Error();
-        if (!c.signal.aborted) setData({ scope, value: d });
+        if (c.signal.aborted) return;
+        if (
+          seeking.current &&
+          d.hasMore &&
+          d.docs.length &&
+          page < d.totalDocs &&
+          !d.docs.some((row: { id?: unknown } | null) => row?.id === seeking.current)
+        ) {
+          setPage(page + 1);
+          return;
+        }
+        seeking.current = undefined;
+        setData({ scope, value: d });
       } catch {
         if (!c.signal.aborted) setError(true);
       }
     })();
     return () => c.abort();
-  }, [scope, url, page, customerID, onExpired]);
+  }, [scope, url, page, customerID, onExpired, offer]);
   return (
     <section aria-label={title} aria-busy={!value && !error}>
       <h2>{title}</h2>
@@ -73,7 +101,7 @@ function Resource<T>({
         <>
           {!value.docs.length && <p>{zh ? "暂无记录" : "No records"}</p>}
           {value.docs.map((item, i) => (
-            <div key={i}>{render(item)}</div>
+            <div key={i}>{render(item, value.confirmationSession)}</div>
           ))}
           <p>
             {value.page} · {value.totalDocs}
@@ -101,12 +129,13 @@ export default function ScopedPortal({
   const t = customerCopy(locale),
     zh = locale === "zh";
   const [inquiry, setInquiry] = useState<Pick<AccessInquiryView, "id" | "reference">>(),
-    [selected, setSelected] = useState<AccessCaseView>(),
-    [revision, setRevision] = useState(0);
-  const reload = useCallback(() => {
+    [selected, setSelected] = useState<number>(),
+    [review, setReview] = useState<{ revision: number; caseID?: number }>({ revision: 0 });
+  const { revision } = review;
+  const reload = useCallback((caseID?: number) => {
     setInquiry(undefined);
-    setSelected(undefined);
-    setRevision((v) => v + 1);
+    setSelected(caseID);
+    setReview((v) => ({ revision: v.revision + 1, caseID }));
   }, []);
   const confirmation = useQuoteConfirmation(customerID, onExpired, reload);
   const status = (v: string) => customerStatus[locale][v] || customerStatus.en[v] || v;
@@ -150,6 +179,7 @@ export default function ScopedPortal({
       )}
       <Resource<AccessCaseView>
         key={revision}
+        initialTarget={review.caseID}
         url="/api/business/customer?resource=cases"
         zh={zh}
         customerID={customerID}
@@ -173,37 +203,49 @@ export default function ScopedPortal({
                   ? "仅可查看；报价确认需要单独授权。"
                   : "View only; quote confirmation requires separate permission."}
             </p>
-            <button onClick={() => setSelected(c)}>{zh ? "查看报价" : "View quotes"}</button>
+            <button onClick={() => setSelected(c.id)}>{zh ? "查看报价" : "View quotes"}</button>
+            {selected === c.id && (
+              <Resource<AccessQuoteView>
+                key={"quotes:" + c.id}
+                initialTarget={review.caseID === c.id ? c.latestQuote : undefined}
+                url={"/api/business/customer?resource=quotes&caseID=" + c.id}
+                zh={zh}
+                customerID={customerID}
+                title={t[12] + " · " + c.title + " · #" + c.id}
+                onExpired={onExpired}
+                offer
+                render={(q, sessionBinding) =>
+                  q && typeof q === "object" ? (
+                    <>
+                      <QuoteRead
+                        quote={q}
+                        locale={locale}
+                        caseID={c.id}
+                        offer={{
+                          customerID,
+                          serviceCase: c,
+                          sessionBinding,
+                          control: confirmation,
+                        }}
+                      />
+                      <QuoteConfirm
+                        key={String(q.id) + ":" + q.updatedAt}
+                        customerID={customerID}
+                        serviceCase={c}
+                        quote={q}
+                        locale={locale}
+                        control={confirmation}
+                      />
+                    </>
+                  ) : (
+                    <p role="alert">{t[9]}</p>
+                  )
+                }
+              />
+            )}
           </article>
         )}
       />
-      {selected && (
-        <Resource<AccessQuoteView>
-          key={"quotes:" + selected.id}
-          url={"/api/business/customer?resource=quotes&caseID=" + selected.id}
-          zh={zh}
-          customerID={customerID}
-          title={t[12] + " · " + selected.title + " · #" + selected.id}
-          onExpired={onExpired}
-          render={(q) =>
-            q && typeof q === "object" ? (
-              <>
-                <QuoteRead quote={q} locale={locale} caseID={selected.id} />
-                <QuoteConfirm
-                  key={String(q.id) + ":" + q.updatedAt}
-                  customerID={customerID}
-                  serviceCase={selected}
-                  quote={q}
-                  locale={locale}
-                  control={confirmation}
-                />
-              </>
-            ) : (
-              <p role="alert">{t[9]}</p>
-            )
-          }
-        />
-      )}
       <Resource<AccessNoticeView>
         key={"notices:" + revision}
         url="/api/customer?resource=notifications"

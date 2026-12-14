@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { QuoteV3CustomerTarget } from "./quote-v3/draft";
 import type { Locale } from "../../lib/locales";
 import { customerCopy } from "../../lib/customer-copy";
 import { validateQuote } from "../../lib/business";
@@ -42,7 +43,7 @@ type Engine = ReturnType<typeof createQuoteV3CustomerRecovery>;
 export function useQuoteConfirmation(
   customerID: number,
   onExpired: (status?: number) => void,
-  reload: () => void,
+  reload: (caseID?: number) => void,
   track?: "legacy",
   busy = false,
 ) {
@@ -112,6 +113,8 @@ export function useQuoteConfirmation(
     locked: busy || !state || !ready.current || state.locked || state.busy,
     start: (target: QuoteConfirmTarget, consent: boolean) =>
       void run((c) => c.start(target, consent)),
+    submit: (target: QuoteV3CustomerTarget, consent: boolean) =>
+      void run((c) => c.submit(target, consent)),
     panel: (locale: Locale) => {
       const zh = locale === "zh",
         t = customerCopy(locale),
@@ -169,7 +172,7 @@ export function useQuoteConfirmation(
               onClick={() => {
                 if (!paused.current && engine.current?.reviewConflict()) {
                   ready.current = false;
-                  reload();
+                  reload(state?.format3 ? d.caseID : undefined);
                   void verify();
                 }
               }}

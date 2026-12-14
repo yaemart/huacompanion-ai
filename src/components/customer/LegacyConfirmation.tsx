@@ -1,7 +1,9 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { QuoteConfirm, useQuoteConfirmation } from "./QuoteConfirm";
 type Row = Parameters<typeof QuoteConfirm>[0];
-const Confirmation = createContext<Row["control"] | undefined>(undefined);
+export const LegacyQuoteControl = createContext<
+  ReturnType<typeof useQuoteConfirmation> | undefined
+>(undefined);
 export function LegacyConfirmation(
   props: Pick<Row, "customerID" | "locale"> & {
     onExpired: (status?: number) => void;
@@ -13,10 +15,10 @@ export function LegacyConfirmation(
   const { customerID, onExpired, reload, busy, locale, children } = props;
   const control = useQuoteConfirmation(customerID, onExpired, reload, "legacy", busy);
   return (
-    <Confirmation.Provider value={control}>
+    <LegacyQuoteControl.Provider value={control}>
       {control.panel(locale)}
       {children}
-    </Confirmation.Provider>
+    </LegacyQuoteControl.Provider>
   );
 }
 export function LegacyQuoteConfirm(
@@ -24,7 +26,7 @@ export function LegacyQuoteConfirm(
     serviceCase: Omit<Row["serviceCase"], "capabilities">;
   },
 ) {
-  const control = useContext(Confirmation);
+  const control = useContext(LegacyQuoteControl);
   return control ? (
     <QuoteConfirm
       {...props}

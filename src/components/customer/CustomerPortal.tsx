@@ -1,13 +1,23 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/locales";
 import { customerCopy, customerStatus, customerNotificationCopy } from "@/lib/customer-copy";
 import ScopedPortal from "./ScopedPortal";
-import { LegacyConfirmation, LegacyQuoteConfirm } from "./LegacyConfirmation";
+import { LegacyConfirmation, LegacyQuoteConfirm, LegacyQuoteControl } from "./LegacyConfirmation";
 import { quoteAnonymous } from "./quote-confirm-draft.ts";
 import { retainCustomerConfirmations } from "./quote-v3/coordinator.ts";
 import { portalEpoch } from "./portal-session";
 import QuoteRead from "./QuoteRead";
+import { quoteConfirmationSessionHeader } from "../../lib/quote-v3-types";
+import type { CustomerQuoteOffer } from "./quote-v3/Confirm";
+function LegacyQuoteRead(
+  props: Parameters<typeof QuoteRead>[0] & {
+    context: Omit<CustomerQuoteOffer, "control" | "track">;
+  },
+) {
+  const control = useContext(LegacyQuoteControl);
+  return <QuoteRead {...props} offer={control && { ...props.context, control, track: "legacy" }} />;
+}
 export default function CustomerPortal({ locale }: { locale: Locale }) {
   const t = useMemo(() => customerCopy(locale), [locale]),
     nt = customerNotificationCopy[locale];
@@ -98,6 +108,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
           );
           if (d.email && d.track !== "v1") {
             const b = await fetch("/api/business/customer?expectedCustomerID=" + d.customerID, {
+              headers: { [quoteConfirmationSessionHeader]: "offer" },
               cache: "no-store",
             });
             if (!current()) return;
@@ -369,7 +380,16 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
                       margin: "16px 0",
                     }}
                   >
-                    <QuoteRead quote={q} locale={locale} caseID={c.id} />
+                    <LegacyQuoteRead
+                      quote={q}
+                      locale={locale}
+                      caseID={c.id}
+                      context={{
+                        customerID: data.customerID,
+                        serviceCase: { ...c, capabilities: { view: true, confirmQuote: true } },
+                        sessionBinding: business.confirmationSession,
+                      }}
+                    />
                     <LegacyQuoteConfirm
                       key={String(q.id) + ":" + q.updatedAt}
                       customerID={data.customerID}

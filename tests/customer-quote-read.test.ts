@@ -25,9 +25,15 @@ const render = (value: object, locale = "en") => {
   const C = loadPortalModule("src/components/customer/QuoteRead.tsx", (id) =>
     id === "./quote-v3/Read"
       ? loadPortalModule("src/components/customer/quote-v3/Read.tsx", (path) =>
-          path.startsWith("../../../lib/")
-            ? request("../src/lib/" + path.split("/").pop() + ".ts")
-            : request(path),
+          path === "./Confirm"
+            ? loadPortalModule("src/components/customer/quote-v3/Confirm.tsx", (id) =>
+                id === "./draft"
+                  ? request("../src/components/customer/quote-v3/draft.ts")
+                  : request(id),
+              )
+            : path.startsWith("../../../lib/")
+              ? request("../src/lib/" + path.split("/").pop() + ".ts")
+              : request(path),
         )
       : id.includes("customer-copy")
         ? request("../src/lib/customer-copy.ts")

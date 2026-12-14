@@ -155,3 +155,53 @@ assert.match(render(fixture, "en", fixture.serviceCase + 1), /role="alert"/);
 console.log(
   "PASS B14a public contract rendering, both price modes, collection, historical dates, seven locales, incomplete and wrong-case records closed",
 );
+const offer = {
+  customerID: 41,
+  serviceCase: {
+    id: fixture.serviceCase,
+    stage: "awaiting-confirmation" as const,
+    latestQuote: fixture.id,
+    capabilities: { view: true as const, confirmQuote: true },
+  },
+  sessionBinding: "b".repeat(64),
+  control: { locked: false, submit() {} },
+};
+const props = {
+  quote: fixture as unknown as Input,
+  caseID: fixture.serviceCase,
+  locale: "en" as const,
+  offer,
+};
+const clock = Date.now;
+try {
+  Date.now = () => Date.parse(fixture.updatedAt);
+  const eligible = renderToStaticMarkup(<QuoteRead {...props} />);
+  assert.match(eligible, /type="checkbox"/, "a fresh native offer can be explicitly accepted");
+  assert.doesNotMatch(eligible, /checked=""/);
+  assert.match(eligible, /<button[^>]*disabled/);
+  for (const closed of [
+    { ...offer, sessionBinding: "" },
+    { ...offer, control: { ...offer.control, locked: true } },
+    { ...offer, serviceCase: { ...offer.serviceCase, latestQuote: fixture.id + 1 } },
+    { ...offer, serviceCase: { ...offer.serviceCase, stage: "completed" as const } },
+    {
+      ...offer,
+      serviceCase: {
+        ...offer.serviceCase,
+        capabilities: { view: true as const, confirmQuote: false },
+      },
+    },
+  ]) {
+    assert.doesNotMatch(
+      renderToStaticMarkup(<QuoteRead {...props} offer={closed} />),
+      /type="checkbox"/,
+    );
+  }
+  Date.now = () => Date.parse(fixture.expiresAt);
+  assert.doesNotMatch(renderToStaticMarkup(<QuoteRead {...props} />), /type="checkbox"/);
+} finally {
+  Date.now = clock;
+}
+console.log(
+  "PASS B14c explicit unchecked agreement, latest case, capability, binding, recovery and expiry gates",
+);

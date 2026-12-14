@@ -284,6 +284,10 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 在两个客户门户恢复格式 3 的原确认，先核实客户、服务单权限及冻结报价，再用原请求和原键重试。同页 v1/v2 互斥，明确冲突须重新读取和同意。首次确认控件接续 B14c。[实施交接](../../handoffs/shanghai-p2b-customer-quote-recovery.md)
 
+#### Task 14c：格式 3 报价首次确认控件
+
+在两个客户入口显示未预选的同意控件。验收冻结合同、冲突后重新读取并同意、双标签并发仅一次业务确认。[实施交接](../../handoffs/shanghai-p2b-customer-quote-confirm.md)
+
 ### B15：组合验收、升级与收口
 
 **Files:** Create `tests/integration/quote-snapshot-acceptance.ts`及专用fixture、注册quote-snapshot-acceptance和aggregate；Create本批独立交接／中文小结，串行补公共简短索引。无计划新增业务能力。

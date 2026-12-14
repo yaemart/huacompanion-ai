@@ -1,3 +1,4 @@
+import CustomerQuoteConfirm, { type CustomerQuoteOffer } from "./Confirm";
 import { quoteAmounts, quoteCurrencies } from "../../../lib/business";
 import { catalogLanguages } from "../../../lib/catalog-options";
 import { serviceProductMap } from "../../../lib/catalog-pricing-options";
@@ -87,10 +88,12 @@ export default function CustomerQuoteRead({
   quote,
   locale,
   caseID,
+  offer,
 }: {
   quote: AccessQuoteView;
   locale: Locale;
   caseID: number;
+  offer?: CustomerQuoteOffer;
 }) {
   const zh = locale === "zh";
   const t = (en: string, cn: string) => (zh ? cn : en);
@@ -137,9 +140,6 @@ export default function CustomerQuoteRead({
           {requiredText(q.title)} · {t("Version", "版本")} {q.revision} ·{" "}
           {label(statuses[q.status])}
         </h3>
-        {q.status === "sent" && (
-          <p>{t("Online confirmation is unavailable for this version.", "此版本当前仅供查看。")}</p>
-        )}
         {locale !== "en" && !zh && (
           <p>Quote labels are shown in English. Contract wording is shown as issued.</p>
         )}
@@ -313,6 +313,7 @@ export default function CustomerQuoteRead({
         <p>
           {t("Terms source", "条款来源")} · {termsSource}
         </p>
+        {q.status === "sent" && <CustomerQuoteConfirm quote={q} offer={offer} zh={zh} />}
       </article>
     );
   } catch {
