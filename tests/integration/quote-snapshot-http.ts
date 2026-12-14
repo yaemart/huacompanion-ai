@@ -112,6 +112,12 @@ try {
   ] as const) {
     await server.restart(env);
     const before = await databaseFingerprints(db);
+    const list =
+      "/api/business/customer" +
+      qs({ resource: "quotes", caseID: f.own.c.id, expectedCustomerID: account.id });
+    const closedOffer = await get(list, { ...customer, "X-Quote-Confirmation-Session": "offer" });
+    assert.equal(closedOffer.status, 200);
+    assert.equal((await closedOffer.json()).confirmationSession, undefined);
     const { checkClosedQuotePanel } = await import("../helpers/quote-v3-panel-browser");
     await checkClosedQuotePanel(f.own.c.id, operator);
     for (const headers of [{}, operator, manager, admin]) {
@@ -1100,6 +1106,9 @@ try {
   assert.equal(viewed.headers.get(nativeMarker), null);
   assert.ok((await viewed.json()).docs.some((q: { id: number }) => q.id === saved.quote));
   assert.equal((await get(viewList, { ...viewHeaders, [nativeMarker]: "read" })).status, 404);
+  const viewOnlyOffer = await json(get(viewList, { ...viewHeaders, [nativeMarker]: "offer" }));
+  assert.equal(viewOnlyOffer.confirmationSession, undefined);
+  assert.ok(viewOnlyOffer.docs.some((q: { id: number }) => q.id === saved.quote));
   const secondToken = randomBytes(32).toString("hex");
   await p.create({
     collection: "customer-sessions",
@@ -1182,6 +1191,10 @@ try {
   console.log(
     "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",
   );
+  const { firstCustomerQuoteBrowser, customerOfferRaces } =
+    await import("../helpers/quote-v3-first-confirm-browser");
+  await firstCustomerQuoteBrowser(p, db);
+  await customerOfferRaces(p, db);
 } finally {
   try {
     await server?.close();

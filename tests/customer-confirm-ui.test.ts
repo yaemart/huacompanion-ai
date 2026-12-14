@@ -181,7 +181,7 @@ for (const stage of ["paused", "accepted", "completed"])
 test("a null published quote row is a read error, not a portal crash", () => {
   let state = 0;
   const react = {
-    useState: () => [state++ === 1 ? { ...serviceCase, title: "Known case" } : undefined, () => {}],
+    useState: (initial: unknown) => [state++ === 1 ? serviceCase.id : initial, () => {}],
     useCallback: (f: unknown) => f,
     useEffect() {},
   };
@@ -195,9 +195,10 @@ test("a null published quote row is a read error, not a portal crash", () => {
           : fromComponent(id.startsWith(".") && !id.endsWith(".ts") ? id + ".ts" : id),
   );
   const tree = mod.default({ customerID: 4, locale: "en", onExpired() {} });
-  const quotes = tree.props.children.find((n: { props?: { url?: string } }) =>
-    n?.props?.url?.includes("resource=quotes"),
+  const cases = tree.props.children.find((n: { props?: { url?: string } }) =>
+    n?.props?.url?.includes("resource=cases"),
   );
+  const quotes = cases.props.render(serviceCase).props.children.at(-1);
   const html = renderToStaticMarkup(quotes.props.render(null));
   assert.match(html, /role="alert"/);
   assert.doesNotMatch(html, /<(button|input)/);

@@ -1,3 +1,4 @@
+import type { CustomerQuoteOffer } from "./quote-v3/Confirm";
 import CustomerQuoteRead from "./quote-v3/Read";
 import type { Locale } from "../../lib/locales";
 import { customerCopy, customerStatus } from "../../lib/customer-copy";
@@ -8,12 +9,15 @@ export default function QuoteRead({
   quote: q,
   locale,
   caseID,
+  offer,
 }: {
   quote: AccessQuoteView;
   locale: Locale;
   caseID: number;
+  offer?: CustomerQuoteOffer;
 }) {
-  if (q.lineFormat === 3) return <CustomerQuoteRead quote={q} locale={locale} caseID={caseID} />;
+  if (q.lineFormat === 3)
+    return <CustomerQuoteRead quote={q} locale={locale} caseID={caseID} offer={offer} />;
   const t = customerCopy(locale),
     zh = locale === "zh";
   const text = (value: unknown) => (typeof value === "string" ? value : "");

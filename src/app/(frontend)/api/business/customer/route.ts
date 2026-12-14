@@ -11,13 +11,16 @@ export async function GET(req: Request) {
   try {
     const p = await supportPayload();
     const c = await customerSession(p, req.headers);
-    const recovery = req.headers.get(quoteConfirmationSessionHeader) === "read";
+    const mode = req.headers.get(quoteConfirmationSessionHeader);
+    const recovery = mode === "read";
     return Response.json(
       await customerBusinessRead(
         p,
         c,
         bindCustomerQuery(new URL(req.url).searchParams, c.id),
-        recovery,
+        mode === "offer"
+          ? { confirmationSession: quoteConfirmationSession(p.secret, c) }
+          : recovery,
       ),
       {
         headers: {

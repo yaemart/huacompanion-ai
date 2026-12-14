@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { Payload, PayloadRequest } from "payload";
+import type { ServiceQuote } from "../../../payload-types";
 import type { QuoteV3Stored } from "../../lib/quote-v3-types";
-import { quoteV3Text } from "../../lib/quote-v3-contract";
+import { quoteV3Text, validateQuoteV3Stored } from "../../lib/quote-v3-contract";
 import { validateQuoteV3Reference } from "../../lib/quote-v3-protocol";
 import { normalizeVersionRecord } from "../../lib/catalog-version-storage";
 import {
@@ -27,14 +28,50 @@ export function requireConfirmationTime(q: QuoteV3Stored, at: string) {
     return confirmFail(409);
 }
 
-/** The caller authorizes the native customer/case in this owned write transaction. */
+/** The caller has authorized this case in the full quote transaction. */
+export async function canOfferCustomerQuote(p: Payload, req: PayloadRequest, caseID: number) {
+  const c = await p.findByID({ collection: "service-cases", id: caseID, depth: 0, req });
+  const id = relationID(c.latestQuote);
+  if (!id || c.stage !== "awaiting-confirmation") return false;
+  const meta = await p.db.findOne<ServiceQuote>({
+    collection: "service-quotes",
+    where: { id: { equals: id } },
+    req,
+  });
+  if (
+    meta?.lineFormat !== 3 ||
+    meta.status !== "sent" ||
+    meta.reviewStatus !== "approved" ||
+    relationID(meta.serviceCase) !== caseID
+  )
+    return false;
+  const inquiry = await p.findByID({
+    collection: "inquiries",
+    id: relationID(c.inquiry)!,
+    depth: 0,
+    req,
+  });
+  const team = relationID(inquiry.team);
+  if (!team) return false;
+  try {
+    const q = validateQuoteV3Stored(meta);
+    requireConfirmationTime(q, new Date().toISOString());
+    await verifyConfirmationReferences(p, req, q, team);
+    return true;
+  } catch (error) {
+    if (error instanceof CrmError && error.status === 409) return false;
+    throw error;
+  }
+}
+
+/** Used by the read-only offer and again under exclusive locks before confirmation. */
 export async function verifyConfirmationReferences(
   p: Payload,
   req: PayloadRequest,
   q: QuoteV3Stored,
   team: number,
 ) {
-  await quoteV3Session(p, req, true);
+  await quoteV3Session(p, req);
   const settings = await p.findGlobal({ slug: "public-company-settings", req });
   const company = quoteV3Text(200)(settings.companyName);
   const isCompanyAlias = await quoteCompanyAliasCheck(p, req, company);
