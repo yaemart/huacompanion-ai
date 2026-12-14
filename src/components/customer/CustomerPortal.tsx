@@ -387,7 +387,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
                       context={{
                         customerID: data.customerID,
                         serviceCase: { ...c, capabilities: { view: true, confirmQuote: true } },
-                        sessionBinding: business.confirmationSession,
+                        sessionBinding: c.confirmationSession,
                       }}
                     />
                     <LegacyQuoteConfirm

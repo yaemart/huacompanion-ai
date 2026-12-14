@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import type pg from "pg";
+import { customerHash } from "../../src/lib/customer";
+import { providerCapabilityCommand } from "../../src/server/catalog/capabilities";
 import { quoteV3Action } from "../../src/server/business/quote-v3-service";
 import { quoteConfirmFixture } from "./quote-confirm-fixture";
 import { approveSingleUnknownLifecycle } from "./quote-lifecycle-fixture";
@@ -18,7 +20,7 @@ async function wait(d: EntryBrowser, expression: string) {
 }
 const article = (id: number) => "document.getElementById('customer-quote-" + id + "')";
 const field = (id: number, selector: string) => article(id) + "?.querySelector('" + selector + "')";
-async function enter(d: EntryBrowser, legacy: boolean) {
+async function enter(d: EntryBrowser, legacy: boolean, holdOffer = false) {
   await d.send("Emulation.setFocusEmulationEnabled", { enabled: true });
   await d.send("Emulation.setDeviceMetricsOverride", {
     width: legacy ? 390 : 1440,
@@ -29,7 +31,15 @@ async function enter(d: EntryBrowser, legacy: boolean) {
   // Pause only delivery of the two actual requests. Every status and body comes from Next.
   await d.send("Page.addScriptToEvaluateOnNewDocument", {
     source: `window.writes = []; const native = window.fetch.bind(window);
+    let holdOffer = ${holdOffer};
     window.fetch = async (url, init) => {
+      if (holdOffer && init?.headers?.['X-Quote-Confirmation-Session']==='offer') {
+        holdOffer = false;
+        const response = await native(url, init);
+        await new Promise(resolve => window.deliverOffer = resolve);
+        window.offerDelivered = true;
+        return response;
+      }
       if (window.singleRow && String(url).includes('resource=quotes') && init?.headers?.['X-Quote-Confirmation-Session']==='offer') {
         const page = new URL(url, location.href);
         page.searchParams.set('limit', '1');
@@ -199,4 +209,100 @@ export async function firstCustomerQuoteBrowser(p: Payload, db: pg.Client) {
         : "PASS B14c first agreement, native 409 with zero writes, reread revised terms and fresh consent; two browser tabs, distinct keys, 200/409, one case revision/event/winning receipt",
     );
   }
+}
+
+export async function customerOfferRaces(p: Payload, db: pg.Client) {
+  const f = await quoteConfirmFixture(p);
+  await entryBrowserDriver(async (first) => {
+    const second = await first.openPeer!();
+    await first.send("Network.setCookie", {
+      name: "hua-customer",
+      value: f.customer.token,
+      url: acceptanceBase,
+      httpOnly: true,
+    });
+    await enter(first, false, true);
+    await wait(first, "typeof window.deliverOffer === 'function'");
+    await enter(second, false);
+    await wait(second, "!!" + field(f.body.quote, "input"));
+    await second.click("Sign out");
+    await wait(
+      first,
+      "!document.body.innerText.includes(" + JSON.stringify(f.customer.account.email) + ")",
+    );
+    // Verify using a real one-time challenge for another customer in the shared Cookie jar.
+    const token = randomBytes(32).toString("hex"),
+      handle = randomBytes(32).toString("hex");
+    const email = randomUUID() + "@example.invalid";
+    await p.create({
+      collection: "customer-challenges",
+      data: {
+        email,
+        handle,
+        tokenHash: customerHash(token),
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
+        attempts: 0,
+      },
+    });
+    assert.equal(
+      await second.evaluate(
+        "fetch('/api/customer', {method:'POST',headers:{'Content-Type':'application/json'},body:" +
+          JSON.stringify(JSON.stringify({ action: "verify", handle, token })) +
+          "}).then(r=>r.status)",
+      ),
+      200,
+    );
+    await first.evaluate("window.dispatchEvent(new Event('focus'))");
+    await wait(first, "document.body.innerText.includes(" + JSON.stringify(email) + ")");
+    const stable = await databaseFingerprints(db);
+    await first.evaluate("window.deliverOffer()");
+    await wait(first, "window.offerDelivered === true");
+    assert.equal(await first.evaluate("!!" + article(f.body.quote)), false);
+    assert.equal(await first.evaluate("window.writes.length"), 0);
+    assert.deepEqual(await databaseFingerprints(db), stable);
+  });
+  console.log(
+    "PASS B14c delayed native offer discarded after peer logout and new native Cookie; no old contract or confirmation writes",
+  );
+
+  const live = await quoteConfirmFixture(p);
+  await entryBrowserDriver(async (d) => {
+    await d.send("Network.setCookie", {
+      name: "hua-customer",
+      value: live.customer.token,
+      url: acceptanceBase,
+      httpOnly: true,
+    });
+    await enter(d, false);
+    await agree(d, live.body.quote, 0);
+    await providerCapabilityCommand(p, live.x.manager, {
+      action: "pause",
+      operationKey: randomUUID(),
+      expectedActorID: live.x.f.manager.id,
+      teamID: live.x.f.team.id,
+      expectedRevision: live.x.f.capability.revision,
+      id: live.x.f.capability.id,
+      reason: "B14c original execution capability no longer available",
+    });
+    const stable = await databaseFingerprints(db);
+    await submit(d, 0);
+    assert.equal((await outcome(d, 0, live.body)).status, 409);
+    await wait(d, "document.body.innerText.includes('Review updated quote')");
+    await d.click("Review updated quote");
+    await wait(d, "!!" + article(live.body.quote));
+    assert.equal(
+      await d.evaluate("!!" + field(live.body.quote, "input")),
+      false,
+      "a suspended original capability must not offer fresh consent to the unchanged quote",
+    );
+    assert.match(
+      String(await d.evaluate(article(live.body.quote) + ".innerText")),
+      /contact our team/i,
+    );
+    assert.equal(await d.evaluate("window.writes.length"), 1);
+    assert.deepEqual(await databaseFingerprints(db), stable);
+  });
+  console.log(
+    "PASS B14c original capability paused, native 409; same sent version remains readable and cannot request fresh agreement",
+  );
 }

@@ -271,9 +271,9 @@ B03在`scripts/test-crm.mjs`注册aggregate `quote-snapshot`及首个子模式�
 
 **Interfaces:** `quoteV3CustomerDraft(target,key)`／`restoreQuoteV3CustomerDraft(raw)`保持B02严格body；`createQuoteV3CustomerRecovery(options)`提供submit/check/retry/snapshot/dispose，`quoteV3PendingCoordinator(v1,v2)`决定本页冲突冻结；storage键hua-customer-quote-confirm:v2，仅格式3七／八字段body；同页coordinator同时观察旧v1和新v2 pending/unknown。协议不支持时新写闭门；跨页保证限服务端一次性与会话核验，不扩大为全局持久未决锁。
 
-- [ ] RED→GREEN纯契约：原指纹及updatedAt绑定、旧槽不迁移、不重序列化未知body；双槽有一未决则同页新意图冻结，存储损坏／清理失败拒绝，明确409重新读取并重新同意（Q10/Q11）。
-- [ ] 真实HTTP/Chromium：客户完整看到六责任／冻结价再明确确认；重载／双标签并发／晚响应／退出换号撤权／unknown恢复，只一次确认；旧1/2与legacy轨仍可读／原键恢复；1440/390/键盘（Q03/Q07/Q08/Q11）。
-- [ ] 客户英文控件／中文后台保留，其他已支持语言采用现有locale回退并明确未译控件，不隐藏任何责任／披露；不新增真实邮件登录豁免。
+- [x] RED→GREEN纯契约：原指纹及updatedAt绑定、旧槽不迁移、不重序列化未知body；双槽有一未决则同页新意图冻结，存储损坏／清理失败拒绝，明确409重新读取并重新同意（Q10/Q11）。
+- [x] 真实HTTP/Chromium：客户完整看到六责任／冻结价再明确确认；重载／双标签并发／晚响应／退出换号撤权／unknown恢复，只一次确认；旧1/2与legacy轨仍可读／原键恢复；1440/390/键盘（Q03/Q07/Q08/Q11）。
+- [x] 客户英文控件／中文后台保留，其他已支持语言采用现有locale回退并明确未译控件，不隐藏任何责任／披露；不新增真实邮件登录豁免。
 - [ ] `node --experimental-strip-types --test tests/quote-v3-customer-draft.test.ts tests/quote-v3-customer-recovery.test.ts tests/quote-v3-coordinator.test.ts`、`node --import tsx tests/integration/quote-v3-customer-render.tsx`及`node scripts/test-crm.mjs quote-snapshot-http` GREEN，完整CRM/modules和相关旧customer UI回归，aggregate及通用结束步骤。实体手机及实际人员另记，不冒充Chromium视口已覆盖。
 
 #### Task 14a：客户只读冻结合同

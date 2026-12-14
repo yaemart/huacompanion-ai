@@ -10,7 +10,7 @@ import type {
 import type { Staff } from "../../cms/access";
 import type { CustomerIdentity } from "../customer/service";
 import { transactionSession } from "../db-types";
-import { quoteV3Boundary, quoteV3Scope } from "./quote-v3-transaction";
+import { quoteV3Boundary, quoteV3Scope, quoteV3Transaction } from "./quote-v3-transaction";
 import { assertLegacyCaseWritable, assertLegacyQuoteProtocol } from "./quote-v3-legacy-guard";
 import { inquiryCaseID } from "../../lib/intake-case";
 import {
@@ -105,6 +105,7 @@ import { keyOf } from "../support/service";
 import { customerOwnsInquiry, customerLinkedInquiries } from "../customer/service";
 import { accessTransaction } from "../customer/access-transaction";
 import { accessTrack, hasBusinessCapability } from "../customer/access-read";
+import { canOfferCustomerQuote } from "../customer/quote-v3-references";
 import { quoteSnapshotReleased } from "./quote-v3-release";
 import { currentAccessCustomer } from "../customer/access-auth";
 import { parseAccessPage } from "../../lib/customer-access";
@@ -788,9 +789,11 @@ export async function customerBusinessRead(
   params = new URLSearchParams(),
   recovery: boolean | { confirmationSession: string } = false,
 ) {
-  return accessTransaction(p, "read", async (req) => {
-    const offer =
-      typeof recovery === "object" && (await quoteSnapshotReleased(p, req)) ? recovery : undefined;
+  type Offer = { confirmationSession: string };
+  async function read(
+    req: Partial<PayloadRequest>,
+    offer?: (caseID: number) => Promise<Offer | undefined>,
+  ) {
     if (recovery === true || offer) await currentAccessCustomer(p, customer, req);
     for (const key of params.keys())
       if (!["resource", "caseID", "page", "limit"].includes(key) || params.getAll(key).length !== 1)
@@ -825,7 +828,7 @@ export async function customerBusinessRead(
         ));
       if (recovery === true && !canConfirm) throw new ContentError("业务不可用", 404);
       const page = await accessBusinessPage(p, customer, query, caseID, req);
-      return canConfirm && offer ? { ...page, ...offer } : page;
+      return canConfirm && offer ? { ...page, ...(await offer(caseID)) } : page;
     }
     const db = p;
     const inquiries = await customerLinkedInquiries(p, customer, req);
@@ -843,6 +846,7 @@ export async function customerBusinessRead(
       });
       const modern = await hasQuoteV3(p, c.id, req);
       cases.push({
+        ...(modern && offer ? await offer(c.id) : undefined),
         id: c.id,
         inquiry: q.id,
         reference: q.reference,
@@ -871,8 +875,18 @@ export async function customerBusinessRead(
         ).map((q) => Object.assign(projectBusinessQuote(q, c.id), { updatedAt: q.updatedAt })),
       });
     }
-    return { cases, ...offer };
-  });
+    return { cases };
+  }
+  if (typeof recovery === "object" && (await quoteSnapshotReleased(p)))
+    return quoteV3Transaction(
+      p,
+      (req) =>
+        read(req, async (caseID) =>
+          (await canOfferCustomerQuote(p, req, caseID)) ? recovery : undefined,
+        ),
+      { readOnly: true },
+    );
+  return accessTransaction(p, "read", (req) => read(req));
 }
 export async function confirmQuote(
   p: Payload,

@@ -137,8 +137,8 @@ export function useQuoteConfirmation(
                   : "Checking prior confirmation. Please wait or check again."
                 : state?.state === "conflict"
                   ? zh
-                    ? "报价已变化，需要重新核对。"
-                    : "The quote changed. Review it again."
+                    ? "此报价暂无法确认，请重新核对。"
+                    : "This quote could not be confirmed. Review it again."
                   : zh
                     ? "确认结果未知，请重试原提交。"
                     : "Confirmation result unknown. Retry the original submission."}

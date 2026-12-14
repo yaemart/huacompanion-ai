@@ -64,7 +64,11 @@ function Agreement({
 }
 function Unavailable({ zh }: { zh: boolean }) {
   return (
-    <p>{zh ? "此版本当前仅供查看。" : "Online confirmation is unavailable for this version."}</p>
+    <p>
+      {zh
+        ? "此版本当前仅供查看。如需确认，请联系工作人员。"
+        : "Online confirmation is unavailable for this version. Please contact our team."}
+    </p>
   );
 }
 export default function CustomerQuoteConfirm({ quote, offer, zh }: Props) {

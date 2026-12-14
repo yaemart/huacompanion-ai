@@ -1191,8 +1191,10 @@ try {
   console.log(
     "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",
   );
-  const { firstCustomerQuoteBrowser } = await import("../helpers/quote-v3-first-confirm-browser");
+  const { firstCustomerQuoteBrowser, customerOfferRaces } =
+    await import("../helpers/quote-v3-first-confirm-browser");
   await firstCustomerQuoteBrowser(p, db);
+  await customerOfferRaces(p, db);
 } finally {
   try {
     await server?.close();
