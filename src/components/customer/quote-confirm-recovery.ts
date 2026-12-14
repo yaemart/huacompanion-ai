@@ -7,7 +7,12 @@ import {
   type QuoteConfirmTarget,
   type QuoteConfirmDraft,
 } from "./quote-confirm-draft.ts";
-export function quoteConfirmationRecovery(o: {
+import { quoteConfirmationSessionHeader } from "../../lib/quote-v3-types.ts";
+import { quoteV3CustomerStorageKey, type QuoteV3CustomerTarget } from "./quote-v3/draft.ts";
+import { quoteV3PendingCoordinator } from "./quote-v3/coordinator.ts";
+import type { QuoteV3RecoveryProtocol } from "./quote-v3/recovery.ts";
+
+export type QuoteRecoveryOptions = {
   customerID: number;
   track?: "legacy";
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -16,7 +21,17 @@ export function quoteConfirmationRecovery(o: {
   expired?: () => void;
   invalid?: () => void;
   unavailable?: (caseID: number) => void;
-}) {
+};
+export function quoteConfirmationRecovery(
+  o: QuoteRecoveryOptions,
+  format3?: QuoteV3RecoveryProtocol,
+) {
+  let slot = quoteConfirmStorageKey;
+  const peer = () =>
+    slot === quoteConfirmStorageKey ? quoteV3CustomerStorageKey : quoteConfirmStorageKey;
+  function ownsSlots() {
+    return o.storage.getItem(slot) === raw && o.storage.getItem(peer()) === null;
+  }
   let raw: string | null = null,
     saved: QuoteConfirmDraft | undefined;
   let blocked = false,
@@ -39,7 +54,7 @@ export function quoteConfirmationRecovery(o: {
   }
   function matches() {
     try {
-      if (o.storage.getItem(quoteConfirmStorageKey) === raw) return true;
+      if (ownsSlots()) return true;
     } catch {}
     return fail();
   }
@@ -49,8 +64,8 @@ export function quoteConfirmationRecovery(o: {
       d = { ...d, revision: (saved?.revision ?? -1) + 1 };
       if (!Number.isSafeInteger(d.revision)) return fail();
       const next = JSON.stringify(d);
-      o.storage.setItem(quoteConfirmStorageKey, next);
-      if (o.storage.getItem(quoteConfirmStorageKey) !== next) return fail();
+      o.storage.setItem(slot, next);
+      if (o.storage.getItem(slot) !== next || o.storage.getItem(peer()) !== null) return fail();
       raw = next;
       saved = d;
       return true;
@@ -61,8 +76,8 @@ export function quoteConfirmationRecovery(o: {
   function remove() {
     try {
       if (!matches() || !saved || saved.customerID !== o.customerID) return false;
-      o.storage.removeItem(quoteConfirmStorageKey);
-      if (o.storage.getItem(quoteConfirmStorageKey) !== null) return fail();
+      o.storage.removeItem(slot);
+      if (o.storage.getItem(slot) !== null) return fail();
       raw = null;
       saved = undefined;
       return true;
@@ -71,8 +86,13 @@ export function quoteConfirmationRecovery(o: {
     }
   }
   try {
-    raw = o.storage.getItem(quoteConfirmStorageKey);
-    saved = restoreQuoteConfirmDraft(raw);
+    const v1 = o.storage.getItem(quoteConfirmStorageKey);
+    const v2 = o.storage.getItem(quoteV3CustomerStorageKey);
+    const owner = quoteV3PendingCoordinator(v1, v2);
+    if (owner === "blocked") blocked = true;
+    if (owner === "v2") slot = quoteV3CustomerStorageKey;
+    raw = owner === "v2" ? v2 : v1;
+    saved = owner === "v2" ? format3?.restore(raw) : restoreQuoteConfirmDraft(raw);
     if (raw !== null && (!saved || saved.customerID !== o.customerID || saved.track !== o.track))
       blocked = true;
   } catch {
@@ -90,48 +110,77 @@ export function quoteConfirmationRecovery(o: {
     emit();
   }
   function unavailable(d: QuoteConfirmDraft) {
-    write({ ...d, state: "unknown" });
+    if (slot !== quoteV3CustomerStorageKey || d.state !== "conflict")
+      write({ ...d, state: "unknown" });
     verified = false;
     try {
       o.unavailable?.(d.caseID);
     } catch {}
   }
+  function replaced() {
+    try {
+      return o.storage.getItem(slot) !== raw;
+    } catch {
+      // A current native refusal still withdraws access when storage is unreadable.
+      return false;
+    }
+  }
   function refused(status: number) {
     if (![401, 403, 404].includes(status)) return false;
-    try {
-      if (o.storage.getItem(quoteConfirmStorageKey) !== raw) {
-        fail();
-        return true;
-      }
-    } catch {}
+    if (replaced()) {
+      fail();
+      return true;
+    }
     if (status === 404) {
       if (saved) unavailable(saved);
     } else expire();
     return true;
   }
   function invalid() {
-    try {
-      if (o.storage.getItem(quoteConfirmStorageKey) !== raw) return fail();
-    } catch {}
+    if (replaced()) return fail();
     try {
       o.invalid?.();
     } catch {}
     return fail();
   }
   async function scope(stamp: number, original: QuoteConfirmDraft) {
+    const frozen = "expectedQuoteFingerprint" in original;
+    const matchesQuote = (q: unknown) =>
+      !!q &&
+      typeof q === "object" &&
+      "id" in q &&
+      q.id === original.quoteID &&
+      (!frozen ||
+        ("lineFormat" in q &&
+          q.lineFormat === 3 &&
+          "serviceCase" in q &&
+          q.serviceCase === original.caseID &&
+          "contractFingerprint" in q &&
+          q.contractFingerprint === original.expectedQuoteFingerprint));
+    const binding = "sessionBinding" in original ? original.sessionBinding : undefined;
+    const options: RequestInit = {
+      cache: "no-store",
+      ...(frozen && { headers: { [quoteConfirmationSessionHeader]: "read" } }),
+    };
+    function sameSession(r: Response) {
+      if (!frozen) return true;
+      const currentBinding = r.headers.get(quoteConfirmationSessionHeader);
+      if (!currentBinding || !/^[a-f0-9]{64}$/.test(currentBinding)) return fail();
+      if (binding === currentBinding) return true;
+      remove();
+      return false;
+    }
     if (o.track === "legacy") {
-      const r = await o.request("/api/business/customer?expectedCustomerID=" + o.customerID, {
-        cache: "no-store",
-      });
-      if (!current(stamp) || refused(r.status) || !matches() || r.status !== 200) return false;
+      const r = await o.request(
+        "/api/business/customer?expectedCustomerID=" + o.customerID,
+        options,
+      );
+      if (!current(stamp) || refused(r.status) || !matches() || r.status !== 200 || !sameSession(r))
+        return false;
       const d: { cases?: { id?: unknown; quotes?: unknown }[] } | null = await r.json();
       if (!current(stamp) || !matches() || !Array.isArray(d?.cases)) return false;
       const c = d.cases.find((c) => c && c.id === original.caseID);
-      if (
-        Array.isArray(c?.quotes) &&
-        c.quotes.some((q: { id?: unknown } | null) => q?.id === original.quoteID)
-      )
-        return true;
+      if (Array.isArray(c?.quotes) && c.quotes.some(matchesQuote)) return true;
       unavailable(original);
       return false;
     }
@@ -143,10 +192,10 @@ export function quoteConfirmationRecovery(o: {
           o.customerID +
           "&limit=100&page=" +
           page,
-        { cache: "no-store" },
+        options,
       );
       if (!current(stamp) || refused(r.status) || !matches()) return false;
-      if (r.status !== 200) return false;
+      if (r.status !== 200 || !sameSession(r)) return false;
       const d: unknown = await r.json();
       if (!current(stamp) || !matches()) return false;
       if (
@@ -166,7 +215,7 @@ export function quoteConfirmationRecovery(o: {
         d.docs.length !== Math.min(100, Math.max(0, d.totalDocs - (page - 1) * 100))
       )
         return false;
-      if (d.docs.some((q) => q && typeof q === "object" && q.id === original.quoteID)) return true;
+      if (d.docs.some(matchesQuote)) return true;
       if (!d.hasMore) {
         unavailable(original);
         return false;
@@ -228,6 +277,7 @@ export function quoteConfirmationRecovery(o: {
   }
   async function retry() {
     if (dead || !visible || busy || blocked || !saved || !matches()) return false;
+    if (slot === quoteV3CustomerStorageKey && saved.state === "conflict") return false;
     verified = false;
     if (!write(saved)) return false;
     busy = true;
@@ -237,22 +287,40 @@ export function quoteConfirmationRecovery(o: {
     try {
       if (!(await identity(stamp)) || !current(stamp) || !matches()) return false;
       if (!write({ ...original, state: "pending" })) return false;
-      const r = await o.request("/api/business/customer", {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: original.body,
-      });
-      if (!current(stamp) || refused(r.status) || !matches()) return false;
+      const r = await o.request(
+        slot === quoteV3CustomerStorageKey
+          ? "/api/business/customer/quote-v3"
+          : "/api/business/customer",
+        {
+          method: "POST",
+          cache: "no-store",
+          headers: {
+            "Content-Type": "application/json",
+            ...("sessionBinding" in original &&
+              typeof original.sessionBinding === "string" && {
+                [quoteConfirmationSessionHeader]: original.sessionBinding,
+              }),
+          },
+          body: original.body,
+        },
+      );
+      if (!current(stamp)) return false;
+      if (slot === quoteV3CustomerStorageKey && (r.status === 401 || r.status === 403)) {
+        if (write({ ...original, state: "unknown" })) await identity(stamp);
+        return false;
+      }
+      if (refused(r.status) || !matches()) return false;
       if (r.status === 200) {
         const result: unknown = await r.json();
         if (!current(stamp) || !matches()) return false;
         if (quoteConfirmReceipt(result, original)) return remove();
       }
-      write({
-        ...original,
-        state: r.status === 409 && original.state !== "unknown" ? "conflict" : "unknown",
-      });
+      const conflict =
+        slot === quoteV3CustomerStorageKey && format3
+          ? await format3.conflict(r)
+          : r.status === 409 && original.state !== "unknown";
+      if (current(stamp) && matches())
+        write({ ...original, state: conflict ? "conflict" : "unknown" });
       return false;
     } catch {
       if (current(stamp) && matches()) write({ ...original, state: "unknown" });
@@ -262,7 +330,12 @@ export function quoteConfirmationRecovery(o: {
       emit();
     }
   }
-  async function start(target: QuoteConfirmTarget, consent: boolean) {
+  async function begin(
+    target: QuoteConfirmTarget,
+    consent: boolean,
+    key: string,
+    draft: () => QuoteConfirmDraft,
+  ) {
     if (
       consent !== true ||
       dead ||
@@ -277,7 +350,8 @@ export function quoteConfirmationRecovery(o: {
       return false;
     try {
       verified = false;
-      if (!write(quoteConfirmDraft(target, crypto.randomUUID()))) return false;
+      slot = key;
+      if (!write(draft())) return false;
     } catch {
       return false;
     }
@@ -291,7 +365,16 @@ export function quoteConfirmationRecovery(o: {
     emit();
   }
   return {
-    start,
+    start: (target: QuoteConfirmTarget, consent: boolean) =>
+      begin(target, consent, quoteConfirmStorageKey, () =>
+        quoteConfirmDraft(target, crypto.randomUUID()),
+      ),
+    submit: (target: QuoteV3CustomerTarget, consent: boolean) =>
+      format3
+        ? begin(target, consent, quoteV3CustomerStorageKey, () =>
+            format3.draft(target, crypto.randomUUID()),
+          )
+        : Promise.resolve(false),
     retry,
     check,
     reviewConflict: () => {
@@ -317,12 +400,13 @@ export function quoteConfirmationRecovery(o: {
     snapshot: () => {
       let owned = false;
       try {
-        owned = !blocked && o.storage.getItem(quoteConfirmStorageKey) === raw;
+        owned = !blocked && ownsSlots();
       } catch {}
       return {
         busy,
-        blocked,
-        locked: blocked || raw !== null,
+        blocked: blocked || !owned,
+        locked: !owned || raw !== null,
+        format3: slot === quoteV3CustomerStorageKey,
         draft:
           owned && verified && visible && !dead && saved ? Object.freeze({ ...saved }) : undefined,
         state: saved?.state ?? "idle",

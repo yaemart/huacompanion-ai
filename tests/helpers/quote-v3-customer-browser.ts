@@ -66,7 +66,7 @@ export async function customerQuoteBrowser(
     await wait(
       "!!" +
         article +
-        " || document.body.innerText.includes('Quote amounts could not be verified')",
+        " || document.body?.innerText.includes('Quote amounts could not be verified')",
     );
     assert.equal(
       await evaluate("!!" + article),

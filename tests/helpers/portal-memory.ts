@@ -62,9 +62,11 @@ export function portalMemory() {
               ? load("src/lib/quote-time.ts", nativeRequire)
               : id.includes("quote-confirm-draft")
                 ? nativeRequire("../../src/components/customer/quote-confirm-draft.ts")
-                : id.includes("portal-session")
-                  ? session
-                  : {};
+                : id.includes("quote-v3/coordinator")
+                  ? nativeRequire("../../src/components/customer/quote-v3/coordinator.ts")
+                  : id.includes("portal-session")
+                    ? session
+                    : {};
   const Component = load("src/components/customer/CustomerPortal.tsx", request).default;
   Object.defineProperty(globalThis, "document", {
     configurable: true,

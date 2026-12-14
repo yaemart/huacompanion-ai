@@ -1,10 +1,12 @@
 import type { Payload, PayloadRequest } from "payload";
 import {
   customerCookie,
+  quoteConfirmationSession,
   customerHash,
   validCustomerToken,
   usableCustomerSession,
 } from "../../lib/customer";
+import { quoteConfirmationSessionHeader } from "../../lib/quote-v3-types";
 import { relationID } from "../../cms/access";
 import { CrmError } from "../../lib/crm";
 import { customerSession } from "./service";
@@ -23,6 +25,9 @@ export async function authenticateQuoteV3Customer(p: Payload, headers: Headers) 
   const copy = new Headers(headers);
   if (!(await quoteSnapshotReleased(p))) throw new CrmError("报价尚未开放", 503);
   const customer = await customerSession(p, copy);
+  const binding = copy.get(quoteConfirmationSessionHeader);
+  if (binding !== null && binding !== quoteConfirmationSession(p.secret, customer))
+    return invalid();
   const token = copy
     .get("cookie")
     ?.split(";")

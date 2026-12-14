@@ -104,7 +104,8 @@ import { ContentError } from "../content/service";
 import { keyOf } from "../support/service";
 import { customerOwnsInquiry, customerLinkedInquiries } from "../customer/service";
 import { accessTransaction } from "../customer/access-transaction";
-import { accessTrack } from "../customer/access-read";
+import { accessTrack, hasBusinessCapability } from "../customer/access-read";
+import { currentAccessCustomer } from "../customer/access-auth";
 import { parseAccessPage } from "../../lib/customer-access";
 import { accessBusinessPage } from "../customer/business-projection";
 import {
@@ -784,8 +785,10 @@ export async function customerBusinessRead(
   p: Payload,
   customer: CustomerIdentity,
   params = new URLSearchParams(),
+  recovery = false,
 ) {
   return accessTransaction(p, "read", async (req) => {
+    if (recovery) await currentAccessCustomer(p, customer, req);
     for (const key of params.keys())
       if (!["resource", "caseID", "page", "limit"].includes(key) || params.getAll(key).length !== 1)
         throw new ContentError("请求无效", 400);
@@ -807,6 +810,18 @@ export async function customerBusinessRead(
     const query = parseAccessPage(paging);
     if ((await accessTrack(p, customer.id, req)) === "v1") {
       const caseID = resource === "quotes" ? Number(params.get("caseID")) : undefined;
+      if (
+        recovery &&
+        (!caseID ||
+          !(await hasBusinessCapability(
+            p,
+            customer.id,
+            { kind: "service-case", id: caseID },
+            "confirm-quote",
+            req,
+          )))
+      )
+        throw new ContentError("业务不可用", 404);
       return accessBusinessPage(p, customer, query, caseID, req);
     }
     const db = p;

@@ -1,3 +1,5 @@
+import { quoteConfirmationSession } from "@/lib/customer";
+import { quoteConfirmationSessionHeader } from "@/lib/quote-v3-types";
 import { bindCustomerQuery } from "@/lib/customer-request";
 import { customerBusinessError } from "@/server/customer/business-projection";
 import { supportPayload } from "@/server/support/auth";
@@ -9,10 +11,21 @@ export async function GET(req: Request) {
   try {
     const p = await supportPayload();
     const c = await customerSession(p, req.headers);
+    const recovery = req.headers.get(quoteConfirmationSessionHeader) === "read";
     return Response.json(
-      await customerBusinessRead(p, c, bindCustomerQuery(new URL(req.url).searchParams, c.id)),
+      await customerBusinessRead(
+        p,
+        c,
+        bindCustomerQuery(new URL(req.url).searchParams, c.id),
+        recovery,
+      ),
       {
-        headers: { "Cache-Control": "no-store" },
+        headers: {
+          "Cache-Control": "no-store",
+          ...(recovery && {
+            [quoteConfirmationSessionHeader]: quoteConfirmationSession(p.secret, c),
+          }),
+        },
       },
     );
   } catch (e) {

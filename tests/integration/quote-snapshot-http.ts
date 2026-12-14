@@ -1074,6 +1074,53 @@ try {
       dedupe: randomUUID(),
     },
   });
+  const nativeMarker = "X-Quote-Confirmation-Session";
+  const marker = async (headers: Auth, path: string) => {
+    const response = await get(path, { ...headers, [nativeMarker]: "read" });
+    assert.equal(response.status, 200);
+    const value = response.headers.get(nativeMarker);
+    assert.match(value ?? "", /^[0-9a-f]{64}$/);
+    return value!;
+  };
+  const quoteList = (id: number) =>
+    "/api/business/customer" +
+    qs({ resource: "quotes", caseID: f.own.c.id, expectedCustomerID: id });
+  const scopedMarker = await marker(customer, quoteList(account.id));
+  const legacyMarker = await marker(
+    { cookie: "hua-customer=" + legacy.token },
+    "/api/business/customer?expectedCustomerID=" + legacy.account.id,
+  );
+  const { businessCustomer } = await import("../helpers/customer-business-fixture");
+  const viewer = await businessCustomer(p);
+  await businessGrant(p, f.admin, viewer.account.id, "service-case", f.own.c.id, "view");
+  const viewHeaders = { cookie: "hua-customer=" + viewer.token };
+  const viewList = quoteList(viewer.account.id);
+  const viewed = await get(viewList, viewHeaders);
+  assert.equal(viewed.status, 200);
+  assert.equal(viewed.headers.get(nativeMarker), null);
+  assert.ok((await viewed.json()).docs.some((q: { id: number }) => q.id === saved.quote));
+  assert.equal((await get(viewList, { ...viewHeaders, [nativeMarker]: "read" })).status, 404);
+  const secondToken = randomBytes(32).toString("hex");
+  await p.create({
+    collection: "customer-sessions",
+    data: {
+      customer: account.id,
+      tokenHash: customerHash(secondToken),
+      expiresAt: new Date(Date.now() + 86400000).toISOString(),
+    },
+  });
+  const secondCookie = { cookie: "hua-customer=" + secondToken };
+  const secondMarker = await marker(secondCookie, quoteList(account.id));
+  assert.notEqual(secondMarker, scopedMarker);
+  const beforeRefused = await databaseFingerprints(db);
+  await json(
+    acceptancePost(customerPath, original, { ...secondCookie, [nativeMarker]: scopedMarker }),
+    401,
+  );
+  assert.deepEqual(await databaseFingerprints(db), beforeRefused);
+  console.log(
+    "PASS B14b native same-account session rotation refuses old recovery binding; view-only quote read cannot authorize confirmation",
+  );
   const current = await readWithRenewed();
   const { customerQuoteBrowser } = await import("../helpers/quote-v3-customer-browser");
   const beforeCustomerRead = await databaseFingerprints(db);
@@ -1086,6 +1133,52 @@ try {
     );
     assert.deepEqual(await databaseFingerprints(db), beforeCustomerRead);
   }
+  const { recoverCustomerQuoteInBrowser } =
+    await import("../helpers/quote-v3-customer-recovery-browser");
+  const { quoteV3CustomerDraft } = await import("../../src/components/customer/quote-v3/draft");
+  const scopedOriginal = quoteV3CustomerDraft(
+    {
+      sessionBinding: scopedMarker,
+      customerID: account.id,
+      caseID: f.own.c.id,
+      quoteID: saved.quote,
+      expectedQuoteUpdatedAt: sent.updatedAt,
+      expectedQuoteFingerprint: sent.contractFingerprint,
+    },
+    JSON.parse(original).key,
+  );
+  assert.equal(scopedOriginal.body, original);
+  await recoverCustomerQuoteInBrowser(secondCookie, scopedOriginal, "session-changed");
+  await recoverCustomerQuoteInBrowser(customer, scopedOriginal);
+  assert.deepEqual(await databaseFingerprints(db), beforeCustomerRead);
+  const latest = (await json(get(frozen(), renewed))).quotes.find(
+    (q: { id: number }) => q.id === current.latestQuote,
+  );
+  assert.equal(latest.status, "sent");
+  await recoverCustomerQuoteInBrowser(
+    { cookie: "hua-customer=" + legacy.token },
+    quoteV3CustomerDraft(
+      {
+        sessionBinding: legacyMarker,
+        customerID: legacy.account.id,
+        caseID: f.own.c.id,
+        quoteID: latest.id,
+        track: "legacy",
+        expectedQuoteUpdatedAt: latest.updatedAt,
+        expectedQuoteFingerprint: latest.contractFingerprint,
+      },
+      randomUUID(),
+    ),
+    async () => {
+      const afterFirst = await databaseFingerprints(db);
+      assert.notDeepEqual(afterFirst, beforeCustomerRead);
+      assert.equal((await readWithRenewed()).acceptedQuote, latest.id);
+      const oldPID = server!.processID();
+      await server!.restart();
+      assert.notEqual(oldPID, server!.processID());
+      return async () => assert.deepEqual(await databaseFingerprints(db), afterFirst);
+    },
+  );
   console.log(
     "PASS B12 real staff login and native customer verify, create/review/send/confirm, lost 200 then original Cookie/body/key across Next restart",
   );

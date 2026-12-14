@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/locales";
 import { customerCopy } from "../../lib/customer-copy";
 import { validateQuote } from "../../lib/business";
-import { quoteConfirmationRecovery } from "./quote-confirm-recovery.ts";
+import { createQuoteV3CustomerRecovery } from "./quote-v3/recovery.ts";
 import { quoteConfirmDraft, type QuoteConfirmTarget } from "./quote-confirm-draft.ts";
 import type { AccessCaseView, AccessQuoteView } from "../../server/customer/business-projection";
 type ConfirmCase = Pick<AccessCaseView, "id" | "stage" | "latestQuote" | "capabilities">;
@@ -38,7 +38,7 @@ export function quoteConfirmable(
     return;
   }
 }
-type Engine = ReturnType<typeof quoteConfirmationRecovery>;
+type Engine = ReturnType<typeof createQuoteV3CustomerRecovery>;
 export function useQuoteConfirmation(
   customerID: number,
   onExpired: (status?: number) => void,
@@ -68,7 +68,7 @@ export function useQuoteConfirmation(
   useEffect(() => {
     ready.current = false;
     const abort = new AbortController();
-    const current = quoteConfirmationRecovery({
+    const current = createQuoteV3CustomerRecovery({
       customerID,
       track,
       storage: {
@@ -146,7 +146,11 @@ export function useQuoteConfirmation(
             </p>
           )}
           {d ? (
-            <button disabled={busy || state?.busy} onClick={() => void run((c) => c.retry())}>
+            <button
+              hidden={state?.format3 && d.state === "conflict"}
+              disabled={busy || state?.busy}
+              onClick={() => void run((c) => c.retry())}
+            >
               {zh ? "重试原提交" : "Retry original confirmation"}
             </button>
           ) : (
