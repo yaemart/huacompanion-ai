@@ -1,5 +1,7 @@
 # 上海首批订单分阶段实施计划
 
+> **2026-12-15 阶段更新。** #246 合并后的 main CI 六项通过，B01–B14 已合入。B15 在 [PR #247](https://github.com/yaemart/huacompanion-ai/pull/247) 做报价组合与升级验收；[实施位置](../../planning/shanghai-first-orders/13-implementation-position.md) 和 [B15 验收对照](../../handoffs/shanghai-p2b-quote-acceptance.md) 记录本阶段证据及开放边界。
+
 > **2026-12-08接续：** P2b设计已获接受，PR214原设计SHA 3d0e4e3的push／PR CI均5/5成功后，补[15批实施计划](2026-12-08-shanghai-p2b-quotes.md)，[独立交接](../../handoffs/shanghai-p2b-quotes-design.md)。本轮仅文档；计划待评审，首批只做B01，须先合并PR214并实核main。P2a补强及经营／目标环境门禁保留。
 
 > **2026-12-07当前进展：** PR212已合并至main `893a980872bd205d6adbe30ebdd2f9f2179504b8`，P2a能力与价格成本版本及受控价格维护已逐批实现，现收口并准备P2b详细设计。[任务3–5验收对照、合并CI与延期](../../handoffs/shanghai-p2a-closeout.md)。P2b责任报价／价格快照、P2c交付子项及P3经营账仍待实施；真实经营批准和目标环境放行未完成。以下2026-12-04及更早记录为历史，不用原复选框计算当前完成度。

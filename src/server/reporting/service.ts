@@ -1,6 +1,7 @@
 import { followupText } from "../../lib/intake-followups";
+import { quoteV3ReportingMetrics } from "./quote-metrics";
 import { auditCsvExport } from "./csv-audit";
-import type { CollectionSlug, Payload, Where } from "payload";
+import type { CollectionSlug, Payload, PayloadRequest, Where } from "payload";
 import type { Staff } from "../../cms/access";
 import { isAdmin, isOperator, relationID } from "../../cms/access";
 import { ContentError } from "../content/service";
@@ -13,9 +14,10 @@ import {
   type ReportFilters,
 } from "../../lib/reporting";
 
-async function actorFor(p: Payload, user: Staff) {
+type ReadRequest = Partial<PayloadRequest>;
+async function actorFor(p: Payload, user: Staff, req?: ReadRequest) {
   if (!user || !isOperator(user)) throw new ContentError("需要业务运营权限", 403);
-  const actor = await p.findByID({ collection: "staff", id: user.id, depth: 0 });
+  const actor = await p.findByID({ collection: "staff", id: user.id, depth: 0, req });
   if (!isOperator(actor)) throw new ContentError("员工权限已撤销", 403);
   return actor;
 }
@@ -24,12 +26,14 @@ async function all<T extends CollectionSlug>(
   collection: T,
   where: Where,
   user?: NonNullable<Staff>,
+  req?: ReadRequest,
 ) {
   const docs = [];
   let page = 1;
   while (true) {
     const result = await p.find({
       collection,
+      req,
       where,
       user,
       overrideAccess: !user,
@@ -68,11 +72,16 @@ function whereOf(filters: ReportFilters, collection: "inquiries" | "providers"):
   if (filters.category) conditions.push({ categories: { contains: filters.category } });
   return conditions.length ? { and: conditions } : {};
 }
-async function quoteHistory(p: Payload, ids: number[]) {
-  const cases = ids.length ? await all(p, "service-cases", { inquiry: { in: ids } }) : [];
-  const byCase = new Map(cases.map((record) => [record.id, relationID(record.inquiry)! as number]));
-  const quotes = cases.length
-    ? await all(p, "service-quotes", { serviceCase: { in: cases.map((record) => record.id) } })
+async function inquiryCases(p: Payload, ids: number[], req?: ReadRequest) {
+  const cases = ids.length
+    ? await all(p, "service-cases", { inquiry: { in: ids } }, undefined, req)
+    : [];
+  return new Map(cases.map((record) => [record.id, relationID(record.inquiry)! as number]));
+}
+
+async function legacyQuoteHistory(p: Payload, byCase: Map<number, number>, req?: ReadRequest) {
+  const quotes = byCase.size
+    ? await all(p, "service-quotes", { serviceCase: { in: [...byCase.keys()] } }, undefined, req)
     : [];
   return quotes.map((quote) => ({
     ...quote,
@@ -83,10 +92,11 @@ async function responseHistory(
   p: Payload,
   actor: NonNullable<Staff>,
   references: Map<string, number>,
+  req: ReadRequest,
 ) {
   const responses = new Map<number, string[]>();
   if (!references.size) return responses;
-  const conversations = await all(p, "support-conversations", {}, actor);
+  const conversations = await all(p, "support-conversations", {}, actor, req);
   for (const conversation of conversations) {
     const links = Array.isArray(conversation.inquiryLinks) ? conversation.inquiryLinks : [];
     const ids = links.flatMap((link) => {
@@ -101,14 +111,20 @@ async function responseHistory(
       return id === undefined ? [] : [id];
     });
     if (!ids.length) continue;
-    const messages = await all(p, "support-messages", {
-      and: [
-        { conversation: { equals: conversation.id } },
-        { author: { equals: "staff" } },
-        { visibility: { equals: "public" } },
-        { staff: { exists: true } },
-      ],
-    });
+    const messages = await all(
+      p,
+      "support-messages",
+      {
+        and: [
+          { conversation: { equals: conversation.id } },
+          { author: { equals: "staff" } },
+          { visibility: { equals: "public" } },
+          { staff: { exists: true } },
+        ],
+      },
+      undefined,
+      req,
+    );
     for (const id of ids)
       responses.set(id, [
         ...(responses.get(id) || []),
@@ -118,32 +134,52 @@ async function responseHistory(
   return responses;
 }
 export async function reportingRead(p: Payload, user: Staff, input: unknown = {}) {
-  const actor = await actorFor(p, user);
-  const filters = filtersOf(input);
-  const inquiries = await all(p, "inquiries", whereOf(filters, "inquiries"), actor);
-  const providers = await all(p, "providers", whereOf(filters, "providers"), actor);
-  const quotes = await quoteHistory(
-    p,
-    inquiries.map((inquiry) => inquiry.id),
-  );
-  const responses = await responseHistory(
-    p,
-    actor,
-    new Map(inquiries.map((inquiry) => [inquiry.reference, inquiry.id])),
-  );
-  return {
-    canSensitive: isAdmin(actor),
-    summary: summarize(
-      inquiries,
-      providers,
-      quotes.map((quote) => ({
-        inquiry: quote.inquiry,
-        sentAt: quote.sentAt,
-        confirmedAt: quote.confirmedBy ? quote.confirmedAt : null,
-      })),
-      responses,
-    ),
-  };
+  const id = await p.db.beginTransaction({
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+  if (!id) throw new ContentError("报表暂不可用", 503);
+  const req = { transactionID: id };
+  try {
+    const actor = await actorFor(p, user, req);
+    const filters = filtersOf(input);
+    const inquiries = await all(p, "inquiries", whereOf(filters, "inquiries"), actor, req);
+    const providers = await all(p, "providers", whereOf(filters, "providers"), actor, req);
+    const byCase = await inquiryCases(
+      p,
+      inquiries.map((inquiry) => inquiry.id),
+      req,
+    );
+    const quotes = await legacyQuoteHistory(p, byCase, req);
+    const modern = await quoteV3ReportingMetrics(p, req, byCase, 100000 - quotes.length);
+    const responses = await responseHistory(
+      p,
+      actor,
+      new Map(inquiries.map((inquiry) => [inquiry.reference, inquiry.id])),
+      req,
+    );
+    const result = {
+      canSensitive: isAdmin(actor),
+      summary: summarize(
+        inquiries,
+        providers,
+        [
+          ...quotes.map((quote) => ({
+            inquiry: quote.inquiry,
+            sentAt: quote.sentAt,
+            confirmedAt: quote.confirmedBy ? quote.confirmedAt : null,
+          })),
+          ...modern,
+        ],
+        responses,
+      ),
+    };
+    await p.db.commitTransaction(id);
+    return result;
+  } catch (error) {
+    await p.db.rollbackTransaction(id);
+    throw error;
+  }
 }
 export async function reportingExport(p: Payload, user: Staff, input: unknown) {
   const actor = await actorFor(p, user);
@@ -165,9 +201,12 @@ export async function reportingExport(p: Payload, user: Staff, input: unknown) {
   if (sensitive) headers.push("内部备注");
   const quotes =
     sensitive && request.entity === "inquiries"
-      ? await quoteHistory(
+      ? await legacyQuoteHistory(
           p,
-          records.map((record) => record.id),
+          await inquiryCases(
+            p,
+            records.map((record) => record.id),
+          ),
         )
       : [];
   if (sensitive && request.entity === "inquiries")

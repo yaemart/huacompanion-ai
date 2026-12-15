@@ -39,7 +39,7 @@
 
 - [x] 写RED测试：默认环境读接口只按经理／管理员作用域返回；默认POST对匿名、经理、管理员均503且全表指纹不变。
 - [x] 写RED测试：纯环境校验覆盖`APP_ENV=local`、隔离标记、关闭schema push、精确loopback URL、run ID及随机数据库名的错误组合；真实HTTP覆盖默认关闭时503、零写。数据库注释身份与实际data_directory已有运行时校验，不能把纯环境测试当作每个数据库身份分支的HTTP证据。
-- [ ] S01补强：环境组合校验通过但实际数据库运行注释不匹配时，真实POST仍503／no-store且全表指纹不变；精确断言、隔离资源和清理要求见[P2a收口交接](../../handoffs/shanghai-p2a-closeout.md)。本次只登记，未新增测试。
+- [x] S01 补强。B15 在原目录 POST 上核实环境匹配、实际库运行注释不符时返回固定 503／no-store，全表行指纹一致。恢复注释后原键可成功。[B15 验收](../../handoffs/shanghai-p2b-quote-acceptance.md)
 - [x] 为真实Next HTTP测试扩展runner：仅本次随机虚构DB写`hua-catalog-maintenance:<runID>`数据库注释，设置专用run环境；注册`catalog-version-http`并纳入modules。不得复用customer-access gate。
 - [x] 写RED测试：JWT真实登录后GET白名单分页、成本角色和team隔离；拒绝重复参数、越界分页、跨团队、编辑／审核角色、停职员工、伪造字段；POST完成原命令且提交丢响应后原键回放不重复写。
 - [x] 在Route Handler中先检查POST运行环境及数据库身份写门禁，再校验Origin／请求大小并认证员工；GET调用`catalogVersionRead`，POST调用`catalogVersionCommand`；统一`no-store`及既有错误映射。关闭状态下Origin、JSON及大小异常统一返回503。

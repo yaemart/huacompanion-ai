@@ -178,6 +178,13 @@ async function context(p: Payload, principal: Principal, canonical: string, req:
   if (staff && quote && (await quoteCase(p, req, quote)) !== caseID) fail(404);
   return { body, kind, id: actor.id, key, operation, quote, caseID, authorize };
 }
+const eventDetail = shape({
+  protocol: literal("quote-v3"),
+  quote: nullable,
+  quoteRevision: (v) => (v === null ? null : integer()(v)),
+  contractFingerprint: (v) => (v === null ? null : digest(v)),
+  code: (v) => (typeof v === "string" && v.length > 0 && v.length <= 100 ? v : fail()),
+});
 async function signature(
   p: Payload,
   row: Row,
@@ -199,13 +206,7 @@ async function signature(
     req,
   });
   if (!e) return fail();
-  const detail = shape({
-    protocol: literal("quote-v3"),
-    quote: nullable,
-    quoteRevision: (v) => (v === null ? null : integer()(v)),
-    contractFingerprint: (v) => (v === null ? null : digest(v)),
-    code: (v) => (typeof v === "string" && v.length > 0 && v.length <= 100 ? v : fail()),
-  })(e.detail);
+  const detail = eventDetail(e.detail);
   const quote = relationID(row.quote);
   if (expectedCode?.code !== undefined && detail.code !== expectedCode.code) fail();
   const fingerprint = quote ? (await readQuoteV3Stored(p, req, quote)).contractFingerprint : null;
@@ -239,6 +240,18 @@ async function signature(
     )
       return fail();
   }
+  return resultSignature(p, row, r, output, fingerprint, e, detail);
+}
+
+function resultSignature(
+  p: Payload,
+  row: Row,
+  r: ReturnType<typeof envelope>,
+  output: ReturnType<typeof result>,
+  fingerprint: string | null,
+  e: ServiceEvent,
+  detail: ReturnType<typeof eventDetail>,
+) {
   return hash(
     p,
     "quote-v3-receipt-result",
@@ -273,6 +286,50 @@ async function signature(
     ...(row.intentReason == null ? [] : [["quote-v3-intent-reason", row.intentReason]]),
   );
 }
+/** Read-only reporting uses the original event and receipt, without replaying a command. */
+export function verifyQuoteV3ReportingEvent(
+  p: Payload,
+  q: ServiceQuote,
+  e: ServiceEvent,
+  row: Row,
+) {
+  const r = envelope(row.record);
+  const output = result(r.result, r.action);
+  const detail = eventDetail(e.detail);
+  const confirm = r.action === "confirm";
+  // The original signature covers the actor, operation key, result and event body.
+  if (
+    (!confirm && r.action !== "send") ||
+    e.action !== r.action ||
+    row.event !== e.id ||
+    row.quote !== q.id ||
+    row.serviceCase !== q.serviceCase ||
+    output.case !== q.serviceCase ||
+    output.quote !== q.id ||
+    output.quoteRevision !== q.revision ||
+    output.eventID !== e.id ||
+    detail.code !== (confirm ? "accepted" : "sent") ||
+    detail.contractFingerprint !== q.contractFingerprint
+  )
+    fail();
+  if (
+    !q.contractFingerprint ||
+    !equal(r.epoch, hash(p, "quote-v3-receipt-epoch")) ||
+    !equal(r.resultDigest, resultSignature(p, row, r, output, q.contractFingerprint, e, detail))
+  )
+    fail();
+  if (confirm) {
+    if (
+      !canRetainQuoteV3Confirmation(q.status) ||
+      q.confirmedAt !== e.createdAt ||
+      q.confirmedBy !== r.principalID ||
+      output.fingerprint !== q.contractFingerprint
+    )
+      fail();
+  } else if (q.sentAt !== e.createdAt) fail();
+  return confirm ? "confirm" : "send";
+}
+
 async function requireCustomerVisibleQuote(p: Payload, req: PayloadRequest, quoteID: number) {
   const visible = await p.db.findOne<ServiceQuote>({
     collection: "service-quotes",

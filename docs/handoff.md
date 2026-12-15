@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [B15 责任报价与价格快照组合验收](handoffs/shanghai-p2b-quote-acceptance.md) · [一页小结](shanghai-p2b-quote-acceptance-summary.md)。#246 合入 `53c53ec`，[main CI #1270](https://github.com/yaemart/huacompanion-ai/actions/runs/49393683966) 六项通过。
+
 - [B14c 客户首次确认冻结报价](handoffs/shanghai-p2b-customer-quote-confirm.md) · [一页小结](shanghai-p2b-customer-quote-confirm-summary.md)。#245 合入 `ec8814a`，[main CI #1263](https://github.com/yaemart/huacompanion-ai/actions/runs/49288951967) 六项通过。
 
 - [B14b 客户报价确认原键恢复](handoffs/shanghai-p2b-customer-quote-recovery.md) · [一页小结](shanghai-p2b-customer-quote-recovery-summary.md)。#244 已合并至 `b3f0d6c`，[main CI #1258](https://github.com/yaemart/huacompanion-ai/actions/runs/49271454120) 六项通过。两个客户门户共用原键恢复和同页双槽互斥，首次确认控件接 B14c。
