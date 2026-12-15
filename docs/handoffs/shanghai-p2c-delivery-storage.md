@@ -21,4 +21,8 @@ Node 24.22.1 与独占 PostgreSQL 15 使用虚构数据。首次专项分别复�
 
 独立复核后，回执先按已存值验签，再判断原键与请求是否冲突。专项覆盖错误签名密钥与不同正文同时出现时返回 503。两次升级的子进程已使用隔离传输限制，交付聚合命令 `node scripts/test-crm.mjs delivery` 也已通过。
 
+## 云端首轮与复验
+
+初版 `d1b05c7` 的两条 CI 均通过新增交付 PG15 作业。两边的 CRM 主回归已通过，新库 modules 已报完成并清库，但作业在 30 分钟上限取消。基线 #249 的同一作业约 29 分半，故将该作业上限延至 40 分钟，测试命令与步骤保留完整。PR 的订阅作业在上海午夜跨日的展会提醒夹具期望 2 条、实得 1 条；分支的同一作业通过。最终提交的两次完整运行结果记入 PR。[首轮分支 CI](https://github.com/yaemart/huacompanion-ai/actions/runs/49580742292) · [首轮 PR CI](https://github.com/yaemart/huacompanion-ai/actions/runs/49580815571)
+
 本机原始日志留在忽略目录 `.local/p2c-storage/`。C03 接入有权员工对新确认与存量单的即时只读列表；C04 承接负责人的一次建全、当前授权、HTTP 与并发原键验收。[阶段小结](../shanghai-p2c-delivery-storage-summary.md)
