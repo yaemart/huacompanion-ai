@@ -9,13 +9,14 @@ import { crmCancellation, runCRMChild } from "./lib/crm-run-child.mjs";
 if (process.version !== "v24.22.1") throw Error("Node24.22.1 required");
 const mode = process.argv[2] ?? "test";
 const quoteSnapshot = mode.startsWith("quote-snapshot-");
-const deliveryStorage = mode === "delivery-storage";
+const deliveryModes = ["delivery-storage", "delivery-pending"];
+const deliverySuite = deliveryModes.includes(mode);
 if (
   ![
     "test",
     "types",
     "delivery",
-    "delivery-storage",
+    ...deliveryModes,
     "quote-snapshot",
     "quote-snapshot-storage",
     "quote-snapshot-private",
@@ -77,10 +78,11 @@ if (
 )
   throw Error("Unknown CRM test mode");
 if (mode === "delivery") {
-  execFileSync(process.execPath, ["scripts/test-crm.mjs", "delivery-storage"], {
-    stdio: "inherit",
-    timeout: 600000,
-  });
+  for (const child of deliveryModes)
+    execFileSync(process.execPath, ["scripts/test-crm.mjs", child], {
+      stdio: "inherit",
+      timeout: 600000,
+    });
   process.exit(0);
 }
 if (mode === "quote-snapshot") {
@@ -111,7 +113,7 @@ if (mode === "quote-snapshot-private")
     timeout: 600000,
   });
 const privateMode =
-  deliveryStorage ||
+  deliverySuite ||
   quoteSnapshot ||
   ["customer-access-acceptance", "trial-readiness"].includes(mode);
 if (mode === "quote-snapshot-evidence" && process.argv[3] !== "--source-upgrade")
@@ -226,7 +228,7 @@ try {
   await admin.query(`CREATE DATABASE "${name}"`);
   created = true;
   const restoreRunID = [
-    "delivery-storage",
+    ...deliveryModes,
     "customer-access-restore",
     "customer-access-upgrade",
     "customer-access-acceptance",
@@ -251,7 +253,7 @@ try {
     mode === "catalog-version-http" ? randomBytes(16).toString("hex") : "";
   if (restoreRunID)
     await admin.query(`COMMENT ON DATABASE "${name}" IS 'hua-crm-restore:${restoreRunID}'`);
-  if (deliveryStorage)
+  if (deliverySuite)
     await admin.query(`ALTER DATABASE "${name}" SET hua.delivery_owner TO '${restoreRunID}'`);
   if (catalogMaintenanceRunID)
     await admin.query(
@@ -275,10 +277,10 @@ try {
     INTAKE_ENABLED: "false",
     HUA_CRM_ISOLATED: "true",
     HUA_CRM_ACCEPTANCE:
-      deliveryStorage || quoteSnapshot || mode === "customer-access-acceptance" ? "true" : "false",
-    HUA_QUOTE_SNAPSHOT_ACCEPTANCE: deliveryStorage || quoteSnapshot ? "true" : "false",
-    HUA_DELIVERY_STORAGE_RUN_ID: deliveryStorage ? restoreRunID : "",
-    HUA_QUOTE_SNAPSHOT_RUN_ID: deliveryStorage || quoteSnapshot ? restoreRunID : "",
+      deliverySuite || quoteSnapshot || mode === "customer-access-acceptance" ? "true" : "false",
+    HUA_QUOTE_SNAPSHOT_ACCEPTANCE: deliverySuite || quoteSnapshot ? "true" : "false",
+    HUA_DELIVERY_STORAGE_RUN_ID: deliverySuite ? restoreRunID : "",
+    HUA_QUOTE_SNAPSHOT_RUN_ID: deliverySuite || quoteSnapshot ? restoreRunID : "",
     HUA_CRM_RESTORE_RUN_ID: restoreRunID,
     HUA_CRM_RESTORE_SOURCE_DB: restoreRunID ? name : "",
     HUA_CATALOG_MAINTENANCE_ACCEPTANCE: catalogMaintenanceRunID ? "true" : "false",
@@ -334,7 +336,7 @@ try {
     }
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
-    if (deliveryStorage) run(["--import", "tsx", "tests/integration/delivery-storage.ts"]);
+    if (deliverySuite) run(["--import", "tsx", `tests/integration/${mode}.ts`]);
     else if (quoteSnapshot) {
       if (mode === "quote-snapshot-acceptance")
         run(["--import", "tsx", "tests/integration/quote-snapshot-acceptance.ts"]);

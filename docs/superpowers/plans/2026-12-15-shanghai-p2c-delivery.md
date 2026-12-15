@@ -48,9 +48,11 @@ C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新
 
 ### C03　授权列表和存量单的即时读取
 
-- [ ] 在 `tests/integration/delivery-pending.ts` 用同一个新确认、一笔上线前确认、一笔仅已发送、一笔损坏确认及跨团队同名询盘，验证列表、详情、总数、翻页和当前用户范围。下一次读取可见，刷新与排序前后全表指纹不变。
-- [ ] 新建 `src/server/delivery/pending.ts`，实现 `listPendingDeliveries(actor, filter, cursor)` 和 `readItemizationState(actor, caseID)`。先筛有权服务单，核对当前 acceptedQuote、签名和行集，再判定是否已建全。缺证据或局部绑定可提示负责人复核且无建项按钮；只有旧格式的单列入兼容核对。清单分页以稳定游标计，不依赖上线日期、队列或新的确认事件。
-- [ ] 在 `src/app/(frontend)/api/business/delivery/route.ts` 接 GET，用新确认和存量单分别跑 `node scripts/test-crm.mjs delivery-pending`。确认 API 重放仍为零写，查看者不会因读取而接单。覆盖 DLV01、07、09。
+- [x] 在 `tests/integration/delivery-pending.ts` 用同一个新确认、一笔上线前确认、一笔仅已发送、一笔损坏确认及跨团队同名询盘，验证列表、详情、总数、翻页和当前用户范围。下一次读取可见，刷新与排序前后全表指纹不变。
+- [x] 新建 `src/server/delivery/pending.ts`，实现 `listPendingDeliveries(actor, filter, cursor)` 和 `readItemizationState(actor, caseID)`。先筛有权服务单，核对当前 acceptedQuote、签名和行集，再判定是否已建全。缺证据或局部绑定可提示负责人复核且无建项按钮；只有旧格式的单列入兼容核对。清单分页以稳定游标计，不依赖上线日期、队列或新的确认事件。
+- [x] 在 `src/app/(frontend)/api/business/delivery/route.ts` 接 GET，用新确认和存量单分别跑 `node scripts/test-crm.mjs delivery-pending`。确认 API 重放仍为零写，查看者不会因读取而接单。覆盖 DLV01、07、09。
+
+[C03 交接与实测](../../handoffs/shanghai-p2c-delivery-pending.md)
 
 ### C04　负责人一次建全与父级写保护
 
