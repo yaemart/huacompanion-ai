@@ -1,5 +1,7 @@
 # 首批订单总计划实施位置
 
+2026-12-15 更新。#247 已合并，合并提交的六项 CI 均成功。P2c [分项交付详细设计](../../superpowers/specs/2026-12-15-shanghai-p2c-delivery-design.md)已起草，供负责人评审。[验证交接](../../handoffs/shanghai-p2c-delivery-design.md)
+
 ## 2026-12-15 P2b 报价组合验收
 
 #246 合并后的 main CI 六项通过。B01–B14 已合并，员工创建／审核／发送、客户明确确认与原键恢复均已有隔离验收。B15 在 [PR #247](https://github.com/yaemart/huacompanion-ai/pull/247) 新增退价重审、已确认历史、前版升级与 P2a S01 的原入口断言。Q01–Q12 和尚待完成的 S02、实体设备及经营验收见 [B15 交接](../../handoffs/shanghai-p2b-quote-acceptance.md)。用户将运营看板漏计纳入 B15，现已接入格式 3 有效发送／确认，原 CSV 仍保留旧口径。下一阶段为 P2c 分项交付。
