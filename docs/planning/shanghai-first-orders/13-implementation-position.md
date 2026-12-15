@@ -1,6 +1,6 @@
 # 首批订单总计划实施位置
 
-2026-12-15 更新。#247 已合并，合并提交的六项 CI 均成功。P2c [分项交付详细设计](../../superpowers/specs/2026-12-15-shanghai-p2c-delivery-design.md)已起草，供负责人评审。[验证交接](../../handoffs/shanghai-p2c-delivery-design.md)
+2026-12-15 更新。#247 已合并，合并提交的六项 CI 均成功。P2c [分项交付详细设计](../../superpowers/specs/2026-12-15-shanghai-p2c-delivery-design.md)已确认由负责人核对后一次建全；[分批实施计划](../../superpowers/plans/2026-12-15-shanghai-p2c-delivery.md)供评审。[验证交接](../../handoffs/shanghai-p2c-delivery-design.md)
 
 ## 2026-12-15 P2b 报价组合验收
 
