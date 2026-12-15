@@ -1,4 +1,4 @@
-# P2c 分项交付分批实施计划（待评审）
+# P2c 分项交付分批实施计划
 
 > 实施者按下列复选项逐批执行；沿用当前会话逐批实施与复核的方式（superpowers:executing-plans）。项目负责人决定各批合并。
 
@@ -12,7 +12,7 @@
 
 项目负责人已确认：新报价确认提交成功后，有查看权的员工首次读取即可看到“待建项”。此前已确认的有效格式 3 报价遵循同一规则。只有当前负责人核对并提交后才生成全部子项。客户确认成功与建项成功分别可核实；建项失败不能撤销客户确认。
 
-C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新 main 开始。根据实际改动大小可拆小 PR。设计与计划先由负责人评审；#248 合并且该合并提交的 main CI 全部成功后，首批只做 C01。业务数据全为虚构，生产门禁、真实付款及对外派工另行批准。
+C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新 main 开始。根据实际改动大小可拆小 PR。#248 已合并，main CI 六项通过。首批只做 C01。业务数据全为虚构，生产门禁、真实付款及对外派工另行批准。
 
 - 各批先写表列失败断言，运行定点命令观察具体差异，再实现、复跑并提交。每批另跑 `npm run check`，记录 SHA、隔离回执、未验证项和环境变更。修改 Next 入口前，读安装包 `node_modules/next/dist/docs/` 的对应指南。
 - C02 起拟新增 `node scripts/test-crm.mjs delivery` 聚合及 `delivery-<模式>` 定点命令，首次引入某模式时注册该模式。独立 CI 作业保留全部既有六项，运行专属随机库、核实实际 PG 身份、禁止真实外发。各批引入的写入能力默认关闭。
@@ -34,9 +34,11 @@ C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新
 
 ### C01　纯契约与状态判定
 
-- [ ] 在 `tests/delivery-contract.test.ts` 先写表驱动断言。例如同一份有效确认的零条绑定得出“待建项”，三行合同只有两条存储记录得出“需核对”，三条逐一匹配才算“已建项”。行顺序调换不改变对应关系，重复 ID、错父 ID 或错指纹均拒绝。
-- [ ] 新建 `src/lib/delivery-contract.ts`，定义无 I/O 的 `classifyItemization(source, bindings)`、`parseItemizeCommand(raw)` 及状态枚举。命令只收协议版本、caseID、quoteID／revision／fingerprint、预期服务单版本、预期操作者与 operationKey。客户端提交行、数量、责任或执行人时拒绝。
-- [ ] 定点运行 `node --experimental-strip-types --test tests/delivery-contract.test.ts`。覆盖 1 和 30 行、按小时数量保留、一项多次履行；提交纯函数与单测。覆盖 DLV01，后续批次才接读写。
+- [x] 在 `tests/delivery-contract.test.ts` 先写表驱动断言。例如同一份有效确认的零条绑定得出“待建项”，三行合同只有两条存储记录得出“需核对”，三条逐一匹配才算“已建项”。行顺序调换不改变对应关系，重复 ID、错父 ID 或错指纹均拒绝。
+- [x] 新建 `src/lib/delivery-contract.ts`，定义无 I/O 的 `classifyItemization(source, bindings)`、`parseItemizeCommand(raw)` 及状态枚举。命令只收协议版本、caseID、quoteID／revision／fingerprint、预期服务单版本、预期操作者与 operationKey。客户端提交行、数量、责任或执行人时拒绝。
+- [x] 定点运行 `node --experimental-strip-types --test tests/delivery-contract.test.ts`。覆盖 1 和 30 行、按小时数量保留、一项多次履行；提交纯函数与单测。覆盖 DLV01，后续批次才接读写。
+
+[C01 交接与实测](../../handoffs/shanghai-p2c-itemization-contract.md)
 
 ### C02　可信存储、写门禁和隔离运行器
 
