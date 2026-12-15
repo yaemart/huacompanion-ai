@@ -26,6 +26,31 @@ import { quoteCatalogContext } from "./quote-v3-catalog";
 import { readQuoteV3PrivateMaterial } from "./quote-v3-revalidate";
 import { quoteV3CostDefinition } from "../../cms/business/quote-v3-private-guards";
 
+export const publishedQuoteFields = {
+  serviceCase: true,
+  revision: true,
+  lineFormat: true,
+  contractSchema: true,
+  title: true,
+  scope: true,
+  included: true,
+  excluded: true,
+  terms: true,
+  currency: true,
+  expiresAt: true,
+  termsSource: true,
+  termsRevision: true,
+  lines: true,
+  totalMinor: true,
+  contractFingerprint: true,
+  status: true,
+  reviewStatus: true,
+  sentAt: true,
+  confirmedAt: true,
+  confirmedBy: true,
+  updatedAt: true,
+} as const;
+
 const id = quoteV3Integer(2147483647);
 const unavailable = (status = 503): never => {
   throw new ContentError("报价读取暂不可用", status);

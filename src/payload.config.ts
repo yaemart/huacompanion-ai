@@ -1,3 +1,4 @@
+import { deliveryCollections } from "./cms/business/delivery-collections";
 import { catalogVersionEvents } from "./cms/catalog-pricing/version-events";
 import { catalogVersions } from "./cms/catalog-pricing/versions";
 import { crmCollections } from "./cms/crm/collections";
@@ -86,6 +87,11 @@ export default buildConfig({
         ] as const)
           for (const field of fields)
             adapter.rawTables[table].columns[field].reference!.onDelete = "restrict";
+        for (const collection of deliveryCollections) {
+          const columns = adapter.rawTables[collection.slug.replaceAll("-", "_")].columns;
+          for (const column of Object.values(columns))
+            if (column.reference) column.reference.onDelete = "restrict";
+        }
         return schema;
       },
     ],
@@ -119,6 +125,7 @@ export default buildConfig({
     quoteV3CatalogLinks,
     quoteV3CostSnapshots,
     ...quoteV3EvidenceCollections,
+    ...deliveryCollections,
     ...workflowCollections,
     ...performanceCollections,
     ...qualityCollections,

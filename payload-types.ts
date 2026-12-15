@@ -118,6 +118,11 @@ export interface Config {
     'service-quote-cost-snapshots': ServiceQuoteCostSnapshot;
     'service-quote-v3-review-proofs': ServiceQuoteV3ReviewProof;
     'service-quote-v3-receipts': ServiceQuoteV3Receipt;
+    'delivery-batches': DeliveryBatch;
+    'delivery-items': DeliveryItem;
+    'delivery-bindings': DeliveryBinding;
+    'delivery-events': DeliveryEvent;
+    'delivery-receipts': DeliveryReceipt;
     'workflow-events': WorkflowEvent;
     'workflow-notifications': WorkflowNotification;
     'workflow-tasks': WorkflowTask;
@@ -212,6 +217,11 @@ export interface Config {
     'service-quote-cost-snapshots': ServiceQuoteCostSnapshotsSelect<false> | ServiceQuoteCostSnapshotsSelect<true>;
     'service-quote-v3-review-proofs': ServiceQuoteV3ReviewProofsSelect<false> | ServiceQuoteV3ReviewProofsSelect<true>;
     'service-quote-v3-receipts': ServiceQuoteV3ReceiptsSelect<false> | ServiceQuoteV3ReceiptsSelect<true>;
+    'delivery-batches': DeliveryBatchesSelect<false> | DeliveryBatchesSelect<true>;
+    'delivery-items': DeliveryItemsSelect<false> | DeliveryItemsSelect<true>;
+    'delivery-bindings': DeliveryBindingsSelect<false> | DeliveryBindingsSelect<true>;
+    'delivery-events': DeliveryEventsSelect<false> | DeliveryEventsSelect<true>;
+    'delivery-receipts': DeliveryReceiptsSelect<false> | DeliveryReceiptsSelect<true>;
     'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
     'workflow-notifications': WorkflowNotificationsSelect<false> | WorkflowNotificationsSelect<true>;
     'workflow-tasks': WorkflowTasksSelect<false> | WorkflowTasksSelect<true>;
@@ -1800,6 +1810,75 @@ export interface ServiceQuoteV3Receipt {
     | number
     | boolean
     | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "delivery-batches".
+ */
+export interface DeliveryBatch {
+  id: number;
+  serviceCase: number | ServiceCase;
+  quote: number | ServiceQuote;
+  quoteRevision: number;
+  contractFingerprint: string;
+  confirmationEvent: number | ServiceEvent;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "delivery-items".
+ */
+export interface DeliveryItem {
+  id: number;
+  batch: number | DeliveryBatch;
+  serviceCase: number | ServiceCase;
+  quote: number | ServiceQuote;
+  lineId: string;
+  quantity: number;
+  unit: string;
+  status: string;
+  revision: number;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "delivery-bindings".
+ */
+export interface DeliveryBinding {
+  id: number;
+  batch: number | DeliveryBatch;
+  item: number | DeliveryItem;
+  serviceCase: number | ServiceCase;
+  quote: number | ServiceQuote;
+  lineId: string;
+  quoteRevision: number;
+  contractFingerprint: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "delivery-events".
+ */
+export interface DeliveryEvent {
+  id: number;
+  batch: number | DeliveryBatch;
+  serviceCase: number | ServiceCase;
+  staff?: (number | null) | Staff;
+  customer?: (number | null) | CustomerAccount;
+  action: string;
+  occurredAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "delivery-receipts".
+ */
+export interface DeliveryReceipt {
+  id: number;
+  batch: number | DeliveryBatch;
+  serviceCase: number | ServiceCase;
+  event: number | DeliveryEvent;
+  staff?: (number | null) | Staff;
+  customer?: (number | null) | CustomerAccount;
+  operationKey: string;
+  inputDigest: string;
+  signature: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3750,6 +3829,70 @@ export interface ServiceQuoteV3ReceiptsSelect<T extends boolean = true> {
   operationKey?: T;
   intentReason?: T;
   record?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "delivery-batches_select".
+ */
+export interface DeliveryBatchesSelect<T extends boolean = true> {
+  serviceCase?: T;
+  quote?: T;
+  quoteRevision?: T;
+  contractFingerprint?: T;
+  confirmationEvent?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "delivery-items_select".
+ */
+export interface DeliveryItemsSelect<T extends boolean = true> {
+  batch?: T;
+  serviceCase?: T;
+  quote?: T;
+  lineId?: T;
+  quantity?: T;
+  unit?: T;
+  status?: T;
+  revision?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "delivery-bindings_select".
+ */
+export interface DeliveryBindingsSelect<T extends boolean = true> {
+  batch?: T;
+  item?: T;
+  serviceCase?: T;
+  quote?: T;
+  lineId?: T;
+  quoteRevision?: T;
+  contractFingerprint?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "delivery-events_select".
+ */
+export interface DeliveryEventsSelect<T extends boolean = true> {
+  batch?: T;
+  serviceCase?: T;
+  staff?: T;
+  customer?: T;
+  action?: T;
+  occurredAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "delivery-receipts_select".
+ */
+export interface DeliveryReceiptsSelect<T extends boolean = true> {
+  batch?: T;
+  serviceCase?: T;
+  event?: T;
+  staff?: T;
+  customer?: T;
+  operationKey?: T;
+  inputDigest?: T;
+  signature?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

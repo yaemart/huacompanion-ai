@@ -31,6 +31,7 @@ export async function quoteAcceptanceUpgrade(p: Payload, db: pg.Client) {
     "20261209_110000_quote_v3_cost_storage",
     "20261209_140000_quote_v3_evidence",
     "20261212_040000_quote_v3_lifecycle_reasons",
+    "20261215_153500_delivery_storage",
   ];
   const batch = migrations.filter((m) => names.includes(m.name));
   assert.deepEqual(
@@ -64,10 +65,19 @@ export async function quoteAcceptanceUpgrade(p: Payload, db: pg.Client) {
     false,
   );
   function migrate() {
-    execFileSync(process.execPath, ["node_modules/payload/bin.js", "migrate"], {
-      env: { ...process.env, APP_ENV: "migration-test" },
-      stdio: "inherit",
-    });
+    execFileSync(
+      process.execPath,
+      [
+        "--import",
+        "./tests/helpers/customer-acceptance-transport.mjs",
+        "node_modules/payload/bin.js",
+        "migrate",
+      ],
+      {
+        env: { ...process.env, APP_ENV: "migration-test" },
+        stdio: "inherit",
+      },
+    );
   }
   migrate();
   assert.deepEqual(await databaseFingerprints(db, history), history);
@@ -89,6 +99,6 @@ export async function quoteAcceptanceUpgrade(p: Payload, db: pg.Client) {
   assert.equal(Number((await oldCost()).rows[0].internal_cost_minor), 1234);
   assert.deepEqual(await databaseFingerprints(db), migrated);
   console.log(
-    "PASS B15 predecessor upgrades all four migrations, old columns/cost/receipt survive, second CLI migration and original five-field confirmation replay make zero writes",
+    "PASS B15 predecessor upgrades quote and delivery migrations, old columns/cost/receipt survive, second CLI migration and original five-field confirmation replay make zero writes",
   );
 }

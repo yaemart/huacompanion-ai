@@ -42,9 +42,9 @@ C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新
 
 ### C02　可信存储、写门禁和隔离运行器
 
-- [ ] 新增 `tests/integration/delivery-storage.ts`，用真实 PG 验证同一 case＋quote＋lineId 唯一、跨服务单绑定拒绝、回执原键唯一、外部直接写和非空降级拒绝。故障下确认旧 P2b 表原样。
-- [ ] 在 `src/server/delivery/transaction.ts` 提供 `withDeliveryTransaction`；在 `src/cms/business/delivery-collections.ts` 和新注册迁移建立批次、子项、合同绑定、事件及回执，最小选择、隐藏直接写。沿用 726271→726281→726283→726272，需要时再取 726286。提交结果未知时保存可独立核实的签名，业务与回执同事务。
-- [ ] 修改 `scripts/test-crm.mjs`、`.github/workflows/ci.yml`、`src/migrations/index.ts` 并接入集合配置。运行 `node scripts/test-crm.mjs delivery-storage`，空库与前版库重复升级成功、旧业务指纹一致，错误实际库身份零写。覆盖 DLV02、07、09、10。
+- [x] 新增 `tests/integration/delivery-storage.ts`，用真实 PG 验证同一 case＋quote＋lineId 唯一、跨服务单绑定拒绝、回执原键唯一、外部直接写和非空降级拒绝。故障下确认旧 P2b 表原样。
+- [x] 在 `src/server/delivery/transaction.ts` 提供 `withDeliveryTransaction`；在 `src/cms/business/delivery-collections.ts` 和新注册迁移建立批次、子项、合同绑定、事件及回执，最小选择、隐藏直接写。沿用 726271→726281→726283→726272，需要时再取 726286。提交结果未知时保存可独立核实的签名，业务与回执同事务。
+- [x] 修改 `scripts/test-crm.mjs`、`.github/workflows/ci.yml`、`src/migrations/index.ts` 并接入集合配置。运行 `node scripts/test-crm.mjs delivery-storage`，空库与前版库重复升级成功、旧业务指纹一致，错误实际库身份零写。覆盖 DLV02、07、09、10。
 
 ### C03　授权列表和存量单的即时读取
 

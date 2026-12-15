@@ -2,37 +2,13 @@ import type { Payload, PayloadRequest, Where } from "payload";
 import type { ServiceEvent, ServiceQuote, ServiceQuoteV3Receipt } from "../../../payload-types";
 import type { QuoteMetric } from "../../lib/reporting";
 import { relationID } from "../../cms/access";
-import { projectBusinessQuote } from "../business/quote-v3-projection";
+import { projectBusinessQuote, publishedQuoteFields } from "../business/quote-v3-projection";
 import { verifyQuoteV3ReportingEvent } from "../business/quote-v3-receipts";
 import { ContentError } from "../content/error";
 
 const unavailable = (): never => {
   throw new ContentError("报价历史暂不可核实", 503);
 };
-const publishedFields = {
-  serviceCase: true,
-  revision: true,
-  lineFormat: true,
-  contractSchema: true,
-  title: true,
-  scope: true,
-  included: true,
-  excluded: true,
-  terms: true,
-  currency: true,
-  expiresAt: true,
-  termsSource: true,
-  termsRevision: true,
-  lines: true,
-  totalMinor: true,
-  contractFingerprint: true,
-  status: true,
-  reviewStatus: true,
-  sentAt: true,
-  confirmedAt: true,
-  confirmedBy: true,
-  updatedAt: true,
-} as const;
 
 async function publishedMetrics(
   p: Payload,
@@ -122,7 +98,7 @@ export async function quoteV3ReportingMetrics(
         page,
         limit: 32,
         sort: "id",
-        select: publishedFields,
+        select: publishedQuoteFields,
       });
       if (result.length + rows.docs.length > availableRows)
         throw new ContentError("记录超过十万条，请缩小日期范围", 413);
