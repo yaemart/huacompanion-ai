@@ -8,7 +8,10 @@ const operationKey = "abcdef01-abcd-4abc-8abc-abcdef012345";
 const otherDigest = "0".repeat(64);
 const empty = { batch: null, rows: [] };
 
-function fixture(count = 3) {
+function fixture(
+  count = 3,
+  configure?: (quote: ReturnType<typeof quoteV3ContractFixture>) => void,
+) {
   const quote = { ...quoteV3ContractFixture(), status: "accepted" };
   const example = quote.lines[0];
   quote.lines = Array.from({ length: count }, (_, i) => ({
@@ -18,6 +21,7 @@ function fixture(count = 3) {
     unit: "per-hour",
     priceSnapshot: { ...example.priceSnapshot, unit: "per-hour" },
   }));
+  configure?.(quote);
   quote.totalMinor = quote.lines.reduce((total, line) => total + line.quantity * line.unitMinor, 0);
   quote.contractFingerprint = quoteContractFingerprintV3(quote);
   const origin = {
@@ -62,6 +66,32 @@ for (const count of [1, 3, 30]) {
     assert.deepEqual({ source, bindings }, before);
   });
 }
+
+test("mixed staff, supplier and professional actions retain their original billing units", () => {
+  const { source, batch, rows } = fixture(3, (quote) => {
+    const parties = [
+      ["direct", "staff", "Fictional coordinator", "per-action"],
+      ["supplier", "provider", "Fictional translator", "per-hour"],
+      ["professional-coordination", "provider", "Fictional institution", "per-action"],
+    ] as const;
+    for (const [index, [fulfillment, kind, name, unit]] of parties.entries()) {
+      const line = quote.lines[index];
+      line.fulfillment = fulfillment;
+      line.responsibilitySnapshot = {
+        ...line.responsibilitySnapshot,
+        execution: { kind, name, duty: line.label },
+      };
+      line.unit = unit;
+      line.priceSnapshot.unit = unit;
+    }
+  });
+  assert.equal(
+    classifyItemization(source, { batch, rows: [rows[2], rows[0], rows[1]] }),
+    "itemized",
+  );
+  const wrongUnit = [{ ...rows[0], unit: "per-hour" }, rows[1], rows[2]];
+  assert.equal(classifyItemization(source, { batch, rows: wrongUnit }), "needs-review");
+});
 
 test("a missing or inconsistent accepted contract or confirmation requires reconciliation", () => {
   const { source } = fixture();
