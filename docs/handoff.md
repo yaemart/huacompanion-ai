@@ -1,6 +1,8 @@
 # 当前交接索引
 
-- [P2c 分项交付详细设计](superpowers/specs/2026-12-15-shanghai-p2c-delivery-design.md) · [一页小结](shanghai-p2c-delivery-design-summary.md) · [交接](handoffs/shanghai-p2c-delivery-design.md)。#247 合入 `f10654a`，[main CI #1279](https://github.com/yaemart/huacompanion-ai/actions/runs/49532131512) 六项通过。建项时点已确认，[分批计划](superpowers/plans/2026-12-15-shanghai-p2c-delivery.md)待评审。
+- [C01 建项纯契约](handoffs/shanghai-p2c-itemization-contract.md) · [一页小结](shanghai-p2c-itemization-contract-summary.md)。#248 合入 `8670243`，[main CI #1284](https://github.com/yaemart/huacompanion-ai/actions/runs/49550575163) 六项通过。
+
+- [P2c 分项交付详细设计](superpowers/specs/2026-12-15-shanghai-p2c-delivery-design.md) · [一页小结](shanghai-p2c-delivery-design-summary.md) · [交接](handoffs/shanghai-p2c-delivery-design.md)。#247 合入 `f10654a`，[main CI #1279](https://github.com/yaemart/huacompanion-ai/actions/runs/49532131512) 六项通过。建项时点已确认，[分批计划](superpowers/plans/2026-12-15-shanghai-p2c-delivery.md)已随 #248 合并。
 
 - [B15 责任报价与价格快照组合验收](handoffs/shanghai-p2b-quote-acceptance.md) · [一页小结](shanghai-p2b-quote-acceptance-summary.md)。#246 合入 `53c53ec`，[main CI #1270](https://github.com/yaemart/huacompanion-ai/actions/runs/49393683966) 六项通过。
 
