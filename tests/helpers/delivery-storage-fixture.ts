@@ -1,0 +1,108 @@
+import { sql, type MigrateDownArgs } from "@payloadcms/db-postgres";
+import { execFileSync } from "node:child_process";
+import assert from "node:assert/strict";
+import type { Payload, PayloadRequest } from "payload";
+import type pg from "pg";
+import { quoteConfirmFixture } from "./quote-confirm-fixture";
+import { confirmQuoteV3 } from "../../src/server/customer/quote-v3-confirm";
+import { executeSQL } from "../../src/server/db-types";
+import { down } from "../../src/migrations/20261215_153500_delivery_storage";
+import { databaseFingerprints } from "./database-fingerprints";
+
+export async function confirmedOrigin(p: Payload, db: pg.Client) {
+  const f = await quoteConfirmFixture(p, false, true);
+  await confirmQuoteV3(p, f.principal, f.body);
+  const event = await db.query(
+    "SELECT event_id FROM service_quote_v3_receipts WHERE customer_id=$1 AND operation_key=$2",
+    [f.customer.account.id, f.body.key],
+  );
+  assert.equal(event.rowCount, 1);
+  return {
+    caseID: f.x.saved.case,
+    quote: f.x.quote,
+    staffID: f.x.f.operator.id,
+    confirmation: event.rows[0].event_id as number,
+  };
+}
+
+export function downgradeDelivery(db: pg.Client) {
+  return down({
+    db: { execute: (statement: string) => db.query(statement) },
+  } as unknown as MigrateDownArgs);
+}
+
+export async function verifyDeliveryUpgrade(db: pg.Client) {
+  const name = "20261215_153500_delivery_storage";
+  await db.query("BEGIN");
+  try {
+    await downgradeDelivery(db);
+    assert.equal(
+      (await db.query("DELETE FROM payload_migrations WHERE name=$1", [name])).rowCount,
+      1,
+    );
+    await db.query("COMMIT");
+  } catch (error) {
+    await db.query("ROLLBACK");
+    throw error;
+  }
+  const before = (await databaseFingerprints(db)).filter((r) => r.table !== "payload_migrations");
+  assert.ok(!before.some((r) => r.table.startsWith("delivery_")));
+  assert.ok(before.some((r) => r.table === "service_quote_v3_receipts" && Number(r.count) > 0));
+  const migrate = () =>
+    execFileSync(
+      process.execPath,
+      [
+        "--import",
+        "./tests/helpers/customer-acceptance-transport.mjs",
+        "node_modules/payload/bin.js",
+        "migrate",
+      ],
+      {
+        env: { ...process.env, APP_ENV: "migration-test" },
+        stdio: "inherit",
+      },
+    );
+  migrate();
+  assert.deepEqual(await databaseFingerprints(db, before), before);
+  const first = await databaseFingerprints(db);
+  migrate();
+  assert.deepEqual(await databaseFingerprints(db), first);
+  console.log(
+    "PASS fresh, populated P2b predecessor and repeat migrations preserve original tables and confirmation receipts",
+  );
+}
+
+// Test-only writer for storage constraints. Product itemization and current-owner checks belong to C04.
+export async function insertDeliveryFixture(
+  p: Payload,
+  req: PayloadRequest,
+  origin: Awaited<ReturnType<typeof confirmedOrigin>>,
+  staffID: number,
+  fault?: "duplicate-line" | "cross-case" | "wrong-quantity" | "missing-binding",
+  otherCase?: number,
+) {
+  const session = await req.transactionID!;
+  const { caseID, quote: q } = origin;
+  const insert = async (statement: ReturnType<typeof sql>) =>
+    Number((await executeSQL(p, session, statement)).rows[0].id);
+  const batchID =
+    await insert(sql`INSERT INTO delivery_batches(service_case_id,quote_id,quote_revision,contract_fingerprint,confirmation_event_id)
+    VALUES(${caseID},${q.id},${q.revision},${q.contractFingerprint},${origin.confirmation}) RETURNING id`);
+  for (const [index, line] of q.lines.entries()) {
+    const item = sql`INSERT INTO delivery_items(batch_id,service_case_id,quote_id,line_id,quantity,unit)
+      VALUES(${batchID},${caseID},${q.id},${line.lineId},${fault === "wrong-quantity" ? line.quantity + 1 : line.quantity},${line.unit}) RETURNING id`;
+    const itemID = await insert(item);
+    if (fault === "duplicate-line") await insert(item);
+    if (fault === "missing-binding" && index === 0) continue;
+    await executeSQL(
+      p,
+      session,
+      sql`INSERT INTO delivery_bindings(batch_id,item_id,service_case_id,quote_id,line_id,quote_revision,contract_fingerprint)
+      VALUES(${batchID},${itemID},${fault === "cross-case" ? otherCase : caseID},${q.id},${line.lineId},${q.revision},${q.contractFingerprint})`,
+    );
+  }
+  const eventID =
+    await insert(sql`INSERT INTO delivery_events(batch_id,service_case_id,staff_id,action)
+    VALUES(${batchID},${caseID},${staffID},'itemize') RETURNING id`);
+  return { batchID, eventID };
+}

@@ -280,7 +280,7 @@ jobs:
   crm:
     name: CRM isolated PostgreSQL regression
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     services:
       crm-postgres:
         image: postgres:15
@@ -336,6 +336,35 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: node scripts/test-crm.mjs quote-snapshot
+
+  delivery:
+    name: Delivery isolated PostgreSQL regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      delivery-postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: crm_owner
+          POSTGRES_PASSWORD: crm-ci-only
+          POSTGRES_DB: postgres
+        ports:
+          - 55443:5432
+        options: >-
+          --health-cmd "pg_isready -U crm_owner -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/test-crm.mjs delivery
 
   trial-backup:
     name: Trial backup isolated PG15 and runtime image
