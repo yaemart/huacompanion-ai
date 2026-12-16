@@ -35,7 +35,7 @@ export { registerCapacity } from "./capacity";
 async function latest(ctx: ResourceContext, itemID: number) {
   const { query } = ctx;
   const row = (
-    await query(sql`SELECT id,revision,reservation_id,phase,recorded_at,starts_at,ends_at,expires_at,details
+    await query(sql`SELECT id,revision,reservation_id,phase,starts_at,ends_at,expires_at,details
     FROM delivery_arrangements WHERE item_id=${itemID} ORDER BY revision DESC LIMIT 1`)
   ).rows[0];
   if (!row) return null;
@@ -43,7 +43,6 @@ async function latest(ctx: ResourceContext, itemID: number) {
   const instant = (v: unknown) =>
     v instanceof Date ? v.toISOString() : new Date(String(v)).toISOString();
   return {
-    recordedAt: instant(row.recorded_at),
     revision: id(row.revision),
     reservationID: id(row.reservation_id),
     phase: String(row.phase),
@@ -52,6 +51,10 @@ async function latest(ctx: ResourceContext, itemID: number) {
     expiresAt: instant(row.expires_at),
     details: row.details as Record<string, unknown>,
   };
+}
+
+export function activeDeliveryStage(stage: string) {
+  return ["accepted", "scheduled", "in-service"].includes(stage);
 }
 
 export async function currentOrigin(
@@ -76,8 +79,7 @@ export async function currentOrigin(
   if (action !== "read" && (action === "start" ? parent.owner_id !== actor.id : !isManager(actor)))
     return fail(403);
   const c = await p.findByID({ collection: "service-cases", id: cmd.caseID, depth: 0, req });
-  if (action !== "release" && !["accepted", "scheduled", "in-service"].includes(c.stage))
-    return fail();
+  if (action !== "release" && !activeDeliveryStage(c.stage)) return fail();
   const item = (
     await query(sql`SELECT id,line_id,quote_id FROM delivery_items
     WHERE id=${cmd.itemID} AND service_case_id=${c.id} ${ctx.readOnly ? sql`` : sql`FOR UPDATE`}`)
@@ -242,20 +244,25 @@ export async function checkActive(
   h: NonNullable<Origin["history"]>,
   subject: Origin["subject"],
   line: Origin["line"],
+  performedAt?: string,
 ) {
   const windows = await lockPools(ctx, subject, h.startsAt, h.endsAt);
   const now = await dbTime(ctx);
+  // A report may wait for a lock past the booking end. Only an already-started
+  // item may use its actual action time. New starts always use the database clock.
+  const at = performedAt ?? now;
   if (
-    now < h.startsAt ||
-    now >= h.endsAt ||
+    at > now ||
+    at < h.startsAt ||
+    at >= h.endsAt ||
     typeof h.details.validUntil !== "string" ||
-    h.details.validUntil <= now
+    h.details.validUntil <= at
   )
     return fail();
-  const qualification = await qualify(ctx, subject, line, now);
+  const qualification = await qualify(ctx, subject, line, at);
   if (!isDeepStrictEqual(qualification, h.details.qualification)) return fail();
   await checkCapacity(ctx, windows, h.startsAt, h.endsAt, now, h.reservationID);
-  const payment = await paymentGate(ctx, cmd, now);
+  const payment = await paymentGate(ctx, cmd, at);
   if (payment.payment === "pending") return fail();
   return { now, qualification, payment };
 }
@@ -384,5 +391,14 @@ export async function arrangementInTransaction(
         : status === "reserved"
           ? "reserved"
           : "unconfirmed";
+  if (status === "paused") {
+    const pauseAction =
+      h?.phase === "paused"
+        ? "resume"
+        : h?.phase === "reserved"
+          ? "release-reservation"
+          : "record-pause";
+    return { revision: h?.revision ?? 1, status, payment, arrangement, pauseAction };
+  }
   return { revision: h?.revision ?? 1, status, payment, arrangement };
 }

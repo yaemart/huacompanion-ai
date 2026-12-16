@@ -76,12 +76,10 @@ export async function recordWork(p: Payload, user: CrmActor, raw: unknown) {
     const { history: h, subject, line } = await currentOrigin(ctx, user, cmd, "start");
     if (h?.phase !== "in-progress") return fail();
     const previous = await workHistory(ctx, cmd.itemID, line);
-    const { now } = await checkActive(ctx, cmd, h, subject, line);
+    const { now, payment } = await checkActive(ctx, cmd, h, subject, line, cmd.performedAt);
     if (
       !previous.startedAt ||
       cmd.performedAt < previous.startedAt ||
-      cmd.performedAt < h.startsAt ||
-      cmd.performedAt > now ||
       cmd.performedAt < (previous.reports.at(-1)?.performedAt ?? "") ||
       cmd.unit !== previous.unit ||
       cmd.amount > previous.remaining ||
@@ -89,7 +87,7 @@ export async function recordWork(p: Payload, user: CrmActor, raw: unknown) {
     )
       return fail();
     const phase = cmd.complete ? "delivered" : "in-progress";
-    const details = { ...h.details, actionTaken: cmd.actionTaken, evidence: cmd.evidence };
+    const details = { ...h.details, payment, actionTaken: cmd.actionTaken, evidence: cmd.evidence };
     const event = await append(
       ctx,
       cmd,

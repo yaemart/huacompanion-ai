@@ -15,7 +15,7 @@ export const at = (ms: number) => new Date(ms).toISOString();
 export async function resourceFixture(
   p: Payload,
   db: pg.Client,
-  backup: boolean | "supplier" | "execution" = true,
+  backup: boolean | "supplier" | "execution" | "historical" = true,
 ) {
   const f = await quoteCommandFixture(p);
   if (backup === true || backup === "execution")
@@ -93,7 +93,10 @@ export async function resourceFixture(
     collection: "service-cases",
     id: caseID,
     depth: 0,
-    data: { resourceConfirmed: true },
+    data: {
+      resourceConfirmed: true,
+      ...(backup === "historical" ? { stage: "completed" as const, completedAt: f.at(-1) } : {}),
+    },
   });
   const source = {
     caseID,

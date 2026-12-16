@@ -65,6 +65,8 @@ try {
     await db.query(
       "CREATE TABLE fixture_delivery_clearance(id serial PRIMARY KEY,item_id integer NOT NULL,body text NOT NULL,signature text NOT NULL)",
     );
+    const late = await resourceFixture(p, db);
+    const historic = await resourceFixture(p, db, "historical");
     const start = Math.max(Date.now() + 10000, x.windowStart);
     const wait = async (t: number) =>
       db.query(
@@ -303,6 +305,77 @@ CREATE TRIGGER stop_work BEFORE INSERT ON delivery_resource_events FOR EACH ROW 
     );
     console.log(
       "PASS DLV05 replan preserves elapsed usage, requires fresh capacity, qualification and payment before further work",
+    );
+    const historical = await readCaseProgress(p, historic.f.actor, historic.source.caseID);
+    const t = Math.max(late.windowStart, Date.now() + 5500);
+    const stop = t + 3000;
+    await registerCapacity(p, late.manager, late.capacity());
+    await reserveResources(p, late.manager, late.reserve(t, stop));
+    await releaseFixture(p, db, late, "verified", late.f.at(26));
+    await confirmArrangement(p, late.manager, late.confirm(2));
+    await wait(t);
+    await startItem(p, late.f.actor, late.command(3, late.f.operator));
+    const report = {
+      ...work(late, 4, 1, false),
+      ...late.command(4, late.f.operator),
+      protocol: "delivery-execution-v1",
+    };
+    const submit = (performedAt: string) => recordWork(p, late.f.actor, { ...report, performedAt });
+    await db.query("BEGIN");
+    await db.query("SELECT pg_advisory_xact_lock(726271)");
+    const queued = submit(report.performedAt).then(
+      (r) => r.status,
+      (e: unknown) => (e as { status: number }).status,
+    );
+    try {
+      let blocked = false;
+      while (Date.now() < stop) {
+        const count = await db.query(
+          "SELECT 1 FROM pg_locks WHERE NOT granted AND objid=726271 AND pg_backend_pid()=ANY(pg_blocking_pids(pid))",
+        );
+        if (count.rowCount) {
+          blocked = true;
+          break;
+        }
+      }
+      assert.ok(blocked);
+      await wait(stop);
+    } finally {
+      await db.query("ROLLBACK");
+    }
+    const outcome = await queued;
+    const expired = await readArrangement(p, late.f.actor, late.source.caseID, late.itemID);
+    assert.equal(expired.status, "paused");
+    assert.deepEqual(
+      {
+        outcome,
+        stage: historical.stage,
+        readOnly: historical.readOnly,
+        pause: get(translation).pauseAction,
+        expired: expired.pauseAction,
+      },
+      {
+        outcome: "in-progress",
+        stage: "completed",
+        readOnly: true,
+        pause: "resume",
+        expired: "record-pause",
+      },
+    );
+    const remainder = {
+      ...report,
+      expectedItemRevision: 5,
+      operationKey: randomUUID(),
+      complete: true,
+    };
+    await denied(() => recordWork(p, late.f.actor, { ...remainder, performedAt: at(stop) }));
+    const completed = await recordWork(p, late.f.actor, {
+      ...remainder,
+      performedAt: at(stop - 1),
+    });
+    assert.equal(completed.status, "delivered");
+    console.log(
+      "PASS locked submission across booking end, protected historical case stage and distinct pause actions",
     );
     const { down } = await import("../../src/migrations/20261217_060000_delivery_execution");
     await db.query("BEGIN");

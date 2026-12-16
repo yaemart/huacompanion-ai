@@ -17,7 +17,7 @@ import { requireAccessTarget } from "../customer/access-auth";
 import { dbTime } from "./capacity";
 import { deliveryEvidence } from "./pending-evidence";
 import { workHistory } from "./execution";
-import { arrangementInTransaction } from "./resources";
+import { activeDeliveryStage, arrangementInTransaction } from "./resources";
 import { resourceContext, type ResourceContext } from "./resource-transaction";
 import { id, parse, resourceFail as fail } from "./resource-contract";
 import { deliveryWrite, readDeliveryTransaction, DeliveryCommitUnknown } from "./transaction";
@@ -156,9 +156,14 @@ async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
     items.push({ itemID, lineId: line.lineId, label: line.label, ...state, ...work, status });
   }
   const closed = await closure(ctx, caseID);
-  const stage =
-    closed?.stage ??
-    (started ? "in-service" : items.some((i) => i.status === "ready") ? "scheduled" : "accepted");
+  const historical = !activeDeliveryStage(c.stage);
+  const readOnly = historical || Boolean(closed);
+  const activeStage = started
+    ? "in-service"
+    : items.some((i) => i.status === "ready")
+      ? "scheduled"
+      : "accepted";
+  const stage = closed?.stage ?? (historical ? c.stage : activeStage);
   const source = {
     caseID,
     caseRevision: c.revision,
@@ -166,11 +171,11 @@ async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
     quoteRevision: q.revision,
     contractFingerprint: q.contractFingerprint,
   };
-  const progressDigest = hash([source, items]);
+  const progressDigest = hash([source, c.stage, items]);
   return {
     batchID: origin.existing.batchID,
     balances,
-    view: { ...source, items, stage, progressDigest },
+    view: { ...source, items, stage, readOnly, progressDigest },
   };
 }
 export function readCaseProgress(p: Payload, user: CrmActor, caseID: number) {
@@ -205,7 +210,7 @@ export async function closeCase(p: Payload, user: CrmActor, raw: unknown) {
         v.quoteID !== cmd.quoteID ||
         v.quoteRevision !== cmd.quoteRevision ||
         v.contractFingerprint !== cmd.contractFingerprint ||
-        (await closure(ctx, cmd.caseID))
+        v.readOnly
       )
         return fail();
       const stage = settleItems(balances, cmd.aftercare);
