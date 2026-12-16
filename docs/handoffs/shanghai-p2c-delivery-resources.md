@@ -19,3 +19,9 @@
 - `node scripts/test-crm.mjs delivery` 的存储、列表、建项、资源四个独立库通过，`node scripts/test-crm.mjs quote-snapshot-acceptance` 通过。1,609 个候选源码文件与独立执行环境 SHA-256 一致。
 - `npm run check` 通过，1,542 项测试全部成功，零跳过，ESLint 零错误及 440 条既有警告，格式、行宽和类型检查通过。
 - 已核实本批专属 PG15 无残留测试库，并按容器 ID 清理本批两个容器。
+
+## #253 首轮 CI 复核
+
+- `99daf15` 的 [push #1301](https://github.com/yaemart/huacompanion-ai/actions/runs/49804776443) 和 [PR #1302](https://github.com/yaemart/huacompanion-ai/actions/runs/49804804950) 均为 6/7。CRM 主回归通过，随后全新库 `test:modules` 的能力表前版重建失败。在专属 PG15 复现了资源需求、安排两张表的能力外键阻止删除 `provider_capabilities`。
+- 仅调整 `tests/integration/provider-capabilities.ts` 重建顺序。先正常降级空的资源表，恢复依赖后再升级资源表，沿用全库原有数据指纹比对。保留外键和非空拒绝降级，不使用级联删除。
+- 修正后完整 `npm run test:modules` 在独立 PG15 退出码为 0，共 50 条 PASS。再次核实 1,609 个源码文件哈希一致、无残留测试库，已清理复测容器。`npm run check` 再次通过，1,542 项成功，零跳过，ESLint 零错误及 440 条既有警告。
