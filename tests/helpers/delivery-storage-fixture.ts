@@ -8,6 +8,7 @@ import { confirmQuoteV3 } from "../../src/server/customer/quote-v3-confirm";
 import { executeSQL } from "../../src/server/db-types";
 import { down } from "../../src/migrations/20261215_153500_delivery_storage";
 import { down as removeParentGuard } from "../../src/migrations/20261216_120000_delivery_parent";
+import { down as removeResources } from "../../src/migrations/20261216_210000_delivery_resources";
 import { databaseFingerprints } from "./database-fingerprints";
 
 export async function confirmedOrigin(p: Payload, db: pg.Client) {
@@ -30,12 +31,17 @@ export async function downgradeDelivery(db: pg.Client) {
   const adapter = {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateDownArgs;
+  await removeResources(adapter);
   await removeParentGuard(adapter);
   await down(adapter);
 }
 
 export async function verifyDeliveryUpgrade(db: pg.Client) {
-  const names = ["20261215_153500_delivery_storage", "20261216_120000_delivery_parent"];
+  const names = [
+    "20261215_153500_delivery_storage",
+    "20261216_120000_delivery_parent",
+    "20261216_210000_delivery_resources",
+  ];
   await db.query("BEGIN");
   try {
     await downgradeDelivery(db);

@@ -1,0 +1,357 @@
+import { sql } from "@payloadcms/db-postgres";
+import { isDeepStrictEqual } from "node:util";
+import { CrmError } from "../../lib/crm";
+import type { Payload } from "payload";
+import { isManager } from "../../cms/access";
+import { validateQuoteV3Stored } from "../../lib/quote-v3-contract";
+import { validateQuoteV3Reference } from "../../lib/quote-v3-protocol";
+import { quoteCatalogContext } from "../business/quote-v3-catalog";
+import { verifyQuoteV3ReviewProof } from "../business/quote-v3-revalidate";
+import type { CrmActor } from "../crm/access";
+import { requireAccessTarget } from "../customer/access-auth";
+import { deliveryEvidence } from "./pending-evidence";
+import { readDeliveryTransaction } from "./transaction";
+import {
+  reserveInput,
+  confirmInput,
+  releaseInput,
+  startInput,
+  parse,
+  id,
+  resourceFail as fail,
+  type ItemInput,
+} from "./resource-contract";
+import {
+  resourceWrite,
+  resourceContext,
+  verifyResourceRecord,
+  type ResourceContext,
+} from "./resource-transaction";
+import { dbTime, lockPools, checkCapacity } from "./capacity";
+import { qualify } from "./resource-qualification";
+import { paymentGate } from "./payment-gate";
+export { registerCapacity } from "./capacity";
+
+async function latest(ctx: ResourceContext, itemID: number) {
+  const { query } = ctx;
+  const row = (
+    await query(sql`SELECT id,revision,reservation_id,phase,starts_at,ends_at,expires_at,details
+    FROM delivery_arrangements WHERE item_id=${itemID} ORDER BY revision DESC LIMIT 1`)
+  ).rows[0];
+  if (!row) return null;
+  await verifyResourceRecord(ctx, { arrangement: id(row.id) });
+  const instant = (v: unknown) =>
+    v instanceof Date ? v.toISOString() : new Date(String(v)).toISOString();
+  return {
+    revision: id(row.revision),
+    reservationID: id(row.reservation_id),
+    phase: String(row.phase),
+    startsAt: instant(row.starts_at),
+    endsAt: instant(row.ends_at),
+    expiresAt: instant(row.expires_at),
+    details: row.details as Record<string, unknown>,
+  };
+}
+
+async function currentOrigin(
+  ctx: ResourceContext,
+  user: CrmActor,
+  cmd: Omit<ItemInput, "protocol" | "operationKey">,
+  action: "reserve" | "confirm" | "start" | "release" | "read",
+) {
+  const { p, req, query, actor } = ctx;
+  const parent = (
+    await query(sql`SELECT c.id,i.owner_id FROM service_cases c JOIN inquiries i ON c.inquiry_id=i.id
+    WHERE c.id=${cmd.caseID} ${ctx.readOnly ? sql`` : sql`FOR UPDATE OF c,i`}`)
+  ).rows[0];
+  if (!parent) return fail(404);
+  const scope = await quoteCatalogContext(p, user, cmd, req, !ctx.readOnly);
+  if (action !== "read" && (action === "start" ? parent.owner_id !== actor.id : !isManager(actor)))
+    return fail(403);
+  const c = await p.findByID({ collection: "service-cases", id: cmd.caseID, depth: 0, req });
+  if (action !== "release" && !["accepted", "scheduled", "in-service"].includes(c.stage))
+    return fail();
+  const item = (
+    await query(sql`SELECT id,line_id,quote_id FROM delivery_items
+    WHERE id=${cmd.itemID} AND service_case_id=${c.id} ${ctx.readOnly ? sql`` : sql`FOR UPDATE`}`)
+  ).rows[0];
+  if (!item) return fail(404);
+  if (
+    item.line_id !== cmd.lineId ||
+    item.quote_id !== cmd.quoteID ||
+    c.acceptedQuote !== cmd.quoteID
+  )
+    return fail();
+  const history = await latest(ctx, cmd.itemID);
+  if ((history?.revision ?? 1) !== cmd.expectedItemRevision) return fail();
+  const evidence = await deliveryEvidence(p, req, [c]);
+  const source = evidence.sources.get(c.id);
+  if (!source?.existing || source.quote.reviewStatus !== "approved") return fail(503);
+  const q = validateQuoteV3Stored(source.quote);
+  const line = q.lines.find((l) => l.lineId === cmd.lineId);
+  if (
+    !line ||
+    q.revision !== cmd.quoteRevision ||
+    q.contractFingerprint !== cmd.contractFingerprint
+  )
+    return fail();
+  await verifyQuoteV3ReviewProof(p, user, req, scope, q.id);
+  const link = (
+    await query(sql`SELECT definition,capability_id FROM service_quote_catalog_links
+    WHERE quote_id=${q.id} AND line_id=${line.lineId} AND team_id=${scope.teamID}`)
+  ).rows[0];
+  if (!link) return fail(503);
+  const r = validateQuoteV3Reference(link.definition);
+  if (r.capabilityID !== link.capability_id) return fail(503);
+  return {
+    history,
+    line,
+    subject: {
+      kind: r.subjectType,
+      id: r.subjectID,
+      team: scope.teamID,
+      capabilityID: r.capabilityID,
+    },
+  };
+}
+
+type Booking = {
+  startsAt: string;
+  endsAt: string;
+  expiresAt: string;
+  details: Record<string, unknown>;
+};
+async function append(
+  ctx: ResourceContext,
+  cmd: ItemInput,
+  capability: number,
+  booking: Booking,
+  now: string,
+  phase: string,
+  original: number | null,
+  status: string,
+) {
+  const revision = cmd.expectedItemRevision + 1;
+  const event = id(
+    (await ctx.query(sql`SELECT nextval('delivery_arrangements_id_seq')::int AS id`)).rows[0].id,
+  );
+  await ctx.query(sql`INSERT INTO delivery_arrangements
+    (id,item_id,revision,reservation_id,phase,starts_at,ends_at,expires_at,recorded_at,capability_id,details)
+    VALUES(${event},${cmd.itemID},${revision},${original ?? event},${phase},${booking.startsAt},${booking.endsAt},
+      ${booking.expiresAt},${now},${capability},${JSON.stringify(booking.details)}::jsonb)`);
+  return { id: event, result: { revision, status } };
+}
+
+export async function reserveResources(p: Payload, user: CrmActor, raw: unknown) {
+  const cmd = parse(reserveInput, raw);
+  return resourceWrite(p, user, "reserve", cmd, async (ctx) => {
+    const { history, line, subject } = await currentOrigin(ctx, user, cmd, "reserve");
+    if (
+      cmd.startsAt >= cmd.endsAt ||
+      cmd.startsAt < line.serviceWindow.startsAt ||
+      cmd.endsAt > line.serviceWindow.endsAt ||
+      cmd.expiresAt > cmd.startsAt
+    )
+      return fail();
+    const windows = await lockPools(ctx, subject, cmd.startsAt, cmd.endsAt);
+    const now = await dbTime(ctx);
+    if (
+      cmd.expiresAt <= now ||
+      (history &&
+        history.phase !== "released" &&
+        !(history.phase === "reserved" && history.expiresAt <= now))
+    )
+      return fail();
+    const qualification = await qualify(ctx, subject, line, now);
+    await checkCapacity(ctx, windows, cmd.startsAt, cmd.endsAt, now, null);
+    const details = {
+      location: cmd.location,
+      customerConditions: cmd.customerConditions,
+      qualification,
+    };
+    const event = await append(
+      ctx,
+      cmd,
+      subject.capabilityID,
+      { ...cmd, details },
+      now,
+      "reserved",
+      null,
+      "reserved",
+    );
+    for (const w of windows)
+      await ctx.query(
+        sql`INSERT INTO delivery_resource_slots(reservation_id,window_id) VALUES(${event.id},${w.windowID})`,
+      );
+    return event;
+  });
+}
+export async function confirmArrangement(p: Payload, user: CrmActor, raw: unknown) {
+  const cmd = parse(confirmInput, raw);
+  return resourceWrite(p, user, "confirm", cmd, async (ctx) => {
+    const { history: h, subject, line } = await currentOrigin(ctx, user, cmd, "confirm");
+    if (
+      h?.phase !== "reserved" ||
+      cmd.validUntil < h.endsAt ||
+      (subject.kind === "staff"
+        ? cmd.source !== "verified-roster" ||
+          cmd.executor !== line.responsibilitySnapshot.execution.name
+        : cmd.source !== "written-provider")
+    )
+      return fail();
+    const windows = await lockPools(ctx, subject, h.startsAt, h.endsAt);
+    const now = await dbTime(ctx);
+    if (h.expiresAt <= now || h.startsAt <= now) return fail();
+    const qualification = await qualify(ctx, subject, line, now);
+    if (!isDeepStrictEqual(qualification, h.details.qualification)) return fail();
+    await checkCapacity(ctx, windows, h.startsAt, h.endsAt, now, h.reservationID);
+    const payment = await paymentGate(ctx, cmd, now);
+    const details = {
+      ...h.details,
+      qualification,
+      source: cmd.source,
+      reference: cmd.reference,
+      executor: cmd.executor,
+      validUntil: cmd.validUntil,
+      payment,
+    };
+    return append(
+      ctx,
+      cmd,
+      subject.capabilityID,
+      { ...h, details },
+      now,
+      "confirmed",
+      h.reservationID,
+      payment.payment === "pending" ? "pending" : "ready",
+    );
+  });
+}
+export async function startItem(p: Payload, user: CrmActor, raw: unknown) {
+  const cmd = parse(startInput, raw);
+  return resourceWrite(p, user, "start", cmd, async (ctx) => {
+    const { history: h, subject, line } = await currentOrigin(ctx, user, cmd, "start");
+    if (h?.phase !== "confirmed") return fail();
+    const windows = await lockPools(ctx, subject, h.startsAt, h.endsAt);
+    const now = await dbTime(ctx);
+    if (
+      now < h.startsAt ||
+      now >= h.endsAt ||
+      typeof h.details.validUntil !== "string" ||
+      h.details.validUntil <= now
+    )
+      return fail();
+    const qualification = await qualify(ctx, subject, line, now);
+    if (!isDeepStrictEqual(qualification, h.details.qualification)) return fail();
+    await checkCapacity(ctx, windows, h.startsAt, h.endsAt, now, h.reservationID);
+    const payment = await paymentGate(ctx, cmd, now);
+    if (payment.payment === "pending") return fail();
+    const details = { ...h.details, qualification, payment };
+    return append(
+      ctx,
+      cmd,
+      subject.capabilityID,
+      { ...h, details },
+      now,
+      "in-progress",
+      h.reservationID,
+      "in-progress",
+    );
+  });
+}
+export async function releaseResources(p: Payload, user: CrmActor, raw: unknown) {
+  const cmd = parse(releaseInput, raw);
+  return resourceWrite(p, user, "release", cmd, async (ctx) => {
+    const { history: h, subject } = await currentOrigin(ctx, user, cmd, "release");
+    if (!h || !["reserved", "confirmed", "in-progress"].includes(h.phase)) return fail();
+    await ctx.query(sql`SELECT p.id FROM delivery_resource_pools p JOIN delivery_capacity_windows w ON w.pool_id=p.id
+      JOIN delivery_resource_slots s ON s.window_id=w.id WHERE s.reservation_id=${h.reservationID} ORDER BY p.id FOR UPDATE OF p`);
+    const now = await dbTime(ctx);
+    const details = { ...h.details, reason: cmd.reason };
+    const phase = h.phase === "reserved" ? "released" : "paused";
+    return append(
+      ctx,
+      cmd,
+      subject.capabilityID,
+      { ...h, details },
+      now,
+      phase,
+      h.reservationID,
+      phase === "released" ? "pending" : "paused",
+    );
+  });
+}
+
+export async function readArrangement(p: Payload, user: CrmActor, caseID: number, itemID: number) {
+  return readDeliveryTransaction(p, async (req) => {
+    const ctx = await resourceContext(p, req, user, true);
+    await requireAccessTarget(p, ctx.actor, { kind: "service-case", id: id(caseID) }, req);
+    const binding = (
+      await ctx.query(
+        sql`SELECT * FROM delivery_bindings WHERE service_case_id=${caseID} AND item_id=${id(itemID)}`,
+      )
+    ).rows[0];
+    if (!binding) return fail(404);
+    const h = await latest(ctx, itemID);
+    const now = await dbTime(ctx);
+    const target = {
+      caseID,
+      itemID,
+      quoteID: id(binding.quote_id),
+      quoteRevision: id(binding.quote_revision),
+      lineId: String(binding.line_id),
+      contractFingerprint: String(binding.contract_fingerprint),
+    };
+    const { payment } = await paymentGate(ctx, target, now);
+    let status = h?.phase ?? "pending";
+    if ((h?.phase === "reserved" && h.expiresAt <= now) || h?.phase === "released")
+      status = "pending";
+    if (h?.phase === "confirmed")
+      status = h.endsAt <= now ? "paused" : payment === "pending" ? "pending" : "ready";
+    if (
+      h &&
+      ["reserved", "confirmed", "in-progress"].includes(h.phase) &&
+      !(h.phase === "reserved" && h.expiresAt <= now)
+    ) {
+      try {
+        const parent = await p.findByID({
+          collection: "service-cases",
+          id: caseID,
+          req,
+          depth: 0,
+          select: { revision: true },
+        });
+        const { subject, line } = await currentOrigin(
+          ctx,
+          user,
+          {
+            ...target,
+            expectedActorID: id(ctx.actor.id),
+            expectedCaseRevision: parent.revision,
+            expectedItemRevision: h.revision,
+          },
+          "read",
+        );
+        const windows = await lockPools(ctx, subject, h.startsAt, h.endsAt);
+        if (
+          h.endsAt <= now ||
+          !isDeepStrictEqual(await qualify(ctx, subject, line, now), h.details.qualification)
+        )
+          return fail();
+        await checkCapacity(ctx, windows, h.startsAt, h.endsAt, now, h.reservationID);
+      } catch (error) {
+        if (!(error instanceof CrmError) || error.status !== 409) throw error;
+        status = "paused";
+      }
+    }
+    const arrangement =
+      status === "paused"
+        ? "needs-replan"
+        : h?.phase === "confirmed" || h?.phase === "in-progress"
+          ? "confirmed"
+          : status === "reserved"
+            ? "reserved"
+            : "unconfirmed";
+    return { revision: h?.revision ?? 1, status, payment, arrangement };
+  });
+}

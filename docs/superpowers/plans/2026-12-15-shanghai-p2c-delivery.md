@@ -64,9 +64,11 @@ C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新
 
 ### C05　资源、容量与开工条件
 
-- [ ] 在 `tests/integration/delivery-resources.ts` 写两团队同实体争最后一席、过期预留、相邻窗口、资格暂停、缺替补及资金凭据失效的正反例。无资格、仅有截图或缺少条款依据时不得开工。
-- [ ] 新增 `src/server/delivery/resources.ts`、`payment-gate.ts` 及配套迁移，提供 `reserveResources`、`confirmArrangement`、`startItem`。排序锁定资源池父行和子项；按 UTC 半开区间、有效预留、实体和容量计算。开工重核已落实的人、时、地、依据及授权。付款读取只消费可验证来源；P3 前的正向放行仅在自建虚构库模拟。
-- [ ] 运行 `node scripts/test-crm.mjs delivery-resources`；失败不占位，取消只释放未来区间，其他团队无法读取占位对象。覆盖 DLV03、05、07。
+- [x] 在 `tests/integration/delivery-resources.ts` 写两团队同实体争最后一席、过期预留、相邻窗口、资格暂停、缺替补及资金凭据失效的正反例。无资格、仅有截图或缺少条款依据时不得开工。
+- [x] 新增 `src/server/delivery/resources.ts`、`payment-gate.ts` 及配套迁移，提供 `reserveResources`、`confirmArrangement`、`startItem`。排序锁定资源池父行和子项；按 UTC 半开区间、有效预留、实体和容量计算。开工重核已落实的人、时、地、依据及授权。付款读取只消费可验证来源；P3 前的正向放行仅在自建虚构库模拟。
+- [x] 运行 `node scripts/test-crm.mjs delivery-resources`；失败不占位，取消只释放未来区间，其他团队无法读取占位对象。覆盖 DLV03、05、07。
+
+[C05 交接与实测](../../handoffs/shanghai-p2c-delivery-resources.md)
 
 ### C06　分次执行、暂停、争议与结案
 
