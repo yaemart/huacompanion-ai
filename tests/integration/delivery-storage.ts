@@ -163,7 +163,12 @@ try {
       db.query("TRUNCATE delivery_receipts, delivery_itemize_keys"),
       /owned transaction/,
     );
-    await assert.rejects(downgradeDelivery(db), /Preserve delivery history/);
+    await db.query("BEGIN");
+    try {
+      await assert.rejects(downgradeDelivery(db), /Preserve delivery history/);
+    } finally {
+      await db.query("ROLLBACK");
+    }
     assert.deepEqual(await databaseFingerprints(db), sealed);
     const second = { ...reused, operationKey: randomUUID() };
     assert.deepEqual(

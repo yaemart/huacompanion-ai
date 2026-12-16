@@ -193,6 +193,22 @@ export class DeliveryCommitUnknown extends CrmError {
   }
 }
 
+/** The caller must independently verify its own signed command receipt after commit. */
+export async function deliveryWrite<T>(p: Payload, write: (req: PayloadRequest) => Promise<T>) {
+  const token = runToken();
+  return quoteV3Transaction(p, async (req) => {
+    await checkOwner(p, req, token);
+    await executeSQL(
+      p,
+      await req.transactionID!,
+      sql`SELECT set_config('hua.delivery_run',${token},true)`,
+    );
+    const result = await write(req);
+    await checkOwner(p, req, token);
+    return result;
+  });
+}
+
 /** A trusted service supplies the authenticated actor, canonical input digest and in-transaction business checks. */
 export async function withDeliveryTransaction(
   p: Payload,

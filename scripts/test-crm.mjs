@@ -9,7 +9,12 @@ import { crmCancellation, runCRMChild } from "./lib/crm-run-child.mjs";
 if (process.version !== "v24.22.1") throw Error("Node24.22.1 required");
 const mode = process.argv[2] ?? "test";
 const quoteSnapshot = mode.startsWith("quote-snapshot-");
-const deliveryModes = ["delivery-storage", "delivery-pending", "delivery-itemize"];
+const deliveryModes = [
+  "delivery-storage",
+  "delivery-pending",
+  "delivery-itemize",
+  "delivery-resources",
+];
 const deliverySuite = deliveryModes.includes(mode);
 if (
   ![
