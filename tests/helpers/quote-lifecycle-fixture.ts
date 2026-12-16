@@ -9,7 +9,11 @@ import type { QuoteV3CreateIntent } from "../../src/lib/quote-v3-types";
 import type { ServiceQuote } from "../../payload-types";
 import { validateQuoteV3Stored } from "../../src/lib/quote-v3-contract";
 
-export async function quoteLifecycleFixture(p: Payload, complex = true, expiresAt?: string) {
+export async function quoteLifecycleFixture(
+  p: Payload,
+  complex: boolean | "delivery" = true,
+  expiresAt?: string,
+) {
   const x = await quoteDecisionFixture(p, complex, expiresAt);
   await quoteV3Action(p, x.manager, await x.decision());
   const send = async (actor: CrmActor = x.f.actor) => ({

@@ -25,6 +25,7 @@ globalThis.fetch = (input, init) => {
 };
 const flag = resolve(".local/d4c-drop-response.json");
 const dropPaths = new Set([
+  "/api/business/delivery",
   "/api/customer/access",
   "/api/business/customer",
   "/api/business/quotes-v3",

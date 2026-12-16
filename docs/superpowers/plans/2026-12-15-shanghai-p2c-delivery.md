@@ -56,9 +56,11 @@ C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新
 
 ### C04　负责人一次建全与父级写保护
 
-- [ ] 在 `tests/integration/delivery-itemize.ts` 先断言：三行合同一次建三项；写入第 2 行或审计时失败，子项、映射、事件和建项回执全为零，原报价签名可按原键读取。完成提交后丢响应，重启用同一正文、原键拿到同一批 ID。
-- [ ] 在 `src/server/delivery/itemize.ts` 实现 `itemizeConfirmedQuote(actor, command)`。锁后核当前负责人、服务单版本和原确认，再从服务器取全体动作行。单事务创建批次、子项、绑定、审计及结果。不同键对同一完整来源重复提交返回既有批次，不再写一份业务审计；来源已变或出现局部绑定须重新核对。已结案历史不因建项被自动重新排期。
-- [ ] 在员工入口接 POST；同步拦截普通格式 3 的换版发送、退回询价、整单取消和旧 stage／arrange／AI／CMS 的越界写，覆盖正常业务入口及集合级更新。锁内保护与首次建项同批，确认事务保持原协议。跑 `node scripts/test-crm.mjs delivery-itemize` 与 `node scripts/test-crm.mjs quote-snapshot-lifecycle`。两会话、转交及换版各测两种顺序，至多一套完整子项。覆盖 DLV01、02、06、10。
+- [x] 在 `tests/integration/delivery-itemize.ts` 先断言：三行合同一次建三项；写入第 2 行或审计时失败，子项、映射、事件和建项回执全为零，原报价签名可按原键读取。完成提交后丢响应，重启用同一正文、原键拿到同一批 ID。
+- [x] 在 `src/server/delivery/itemize.ts` 实现 `itemizeConfirmedQuote(actor, command)`。锁后核当前负责人、服务单版本和原确认，再从服务器取全体动作行。单事务创建批次、子项、绑定、审计及结果。不同键对同一完整来源重复提交返回既有批次，不再写一份业务审计；来源已变或出现局部绑定须重新核对。已结案历史不因建项被自动重新排期。
+- [x] 在员工入口接 POST；同步拦截普通格式 3 的换版发送、退回询价、整单取消和旧 stage／arrange／AI／CMS 的越界写，覆盖正常业务入口及集合级更新。锁内保护与首次建项同批，确认事务保持原协议。跑 `node scripts/test-crm.mjs delivery-itemize` 与 `node scripts/test-crm.mjs quote-snapshot-lifecycle`。两会话、转交及换版各测两种顺序，至多一套完整子项。覆盖 DLV01、02、06、10。
+
+[C04 交接与实测](../../handoffs/shanghai-p2c-delivery-itemize.md)
 
 ### C05　资源、容量与开工条件
 

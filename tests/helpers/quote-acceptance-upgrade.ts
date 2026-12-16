@@ -32,6 +32,7 @@ export async function quoteAcceptanceUpgrade(p: Payload, db: pg.Client) {
     "20261209_140000_quote_v3_evidence",
     "20261212_040000_quote_v3_lifecycle_reasons",
     "20261215_153500_delivery_storage",
+    "20261216_120000_delivery_parent",
   ];
   const batch = migrations.filter((m) => names.includes(m.name));
   assert.deepEqual(
