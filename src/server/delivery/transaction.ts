@@ -14,7 +14,10 @@ import {
 import { executeSQL } from "../db-types";
 import { publishedQuoteFields } from "../business/quote-v3-projection";
 import { verifyQuoteV3ReportingEvent } from "../business/quote-v3-receipts";
-import { quoteSnapshotReleased } from "../business/quote-v3-release";
+import {
+  quoteSnapshotEnvironmentMatches,
+  quoteSnapshotReleased,
+} from "../business/quote-v3-release";
 import { quoteV3Transaction, QuoteV3CommitUnknown } from "../business/quote-v3-transaction";
 
 const id = quoteV3Integer(2147483647);
@@ -32,10 +35,16 @@ const unavailable = (): never => {
   throw new CrmError("交付存储暂不可核实", 503);
 };
 
+export function deliveryEnvironmentMatches() {
+  const run = process.env.HUA_DELIVERY_STORAGE_RUN_ID;
+  return Boolean(
+    run && run === process.env.HUA_QUOTE_SNAPSHOT_RUN_ID && quoteSnapshotEnvironmentMatches(),
+  );
+}
+
 function runToken() {
   const token = process.env.HUA_DELIVERY_STORAGE_RUN_ID;
-  if (!token || !/^[a-f0-9]{32}$/.test(token) || token !== process.env.HUA_QUOTE_SNAPSHOT_RUN_ID)
-    return unavailable();
+  if (!token || !deliveryEnvironmentMatches()) return unavailable();
   return token;
 }
 
@@ -64,6 +73,20 @@ function signature(p: Payload, i: Identity, result: Result) {
       ]),
     )
     .digest("hex");
+}
+
+export function verifyDeliveryReceiptSignature(
+  p: Payload,
+  identity: unknown,
+  result: unknown,
+  stored: unknown,
+) {
+  try {
+    const expected = signature(p, readIdentity(identity), readResult(result));
+    return timingSafeEqual(Buffer.from(quoteV3Digest(stored), "hex"), Buffer.from(expected, "hex"));
+  } catch {
+    return false;
+  }
 }
 
 async function checkConfirmation(p: Payload, req: PayloadRequest, batchID: number) {
@@ -139,9 +162,7 @@ export async function readDeliveryReceipt(p: Payload, identity: Identity): Promi
     try {
       stored = readIdentity({ ...i, caseID: row.service_case_id, inputDigest: row.input_digest });
       result = readResult({ batchID: row.batch_id, eventID: row.event_id });
-      const actual = Buffer.from(quoteV3Digest(row.signature), "hex");
-      if (!timingSafeEqual(actual, Buffer.from(signature(p, stored, result), "hex")))
-        return unavailable();
+      if (!verifyDeliveryReceiptSignature(p, stored, result, row.signature)) return unavailable();
     } catch {
       return unavailable();
     }

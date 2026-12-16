@@ -47,13 +47,16 @@ export const isAdmin = (user: Staff): boolean => hasRole(user, "admin");
 export const isManager = (user: Staff): boolean => isAdmin(user) || hasRole(user, "manager");
 export const isOperator = (user: Staff): boolean => isManager(user) || hasRole(user, "operations");
 type Scope = boolean | Where;
-export function inquiryScope(user: Staff): Scope {
+export function inquiryScope(user: Staff, prefix: "" | "inquiry." = ""): Scope {
   if (isAdmin(user)) return true;
   const scopes: Where[] = [];
   const team = relationID(user?.team);
-  if (hasRole(user, "manager") && team !== undefined) scopes.push({ team: { equals: team } });
+  if (hasRole(user, "manager") && team !== undefined)
+    scopes.push({ [prefix + "team"]: { equals: team } });
   if (hasRole(user, "operations") && team !== undefined)
-    scopes.push({ and: [{ owner: { equals: user!.id } }, { team: { equals: team } }] });
+    scopes.push({
+      and: [{ [prefix + "owner"]: { equals: user!.id } }, { [prefix + "team"]: { equals: team } }],
+    });
   return scopes.length > 1 ? { or: scopes } : scopes[0] || false;
 }
 export const providerScope = inquiryScope;

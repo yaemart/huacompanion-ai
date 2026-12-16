@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [C03 员工授权待建项列表](handoffs/shanghai-p2c-delivery-pending.md) · [一页小结](shanghai-p2c-delivery-pending-summary.md)。#250 合入 `de0b4de`，[main CI #1294](https://github.com/yaemart/huacompanion-ai/actions/runs/49658606189) 七项通过。
+
 - [C02 可信交付存储](handoffs/shanghai-p2c-delivery-storage.md) · [一页小结](shanghai-p2c-delivery-storage-summary.md)。#249 合入 `5d6f6e0`，[main CI #1289](https://github.com/yaemart/huacompanion-ai/actions/runs/49571626927) 六项通过。
 
 - [C01 建项纯契约](handoffs/shanghai-p2c-itemization-contract.md) · [一页小结](shanghai-p2c-itemization-contract-summary.md)。#248 合入 `8670243`，[main CI #1284](https://github.com/yaemart/huacompanion-ai/actions/runs/49550575163) 六项通过。
