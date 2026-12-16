@@ -53,7 +53,11 @@ async function latest(ctx: ResourceContext, itemID: number) {
   };
 }
 
-async function currentOrigin(
+export function activeDeliveryStage(stage: string) {
+  return ["accepted", "scheduled", "in-service"].includes(stage);
+}
+
+export async function currentOrigin(
   ctx: ResourceContext,
   user: CrmActor,
   cmd: Omit<ItemInput, "protocol" | "operationKey">,
@@ -65,12 +69,17 @@ async function currentOrigin(
     WHERE c.id=${cmd.caseID} ${ctx.readOnly ? sql`` : sql`FOR UPDATE OF c,i`}`)
   ).rows[0];
   if (!parent) return fail(404);
+  if (
+    action !== "read" &&
+    (await query(sql`SELECT 1 FROM delivery_closures WHERE service_case_id=${cmd.caseID}`)).rows
+      .length
+  )
+    return fail();
   const scope = await quoteCatalogContext(p, user, cmd, req, !ctx.readOnly);
   if (action !== "read" && (action === "start" ? parent.owner_id !== actor.id : !isManager(actor)))
     return fail(403);
   const c = await p.findByID({ collection: "service-cases", id: cmd.caseID, depth: 0, req });
-  if (action !== "release" && !["accepted", "scheduled", "in-service"].includes(c.stage))
-    return fail();
+  if (action !== "release" && !activeDeliveryStage(c.stage)) return fail();
   const item = (
     await query(sql`SELECT id,line_id,quote_id FROM delivery_items
     WHERE id=${cmd.itemID} AND service_case_id=${c.id} ${ctx.readOnly ? sql`` : sql`FOR UPDATE`}`)
@@ -121,7 +130,7 @@ type Booking = {
   expiresAt: string;
   details: Record<string, unknown>;
 };
-async function append(
+export async function append(
   ctx: ResourceContext,
   cmd: ItemInput,
   capability: number,
@@ -159,6 +168,7 @@ export async function reserveResources(p: Payload, user: CrmActor, raw: unknown)
       cmd.expiresAt <= now ||
       (history &&
         history.phase !== "released" &&
+        history.phase !== "pending" &&
         !(history.phase === "reserved" && history.expiresAt <= now))
     )
       return fail();
@@ -227,25 +237,41 @@ export async function confirmArrangement(p: Payload, user: CrmActor, raw: unknow
     );
   });
 }
+type Origin = Awaited<ReturnType<typeof currentOrigin>>;
+export async function checkActive(
+  ctx: ResourceContext,
+  cmd: ItemInput,
+  h: NonNullable<Origin["history"]>,
+  subject: Origin["subject"],
+  line: Origin["line"],
+  performedAt?: string,
+) {
+  const windows = await lockPools(ctx, subject, h.startsAt, h.endsAt);
+  const now = await dbTime(ctx);
+  // A report may wait for a lock past the booking end. Only an already-started
+  // item may use its actual action time. New starts always use the database clock.
+  const at = performedAt ?? now;
+  if (
+    at > now ||
+    at < h.startsAt ||
+    at >= h.endsAt ||
+    typeof h.details.validUntil !== "string" ||
+    h.details.validUntil <= at
+  )
+    return fail();
+  const qualification = await qualify(ctx, subject, line, at);
+  if (!isDeepStrictEqual(qualification, h.details.qualification)) return fail();
+  await checkCapacity(ctx, windows, h.startsAt, h.endsAt, now, h.reservationID);
+  const payment = await paymentGate(ctx, cmd, at);
+  if (payment.payment === "pending") return fail();
+  return { now, qualification, payment };
+}
 export async function startItem(p: Payload, user: CrmActor, raw: unknown) {
   const cmd = parse(startInput, raw);
   return resourceWrite(p, user, "start", cmd, async (ctx) => {
     const { history: h, subject, line } = await currentOrigin(ctx, user, cmd, "start");
     if (h?.phase !== "confirmed") return fail();
-    const windows = await lockPools(ctx, subject, h.startsAt, h.endsAt);
-    const now = await dbTime(ctx);
-    if (
-      now < h.startsAt ||
-      now >= h.endsAt ||
-      typeof h.details.validUntil !== "string" ||
-      h.details.validUntil <= now
-    )
-      return fail();
-    const qualification = await qualify(ctx, subject, line, now);
-    if (!isDeepStrictEqual(qualification, h.details.qualification)) return fail();
-    await checkCapacity(ctx, windows, h.startsAt, h.endsAt, now, h.reservationID);
-    const payment = await paymentGate(ctx, cmd, now);
-    if (payment.payment === "pending") return fail();
+    const { now, qualification, payment } = await checkActive(ctx, cmd, h, subject, line);
     const details = { ...h.details, qualification, payment };
     return append(
       ctx,
@@ -259,13 +285,16 @@ export async function startItem(p: Payload, user: CrmActor, raw: unknown) {
     );
   });
 }
+export async function lockAllocated(ctx: ResourceContext, reservationID: number) {
+  await ctx.query(sql`SELECT p.id FROM delivery_resource_pools p JOIN delivery_capacity_windows w ON w.pool_id=p.id
+      JOIN delivery_resource_slots s ON s.window_id=w.id WHERE s.reservation_id=${reservationID} ORDER BY p.id FOR UPDATE OF p`);
+}
 export async function releaseResources(p: Payload, user: CrmActor, raw: unknown) {
   const cmd = parse(releaseInput, raw);
   return resourceWrite(p, user, "release", cmd, async (ctx) => {
     const { history: h, subject } = await currentOrigin(ctx, user, cmd, "release");
     if (!h || !["reserved", "confirmed", "in-progress"].includes(h.phase)) return fail();
-    await ctx.query(sql`SELECT p.id FROM delivery_resource_pools p JOIN delivery_capacity_windows w ON w.pool_id=p.id
-      JOIN delivery_resource_slots s ON s.window_id=w.id WHERE s.reservation_id=${h.reservationID} ORDER BY p.id FOR UPDATE OF p`);
+    await lockAllocated(ctx, h.reservationID);
     const now = await dbTime(ctx);
     const details = { ...h.details, reason: cmd.reason };
     const phase = h.phase === "reserved" ? "released" : "paused";
@@ -285,73 +314,91 @@ export async function releaseResources(p: Payload, user: CrmActor, raw: unknown)
 export async function readArrangement(p: Payload, user: CrmActor, caseID: number, itemID: number) {
   return readDeliveryTransaction(p, async (req) => {
     const ctx = await resourceContext(p, req, user, true);
-    await requireAccessTarget(p, ctx.actor, { kind: "service-case", id: id(caseID) }, req);
-    const binding = (
-      await ctx.query(
-        sql`SELECT * FROM delivery_bindings WHERE service_case_id=${caseID} AND item_id=${id(itemID)}`,
-      )
-    ).rows[0];
-    if (!binding) return fail(404);
-    const h = await latest(ctx, itemID);
-    const now = await dbTime(ctx);
-    const target = {
-      caseID,
-      itemID,
-      quoteID: id(binding.quote_id),
-      quoteRevision: id(binding.quote_revision),
-      lineId: String(binding.line_id),
-      contractFingerprint: String(binding.contract_fingerprint),
-    };
-    const { payment } = await paymentGate(ctx, target, now);
-    let status = h?.phase ?? "pending";
-    if ((h?.phase === "reserved" && h.expiresAt <= now) || h?.phase === "released")
-      status = "pending";
-    if (h?.phase === "confirmed")
-      status = h.endsAt <= now ? "paused" : payment === "pending" ? "pending" : "ready";
-    if (
-      h &&
-      ["reserved", "confirmed", "in-progress"].includes(h.phase) &&
-      !(h.phase === "reserved" && h.expiresAt <= now)
-    ) {
-      try {
-        const parent = await p.findByID({
-          collection: "service-cases",
-          id: caseID,
-          req,
-          depth: 0,
-          select: { revision: true },
-        });
-        const { subject, line } = await currentOrigin(
-          ctx,
-          user,
-          {
-            ...target,
-            expectedActorID: id(ctx.actor.id),
-            expectedCaseRevision: parent.revision,
-            expectedItemRevision: h.revision,
-          },
-          "read",
-        );
-        const windows = await lockPools(ctx, subject, h.startsAt, h.endsAt);
-        if (
-          h.endsAt <= now ||
-          !isDeepStrictEqual(await qualify(ctx, subject, line, now), h.details.qualification)
-        )
-          return fail();
-        await checkCapacity(ctx, windows, h.startsAt, h.endsAt, now, h.reservationID);
-      } catch (error) {
-        if (!(error instanceof CrmError) || error.status !== 409) throw error;
-        status = "paused";
-      }
-    }
-    const arrangement =
-      status === "paused"
-        ? "needs-replan"
-        : h?.phase === "confirmed" || h?.phase === "in-progress"
-          ? "confirmed"
-          : status === "reserved"
-            ? "reserved"
-            : "unconfirmed";
-    return { revision: h?.revision ?? 1, status, payment, arrangement };
+    return arrangementInTransaction(ctx, user, caseID, itemID);
   });
+}
+export async function arrangementInTransaction(
+  ctx: ResourceContext,
+  user: CrmActor,
+  caseID: number,
+  itemID: number,
+) {
+  const { p, req } = ctx;
+  await requireAccessTarget(p, ctx.actor, { kind: "service-case", id: id(caseID) }, req);
+  const binding = (
+    await ctx.query(
+      sql`SELECT * FROM delivery_bindings WHERE service_case_id=${caseID} AND item_id=${id(itemID)}`,
+    )
+  ).rows[0];
+  if (!binding) return fail(404);
+  const h = await latest(ctx, itemID);
+  const now = await dbTime(ctx);
+  const target = {
+    caseID,
+    itemID,
+    quoteID: id(binding.quote_id),
+    quoteRevision: id(binding.quote_revision),
+    lineId: String(binding.line_id),
+    contractFingerprint: String(binding.contract_fingerprint),
+  };
+  const { payment } = await paymentGate(ctx, target, now);
+  let status = h?.phase ?? "pending";
+  if ((h?.phase === "reserved" && h.expiresAt <= now) || h?.phase === "released")
+    status = "pending";
+  if (h?.phase === "confirmed")
+    status = h.endsAt <= now ? "paused" : payment === "pending" ? "pending" : "ready";
+  if (
+    h &&
+    ["reserved", "confirmed", "in-progress"].includes(h.phase) &&
+    !(h.phase === "reserved" && h.expiresAt <= now)
+  ) {
+    try {
+      const parent = await p.findByID({
+        collection: "service-cases",
+        id: caseID,
+        req,
+        depth: 0,
+        select: { revision: true },
+      });
+      const { subject, line } = await currentOrigin(
+        ctx,
+        user,
+        {
+          ...target,
+          expectedActorID: id(ctx.actor.id),
+          expectedCaseRevision: parent.revision,
+          expectedItemRevision: h.revision,
+        },
+        "read",
+      );
+      const windows = await lockPools(ctx, subject, h.startsAt, h.endsAt);
+      if (
+        h.endsAt <= now ||
+        !isDeepStrictEqual(await qualify(ctx, subject, line, now), h.details.qualification)
+      )
+        return fail();
+      await checkCapacity(ctx, windows, h.startsAt, h.endsAt, now, h.reservationID);
+    } catch (error) {
+      if (!(error instanceof CrmError) || error.status !== 409) throw error;
+      status = "paused";
+    }
+  }
+  const arrangement =
+    status === "paused"
+      ? "needs-replan"
+      : h?.phase === "confirmed" || h?.phase === "in-progress"
+        ? "confirmed"
+        : status === "reserved"
+          ? "reserved"
+          : "unconfirmed";
+  if (status === "paused") {
+    const pauseAction =
+      h?.phase === "paused"
+        ? "resume"
+        : h?.phase === "reserved"
+          ? "release-reservation"
+          : "record-pause";
+    return { revision: h?.revision ?? 1, status, payment, arrangement, pauseAction };
+  }
+  return { revision: h?.revision ?? 1, status, payment, arrangement };
 }

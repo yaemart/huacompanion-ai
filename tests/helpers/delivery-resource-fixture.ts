@@ -15,10 +15,10 @@ export const at = (ms: number) => new Date(ms).toISOString();
 export async function resourceFixture(
   p: Payload,
   db: pg.Client,
-  backup: boolean | "supplier" = true,
+  backup: boolean | "supplier" | "execution" | "historical" = true,
 ) {
   const f = await quoteCommandFixture(p);
-  if (backup === true)
+  if (backup === true || backup === "execution")
     await p.update({
       collection: "provider-capabilities",
       id: f.capability.id,
@@ -45,6 +45,29 @@ export async function resourceFixture(
   }
   const windowStart = Date.now() + 15000;
   body.quote.lines[0].serviceWindow.startsAt = at(windowStart);
+  if (backup === "execution") {
+    const first = body.quote.lines[0];
+    first.label = "材料";
+    const hourly = structuredClone(first);
+    hourly.clientLineKey = randomUUID();
+    hourly.unit = "per-hour";
+    hourly.priceID = (await f.createPrice({ unit: "per-hour" })).id;
+    hourly.label = "翻译";
+    hourly.capabilityID = f.alternative.id;
+    hourly.responsibility.execution.id = f.other.id;
+    await p.update({
+      collection: "provider-capabilities",
+      id: f.alternative.id,
+      context: { capabilityWriteToken },
+      data: { revision: 2, backup: f.capability.id },
+    });
+    const car = structuredClone(first);
+    car.clientLineKey = randomUUID();
+    car.label = "车辆";
+    car.capabilityID = (await f.createCapability(f.admin, { backup: f.capability.id })).id;
+    car.responsibility.execution.id = f.admin.id;
+    body.quote.lines.push(hourly, car);
+  }
   const x = await approveSingleUnknownLifecycle(p, f, body);
   await quoteV3Action(p, f.actor, await x.send());
   await p.updateGlobal({ slug: "customer-settings", data: { enabled: true } });
@@ -70,7 +93,10 @@ export async function resourceFixture(
     collection: "service-cases",
     id: caseID,
     depth: 0,
-    data: { resourceConfirmed: true },
+    data: {
+      resourceConfirmed: true,
+      ...(backup === "historical" ? { stage: "completed" as const, completedAt: f.at(-1) } : {}),
+    },
   });
   const source = {
     caseID,
@@ -86,7 +112,8 @@ export async function resourceFixture(
     operationKey: randomUUID(),
   });
   const itemID = Number(
-    (await db.query("SELECT id FROM delivery_items WHERE batch_id=$1", [batchID])).rows[0].id,
+    (await db.query("SELECT id FROM delivery_items WHERE batch_id=$1 ORDER BY id", [batchID]))
+      .rows[0].id,
   );
   const lineId = x.quote.lines[0].lineId;
   const command = (revision = 1, actor = f.manager) => ({
@@ -128,6 +155,7 @@ export async function resourceFixture(
     executor: f.operator.name,
   });
   return {
+    lines: x.quote.lines,
     windowStart,
     f,
     source,

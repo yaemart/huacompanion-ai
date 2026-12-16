@@ -1,3 +1,4 @@
+import * as execution from "../../src/migrations/20261217_060000_delivery_execution";
 import { sql, type MigrateDownArgs } from "@payloadcms/db-postgres";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
@@ -31,6 +32,7 @@ export async function downgradeDelivery(db: pg.Client) {
   const adapter = {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateDownArgs;
+  await execution.down(adapter);
   await removeResources(adapter);
   await removeParentGuard(adapter);
   await down(adapter);
@@ -41,6 +43,7 @@ export async function verifyDeliveryUpgrade(db: pg.Client) {
     "20261215_153500_delivery_storage",
     "20261216_120000_delivery_parent",
     "20261216_210000_delivery_resources",
+    "20261217_060000_delivery_execution",
   ];
   await db.query("BEGIN");
   try {
