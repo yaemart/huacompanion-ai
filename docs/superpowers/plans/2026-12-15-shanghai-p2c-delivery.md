@@ -80,9 +80,11 @@ C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新
 
 ### C07　客户交付决定与独立授权
 
-- [ ] 在 `tests/integration/delivery-decisions.ts` 测仅 view、仅 confirm-quote、撤权、最后有效查看来源撤销、员工冒充、旧轨授权、跨门户双提交；先列拒绝，再验有权客户明确同意、争议或取消余量。
-- [ ] 新增 `src/server/delivery/decisions.ts`、`decision-grants.ts` 和客户原生路由 `src/app/(frontend)/api/business/customer/delivery/route.ts`。记录 delivery-decision 独立授权，主管或管理员按范围核证授予，撤销级联但重新获得 view 不自动恢复。决定绑定客户、子项、版本、方案与本次明确选择，私有证据只供受权人员。
-- [ ] 运行 `node scripts/test-crm.mjs delivery-decisions` 与 C06 定点模式；重复同意仅一条决定和事件，原确认权限、旧回执及普通 DTO 兼容。覆盖 DLV04、07、08。
+- [x] 在 `tests/integration/delivery-decisions.ts` 测仅 view、仅 confirm-quote、撤权、最后有效查看来源撤销、员工冒充、旧轨授权、跨门户双提交；先列拒绝，再验有权客户明确同意、争议或取消余量。
+- [x] 新增 `src/server/delivery/decisions.ts`、`decision-grants.ts` 和客户原生路由 `src/app/(frontend)/api/business/customer/delivery/route.ts`。记录 delivery-decision 独立授权，主管或管理员按范围核证授予，撤销级联但重新获得 view 不自动恢复。决定绑定客户、子项、版本、方案与本次明确选择，私有证据只供受权人员。
+- [x] 运行 `node scripts/test-crm.mjs delivery-decisions` 与 C06 定点模式；重复同意仅一条决定和事件，原确认权限、旧回执及普通 DTO 兼容。覆盖 DLV04、07、08。
+
+[C07 交接与实测](../../handoffs/shanghai-p2c-delivery-decisions.md)
 
 ### C08　履约变更报价、映射与审核
 

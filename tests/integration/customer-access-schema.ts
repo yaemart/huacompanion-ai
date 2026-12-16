@@ -1,3 +1,4 @@
+import * as decisions from "../../src/migrations/20261217_080000_delivery_decisions";
 import assert from "node:assert/strict";
 import type { Payload } from "payload";
 import { randomUUID } from "node:crypto";
@@ -23,9 +24,14 @@ export async function testCustomerAccessSchema(payload: Payload): Promise<void> 
     const db = await pool.connect();
     try {
       await db.query("BEGIN");
+      const adapter = {
+        db: { execute: (query: string) => db.query(query) },
+      } as unknown as Parameters<typeof decisions.up>[0];
+      if (fn === down) await decisions.down(adapter);
       await fn({ db: { execute: (sql: string) => db.query(sql) } } as unknown as Parameters<
         typeof up
       >[0]);
+      if (fn === up) await decisions.up(adapter);
       await db.query(rollback ? "ROLLBACK" : "COMMIT");
     } catch (e) {
       await db.query("ROLLBACK");

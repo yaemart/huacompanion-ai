@@ -5,7 +5,7 @@ import type { CrmActor } from "../crm/access";
 import { resourceWrite, verifyResourceRecord, type ResourceContext } from "./resource-transaction";
 import { capacityInput, id, parse, resourceFail as fail } from "./resource-contract";
 
-export async function dbTime({ query }: ResourceContext) {
+export async function dbTime({ query }: Pick<ResourceContext, "query">) {
   const row = (
     await query(sql`SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint AS ms`)
   ).rows[0];

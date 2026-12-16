@@ -22,16 +22,25 @@ export type ResourceContext = {
   actor: CrmActor;
   query: (statement: ReturnType<typeof sql>) => ReturnType<typeof executeSQL>;
 };
+export type DeliveryContext = Omit<ResourceContext, "actor">;
+export async function deliveryContext(
+  p: Payload,
+  req: PayloadRequest,
+  readOnly = false,
+): Promise<DeliveryContext> {
+  const session = await req.transactionID!;
+  const query = (statement: ReturnType<typeof sql>) => executeSQL(p, session, statement);
+  await query(sql`SELECT pg_advisory_xact_lock_shared(726286)`);
+  return { p, req, query, readOnly };
+}
 export async function resourceContext(
   p: Payload,
   req: PayloadRequest,
   user: CrmActor,
   readOnly = false,
 ) {
-  const session = await req.transactionID!;
-  const query = (statement: ReturnType<typeof sql>) => executeSQL(p, session, statement);
-  await query(sql`SELECT pg_advisory_xact_lock_shared(726286)`);
-  return { p, req, actor: await currentNativeActor(p, user, req), query, readOnly };
+  const ctx = await deliveryContext(p, req, readOnly);
+  return { ...ctx, actor: await currentNativeActor(p, user, req) };
 }
 
 async function authorize(ctx: ResourceContext, cmd: CapacityInput | ItemInput) {
@@ -45,7 +54,7 @@ async function authorize(ctx: ResourceContext, cmd: CapacityInput | ItemInput) {
 
 // Sign the stored facts, including every occupied window. Use database-canonical JSONB
 // and epoch times so connection timezone and object insertion order cannot affect replay.
-async function seal(ctx: ResourceContext, event: Record<string, unknown>) {
+async function seal(ctx: DeliveryContext, event: Record<string, unknown>) {
   const { p, query } = ctx;
   const facts =
     event.action === "capacity"
@@ -75,7 +84,7 @@ async function seal(ctx: ResourceContext, event: Record<string, unknown>) {
 }
 
 export async function verifyResourceRecord(
-  ctx: ResourceContext,
+  ctx: DeliveryContext,
   target: { window: number } | { arrangement: number },
 ) {
   const filter =

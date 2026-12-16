@@ -377,6 +377,80 @@ CREATE TRIGGER stop_work BEFORE INSERT ON delivery_resource_events FOR EACH ROW 
     console.log(
       "PASS locked submission across booking end, protected historical case stage and distinct pause actions",
     );
+    const { changeDecisionGrant } = await import("../../src/server/delivery/decision-grants");
+    const { readCustomerDelivery, decideDelivery } =
+      await import("../../src/server/delivery/decisions");
+    await changeDecisionGrant(p, manager, {
+      protocol: "delivery-decision-grant-v1",
+      action: "grant",
+      expectedActorID: f.manager.id,
+      operationKey: randomUUID(),
+      caseID: source.caseID,
+      customerID: x.customer.account.id,
+      expectedRevision: 0,
+      expectedViewRevision: 1,
+      basis: "representative",
+      evidence: "PRIVATE verified representative",
+      validUntil: f.at(24),
+    });
+    await pauseItem(p, owner, { ...cmd(car, 5), reason: "PRIVATE unavailable" });
+    const customerView = () => readCustomerDelivery(p, x.principal, source.caseID);
+    const view = await customerView();
+    assert.doesNotMatch(JSON.stringify(view), /PRIVATE|evidence|contact|signature|reason|cost/i);
+    const choice = (y: typeof x, action: string, current = view) => ({
+      ...current.items.find((i) => i.target.itemID === y.itemID)!.target,
+      protocol: "delivery-decision-v1",
+      operationKey: randomUUID(),
+      choice: action,
+      explicit: true,
+      ...(action === "accept" ? {} : { reason: "PRIVATE customer explanation" }),
+    });
+    const submitDecision = (input: unknown) => decideDelivery(p, x.principal, input);
+    await denied(() => submitDecision(choice(car, "accept")));
+    const dispute = choice(material, "dispute");
+    assert.equal((await submitDecision(dispute)).status, "disputed");
+    await denied(() => submitDecision(choice(material, "accept")));
+    const cancellation = choice(car, "cancel");
+    await denied(() => submitDecision(cancellation), 400);
+    await denied(() =>
+      submitDecision({ ...choice(material, "cancel"), acceptCompleted: 2, cancelRemaining: 1 }),
+    );
+    await denied(() => submitDecision({ ...cancellation, acceptCompleted: 0, cancelRemaining: 2 }));
+    assert.equal(
+      (await submitDecision({ ...cancellation, acceptCompleted: 1, cancelRemaining: 1 })).status,
+      "cancelled",
+    );
+    await denied(() => resumeItem(p, owner, cmd(car, 6)));
+    const acceptance = choice(translation, "accept");
+    const pair = await Promise.all([submitDecision(acceptance), submitDecision(acceptance)]);
+    assert.deepEqual(pair[0], pair[1]);
+    assert.equal(pair[0].status, "accepted");
+    await denied(() => submitDecision(choice(translation, "accept")));
+    const conflicted = await progress();
+    assert.equal(conflicted.items.find((i) => i.itemID === material.itemID)!.status, "disputed");
+    assert.doesNotMatch(JSON.stringify(conflicted), /PRIVATE/);
+    await denied(() =>
+      closeCase(p, manager, { ...close, progressDigest: conflicted.progressDigest }),
+    );
+    const resolved = await submitDecision(choice(material, "accept", await customerView()));
+    assert.equal(resolved.revision, 2);
+    assert.equal((await submitDecision(dispute)).status, "disputed");
+    const settled = await progress();
+    const cancelled = settled.items.find((i) => i.itemID === car.itemID)!;
+    assert.deepEqual([cancelled.status, cancelled.done, cancelled.remaining], ["cancelled", 1, 1]);
+    assert.equal(cancelled.pauseAction, undefined);
+    const finish = { ...close, progressDigest: settled.progressDigest };
+    assert.equal((await closeCase(p, manager, finish)).stage, "completed");
+    assert.equal((await closeCase(p, manager, finish)).stage, "completed");
+    assert.equal((await progress()).stage, "completed");
+    assert.equal((await customerView()).canDecide, false);
+    const { confirmQuoteV3 } = await import("../../src/server/customer/quote-v3-confirm");
+    assert.equal((await confirmQuoteV3(p, x.principal, x.confirmation)).duplicate, true);
+    assert.equal((await db.query("SELECT * FROM delivery_decisions")).rowCount, 4);
+    assert.equal((await db.query("SELECT * FROM delivery_decision_events")).rowCount, 4);
+    console.log(
+      "PASS native dispute blocks closure, re-acceptance, concurrent acceptance, partial cancellation and mixed closure",
+    );
     const { down } = await import("../../src/migrations/20261217_060000_delivery_execution");
     await db.query("BEGIN");
     try {

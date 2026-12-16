@@ -10,7 +10,7 @@ import {
 import { catalogInstant } from "../../lib/quote-time";
 import type { CrmActor } from "../crm/access";
 import { item, id, parse, resourceFail as fail } from "./resource-contract";
-import { resourceWrite, verifyResourceRecord, type ResourceContext } from "./resource-transaction";
+import { resourceWrite, verifyResourceRecord, type DeliveryContext } from "./resource-transaction";
 import { currentOrigin, append, lockAllocated, checkActive } from "./resources";
 import { dbTime } from "./capacity";
 
@@ -41,7 +41,7 @@ export function measure(line: { unit: string; quantity: number }) {
 // Public reports live in signed receipts. The action description and restricted evidence stay
 // on the associated private arrangement. Verify the entire sequence, including prior bookings.
 export async function workHistory(
-  ctx: ResourceContext,
+  ctx: DeliveryContext,
   itemID: number,
   line: { unit: string; quantity: number },
 ) {

@@ -1,3 +1,4 @@
+import { nativeDecisions } from "./decision-evidence";
 import { createHash, createHmac } from "node:crypto";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
@@ -18,7 +19,11 @@ import { dbTime } from "./capacity";
 import { deliveryEvidence } from "./pending-evidence";
 import { workHistory } from "./execution";
 import { activeDeliveryStage, arrangementInTransaction } from "./resources";
-import { resourceContext, type ResourceContext } from "./resource-transaction";
+import {
+  resourceContext,
+  type ResourceContext,
+  type DeliveryContext,
+} from "./resource-transaction";
 import { id, parse, resourceFail as fail } from "./resource-contract";
 import { deliveryWrite, readDeliveryTransaction, DeliveryCommitUnknown } from "./transaction";
 
@@ -79,10 +84,6 @@ export function settleItems(items: Balance[], aftercare: string) {
   return items.every((i) => i.done === 0) ? ("cancelled" as const) : ("completed" as const);
 }
 
-// C07 owns the native decision reader. A staff command cannot supply a decision.
-function nativeDecisions(): ReadonlyMap<number, Decision> {
-  return new Map();
-}
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const closeInput = quoteV3Shape({
   protocol: quoteV3Literal("delivery-close-v1"),
@@ -115,7 +116,7 @@ function sign(p: Payload, row: Record<string, unknown>) {
     )
     .digest("hex");
 }
-async function closure(ctx: ResourceContext, caseID: number, cmd?: Close) {
+async function closure(ctx: DeliveryContext, caseID: number, cmd?: Close) {
   const filter = cmd
     ? sql`staff_id=${cmd.expectedActorID} AND operation_key=${cmd.operationKey}`
     : sql`service_case_id=${caseID}`;
@@ -124,6 +125,9 @@ async function closure(ctx: ResourceContext, caseID: number, cmd?: Close) {
   if (row.signature !== sign(ctx.p, row)) return fail(503);
   if (cmd && (row.service_case_id !== caseID || row.digest !== hash(cmd))) return fail();
   return { caseID, stage: String(row.stage) };
+}
+export async function deliveryClosed(ctx: DeliveryContext, caseID: number) {
+  return Boolean(await closure(ctx, caseID));
 }
 async function access(ctx: ResourceContext, caseID: number) {
   await requireAccessTarget(ctx.p, ctx.actor, { kind: "service-case", id: id(caseID) }, ctx.req);
@@ -140,7 +144,7 @@ async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
     )
   ).rows;
   const items = [];
-  const decisions = nativeDecisions();
+  const decisions = await nativeDecisions(ctx, caseID);
   const balances: Balance[] = [];
   let started = false;
   for (const row of rows) {
@@ -153,7 +157,15 @@ async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
     const balance = { ...state, ...work, decision: decisions.get(itemID) };
     balances.push(balance);
     const status = decisionStatus(balance);
-    items.push({ itemID, lineId: line.lineId, label: line.label, ...state, ...work, status });
+    items.push({
+      itemID,
+      decisionRevision: decisions.get(itemID)?.sequence ?? 0,
+      lineId: line.lineId,
+      label: line.label,
+      ...state,
+      ...work,
+      status,
+    });
   }
   const closed = await closure(ctx, caseID);
   const historical = !activeDeliveryStage(c.stage);

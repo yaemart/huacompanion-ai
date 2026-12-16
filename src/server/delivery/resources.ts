@@ -26,13 +26,14 @@ import {
   resourceContext,
   verifyResourceRecord,
   type ResourceContext,
+  type DeliveryContext,
 } from "./resource-transaction";
 import { dbTime, lockPools, checkCapacity } from "./capacity";
 import { qualify } from "./resource-qualification";
 import { paymentGate } from "./payment-gate";
 export { registerCapacity } from "./capacity";
 
-async function latest(ctx: ResourceContext, itemID: number) {
+export async function latest(ctx: DeliveryContext, itemID: number) {
   const { query } = ctx;
   const row = (
     await query(sql`SELECT id,revision,reservation_id,phase,starts_at,ends_at,expires_at,details
@@ -89,6 +90,12 @@ export async function currentOrigin(
     item.line_id !== cmd.lineId ||
     item.quote_id !== cmd.quoteID ||
     c.acceptedQuote !== cmd.quoteID
+  )
+    return fail();
+  if (
+    action !== "read" &&
+    (await query(sql`SELECT 1 FROM delivery_decisions WHERE item_id=${cmd.itemID} LIMIT 1`)).rows
+      .length
   )
     return fail();
   const history = await latest(ctx, cmd.itemID);
@@ -392,6 +399,11 @@ export async function arrangementInTransaction(
           ? "reserved"
           : "unconfirmed";
   if (status === "paused") {
+    if (
+      (await ctx.query(sql`SELECT 1 FROM delivery_decisions WHERE item_id=${itemID} LIMIT 1`)).rows
+        .length
+    )
+      return { revision: h?.revision ?? 1, status, payment, arrangement };
     const pauseAction =
       h?.phase === "paused"
         ? "resume"
