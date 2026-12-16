@@ -270,6 +270,22 @@ try {
     console.log(
       "PASS manager scope, grant/revoke, last-view cascade, no revival, unchanged access receipt and stale offer",
     );
+    const stamp = (await db.query("SELECT signature FROM delivery_receipts")).rows[0].signature;
+    await db.query("ALTER TABLE delivery_receipts DISABLE TRIGGER delivery_write");
+    try {
+      await db.query("UPDATE delivery_receipts SET signature=repeat('0',64)");
+      const damaged = await Promise.all([
+        fetch(acceptanceBase + path + "?caseID=" + caseID, { headers: cookie(customer) }),
+        acceptancePost(path, input, cookie(customer)),
+      ]);
+      assert.deepEqual(
+        damaged.map((r) => r.status),
+        [503, 503],
+      );
+    } finally {
+      await db.query("UPDATE delivery_receipts SET signature=$1", [stamp]);
+      await db.query("ALTER TABLE delivery_receipts ENABLE TRIGGER delivery_write");
+    }
     await db.query(`CREATE FUNCTION reject_decision() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced audit failure'; END $$;
  CREATE TRIGGER reject_decision BEFORE INSERT ON delivery_decision_events FOR EACH ROW EXECUTE FUNCTION reject_decision()`);
     await post(input, 503);

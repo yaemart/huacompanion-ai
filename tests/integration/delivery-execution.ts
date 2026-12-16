@@ -271,6 +271,43 @@ CREATE TRIGGER stop_work BEFORE INSERT ON delivery_resource_events FOR EACH ROW 
     console.log(
       "PASS controlled decision facts: dispute, quantity reconciliation, whole cancellation and aftercare",
     );
+    const { changeDecisionGrant } = await import("../../src/server/delivery/decision-grants");
+    const { readCustomerDelivery, decideDelivery } =
+      await import("../../src/server/delivery/decisions");
+    await changeDecisionGrant(p, manager, {
+      protocol: "delivery-decision-grant-v1",
+      action: "grant",
+      expectedActorID: f.manager.id,
+      operationKey: randomUUID(),
+      caseID: source.caseID,
+      customerID: x.customer.account.id,
+      expectedRevision: 0,
+      expectedViewRevision: 1,
+      basis: "representative",
+      evidence: "PRIVATE verified representative",
+      validUntil: f.at(24),
+    });
+    const customerView = () => readCustomerDelivery(p, x.principal, source.caseID);
+    const translator = async () =>
+      (await customerView()).items.find((i) => i.target.itemID === translation.itemID)!;
+    const translateDecision = async (choice: string) => ({
+      ...(await translator()).target,
+      protocol: "delivery-decision-v1",
+      operationKey: randomUUID(),
+      choice,
+      explicit: true,
+      reason: "PRIVATE customer follow-up",
+    });
+    const objection = await translateDecision("dispute");
+    assert.equal((await decideDelivery(p, x.principal, objection)).status, "disputed");
+    await denied(() => resumeItem(p, owner, cmd(translation, 6)));
+    const reconsider = await translator();
+    assert.deepEqual(reconsider.options.sort(), ["cancel", "continue"]);
+    const keep = await translateDecision("continue");
+    assert.equal((await decideDelivery(p, x.principal, keep)).status, "paused");
+    assert.equal((await translator()).status, "paused");
+    await denied(() => decideDelivery(p, x.principal, { ...keep, operationKey: randomUUID() }));
+    await denied(() => closeCase(p, manager, close));
     await resumeItem(p, owner, cmd(translation, 6));
     assert.deepEqual(await usage(), end);
     const read = () => readArrangement(p, owner, source.caseID, translation.itemID);
@@ -296,6 +333,8 @@ CREATE TRIGGER stop_work BEFORE INSERT ON delivery_resource_events FOR EACH ROW 
     await recordWork(p, owner, work(translation, 10, 83, true));
     const final = (await progress()).items.find((i) => i.itemID === translation.itemID)!;
     assert.equal(final.done, 120);
+    assert.equal((await translator()).status, "delivered");
+    assert.equal((await decideDelivery(p, x.principal, keep)).status, "paused");
     assert.equal(final.status, "delivered");
     assert.equal(final.reports.length, 2);
     await denied(() => closeCase(p, manager, close));
@@ -362,6 +401,8 @@ CREATE TRIGGER stop_work BEFORE INSERT ON delivery_resource_events FOR EACH ROW 
         expired: "record-pause",
       },
     );
+    const expiredView = await readCustomerDelivery(p, late.principal, late.source.caseID);
+    assert.equal(expiredView.items[0].status, "paused");
     const remainder = {
       ...report,
       expectedItemRevision: 5,
@@ -377,24 +418,7 @@ CREATE TRIGGER stop_work BEFORE INSERT ON delivery_resource_events FOR EACH ROW 
     console.log(
       "PASS locked submission across booking end, protected historical case stage and distinct pause actions",
     );
-    const { changeDecisionGrant } = await import("../../src/server/delivery/decision-grants");
-    const { readCustomerDelivery, decideDelivery } =
-      await import("../../src/server/delivery/decisions");
-    await changeDecisionGrant(p, manager, {
-      protocol: "delivery-decision-grant-v1",
-      action: "grant",
-      expectedActorID: f.manager.id,
-      operationKey: randomUUID(),
-      caseID: source.caseID,
-      customerID: x.customer.account.id,
-      expectedRevision: 0,
-      expectedViewRevision: 1,
-      basis: "representative",
-      evidence: "PRIVATE verified representative",
-      validUntil: f.at(24),
-    });
     await pauseItem(p, owner, { ...cmd(car, 5), reason: "PRIVATE unavailable" });
-    const customerView = () => readCustomerDelivery(p, x.principal, source.caseID);
     const view = await customerView();
     assert.doesNotMatch(JSON.stringify(view), /PRIVATE|evidence|contact|signature|reason|cost/i);
     const choice = (y: typeof x, action: string, current = view) => ({
@@ -446,8 +470,8 @@ CREATE TRIGGER stop_work BEFORE INSERT ON delivery_resource_events FOR EACH ROW 
     assert.equal((await customerView()).canDecide, false);
     const { confirmQuoteV3 } = await import("../../src/server/customer/quote-v3-confirm");
     assert.equal((await confirmQuoteV3(p, x.principal, x.confirmation)).duplicate, true);
-    assert.equal((await db.query("SELECT * FROM delivery_decisions")).rowCount, 4);
-    assert.equal((await db.query("SELECT * FROM delivery_decision_events")).rowCount, 4);
+    assert.equal((await db.query("SELECT * FROM delivery_decisions")).rowCount, 6);
+    assert.equal((await db.query("SELECT * FROM delivery_decision_events")).rowCount, 6);
     console.log(
       "PASS native dispute blocks closure, re-acceptance, concurrent acceptance, partial cancellation and mixed closure",
     );

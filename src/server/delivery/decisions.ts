@@ -10,7 +10,7 @@ import { resourceFail as fail, id, parse } from "./resource-contract";
 import { readDeliveryTransaction } from "./transaction";
 import { deliveryEvidence } from "./pending-evidence";
 import { workHistory } from "./execution";
-import { activeDeliveryStage, latest } from "./resources";
+import { activeDeliveryStage, latest, customerArrangementStatus } from "./resources";
 import { decisionStatus, deliveryClosed } from "./case-progress";
 import { decisionSeal, decisionWrite } from "./decision-transaction";
 import {
@@ -60,7 +60,9 @@ type Context = Awaited<ReturnType<typeof authorize>>;
 async function offers(ctx: Context) {
   const { caseID, p, req, query, customer } = ctx;
   const c = await p.findByID({ collection: "service-cases", id: caseID, depth: 0, req });
-  const origin = (await deliveryEvidence(p, req, [c])).sources.get(caseID);
+  const evidence = await deliveryEvidence(p, req, [c]);
+  if (evidence.unverifiable.has(caseID)) return fail(503);
+  const origin = evidence.sources.get(caseID);
   if (!origin?.existing || origin.quote.reviewStatus !== "approved") return fail(409);
   const q = validateQuoteV3Stored(origin.quote);
   const grantID = await currentDecisionGrant(ctx, { caseID, customerID: customer.id });
@@ -82,15 +84,6 @@ async function offers(ctx: Context) {
     const raw = h?.phase ?? "pending";
     const phase = raw === "released" ? "pending" : raw;
     const decision = decisions.get(itemID);
-    const { reports, unit, total, done, remaining } = await workHistory(ctx, itemID, line);
-    const status = decisionStatus({ revision, status: phase, total, done, remaining, decision });
-    const options: DecisionInput["choice"][] = [];
-    if (canDecide && (!decision || decision.kind === "dispute")) {
-      if (phase === "delivered") options.push("accept");
-      if (phase === "pending" || phase === "paused") options.push("cancel");
-      if (!decision && done > 0 && (phase === "delivered" || phase === "paused"))
-        options.push("dispute");
-    }
     const target = {
       caseID,
       itemID,
@@ -103,6 +96,26 @@ async function offers(ctx: Context) {
       contractFingerprint: q.contractFingerprint,
       lineId: line.lineId,
     };
+    const effective = await customerArrangementStatus(ctx, target, h, line);
+    const { reports, unit, total, done, remaining } = await workHistory(ctx, itemID, line);
+    const status = decisionStatus({
+      revision,
+      status: effective,
+      total,
+      done,
+      remaining,
+      decision,
+    });
+    const options: DecisionInput["choice"][] = [];
+    // Only a recorded pause or release frees capacity. A derived pause is display-only.
+    const disputed = decision?.kind === "dispute";
+    if (canDecide && (!decision || disputed || decision.kind === "continue")) {
+      if (phase === "delivered") options.push("accept");
+      if (phase === "pending" || phase === "paused") options.push("cancel");
+      if (disputed && phase === "paused") options.push("continue");
+      if (!disputed && done > 0 && (phase === "delivered" || phase === "paused"))
+        options.push("dispute");
+    }
     const aftercare = line.responsibilitySnapshot.aftercare;
     const display = {
       label: line.label,
@@ -159,7 +172,9 @@ export async function decideDelivery(
       caseID: cmd.caseID,
       itemID: cmd.itemID,
       revision: d.sequence,
-      status: { accept: "accepted", dispute: "disputed", cancel: "cancelled" }[cmd.choice],
+      status: { accept: "accepted", dispute: "disputed", cancel: "cancelled", continue: "paused" }[
+        cmd.choice
+      ],
     };
   };
   return decisionWrite(p, authenticate, receipt, async (ctx) => {
@@ -186,7 +201,7 @@ export async function decideDelivery(
       cmd,
       at,
       sessionID: id(customer.customerSessionID),
-      accepted: cmd.choice === "dispute" ? 0 : item.done,
+      accepted: cmd.choice === "accept" || cmd.choice === "cancel" ? item.done : 0,
       cancelled: cmd.choice === "cancel" ? item.remaining : 0,
       contact: item.aftercare.name,
       summary: item.label,

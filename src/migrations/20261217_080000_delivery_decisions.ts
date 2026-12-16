@@ -46,7 +46,7 @@ export async function up({ db }: MigrateUpArgs) {
   id serial PRIMARY KEY, item_id integer NOT NULL, batch_id integer NOT NULL, service_case_id integer NOT NULL,
   quote_id integer NOT NULL,line_id varchar NOT NULL,customer_id integer NOT NULL,grant_id integer NOT NULL,
   revision integer NOT NULL CHECK(revision>0),item_revision integer NOT NULL CHECK(item_revision>0),
-  choice text NOT NULL CHECK(choice IN ('accept','cancel','dispute')),record text NOT NULL,
+  choice text NOT NULL CHECK(choice IN ('accept','cancel','dispute','continue')),record text NOT NULL,
   FOREIGN KEY(item_id,batch_id,service_case_id,quote_id,line_id) REFERENCES delivery_items(id,batch_id,service_case_id,quote_id,line_id),
   FOREIGN KEY(grant_id,customer_id,service_case_id) REFERENCES delivery_decision_grants(id,customer_id,service_case_id),
   UNIQUE(item_id,revision),UNIQUE(id,customer_id)

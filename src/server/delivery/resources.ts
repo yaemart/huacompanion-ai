@@ -28,9 +28,11 @@ import {
   type ResourceContext,
   type DeliveryContext,
 } from "./resource-transaction";
-import { dbTime, lockPools, checkCapacity } from "./capacity";
+import { dbTime, lockPools, checkCapacity, type Subject } from "./capacity";
 import { qualify } from "./resource-qualification";
-import { paymentGate } from "./payment-gate";
+import type { QuoteV3FrozenLine } from "../../lib/quote-v3-types";
+import { decisionBlocksExecution } from "./decision-evidence";
+import { paymentGate, type PaymentTarget } from "./payment-gate";
 export { registerCapacity } from "./capacity";
 
 export async function latest(ctx: DeliveryContext, itemID: number) {
@@ -92,12 +94,7 @@ export async function currentOrigin(
     c.acceptedQuote !== cmd.quoteID
   )
     return fail();
-  if (
-    action !== "read" &&
-    (await query(sql`SELECT 1 FROM delivery_decisions WHERE item_id=${cmd.itemID} LIMIT 1`)).rows
-      .length
-  )
-    return fail();
+  if (action !== "read" && (await decisionBlocksExecution(ctx, cmd.itemID))) return fail();
   const history = await latest(ctx, cmd.itemID);
   if ((history?.revision ?? 1) !== cmd.expectedItemRevision) return fail();
   const evidence = await deliveryEvidence(p, req, [c]);
@@ -112,23 +109,24 @@ export async function currentOrigin(
   )
     return fail();
   await verifyQuoteV3ReviewProof(p, user, req, scope, q.id);
+  return { history, line, subject: await resourceSubject(ctx, q.id, line.lineId, scope.teamID) };
+}
+
+async function resourceSubject(
+  { query }: DeliveryContext,
+  quoteID: number,
+  lineID: string,
+  teamID: number,
+) {
   const link = (
-    await query(sql`SELECT definition,capability_id FROM service_quote_catalog_links
-    WHERE quote_id=${q.id} AND line_id=${line.lineId} AND team_id=${scope.teamID}`)
+    await query(sql`SELECT definition,capability_id,team_id FROM service_quote_catalog_links
+    WHERE quote_id=${quoteID} AND line_id=${lineID}`)
   ).rows[0];
   if (!link) return fail(503);
+  if (link.team_id !== teamID) return fail();
   const r = validateQuoteV3Reference(link.definition);
   if (r.capabilityID !== link.capability_id) return fail(503);
-  return {
-    history,
-    line,
-    subject: {
-      kind: r.subjectType,
-      id: r.subjectID,
-      team: scope.teamID,
-      capabilityID: r.capabilityID,
-    },
-  };
+  return { kind: r.subjectType, id: r.subjectID, team: teamID, capabilityID: r.capabilityID };
 }
 
 type Booking = {
@@ -339,7 +337,6 @@ export async function arrangementInTransaction(
   ).rows[0];
   if (!binding) return fail(404);
   const h = await latest(ctx, itemID);
-  const now = await dbTime(ctx);
   const target = {
     caseID,
     itemID,
@@ -348,6 +345,80 @@ export async function arrangementInTransaction(
     lineId: String(binding.line_id),
     contractFingerprint: String(binding.contract_fingerprint),
   };
+  const { status, payment } = await effectiveArrangement(ctx, target, h, async (revision) => {
+    const parent = await p.findByID({
+      collection: "service-cases",
+      id: caseID,
+      req,
+      depth: 0,
+      select: { revision: true },
+    });
+    return currentOrigin(
+      ctx,
+      user,
+      {
+        ...target,
+        expectedActorID: id(ctx.actor.id),
+        expectedCaseRevision: parent.revision,
+        expectedItemRevision: revision,
+      },
+      "read",
+    );
+  });
+  const arrangement =
+    status === "paused"
+      ? "needs-replan"
+      : h?.phase === "confirmed" || h?.phase === "in-progress"
+        ? "confirmed"
+        : status === "reserved"
+          ? "reserved"
+          : "unconfirmed";
+  if (status === "paused") {
+    if (await decisionBlocksExecution(ctx, itemID))
+      return { revision: h?.revision ?? 1, status, payment, arrangement };
+    const pauseAction =
+      h?.phase === "paused"
+        ? "resume"
+        : h?.phase === "reserved"
+          ? "release-reservation"
+          : "record-pause";
+    return { revision: h?.revision ?? 1, status, payment, arrangement, pauseAction };
+  }
+  return { revision: h?.revision ?? 1, status, payment, arrangement };
+}
+
+type History = Awaited<ReturnType<typeof latest>>;
+
+// Caller has already checked the customer's case access and verified the frozen line.
+// Do not create a synthetic staff actor or expose qualification/payment data.
+export async function customerArrangementStatus(
+  ctx: DeliveryContext,
+  target: PaymentTarget,
+  h: History,
+  line: QuoteV3FrozenLine,
+) {
+  const { status } = await effectiveArrangement(ctx, target, h, async () => {
+    const row = (
+      await ctx.query(
+        sql`SELECT i.team_id,c.stage FROM service_cases c JOIN inquiries i ON i.id=c.inquiry_id WHERE c.id=${target.caseID}`,
+      )
+    ).rows[0];
+    if (!row?.team_id || !activeDeliveryStage(String(row.stage))) return fail();
+    return {
+      line,
+      subject: await resourceSubject(ctx, target.quoteID, line.lineId, id(row.team_id)),
+    };
+  });
+  return status;
+}
+
+async function effectiveArrangement(
+  ctx: DeliveryContext,
+  target: PaymentTarget,
+  h: History,
+  resolveOrigin: (revision: number) => Promise<{ subject: Subject; line: QuoteV3FrozenLine }>,
+) {
+  const now = await dbTime(ctx);
   const { payment } = await paymentGate(ctx, target, now);
   let status = h?.phase ?? "pending";
   if ((h?.phase === "reserved" && h.expiresAt <= now) || h?.phase === "released")
@@ -360,24 +431,7 @@ export async function arrangementInTransaction(
     !(h.phase === "reserved" && h.expiresAt <= now)
   ) {
     try {
-      const parent = await p.findByID({
-        collection: "service-cases",
-        id: caseID,
-        req,
-        depth: 0,
-        select: { revision: true },
-      });
-      const { subject, line } = await currentOrigin(
-        ctx,
-        user,
-        {
-          ...target,
-          expectedActorID: id(ctx.actor.id),
-          expectedCaseRevision: parent.revision,
-          expectedItemRevision: h.revision,
-        },
-        "read",
-      );
+      const { subject, line } = await resolveOrigin(h.revision);
       const windows = await lockPools(ctx, subject, h.startsAt, h.endsAt);
       if (
         h.endsAt <= now ||
@@ -390,27 +444,5 @@ export async function arrangementInTransaction(
       status = "paused";
     }
   }
-  const arrangement =
-    status === "paused"
-      ? "needs-replan"
-      : h?.phase === "confirmed" || h?.phase === "in-progress"
-        ? "confirmed"
-        : status === "reserved"
-          ? "reserved"
-          : "unconfirmed";
-  if (status === "paused") {
-    if (
-      (await ctx.query(sql`SELECT 1 FROM delivery_decisions WHERE item_id=${itemID} LIMIT 1`)).rows
-        .length
-    )
-      return { revision: h?.revision ?? 1, status, payment, arrangement };
-    const pauseAction =
-      h?.phase === "paused"
-        ? "resume"
-        : h?.phase === "reserved"
-          ? "release-reservation"
-          : "record-pause";
-    return { revision: h?.revision ?? 1, status, payment, arrangement, pauseAction };
-  }
-  return { revision: h?.revision ?? 1, status, payment, arrangement };
+  return { status, payment };
 }

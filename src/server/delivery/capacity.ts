@@ -2,10 +2,10 @@ import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 import { isAdmin } from "../../cms/access";
 import type { CrmActor } from "../crm/access";
-import { resourceWrite, verifyResourceRecord, type ResourceContext } from "./resource-transaction";
+import { resourceWrite, verifyResourceRecord, type DeliveryContext } from "./resource-transaction";
 import { capacityInput, id, parse, resourceFail as fail } from "./resource-contract";
 
-export async function dbTime({ query }: Pick<ResourceContext, "query">) {
+export async function dbTime({ query }: Pick<DeliveryContext, "query">) {
   const row = (
     await query(sql`SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint AS ms`)
   ).rows[0];
@@ -73,7 +73,7 @@ export type Subject = {
   capabilityID: number;
 };
 export async function lockPools(
-  ctx: ResourceContext,
+  ctx: DeliveryContext,
   subject: Subject,
   startsAt: string,
   endsAt: string,
@@ -114,7 +114,7 @@ export async function lockPools(
 
 // Count the peak concurrent seats, not the number of reservations intersecting the request.
 export async function checkCapacity(
-  { query }: ResourceContext,
+  { query }: DeliveryContext,
   windows: Awaited<ReturnType<typeof lockPools>>,
   startsAt: string,
   endsAt: string,

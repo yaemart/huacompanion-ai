@@ -28,7 +28,7 @@ import { id, parse, resourceFail as fail } from "./resource-contract";
 import { deliveryWrite, readDeliveryTransaction, DeliveryCommitUnknown } from "./transaction";
 
 type Decision = {
-  kind: "accept" | "cancel" | "dispute";
+  kind: "accept" | "cancel" | "dispute" | "continue";
   revision: number;
   accepted: number;
   cancelled: number;
@@ -47,6 +47,8 @@ type Balance = {
 // reconciliation, so a decision can never turn an unfinished action into a delivered one.
 export function decisionStatus({ status, total, done, remaining, revision, decision: d }: Balance) {
   if (!d) return status;
+  // Resolving a partial dispute permits re-planning, never acceptance or immediate start.
+  if (d.kind === "continue" && d.revision <= revision) return status;
   if (d.revision !== revision) return fail(503);
   if (d.kind === "dispute") return "disputed";
   if (
@@ -74,7 +76,7 @@ export function decisionStatus({ status, total, done, remaining, revision, decis
 export function settleItems(items: Balance[], aftercare: string) {
   if (!items.length || !aftercare.trim()) return null;
   for (const item of items) {
-    if (!item.decision) return null;
+    if (!item.decision || item.decision.kind === "continue") return null;
     try {
       if (!["accepted", "cancelled"].includes(decisionStatus(item))) return null;
     } catch {
