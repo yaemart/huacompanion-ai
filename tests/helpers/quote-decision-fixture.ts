@@ -6,7 +6,11 @@ import { quoteV3Integer } from "../../src/lib/quote-v3-contract";
 import { quoteV3Action } from "../../src/server/business/quote-v3-service";
 import { quoteSubmissionFixture } from "./quote-submission-fixture";
 
-export async function quoteDecisionFixture(p: Payload, complex = true, expiresAt?: string) {
+export async function quoteDecisionFixture(
+  p: Payload,
+  complex: boolean | "delivery" = true,
+  expiresAt?: string,
+) {
   const x = await quoteSubmissionFixture(p, complex, expiresAt);
   await quoteV3Action(p, x.f.actor, await x.command());
   const manager = x.f.actors.get(x.f.manager.id)!;

@@ -76,6 +76,24 @@ async function originalBindings(p: Payload, req: PayloadRequest, ids: number[]) 
 }
 
 export async function deliveryPageStates(p: Payload, req: PayloadRequest, cases: Case[]) {
+  return (await deliveryEvidence(p, req, cases)).states;
+}
+
+// This material stays inside the service. Only the whitelisted states above reach GET.
+export async function deliveryEvidence(p: Payload, req: PayloadRequest, cases: Case[]) {
+  const unverifiable = new Set<number>();
+  function badProof(caseID: number) {
+    unverifiable.add(caseID);
+    return "needs-review" as const;
+  }
+  const sources = new Map<
+    number,
+    {
+      quote: ServiceQuote;
+      confirmationEventID: number;
+      existing: { batchID: number; eventID: number } | null;
+    }
+  >();
   const ids = cases.map((c) => c.id);
   // A damaged case pointer must never add a candidate to the actual owner's quote set.
   const quotes = await readRows(p, req, "service-quotes", {
@@ -122,13 +140,13 @@ export async function deliveryPageStates(p: Payload, req: PayloadRequest, cases:
         : "needs-review";
     const receipts = byQuote.get(q.id) ?? [];
     const event = byEvent.get(Number(receipts[0]?.event));
-    if (receipts.length !== 1 || !event) return "needs-review";
+    if (receipts.length !== 1 || !event) return badProof(c.id);
     // Data inconsistencies affect this case only. Storage and authentication errors propagate.
     try {
       if (verifyQuoteV3ReportingEvent(p, q, event, receipts[0]) !== "confirm")
-        return "needs-review";
+        return badProof(c.id);
     } catch {
-      return "needs-review";
+      return badProof(c.id);
     }
     const origin = {
       caseID: c.id,
@@ -148,10 +166,10 @@ export async function deliveryPageStates(p: Payload, req: PayloadRequest, cases:
           signature,
         )
       )
-        return "needs-review";
+        return badProof(c.id);
       batch = original;
     }
-    return classifyItemization(
+    const state = classifyItemization(
       {
         caseID: c.id,
         acceptedQuoteID: c.acceptedQuote,
@@ -160,11 +178,20 @@ export async function deliveryPageStates(p: Payload, req: PayloadRequest, cases:
       },
       { batch, rows },
     );
+    if (state !== "needs-review") {
+      sources.set(c.id, {
+        quote: q,
+        confirmationEventID: event.id,
+        existing: batch ? { batchID: Number(batch.id), eventID: Number(batches[0].eventID) } : null,
+      });
+    }
+    return state;
   }
-  return cases.map((c) => ({
+  const states = cases.map((c) => ({
     caseID: c.id,
     title: c.title,
     caseRevision: c.revision,
     state: stateFor(c, byCase.get(c.id) ?? []),
   }));
+  return { states, sources, unverifiable };
 }

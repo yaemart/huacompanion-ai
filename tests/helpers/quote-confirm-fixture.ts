@@ -22,7 +22,7 @@ export type ConfirmUnderTest = (
 export async function quoteConfirmFixture(
   p: Payload,
   legacy = false,
-  complex = false,
+  complex: boolean | "delivery" = false,
   viewOnly = false,
   expiresAt?: string,
 ) {

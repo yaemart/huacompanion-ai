@@ -9,7 +9,7 @@ import { assemblyCost, assemblyProvider } from "./quote-assembly-fixture";
 
 export async function quoteSubmissionFixture(
   p: Payload,
-  complex = false,
+  complex: boolean | "delivery" = false,
   expiresAt?: string,
   templated = false,
 ) {
@@ -30,6 +30,24 @@ export async function quoteSubmissionFixture(
       clientLineKey: randomUUID(),
     }));
     body.quote.lines[1].costVersionID = cost.id;
+    if (complex === "delivery") {
+      const [hourly, , third] = body.quote.lines;
+      hourly.unit = "per-hour";
+      hourly.quantity = 10;
+      hourly.priceID = (await f.createPrice({ unit: hourly.unit })).id;
+      hourly.capabilityID = f.alternative.id;
+      hourly.responsibility.execution = {
+        ...hourly.responsibility.execution,
+        kind: "staff",
+        id: f.other.id,
+      };
+      third.capabilityID = (await f.createCapability(f.admin)).id;
+      third.responsibility.execution = {
+        ...third.responsibility.execution,
+        kind: "staff",
+        id: f.admin.id,
+      };
+    }
     body.quote.lines[2].adjustment = {
       unitMinor: 0,
       reason: "ADJUST_PRIVATE_REASON",

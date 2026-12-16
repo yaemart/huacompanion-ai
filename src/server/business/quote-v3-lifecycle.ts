@@ -27,7 +27,18 @@ export async function lifecycleQuoteV3(
     if (intent.action !== "send" && intent.action !== "withdraw" && intent.action !== "stage")
       return fail();
     const scope = await quoteCatalogContext(p, user, intent, req, true);
+    // A normal lifecycle command cannot replace the contract or reset delivery arrangements.
+    const batches = await executeSQL(
+      p,
+      await req.transactionID!,
+      sql`SELECT 1 FROM delivery_batches WHERE service_case_id=${scope.caseID} LIMIT 1`,
+    );
     const c = await p.findByID({ collection: "service-cases", id: scope.caseID, depth: 0, req });
+    if (
+      batches.rows.length &&
+      (intent.action !== "withdraw" || relationID(c.latestQuote) === intent.quote)
+    )
+      return fail(409);
     if (!Number.isSafeInteger(c.revision + 1)) return fail(409);
     let q: QuoteV3Stored | null = null;
     let meta: ServiceQuote | null = null;
@@ -107,6 +118,7 @@ export async function lifecycleQuoteV3(
     } else if (intent.action === "withdraw") {
       if (!q || !meta) return fail();
       if (!["draft", "sent"].includes(meta.status)) return fail(409);
+      if (batches.rows.length && meta.status !== "draft") return fail(409);
       updates.set(q.id, "withdrawn");
       if (relationID(c.latestQuote) === q.id)
         change = { latestQuote: null, stage: "quoting", resourceConfirmed: false };

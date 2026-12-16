@@ -145,31 +145,45 @@ export async function readDeliveryTransaction<T>(
 
 /** Internal evidence lookup. The command/read layer must first establish current access. */
 export async function readDeliveryReceipt(p: Payload, identity: Identity): Promise<Result | null> {
+  return readDeliveryTransaction(p, (req) => readDeliveryReceiptInTransaction(p, req, identity));
+}
+
+export async function readDeliveryReceiptInTransaction(
+  p: Payload,
+  req: PayloadRequest,
+  identity: Identity,
+): Promise<Result | null> {
   const i = readIdentity(identity);
-  return readDeliveryTransaction(p, async (req) => {
-    const actor = i.actorKind === "staff" ? sql`staff_id` : sql`customer_id`;
-    const { rows } = await executeSQL(
-      p,
-      await req.transactionID!,
-      sql`
+  const actor = i.actorKind === "staff" ? sql`staff_id` : sql`customer_id`;
+  const alternate =
+    i.actorKind === "staff"
+      ? sql`
+      UNION ALL SELECT r.service_case_id,k.input_digest,r.batch_id,k.event_id,k.signature
+      FROM delivery_itemize_keys k JOIN delivery_receipts r ON r.event_id=k.event_id
+      WHERE k.staff_id=${i.actorID} AND k.operation_key=${i.operationKey}`
+      : sql``;
+  const { rows } = await executeSQL(
+    p,
+    await req.transactionID!,
+    sql`
       SELECT service_case_id,input_digest,batch_id,event_id,signature FROM delivery_receipts
-        WHERE ${actor}=${i.actorID} AND operation_key=${i.operationKey}`,
-    );
-    if (!rows.length) return null;
-    const row = rows[0];
-    let result: Result;
-    let stored: Identity;
-    try {
-      stored = readIdentity({ ...i, caseID: row.service_case_id, inputDigest: row.input_digest });
-      result = readResult({ batchID: row.batch_id, eventID: row.event_id });
-      if (!verifyDeliveryReceiptSignature(p, stored, result, row.signature)) return unavailable();
-    } catch {
-      return unavailable();
-    }
-    if (stored.caseID !== i.caseID || stored.inputDigest !== i.inputDigest)
-      throw new CrmError("交付原键与请求不一致", 409);
-    return result;
-  });
+        WHERE ${actor}=${i.actorID} AND operation_key=${i.operationKey} ${alternate}`,
+  );
+  if (!rows.length) return null;
+  if (rows.length !== 1) return unavailable();
+  const row = rows[0];
+  let result: Result;
+  let stored: Identity;
+  try {
+    stored = readIdentity({ ...i, caseID: row.service_case_id, inputDigest: row.input_digest });
+    result = readResult({ batchID: row.batch_id, eventID: row.event_id });
+    if (!verifyDeliveryReceiptSignature(p, stored, result, row.signature)) return unavailable();
+  } catch {
+    return unavailable();
+  }
+  if (stored.caseID !== i.caseID || stored.inputDigest !== i.inputDigest)
+    throw new CrmError("交付原键与请求不一致", 409);
+  return result;
 }
 
 export class DeliveryCommitUnknown extends CrmError {
@@ -183,29 +197,46 @@ export class DeliveryCommitUnknown extends CrmError {
 export async function withDeliveryTransaction(
   p: Payload,
   identity: Identity,
-  write: (req: PayloadRequest) => Promise<Result>,
+  write: (req: PayloadRequest) => Promise<Result | { existing: Result } | { alternate: Result }>,
 ): Promise<Result> {
   const i = readIdentity(identity);
   const token = runToken();
   let expected: Result | undefined;
   try {
-    await quoteV3Transaction(p, async (req) => {
+    const existing = await quoteV3Transaction(p, async (req) => {
       await checkOwner(p, req, token);
       const session = await req.transactionID!;
       await executeSQL(p, session, sql`SELECT set_config('hua.delivery_run',${token},true)`);
-      const result = readResult(await write(req));
+      const outcome = await write(req);
+      if ("existing" in outcome) {
+        await checkOwner(p, req, token);
+        return readResult(outcome.existing);
+      }
+      const result = readResult("alternate" in outcome ? outcome.alternate : outcome);
       await checkConfirmation(p, req, result.batchID);
       await checkOwner(p, req, token);
-      await executeSQL(
-        p,
-        session,
-        sql`INSERT INTO delivery_receipts
+      if ("alternate" in outcome) {
+        if (i.actorKind !== "staff") return unavailable();
+        await executeSQL(
+          p,
+          session,
+          sql`INSERT INTO delivery_itemize_keys
+          (staff_id,operation_key,event_id,input_digest,signature)
+          VALUES(${i.actorID},${i.operationKey},${result.eventID},${i.inputDigest},${signature(p, i, result)})`,
+        );
+      } else
+        await executeSQL(
+          p,
+          session,
+          sql`INSERT INTO delivery_receipts
         (batch_id,service_case_id,event_id,staff_id,customer_id,operation_key,input_digest,signature)
         VALUES (${result.batchID},${i.caseID},${result.eventID},${i.actorKind === "staff" ? i.actorID : null},
           ${i.actorKind === "customer" ? i.actorID : null},${i.operationKey},${i.inputDigest},${signature(p, i, result)})`,
-      );
+        );
       expected = result;
+      return null;
     });
+    if (existing) return existing;
   } catch (error) {
     if (!(error instanceof QuoteV3CommitUnknown) || !expected) throw error;
   }

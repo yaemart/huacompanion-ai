@@ -7,6 +7,7 @@ import { quoteConfirmFixture } from "./quote-confirm-fixture";
 import { confirmQuoteV3 } from "../../src/server/customer/quote-v3-confirm";
 import { executeSQL } from "../../src/server/db-types";
 import { down } from "../../src/migrations/20261215_153500_delivery_storage";
+import { down as removeParentGuard } from "../../src/migrations/20261216_120000_delivery_parent";
 import { databaseFingerprints } from "./database-fingerprints";
 
 export async function confirmedOrigin(p: Payload, db: pg.Client) {
@@ -25,20 +26,22 @@ export async function confirmedOrigin(p: Payload, db: pg.Client) {
   };
 }
 
-export function downgradeDelivery(db: pg.Client) {
-  return down({
+export async function downgradeDelivery(db: pg.Client) {
+  const adapter = {
     db: { execute: (statement: string) => db.query(statement) },
-  } as unknown as MigrateDownArgs);
+  } as unknown as MigrateDownArgs;
+  await removeParentGuard(adapter);
+  await down(adapter);
 }
 
 export async function verifyDeliveryUpgrade(db: pg.Client) {
-  const name = "20261215_153500_delivery_storage";
+  const names = ["20261215_153500_delivery_storage", "20261216_120000_delivery_parent"];
   await db.query("BEGIN");
   try {
     await downgradeDelivery(db);
     assert.equal(
-      (await db.query("DELETE FROM payload_migrations WHERE name=$1", [name])).rowCount,
-      1,
+      (await db.query("DELETE FROM payload_migrations WHERE name=ANY($1)", [names])).rowCount,
+      names.length,
     );
     await db.query("COMMIT");
   } catch (error) {

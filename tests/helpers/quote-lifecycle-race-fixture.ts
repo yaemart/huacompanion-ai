@@ -17,7 +17,7 @@ function barrier() {
 }
 export async function observeLifecycleRace(
   p: Payload,
-  lock: number,
+  lock: number | "transactionid",
   install: (stop: (req: Partial<PayloadRequest>) => Promise<void>) => () => void,
   first: () => Promise<unknown>,
   second: () => Promise<unknown>,
@@ -48,12 +48,19 @@ export async function observeLifecycleRace(
     const deadline = Date.now() + 6000;
     let observed = false;
     while (Date.now() < deadline) {
-      const result = await pool.query(
-        `SELECT pid FROM pg_locks WHERE locktype='advisory' AND classid=0 AND objsubid=1
+      const result =
+        lock === "transactionid"
+          ? await pool.query(
+              `SELECT pid FROM pg_locks WHERE locktype='transactionid' AND NOT granted
+          AND $1=ANY(pg_blocking_pids(pid))`,
+              [blocker],
+            )
+          : await pool.query(
+              `SELECT pid FROM pg_locks WHERE locktype='advisory' AND classid=0 AND objsubid=1
         AND objid=$1 AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())
         AND $2=ANY(pg_blocking_pids(pid))`,
-        [lock, blocker],
-      );
+              [lock, blocker],
+            );
       if (result.rows.length) {
         observed = true;
         break;

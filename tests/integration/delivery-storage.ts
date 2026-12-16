@@ -156,7 +156,13 @@ try {
       db.query("UPDATE delivery_receipts SET signature=repeat('0',64)"),
       /owned transaction/,
     );
-    await assert.rejects(db.query("TRUNCATE delivery_receipts"), /owned transaction/);
+    // PostgreSQL checks referencing tables before invoking BEFORE TRUNCATE triggers.
+    await assert.rejects(db.query("TRUNCATE delivery_receipts"), pgError("0A000", /foreign key/));
+    await assert.rejects(db.query("TRUNCATE delivery_itemize_keys"), /owned transaction/);
+    await assert.rejects(
+      db.query("TRUNCATE delivery_receipts, delivery_itemize_keys"),
+      /owned transaction/,
+    );
     await assert.rejects(downgradeDelivery(db), /Preserve delivery history/);
     assert.deepEqual(await databaseFingerprints(db), sealed);
     const second = { ...reused, operationKey: randomUUID() };
