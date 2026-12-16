@@ -74,10 +74,10 @@ export async function approveSingleUnknownLifecycle(
     reason: "Explicit single unknown confirmation",
     selfReview: false,
     confirmations: {
-      responsibility: [quote.lines[0].lineId],
+      responsibility: quote.lines.map((line) => line.lineId),
       priceAdjustment: [],
       collection: [],
-      unknownCost: [quote.lines[0].lineId],
+      unknownCost: quote.lines.map((line) => line.lineId),
     },
   });
   return { f, quote, row, saved, send: command };

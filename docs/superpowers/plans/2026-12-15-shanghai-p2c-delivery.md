@@ -72,9 +72,11 @@ C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新
 
 ### C06　分次执行、暂停、争议与结案
 
-- [ ] 在 `tests/integration/delivery-execution.ts` 断言材料项完成、翻译项暂停、车辆项继续，记录动作已做而客户目标未达。部分取消须核对已做与余量，未验收、未决争议或缺售后说明时不能结案。
-- [ ] 新增 `src/server/delivery/execution.ts`、`case-progress.ts`，实现 `recordWork`、`pauseItem`、`readCaseProgress` 及显式结案。按次用整数次、按小时可记录整数分钟；拒绝超量。保留分次证据、状态版本和公开摘要，区分全取消与全部完成。复工重新经过资源及资金门槛。客户决定只能消费 C07 验证的原生事实，到位前相应写口关闭。
-- [ ] 运行 `node scripts/test-crm.mjs delivery-execution`；用受控测试事实验聚合规则，并在 C07 用真实会话重跑正向结案。覆盖 DLV04、05、10。
+- [x] 在 `tests/integration/delivery-execution.ts` 断言材料项完成、翻译项暂停、车辆项继续，记录动作已做而客户目标未达。部分取消须核对已做与余量，未验收、未决争议或缺售后说明时不能结案。
+- [x] 新增 `src/server/delivery/execution.ts`、`case-progress.ts`，实现 `recordWork`、`pauseItem`、`readCaseProgress` 及显式结案。按次用整数次、按小时可记录整数分钟；拒绝超量。保留分次证据、状态版本和公开摘要，区分全取消与全部完成。复工重新经过资源及资金门槛。客户决定只能消费 C07 验证的原生事实，到位前相应写口关闭。
+- [x] 运行 `node scripts/test-crm.mjs delivery-execution`；用受控测试事实验聚合规则，并在 C07 用真实会话重跑正向结案。覆盖 DLV04、05、10。
+
+[C06 交接与实测](../../handoffs/shanghai-p2c-delivery-execution.md)
 
 ### C07　客户交付决定与独立授权
 

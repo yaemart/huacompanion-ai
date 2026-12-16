@@ -1,5 +1,7 @@
 ## 当前进度索引
 
+- [C06 分次执行、暂停、争议与结案](handoffs/shanghai-p2c-delivery-execution.md) · [一页小结](shanghai-p2c-delivery-execution-summary.md)。#253 合入 `0baff2f`，[main CI #1305](https://github.com/yaemart/huacompanion-ai/actions/runs/49898571520) 七项通过。
+
 - [C05 资源、容量与开工条件](handoffs/shanghai-p2c-delivery-resources.md) · [一页小结](shanghai-p2c-delivery-resources-summary.md)。#252 合入 `e39d1a4`，[main CI #1300](https://github.com/yaemart/huacompanion-ai/actions/runs/49796548347) 七项通过。
 
 - [C04 负责人一次建全与父级写保护](handoffs/shanghai-p2c-delivery-itemize.md) · [一页小结](shanghai-p2c-delivery-itemize-summary.md)。#251 合入 `0d55b1e`，[main CI #1297](https://github.com/yaemart/huacompanion-ai/actions/runs/49780881771) 七项通过。

@@ -16,7 +16,7 @@ export const resourceFail = (status = 409): never => {
 export const id = quoteV3Integer(2147483647);
 const actor = { expectedActorID: id, operationKey: uuid };
 const slot = { startsAt: catalogInstant, endsAt: catalogInstant };
-const item = {
+export const item = {
   protocol: literal("delivery-resources-v1"),
   ...actor,
   caseID: id,
@@ -62,8 +62,11 @@ export const confirmInput = shape({
 export const startInput = shape(item);
 export const releaseInput = shape({ ...item, reason: text(1000) });
 export type CapacityInput = ReturnType<typeof capacityInput>;
-export type ItemInput = ReturnType<typeof startInput>;
-export type ResourceAction = "capacity" | "reserve" | "confirm" | "start" | "release";
+export type ItemInput = Omit<ReturnType<typeof startInput>, "protocol"> & {
+  protocol: "delivery-resources-v1" | "delivery-execution-v1";
+};
+export type ResourceAction =
+  "capacity" | "reserve" | "confirm" | "start" | "release" | "work" | "pause" | "resume";
 export type ResourceResult = { revision: number; status: string };
 export function parse<T>(reader: (raw: unknown) => T, raw: unknown) {
   try {
