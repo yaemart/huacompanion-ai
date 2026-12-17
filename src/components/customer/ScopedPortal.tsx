@@ -193,11 +193,12 @@ export default function ScopedPortal({
             <h3>
               {c.title} · {c.inquiryReference}
             </h3>
-            <p>{status(c.stage)}</p>
+            {!deliveryEnabled && <p>{status(c.stage)}</p>}
             <p>{c.customerSummary}</p>
             <p>{c.publicArrangement}</p>
             {deliveryEnabled && (
               <CustomerDelivery
+                originalStage={status(c.stage)}
                 key={customerID + ":" + c.id}
                 caseID={c.id}
                 customerID={customerID}

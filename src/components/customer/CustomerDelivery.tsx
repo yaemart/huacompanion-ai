@@ -1,4 +1,4 @@
-import { DeliveryPanel, Schedule, statusText } from "../delivery/DeliveryPanel";
+import { DeliveryPanel, Schedule, statusText, Stage } from "../delivery/DeliveryPanel";
 import { useDelivery, type CustomerView } from "../delivery/useDelivery";
 import { publicLine } from "./quote-v3/Read";
 
@@ -41,10 +41,12 @@ const unit = (minute: boolean, zh: boolean) =>
 export default function CustomerDelivery({
   caseID,
   customerID,
+  originalStage,
   zh,
 }: {
   caseID: number;
   customerID: number;
+  originalStage: string;
   zh: boolean;
 }) {
   const c = useDelivery(caseID, customerID, false);
@@ -59,178 +61,186 @@ export default function CustomerDelivery({
     decline: t("Decline this change", "拒绝本次变更"),
   };
   return (
-    <DeliveryPanel control={c} zh={zh}>
-      {v && (
-        <>
-          <h3>
-            {t("Current agreement", "当前约定")} ·{" "}
-            {money(v.agreement.totalMinor, v.agreement.currency)}
-          </h3>
-          <Terms value={v.agreement} zh={zh} />
-          <Retained rows={v.agreement.retained} zh={zh} />
-          {!v.canDecide && (
-            <p>{t("Delivery decisions require separate permission.", "交付决定需单独授权。")}</p>
-          )}
-          {v.items.map((i) => {
-            const measure = unit(i.unit === "minute", zh);
-            const completed = t("Completed", "已做") + " " + i.done + " " + measure;
-            const rest = t("Remaining", "余量") + " " + i.remaining + " " + measure;
-            return (
-              <article key={i.target.itemID} data-status={i.status}>
-                <h4>
-                  {i.label} · {statusText(i.status, zh)}{" "}
-                  {i.archived && t("(archived)", "（原项已封存）")}
-                </h4>
-                <p>
-                  {completed} · {rest}
-                </p>
-                <Schedule value={i.schedule} zh={zh} />
-                {publicLine(i.line, v.agreement.currency, zh)}
-                {i.reports.map((r, n) => (
-                  <p key={n}>
-                    {r.performedAt} · {r.amount} {measure} · {r.summary}
-                  </p>
-                ))}
-                <p>
-                  {t("Aftercare", "售后联系")} · {i.aftercare.name} · {i.aftercare.duty}
-                </p>
-                {i.options.map((choice) => (
-                  <button
-                    key={choice}
-                    type="button"
-                    data-action={choice}
-                    onClick={() =>
-                      void c.open((next) => {
-                        if (!("customerID" in next)) return;
-                        const item = next.items.find((x) => x.target.itemID === i.target.itemID);
-                        if (!item?.options.includes(choice)) return;
-                        return {
-                          label: [i.label, actions[choice], completed, rest].join(" · "),
-                          reason: choice !== "accept",
-                          intent: {
-                            ...item.target,
-                            protocol: "delivery-decision-v1",
-                            choice,
-                            explicit: true,
-                            ...(choice === "cancel"
-                              ? { acceptCompleted: item.done, cancelRemaining: item.remaining }
-                              : {}),
-                          },
-                        };
-                      })
-                    }
-                  >
-                    {actions[choice]}
-                  </button>
-                ))}
-              </article>
-            );
-          })}
-          {v.amendments.length > 0 && <h3>{t("Changes and history", "变更与历史版本")}</h3>}
-          {v.amendments.map((a) => {
-            const amount = (n: number) => money(n, a.terms.currency);
-            const totals =
-              amount(a.previousTotalMinor) +
-              " → " +
-              amount(a.totalMinor) +
-              " (" +
-              (a.deltaMinor > 0 ? "+" : "") +
-              amount(a.deltaMinor) +
-              ")";
-            return (
-              <article key={a.amendmentID} data-version={a.status}>
-                <h4>
-                  #{a.amendmentID} · {statusText(a.status, zh)}
-                </h4>
-                <p>{totals}</p>
-                <p>
-                  {t("Expires", "有效期至")} · {a.expiresAt}
-                </p>
-                <Terms value={a.terms} zh={zh} />
-                <Retained rows={a.retained ?? []} zh={zh} />
-                {a.lines.map((m, n) => (
-                  <div key={n}>
-                    <strong>
-                      {
-                        {
-                          keep: t("Unchanged", "不变"),
-                          replace: t("Replacement", "替换"),
-                          add: t("Added", "新增"),
-                          remove: t("Removed", "移除"),
-                        }[m.action]
-                      }
-                    </strong>
-                    {m.original && publicLine(m.original, a.terms.currency, zh)}
-                    {"done" in m && (
-                      <p>
-                        {t("Accept completed", "认可已做")} {m.done} {unit(m.unit === "minute", zh)}{" "}
-                        · {amount(m.retainedMinor)}
-                        <br />
-                        {t("Cancel remainder", "取消余量")} {m.remaining}{" "}
-                        {unit(m.unit === "minute", zh)} · {amount(m.cancelledMinor)}
-                      </p>
-                    )}
-                    {m.next && m.action !== "keep" && (
-                      <div>
-                        {t("New commitment", "新约定")} · {amount(m.newMinor)}
-                        {publicLine(m.next, a.terms.currency, zh)}
-                      </div>
-                    )}
-                  </div>
-                ))}
-                {a.status === "sent" && !a.canConfirm && (
-                  <p>
-                    {t(
-                      "Confirmation is unavailable. Check permissions and validity.",
-                      "暂不可签认，请核对授权和有效期。",
-                    )}
-                  </p>
-                )}
-                {(["confirm", "decline"] as const).map(
-                  (action) =>
-                    (action === "confirm" ? a.canConfirm : a.canDecline) && (
-                      <button
-                        type="button"
-                        key={action}
-                        data-action={action}
-                        onClick={() =>
-                          void c.open((next) => {
-                            if (!("customerID" in next)) return;
-                            const latest = next.amendments.find(
-                              (x) => x.amendmentID === a.amendmentID,
-                            );
-                            if (
-                              !latest ||
-                              !(action === "confirm" ? latest.canConfirm : latest.canDecline)
-                            )
-                              return;
-                            return {
-                              label:
-                                actions[action] +
-                                " #" +
-                                a.amendmentID +
-                                " · " +
-                                totals +
-                                (action === "confirm" && latest.target.dispositions.length
-                                  ? t(
-                                      " including all completed and cancelled amounts above",
-                                      "，含以上全部已做及取消余量",
-                                    )
-                                  : ""),
-                              intent: { ...latest.target, action, explicit: true },
-                            };
-                          })
-                        }
-                      >
-                        {actions[action]}
-                      </button>
-                    ),
-                )}
-              </article>
-            );
-          })}
-        </>
+    <>
+      {!v && (
+        <p>
+          {t("Original case status", "原服务单阶段")} · {originalStage}
+        </p>
       )}
-    </DeliveryPanel>
+      <DeliveryPanel control={c} zh={zh}>
+        {v && (
+          <>
+            <Stage stage={v.stage} zh={zh} />
+            <h3>
+              {t("Current agreement", "当前约定")} ·{" "}
+              {money(v.agreement.totalMinor, v.agreement.currency)}
+            </h3>
+            <Terms value={v.agreement} zh={zh} />
+            <Retained rows={v.agreement.retained} zh={zh} />
+            {!v.canDecide && (
+              <p>{t("Delivery decisions require separate permission.", "交付决定需单独授权。")}</p>
+            )}
+            {v.items.map((i) => {
+              const measure = unit(i.unit === "minute", zh);
+              const completed = t("Completed", "已做") + " " + i.done + " " + measure;
+              const rest = t("Remaining", "余量") + " " + i.remaining + " " + measure;
+              return (
+                <article key={i.target.itemID} data-status={i.status}>
+                  <h4>
+                    {i.label} · {statusText(i.status, zh)}{" "}
+                    {i.archived && t("(archived)", "（原项已封存）")}
+                  </h4>
+                  <p>
+                    {completed} · {rest}
+                  </p>
+                  <Schedule value={i.schedule} zh={zh} />
+                  {publicLine(i.line, v.agreement.currency, zh)}
+                  {i.reports.map((r, n) => (
+                    <p key={n}>
+                      {r.performedAt} · {r.amount} {measure} · {r.summary}
+                    </p>
+                  ))}
+                  <p>
+                    {t("Aftercare", "售后联系")} · {i.aftercare.name} · {i.aftercare.duty}
+                  </p>
+                  {i.options.map((choice) => (
+                    <button
+                      key={choice}
+                      type="button"
+                      data-action={choice}
+                      onClick={() =>
+                        void c.open((next) => {
+                          if (!("customerID" in next)) return;
+                          const item = next.items.find((x) => x.target.itemID === i.target.itemID);
+                          if (!item?.options.includes(choice)) return;
+                          return {
+                            label: [i.label, actions[choice], completed, rest].join(" · "),
+                            reason: choice !== "accept",
+                            intent: {
+                              ...item.target,
+                              protocol: "delivery-decision-v1",
+                              choice,
+                              explicit: true,
+                              ...(choice === "cancel"
+                                ? { acceptCompleted: item.done, cancelRemaining: item.remaining }
+                                : {}),
+                            },
+                          };
+                        })
+                      }
+                    >
+                      {actions[choice]}
+                    </button>
+                  ))}
+                </article>
+              );
+            })}
+            {v.amendments.length > 0 && <h3>{t("Changes and history", "变更与历史版本")}</h3>}
+            {v.amendments.map((a) => {
+              const amount = (n: number) => money(n, a.terms.currency);
+              const totals =
+                amount(a.previousTotalMinor) +
+                " → " +
+                amount(a.totalMinor) +
+                " (" +
+                (a.deltaMinor > 0 ? "+" : "") +
+                amount(a.deltaMinor) +
+                ")";
+              return (
+                <article key={a.amendmentID} data-version={a.status}>
+                  <h4>
+                    #{a.amendmentID} · {statusText(a.status, zh)}
+                  </h4>
+                  <p>{totals}</p>
+                  <p>
+                    {t("Expires", "有效期至")} · {a.expiresAt}
+                  </p>
+                  <Terms value={a.terms} zh={zh} />
+                  <Retained rows={a.retained ?? []} zh={zh} />
+                  {a.lines.map((m, n) => (
+                    <div key={n}>
+                      <strong>
+                        {
+                          {
+                            keep: t("Unchanged", "不变"),
+                            replace: t("Replacement", "替换"),
+                            add: t("Added", "新增"),
+                            remove: t("Removed", "移除"),
+                          }[m.action]
+                        }
+                      </strong>
+                      {m.original && publicLine(m.original, a.terms.currency, zh)}
+                      {"done" in m && (
+                        <p>
+                          {t("Accept completed", "认可已做")} {m.done}{" "}
+                          {unit(m.unit === "minute", zh)} · {amount(m.retainedMinor)}
+                          <br />
+                          {t("Cancel remainder", "取消余量")} {m.remaining}{" "}
+                          {unit(m.unit === "minute", zh)} · {amount(m.cancelledMinor)}
+                        </p>
+                      )}
+                      {m.next && m.action !== "keep" && (
+                        <div>
+                          {t("New commitment", "新约定")} · {amount(m.newMinor)}
+                          {publicLine(m.next, a.terms.currency, zh)}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  {a.status === "sent" && !a.canConfirm && (
+                    <p>
+                      {t(
+                        "Confirmation is unavailable. Check permissions and validity.",
+                        "暂不可签认，请核对授权和有效期。",
+                      )}
+                    </p>
+                  )}
+                  {(["confirm", "decline"] as const).map(
+                    (action) =>
+                      (action === "confirm" ? a.canConfirm : a.canDecline) && (
+                        <button
+                          type="button"
+                          key={action}
+                          data-action={action}
+                          onClick={() =>
+                            void c.open((next) => {
+                              if (!("customerID" in next)) return;
+                              const latest = next.amendments.find(
+                                (x) => x.amendmentID === a.amendmentID,
+                              );
+                              if (
+                                !latest ||
+                                !(action === "confirm" ? latest.canConfirm : latest.canDecline)
+                              )
+                                return;
+                              return {
+                                label:
+                                  actions[action] +
+                                  " #" +
+                                  a.amendmentID +
+                                  " · " +
+                                  totals +
+                                  (action === "confirm" && latest.target.dispositions.length
+                                    ? t(
+                                        " including all completed and cancelled amounts above",
+                                        "，含以上全部已做及取消余量",
+                                      )
+                                    : ""),
+                                intent: { ...latest.target, action, explicit: true },
+                              };
+                            })
+                          }
+                        >
+                          {actions[action]}
+                        </button>
+                      ),
+                  )}
+                </article>
+              );
+            })}
+          </>
+        )}
+      </DeliveryPanel>
+    </>
   );
 }

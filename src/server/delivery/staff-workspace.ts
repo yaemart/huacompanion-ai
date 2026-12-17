@@ -18,7 +18,7 @@ export function staffDeliveryWorkspace(p: Payload, user: CrmActor, caseID: numbe
     const evidence = await deliveryEvidence(p, req, [c]);
     if (evidence.unverifiable.has(caseID)) return fail(503);
     const source = evidence.sources.get(caseID);
-    const base = { caseID, actorID: ctx.actor.id, title: c.title };
+    const base = { caseID, caseRevision: c.revision, actorID: ctx.actor.id, title: c.title };
     if (!source || source.quote.reviewStatus !== "approved")
       return { ...base, state: "review" as const };
     if (!source.existing) {

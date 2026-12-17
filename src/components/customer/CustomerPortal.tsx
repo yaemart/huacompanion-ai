@@ -7,7 +7,7 @@ import ScopedPortal from "./ScopedPortal";
 import { LegacyConfirmation, LegacyQuoteConfirm, LegacyQuoteControl } from "./LegacyConfirmation";
 import { quoteAnonymous } from "./quote-confirm-draft.ts";
 import { retainCustomerConfirmations } from "./quote-v3/coordinator.ts";
-import { portalEpoch } from "./portal-session";
+import { portalEpoch, retainCustomerDeliveries } from "./portal-session";
 import QuoteRead from "./QuoteRead";
 import { quoteConfirmationSessionHeader } from "../../lib/quote-v3-types";
 import type { CustomerQuoteOffer } from "./quote-v3/Confirm";
@@ -48,7 +48,10 @@ export default function CustomerPortal({
   const expired = useCallback(
     (expected?: number, status?: number) => {
       if (expected !== undefined && !epoch.current.current(expected)) return;
-      if (status === 401 || status === 403) retainCustomerConfirmations(undefined);
+      if (status === 401 || status === 403) {
+        retainCustomerConfirmations(undefined);
+        retainCustomerDeliveries();
+      }
       epoch.current.invalidate();
       clear();
       setEmail("");
@@ -105,6 +108,8 @@ export default function CustomerPortal({
               !d.email ||
               (d.track !== "legacy" && !(d.track === "v1" && d.authenticated === true)))
           )
+            throw Error();
+          if (!retainCustomerDeliveries(!anonymous ? d.customerID : undefined) && !anonymous)
             throw Error();
           if (!retainCustomerConfirmations(!anonymous ? d.customerID : undefined) && !anonymous)
             throw Error();
@@ -174,6 +179,7 @@ export default function CustomerPortal({
     authPending.current = true;
     const stamp = epoch.current.begin();
     if (action !== "request") {
+      retainCustomerDeliveries();
       if (action !== "logout") retainCustomerConfirmations(undefined);
       clear();
     }
@@ -366,7 +372,7 @@ export default function CustomerPortal({
               <h3>
                 {c.title} · {c.reference}
               </h3>
-              <p>{status(c.stage)}</p>
+              {!deliveryEnabled && <p>{status(c.stage)}</p>}
               <p>{c.customerSummary}</p>
               {c.publicArrangement && (
                 <p>
@@ -374,7 +380,12 @@ export default function CustomerPortal({
                 </p>
               )}
               {deliveryEnabled && (
-                <CustomerDelivery caseID={c.id} customerID={data.customerID} zh={locale === "zh"} />
+                <CustomerDelivery
+                  originalStage={status(c.stage)}
+                  caseID={c.id}
+                  customerID={data.customerID}
+                  zh={locale === "zh"}
+                />
               )}
               {c.quotes
                 ?.filter(

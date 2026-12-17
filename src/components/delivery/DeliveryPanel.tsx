@@ -152,3 +152,19 @@ export function statusText(status: string, zh: boolean) {
   };
   return labels[status]?.[zh ? 1 : 0] ?? status;
 }
+
+export function Stage({ stage, zh }: { stage: string; zh: boolean }) {
+  const labels: Record<string, [string, string]> = {
+    accepted: ["Awaiting arrangements", "待安排"],
+    scheduled: ["Scheduled", "已安排"],
+    "in-service": ["In service", "服务中"],
+    completed: ["Completed", "已完成"],
+    cancelled: ["Cancelled", "已取消"],
+  };
+  return (
+    <p data-stage={stage}>
+      {zh ? "整单进度" : "Overall progress"} ·{" "}
+      {labels[stage]?.[zh ? 1 : 0] ?? statusText(stage, zh)}
+    </p>
+  );
+}

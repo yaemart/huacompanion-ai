@@ -1,3 +1,4 @@
+import { retainCustomerDeliveries } from "../customer/portal-session";
 import { useState, useEffect, useRef } from "react";
 import type { staffDeliveryWorkspace } from "../../server/delivery/staff-workspace";
 import type { customerDeliveryWorkspace } from "../../server/delivery/amendment-confirm";
@@ -57,10 +58,12 @@ export function useDelivery(caseID: number, identity: number, staff: boolean) {
     function hide() {
       if (document.hidden && !writing.current) invalidate();
     }
+    window.addEventListener("blur", invalidate);
     window.addEventListener("pagehide", invalidate);
     document.addEventListener("visibilitychange", hide);
     return () => {
       sequence.current++;
+      window.removeEventListener("blur", invalidate);
       window.removeEventListener("pagehide", invalidate);
       document.removeEventListener("visibilitychange", hide);
     };
@@ -91,6 +94,19 @@ export function useDelivery(caseID: number, identity: number, staff: boolean) {
         (next.canConfirm && !access.canConfirm)
       )
         throw new Denied();
+    } else {
+      const check = await fetch(base + "?caseID=" + caseID, {
+        cache: "no-store",
+        headers: { "X-Delivery-Actor": String(identity) },
+      });
+      if (!check.ok) throw new Denied();
+      const state = await check.json();
+      if (
+        state.caseID !== caseID ||
+        state.caseRevision !== next.caseRevision ||
+        (next.state !== "review" && state.state !== next.state)
+      )
+        throw new Denied();
     }
     return next;
   }
@@ -108,6 +124,8 @@ export function useDelivery(caseID: number, identity: number, staff: boolean) {
       const slot = slotFor(next);
       let body;
       try {
+        if ("customerID" in next && !retainCustomerDeliveries(next.customerID, next.sessionBinding))
+          throw Error();
         body = sessionStorage.getItem(slot);
         if (body) validateBody(body, next);
       } catch {
@@ -178,9 +196,17 @@ export function useDelivery(caseID: number, identity: number, staff: boolean) {
         message = "saved";
       } else if (r.status === 409) message = "conflict";
       else if (r.status === 400) message = "invalid";
-      else if ([401, 403, 404].includes(r.status)) throw new Denied();
-      else throw Error();
+      else if ([401, 403, 404].includes(r.status)) {
+        // A rejected first attempt has no receipt. A denied replay cannot disprove an earlier commit.
+        if (pending) throw new Denied();
+        message = "denied";
+      } else throw Error();
       if (sessionStorage.getItem(slot) === body) sessionStorage.removeItem(slot);
+      if (message === "denied" && stamp === sequence.current) {
+        writing.current = false;
+        await open(undefined, "denied");
+        return;
+      }
     } catch (error) {
       if (stamp !== sequence.current) return;
       setView(undefined);

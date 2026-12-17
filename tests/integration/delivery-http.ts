@@ -95,6 +95,7 @@ try {
     console.log(
       "PASS pending on first read, existing confirmation, scoped employee and owner-only preview",
     );
+    const leaked = await exerciseDeliveryBrowser.staffSwitch(owner, reader, freshID);
     const legacyPreview = await get(staff + "/workspace?caseID=" + oldID, legacy);
     await post(staff, { ...legacyPreview.target, operationKey: randomUUID() }, legacy);
     await exerciseDeliveryBrowser.staff(owner, freshID, server.restart);
@@ -202,18 +203,36 @@ try {
     };
     await post(customer + "/workspace", change, cookie, 403);
     await post(customer + "/workspace", change, owner, 401);
-    await changeDecisionGrant(p, manager, {
-      protocol: "delivery-decision-grant-v1",
-      action: "grant",
-      caseID,
-      customerID,
-      expectedActorID: f.manager.id,
-      operationKey: randomUUID(),
-      expectedRevision: 0,
-      expectedViewRevision: 1,
-      basis: "self",
-      evidence: "PRIVATE verified",
-      validUntil: f.at(24),
+    const grant = async (revision: number) =>
+      changeDecisionGrant(p, manager, {
+        protocol: "delivery-decision-grant-v1",
+        action: "grant",
+        caseID,
+        customerID,
+        expectedActorID: f.manager.id,
+        operationKey: randomUUID(),
+        expectedRevision: revision,
+        expectedViewRevision: 1,
+        basis: "self",
+        evidence: "PRIVATE verified",
+        validUntil: f.at(24),
+      });
+    await grant(0);
+    const restored = await exerciseDeliveryBrowser.reject(cookie, async () => {
+      await changeDecisionGrant(p, manager, {
+        protocol: "delivery-decision-grant-v1",
+        action: "revoke",
+        caseID,
+        customerID,
+        expectedActorID: f.manager.id,
+        operationKey: randomUUID(),
+        expectedRevision: 1,
+        reason: "PRIVATE revoked before submit",
+      });
+    });
+    await grant(2);
+    const retained = await exerciseDeliveryBrowser.switchedStorage(cookie, {
+      cookie: old.headers.get("cookie")!,
     });
     const available = (await get(workspace, cookie)).amendments[0];
     assert.equal(available.canConfirm, true);
@@ -233,7 +252,7 @@ try {
         customerID,
         expectedActorID: f.manager.id,
         operationKey: randomUUID(),
-        expectedRevision: 1,
+        expectedRevision: 3,
         reason: "PRIVATE authorization revoked",
       });
     });
@@ -247,6 +266,56 @@ try {
         ])
       ).rows[0].n,
       1,
+    );
+    const closed = await resourceFixture(p, db);
+    const closedCase = closed.source.caseID;
+    const closedCookie = { cookie: "hua-customer=" + closed.customer.token };
+    const closedView = () => get(customer + "/workspace?caseID=" + closedCase, closedCookie);
+    await changeDecisionGrant(p, closed.manager, {
+      protocol: "delivery-decision-grant-v1",
+      action: "grant",
+      caseID: closedCase,
+      customerID: closed.customer.account.id,
+      expectedActorID: closed.f.manager.id,
+      operationKey: randomUUID(),
+      expectedRevision: 0,
+      expectedViewRevision: 1,
+      basis: "self",
+      evidence: "PRIVATE verified",
+      validUntil: closed.f.at(24),
+    });
+    const item = (await closedView()).items[0];
+    await post(
+      customer,
+      {
+        ...item.target,
+        protocol: "delivery-decision-v1",
+        operationKey: randomUUID(),
+        choice: "cancel",
+        acceptCompleted: item.done,
+        cancelRemaining: item.remaining,
+        explicit: true,
+        reason: "PRIVATE cancelled",
+      },
+      closedCookie,
+    );
+    const { closeCase } = await import("../../src/server/delivery/case-progress");
+    const progressDigest = (await readCaseProgress(p, closed.manager, closedCase)).progressDigest;
+    await closeCase(p, closed.manager, {
+      ...closed.source,
+      protocol: "delivery-close-v1",
+      expectedActorID: closed.f.manager.id,
+      operationKey: randomUUID(),
+      progressDigest,
+      aftercare: "PRIVATE archive",
+    });
+    const stage = (await closedView()).stage;
+    assert.deepEqual(
+      { leaked, restored, retained, stage },
+      { leaked: [false, false], restored: true, retained: false, stage: "cancelled" },
+    );
+    console.log(
+      "PASS staff identity, definite denial, customer storage cleanup, derived closure stage",
     );
     console.log(
       "PASS both portal tracks, publication, explicit consent, keyboard, narrow layout, two tabs, conflict and exact retry",

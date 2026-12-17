@@ -203,7 +203,7 @@ export function customerDeliveryWorkspace(
 ) {
   return readDeliveryTransaction(p, async (req) => {
     const ctx = await customerContext(p, principal, req, id(caseID), true);
-    const { view, contract } = await offers(ctx);
+    const { view, contract, stage } = await offers(ctx);
     const { title, scope, included, excluded, terms, currency } = contract.terms;
     const rows = await ctx.query(
       sql`SELECT amendment_id FROM delivery_amendment_actions WHERE service_case_id=${caseID} AND status='sent' ORDER BY id DESC`,
@@ -227,6 +227,7 @@ export function customerDeliveryWorkspace(
     }
     return {
       ...view,
+      stage,
       canConfirm: ctx.canConfirm,
       customerID: ctx.customer.id,
       sessionBinding: quoteConfirmationSession(p.secret, {

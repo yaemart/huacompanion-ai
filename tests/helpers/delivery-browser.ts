@@ -62,7 +62,75 @@ field.dispatchEvent(new Event("input",{bubbles:true}));})()`);
   await b.evaluate(el("[data-consent]") + ".click()");
   await wait(b, "!" + el("[data-submit]") + ".disabled");
 }
+async function observe<T>(run: (b: EntryBrowser) => Promise<T>) {
+  let result: T | undefined;
+  await entryBrowserDriver(async (b) => {
+    result = await run(b);
+  });
+  return result;
+}
 export const exerciseDeliveryBrowser = {
+  staffSwitch: (h: Headers, other: Headers, id: number) =>
+    observe(async (b) => {
+      await b.send("Network.setExtraHTTPHeaders", { headers: h });
+      await b.send("Page.navigate", { url: acceptanceBase + "/business-center" });
+      const list = "document.querySelector('section[aria-label=待建项]')";
+      await wait(b, list + " && document.body.innerText.includes('#" + id + " Public case')");
+      await b.evaluate(list + ".querySelector('button').click()");
+      await wait(b, list + ".querySelector('a')");
+      await b.evaluate("window.dispatchEvent(new Event('blur'))");
+      const exposed = await b.evaluate("!!" + list + "?.querySelector('a')");
+      await open(b, h, "/business-center?id=" + id, 1440);
+      await b.evaluate(`(()=>{const request=window.fetch.bind(window);let hold=true;
+window.fetch=async(u,i)=>{const r=await request(u,i);
+if(hold && u.includes("/delivery/workspace?")){hold=false;await new Promise(resolve=>window.release=resolve);}return r;};})()`);
+      await press(b, "[data-open]");
+      await wait(b, "window.release");
+      await b.send("Network.setExtraHTTPHeaders", { headers: other });
+      await b.evaluate("window.release()");
+      await wait(b, "!" + el("[data-open]") + ".disabled");
+      return [exposed, await b.evaluate("!!" + el("[data-loaded]"))];
+    }),
+  reject: (h: Headers, revoke: () => Promise<void>) =>
+    observe(async (b) => {
+      await open(b, h, "/en/account", 390);
+      await consent(b, "[data-action=confirm]");
+      await revoke();
+      await b.evaluate(
+        `(()=>{const send=window.fetch.bind(window);window.fetch=async(u,i)=>{const r=await send(u,i);if(i?.method==="POST")window.responseCode=r.status;return r;};})()`,
+      );
+      await press(b, "[data-submit]");
+      await wait(b, "window.responseCode===403 && !" + el("[data-open]") + ".disabled");
+      await press(b, "[data-open]");
+      await wait(b, el("[data-action=decline]"));
+      return await b.evaluate(
+        el("[data-action=decline]") + ".matches(':enabled') && !" + el("[data-retry]"),
+      );
+    }),
+  switchedStorage: (h: Headers, other: Headers) =>
+    observe(async (b) => {
+      await open(b, h, "/en/account", 390);
+      await consent(b, "[data-action=cancel]", true);
+      await b.evaluate(
+        `(()=>{const send=window.fetch.bind(window);window.fetch=async(u,i)=>{if(i?.method==="POST")throw Error("offline");return send(u,i);};})()`,
+      );
+      await press(b, "[data-submit]");
+      await wait(b, el("[data-retry]"));
+      const retained =
+        "Object.keys(sessionStorage).some(k=>k.startsWith('hua.delivery.v1.customer.')&&sessionStorage[k].includes('Plans changed'))";
+      assert.equal(await b.evaluate(retained), true);
+      await b.send("Network.setCookie", {
+        name: "hua-customer",
+        value: other.cookie.split("=")[1],
+        url: acceptanceBase,
+        httpOnly: true,
+      });
+      await b.evaluate(
+        "window.dispatchEvent(new StorageEvent('storage',{key:'hua-customer-auth'}))",
+      );
+      await wait(b, el("[data-open]") + " && !" + el("[data-loaded]"));
+      return await b.evaluate(retained);
+    }),
   staff: (h: Headers, id: number, restart: () => Promise<void>) =>
     entryBrowserDriver(async (b) => {
       const path = "/business-center?id=" + id;

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { DeliveryPanel, Schedule, statusText } from "../delivery/DeliveryPanel";
+import { DeliveryPanel, Schedule, statusText, Stage } from "../delivery/DeliveryPanel";
 import { useDelivery, type StaffView } from "../delivery/useDelivery";
 import { publicLine } from "../customer/quote-v3/Read";
 import type { listPendingDeliveries } from "../../server/delivery/pending";
@@ -60,6 +60,7 @@ export function StaffDelivery({ caseID, staffID }: { caseID: number; staffID: nu
             </>
           ) : (
             <div data-progress="">
+              <Stage stage={v.stage} zh />
               {v.readOnly && <p>历史或已结案服务单，仅供查阅。</p>}
               {v.items.map((i) => (
                 <article key={i.itemID}>
@@ -86,7 +87,13 @@ export function StaffDelivery({ caseID, staffID }: { caseID: number; staffID: nu
   );
 }
 type Page = Awaited<ReturnType<typeof listPendingDeliveries>>;
-export function PendingDeliveries({ navigate }: { navigate: () => boolean }) {
+export function PendingDeliveries({
+  navigate,
+  staffID,
+}: {
+  navigate: () => boolean;
+  staffID: number;
+}) {
   const [page, setPage] = useState<Page>(),
     [error, setError] = useState(false);
   const seq = useRef(0);
@@ -95,23 +102,43 @@ export function PendingDeliveries({ navigate }: { navigate: () => boolean }) {
     setPage(undefined);
     setError(false);
     try {
-      const response = await fetch(
-        "/api/business/delivery?limit=10" + (cursor ? "&cursor=" + cursor : ""),
-        { cache: "no-store" },
-      );
-      if (!response.ok) throw Error();
-      const data = await response.json();
-      if (stamp === seq.current) setPage(data);
+      const readPage = async () => {
+        const response = await fetch(
+          "/api/business/delivery?limit=10" + (cursor ? "&cursor=" + cursor : ""),
+          { cache: "no-store", headers: { "X-Delivery-Actor": String(staffID) } },
+        );
+        if (!response.ok) throw Error();
+        return response.json() as Promise<Page>;
+      };
+      const data = await readPage();
+      if (stamp !== seq.current) return;
+      // Recheck the entire visible scope, including the count, following a delayed response.
+      const current = await readPage();
+      if (JSON.stringify(data) !== JSON.stringify(current)) throw Error();
+      if (stamp === seq.current) setPage(current);
     } catch {
       if (stamp === seq.current) setError(true);
     }
   }
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    function hide() {
       seq.current++;
-    },
-    [],
-  );
+      setPage(undefined);
+      setError(false);
+    }
+    function visibility() {
+      if (document.hidden) hide();
+    }
+    window.addEventListener("blur", hide);
+    window.addEventListener("pagehide", hide);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      seq.current++;
+      window.removeEventListener("blur", hide);
+      window.removeEventListener("pagehide", hide);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, []);
   return (
     <section aria-label="待建项">
       <button onClick={() => void load()}>待建项{page && " · " + page.total}</button>

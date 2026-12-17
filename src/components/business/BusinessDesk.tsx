@@ -408,6 +408,7 @@ export default function BusinessDesk({
           <h2>权限内服务单</h2>
           {deliveryEnabled && (
             <PendingDeliveries
+              staffID={staffID}
               key={staffID}
               navigate={() => recovery.canNavigate() && confirmDiscard()}
             />
