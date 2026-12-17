@@ -114,6 +114,6 @@ C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新
 
 - [x] 在 `tests/integration/delivery-acceptance.ts` 串起存量单、混合套餐、供应商取消、替补重报、余量签认、受权结案。另在构造的前版库上跑批次预览、续跑、重复升级及备份恢复。无稳定 ID 的旧单只列核对清单；原合同、签名、B15 报表和回执保持可验证。
 - [x] 跑 `node scripts/test-crm.mjs delivery`、`node scripts/test-crm.mjs quote-snapshot`、`npm run test:crm` 后全新库 `npm run test:modules`、生产构建与 `npm run check`。逐项登记 DLV01–DLV10 的真实观察、测试库清理和仍待经营验收的事项。
-- [ ] 核实最终提交的全部 CI 以及合并后的 main CI。工作区交接记录应能区分实际通过的功能、只做过虚构演练的门禁、仍由 P3 提供的资金依据及实体设备／生产验收。
+- [x] 核实最终提交的全部 CI 以及合并后的 main CI。工作区交接记录应能区分实际通过的功能、只做过虚构演练的门禁、仍由 P3 提供的资金依据及实体设备／生产验收。
 
-[C11 交接与实测](../../handoffs/shanghai-p2c-delivery-acceptance.md) · 合并后核实 main CI。
+[C11 交接与实测](../../handoffs/shanghai-p2c-delivery-acceptance.md) · #259 最终提交 `73d6b60` 的两轮 CI 及合并后 `08733bc` 的 [main CI #1335](https://github.com/yaemart/huacompanion-ai/actions/runs/50175715594) 均七项通过。[技术收口](../../handoffs/shanghai-p2c-closeout-p3-design.md)

@@ -1,5 +1,7 @@
 # 上海首批订单分阶段实施计划
 
+> 2026-12-18，P2c C01–C11 已合入。[#259](https://github.com/yaemart/huacompanion-ai/pull/259) 对应 `08733bc`，[main CI #1335](https://github.com/yaemart/huacompanion-ai/actions/runs/50175715594) 七项成功。分项交付完成隔离技术验收，进入 P3 人工经营账设计。真实收退款、供应商付款与对外派工仍关闭。[交接](../../handoffs/shanghai-p2c-closeout-p3-design.md)
+
 > **2026-12-15 进展。** B15 的 #247 已合并，main CI 六项通过。P2c 已进入[分项交付详细设计评审](../specs/2026-12-15-shanghai-p2c-delivery-design.md)，建项时点已确认，[P2c 分批计划](2026-12-15-shanghai-p2c-delivery.md)已随 #248 合并，[C01 交接](../../handoffs/shanghai-p2c-itemization-contract.md)。
 
 > **2026-12-15 阶段更新。** #246 合并后的 main CI 六项通过，B01–B14 已合入。B15 在 [PR #247](https://github.com/yaemart/huacompanion-ai/pull/247) 做报价组合与升级验收；[实施位置](../../planning/shanghai-first-orders/13-implementation-position.md) 和 [B15 验收对照](../../handoffs/shanghai-p2b-quote-acceptance.md) 记录本阶段证据及开放边界。
@@ -111,11 +113,11 @@ src/cms/business/collections.ts、业务中心与对客投影；
 - [ ] P2b详细设计六方责任快照与新报价格式，扩展报价指纹／审批／确认；
       旧collects与managed/referral的耦合只保留兼容，不用收款方推导新责任；
       旧managed/referral、lineFormat1／2继续读，无证据责任标待核实，不重写已确认旧版。
-- [ ] P2c定义DeliveryItem逻辑契约（05），同套餐多交付方可独立暂停／完成／取消；
+- [x] P2c定义DeliveryItem逻辑契约（05），同套餐多交付方可独立暂停／完成／取消；
       通过现有service-case关联，不建重复订单；动作完成与目标实现分别记录。
 - [ ] 先写T03、T07、T08、T11失败用例及合法混合套餐正例，再实现和验证。
       价格版本过期／未批准禁止新报价引用；调价不改旧报价，价格／责任版本纳入指纹，验证迁移。
-- [ ] 报价责任／费用／日期变更重审重确认；供应商取消→替补／改期／取消均可演练。
+- [x] 报价责任／费用／日期变更重审重确认；供应商取消→替补／改期／取消均可演练。
 - [ ] 跑check、business、customer、catalog／内容权限、crm相关集成与对客渲染；
       新delivery隔离集成注册CI后运行；生产build／移动端与只读字段回归。
 - [ ] 配套备份、迁移演练、中文小结、复核、提交推送及PR，用户合并后继续。
