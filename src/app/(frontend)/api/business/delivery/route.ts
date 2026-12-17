@@ -40,6 +40,9 @@ export async function GET(request: Request) {
     if (!deliveryEnvironmentMatches()) throw new CrmError("交付读取暂不可用", 503);
     const p = await supportPayload();
     const actor = await authenticateCrm(p, request.headers);
+    const expected = request.headers.get("X-Delivery-Actor");
+    if (expected !== null && expected !== String(actor.id))
+      throw new CrmError("员工身份已变化", 403);
     const query = parseDeliveryQuery(new URL(request.url).searchParams);
     const result =
       query.kind === "detail"

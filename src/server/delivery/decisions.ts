@@ -12,7 +12,7 @@ import { effectiveContract } from "./effective-contract";
 import { deliveryEvidence } from "./pending-evidence";
 import { workHistory } from "./execution";
 import { activeDeliveryStage, latest, customerArrangementStatus } from "./resources";
-import { decisionStatus, deliveryClosed } from "./case-progress";
+import { decisionStatus, closure, deliveryStage } from "./case-progress";
 import { decisionSeal, decisionWrite } from "./decision-transaction";
 import {
   decisionInput,
@@ -58,7 +58,7 @@ export async function authorizeDeliveryCustomer(
   return { ...ctx, customer, caseID };
 }
 type Context = Awaited<ReturnType<typeof authorizeDeliveryCustomer>>;
-async function offers(ctx: Context) {
+export async function offers(ctx: Context) {
   const { caseID, p, req, query, customer } = ctx;
   const c = await p.findByID({ collection: "service-cases", id: caseID, depth: 0, req });
   const evidence = await deliveryEvidence(p, req, [c]);
@@ -68,7 +68,8 @@ async function offers(ctx: Context) {
   const q = validateQuoteV3Stored(origin.quote);
   const contract = await effectiveContract(ctx, q);
   const grantID = await currentDecisionGrant(ctx, { caseID, customerID: customer.id });
-  const closed = await deliveryClosed(ctx, caseID);
+  const closed = await closure(ctx, caseID);
+  let started = false;
   const canDecide = !!grantID && !closed && activeDeliveryStage(c.stage);
   const decisions = await nativeDecisions(ctx, caseID);
   const rows = (
@@ -107,7 +108,12 @@ async function offers(ctx: Context) {
       line,
       contract.references.get(line.lineId),
     );
-    const { reports, unit, total, done, remaining } = await workHistory(ctx, itemID, line);
+    const { reports, unit, total, done, remaining, startedAt } = await workHistory(
+      ctx,
+      itemID,
+      line,
+    );
+    if (startedAt) started = true;
     const status = paused
       ? "paused"
       : decisionStatus({
@@ -153,7 +159,13 @@ async function offers(ctx: Context) {
     ]);
     items.push({ ...display, target: { ...target, proposalDigest } });
   }
-  return { batchID: origin.existing.batchID, grantID, view: { caseID, canDecide, items } };
+  return {
+    contract,
+    stage: deliveryStage(c.stage, closed, started, items).stage,
+    batchID: origin.existing.batchID,
+    grantID,
+    view: { caseID, canDecide, items },
+  };
 }
 export function readCustomerDelivery(
   p: Payload,

@@ -119,7 +119,7 @@ function sign(p: Payload, row: Record<string, unknown>) {
     )
     .digest("hex");
 }
-async function closure(ctx: DeliveryContext, caseID: number, cmd?: Close) {
+export async function closure(ctx: DeliveryContext, caseID: number, cmd?: Close) {
   const filter = cmd
     ? sql`staff_id=${cmd.expectedActorID} AND operation_key=${cmd.operationKey}`
     : sql`service_case_id=${caseID}`;
@@ -129,13 +129,30 @@ async function closure(ctx: DeliveryContext, caseID: number, cmd?: Close) {
   if (cmd && (row.service_case_id !== caseID || row.digest !== hash(cmd))) return fail();
   return { caseID, stage: String(row.stage) };
 }
+export function deliveryStage<T extends { status: string }>(
+  parent: Parameters<typeof activeDeliveryStage>[0],
+  closed: { stage: string } | null,
+  started: boolean,
+  items: T[],
+) {
+  const historical = !activeDeliveryStage(parent);
+  const readOnly = historical || Boolean(closed);
+  const activeStage = started
+    ? "in-service"
+    : items.some((i) => i.status === "ready")
+      ? "scheduled"
+      : "accepted";
+  const stage = closed?.stage ?? (historical ? parent : activeStage);
+
+  return { stage, readOnly };
+}
 export async function deliveryClosed(ctx: DeliveryContext, caseID: number) {
   return Boolean(await closure(ctx, caseID));
 }
 async function access(ctx: ResourceContext, caseID: number) {
   await requireAccessTarget(ctx.p, ctx.actor, { kind: "service-case", id: id(caseID) }, ctx.req);
 }
-async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
+export async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
   const { p, req, query } = ctx;
   const c = await p.findByID({ collection: "service-cases", id: caseID, req, depth: 0 });
   const origin = (await deliveryEvidence(p, req, [c])).sources.get(caseID);
@@ -178,14 +195,7 @@ async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
     });
   }
   const closed = await closure(ctx, caseID);
-  const historical = !activeDeliveryStage(c.stage);
-  const readOnly = historical || Boolean(closed);
-  const activeStage = started
-    ? "in-service"
-    : items.some((i) => i.status === "ready")
-      ? "scheduled"
-      : "accepted";
-  const stage = closed?.stage ?? (historical ? c.stage : activeStage);
+  const { stage, readOnly } = deliveryStage(c.stage, closed, started, items);
   const source = {
     caseID,
     caseRevision: c.revision,
@@ -198,6 +208,7 @@ async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
   return {
     batchID: origin.existing.batchID,
     balances,
+    effective,
     view: { ...source, items, stage, readOnly, progressDigest },
   };
 }

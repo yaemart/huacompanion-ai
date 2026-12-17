@@ -190,7 +190,7 @@ test("a null published quote row is a read error, not a portal crash", () => {
       ? react
       : id === "./QuoteConfirm"
         ? { useQuoteConfirmation: () => ({ panel: () => null }), QuoteConfirm: () => null }
-        : id === "./QuoteRead"
+        : id === "./QuoteRead" || id === "./CustomerDelivery"
           ? { default: () => null }
           : fromComponent(id.startsWith(".") && !id.endsWith(".ts") ? id + ".ts" : id),
   );

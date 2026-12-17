@@ -5,7 +5,7 @@ import { serviceProductMap } from "../../../lib/catalog-pricing-options";
 import type { Locale } from "../../../lib/locales";
 import { catalogInstant } from "../../../lib/quote-time";
 import { staffDateTime } from "../../../lib/staff-display";
-import type { PublicParty, QuoteV3Public } from "../../../lib/quote-v3-types";
+import type { PublicParty, QuoteV3Public, QuoteV3FrozenLine } from "../../../lib/quote-v3-types";
 import type { AccessQuoteView } from "../../../server/customer/business-projection";
 
 const roles = {
@@ -97,7 +97,6 @@ export default function CustomerQuoteRead({
 }) {
   const zh = locale === "zh";
   const t = (en: string, cn: string) => (zh ? cn : en);
-  const label = (pair: readonly [string, string]) => requiredText(pair[zh ? 1 : 0]);
   const lang = zh ? "zh" : "en";
   try {
     requireValue(published(quote, caseID));
@@ -123,11 +122,6 @@ export default function CustomerQuoteRead({
       source.kind === "manual"
         ? requiredText(source.note)
         : requiredText(source.templateKey) + " · " + instant(source.sourceUpdatedAt);
-    const party = (p: PublicParty) => (
-      <>
-        {requiredText(p.name)} ({label(kinds[p.kind])}) · {requiredText(p.duty)}
-      </>
-    );
     return (
       <article
         id={`customer-quote-${q.id}`}
@@ -138,7 +132,7 @@ export default function CustomerQuoteRead({
       >
         <h3>
           {requiredText(q.title)} · {t("Version", "版本")} {q.revision} ·{" "}
-          {label(statuses[q.status])}
+          {requiredText(statuses[q.status][zh ? 1 : 0])}
         </h3>
         {locale !== "en" && !zh && (
           <p>Quote labels are shown in English. Contract wording is shown as issued.</p>
@@ -168,146 +162,7 @@ export default function CustomerQuoteRead({
             {t("Confirmed on", "确认时间")} · {instant(q.confirmedAt)}
           </p>
         )}
-        {q.lines.map((line) => {
-          const price = line.priceSnapshot,
-            window = line.serviceWindow,
-            payment = line.paymentArrangement;
-          const language = catalogLanguages.find((x) => x.code === window.language);
-          requireValue(
-            language &&
-              window.city === "shanghai" &&
-              Object.hasOwn(serviceProductMap, line.productKey) &&
-              serviceProductMap[line.productKey].actions.some((a) => a === line.actionCode),
-          );
-          const start = catalogInstant(window.startsAt);
-          const end = catalogInstant(window.endsAt);
-          requireValue(
-            catalogInstant(price.validFrom) <= start &&
-              start < end &&
-              end < catalogInstant(price.validUntil),
-          );
-          requireValue(
-            (payment.kind === "pay-third-party") ===
-              (line.responsibilitySnapshot.payee.kind === "provider"),
-          );
-          requireValue(
-            price.currency === q.currency &&
-              price.unitMinor === line.unitMinor &&
-              price.unit === line.unit &&
-              (line.unit === "per-hour" || line.unit === "per-action") &&
-              Number.isSafeInteger(price.version) &&
-              price.version > 0,
-          );
-          requireValue(
-            price.priceMode === "fixed" ||
-              (price.priceMode === "from" &&
-                requiredText(price.priceConditions!) &&
-                requiredText(line.conditionsAcknowledgement!)),
-          );
-          requireValue(
-            line.adjustment === null
-              ? price.baseMinor === line.unitMinor
-              : line.adjustment.baseMinor === price.baseMinor &&
-                  line.adjustment.unitMinor === line.unitMinor,
-          );
-          requireValue(
-            payment.kind === "hua-collects-for-third-party"
-              ? payment.collection?.beneficiary.kind === "provider"
-              : payment.collection === null,
-          );
-          return (
-            <details key={line.lineId}>
-              <summary>
-                {requiredText(line.label)} · {line.quantity} × {money(line.unitMinor)} ={" "}
-                {money(line.quantity * line.unitMinor)}
-              </summary>
-              <p>
-                {t("Product / action", "产品／动作")} · {line.productKey} / {line.actionCode}
-              </p>
-              <p>
-                {label(fulfillment[line.fulfillment])} · {t("Shanghai", "上海")} · {language[lang]}
-              </p>
-              <p>
-                {t("Service window", "服务时间")} · {instant(window.startsAt)} –{" "}
-                {instant(window.endsAt)}
-              </p>
-              <p>
-                {t("Source price version", "来源价格版本")} {price.version} ·{" "}
-                {price.priceMode === "from"
-                  ? t("Starting price", "起价")
-                  : t("Fixed price", "固定价")}{" "}
-                · {money(price.baseMinor)}
-              </p>
-              <p>
-                {t("Agreed unit price", "约定单价")} · {money(line.unitMinor)} /{" "}
-                {line.unit === "per-hour" ? t("hour", "小时") : t("action", "项")}
-              </p>
-              <p>
-                {t("Price validity", "价格适用期")} · {instant(price.validFrom)} –{" "}
-                {instant(price.validUntil)}
-              </p>
-              {price.priceConditions !== null && (
-                <p>
-                  {t("Price conditions", "价格条件")} · {requiredText(price.priceConditions)}
-                </p>
-              )}
-              {line.conditionsAcknowledgement !== null && (
-                <p>
-                  {t("Conditions reviewed", "条件核对说明")} ·{" "}
-                  {requiredText(line.conditionsAcknowledgement)}
-                </p>
-              )}
-              {line.adjustment !== null && (
-                <p>
-                  {t("Price adjustment", "调价说明")} · {requiredText(line.adjustment.customerNote)}
-                </p>
-              )}
-              <p>
-                {t("Tax treatment", "税费说明")} · {requiredText(price.taxNote)}
-              </p>
-              <dl>
-                {(Object.keys(scopes) as (keyof typeof scopes)[]).map((k) => (
-                  <div key={k}>
-                    <dt>{label(scopes[k])}</dt>
-                    <dd>{requiredText(price.scopeSnapshot[k])}</dd>
-                  </div>
-                ))}
-              </dl>
-              <h4>{t("Responsibilities", "责任分工")}</h4>
-              <dl>
-                {(Object.keys(roles) as (keyof typeof roles)[]).map((k) => (
-                  <div key={k}>
-                    <dt>{label(roles[k])}</dt>
-                    <dd>{party(line.responsibilitySnapshot[k])}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p>
-                {t("Limits of Hua Companion’s commitments", "华伴承诺边界")} ·{" "}
-                {requiredText(line.responsibilitySnapshot.huaCommitment.limitations)}
-              </p>
-              <h4>{t("Payment arrangements", "收款约定")}</h4>
-              <p>{label(payments[payment.kind])}</p>
-              {payment.collection !== null && (
-                <>
-                  <p>
-                    {t("Beneficiary", "代收受益方")} · {party(payment.collection.beneficiary)}
-                  </p>
-                  <p>
-                    {t("Collection disclosure", "代收说明")} ·{" "}
-                    {requiredText(payment.collection.customerNote)}
-                  </p>
-                </>
-              )}
-              <p>
-                {t("Third-party fees", "第三方费用")} · {requiredText(payment.thirdPartyFeeNote)}
-              </p>
-              <p>
-                {t("Deposit", "押金")} · {requiredText(payment.depositNote)}
-              </p>
-            </details>
-          );
-        })}
+        {q.lines.map((line) => publicLine(line, q.currency, zh))}
         <h4>{t("Changes and cancellation", "变更与取消条款")}</h4>
         <p>{requiredText(q.terms)}</p>
         <p>
@@ -326,4 +181,159 @@ export default function CustomerQuoteRead({
       </p>
     );
   }
+}
+
+export function publicLine(
+  line: QuoteV3FrozenLine,
+  currency: QuoteV3Public["currency"],
+  zh: boolean,
+) {
+  const lang = zh ? "zh" : "en";
+  const t = (en: string, cn: string) => (zh ? cn : en);
+  const label = (pair: readonly [string, string]) => requiredText(pair[zh ? 1 : 0]);
+  const party = (p: PublicParty) => (
+    <>
+      {requiredText(p.name)} ({label(kinds[p.kind])}) · {requiredText(p.duty)}
+    </>
+  );
+  const money = (minor: number) => {
+    requireValue(Number.isSafeInteger(minor) && minor >= 0);
+    return (minor / 100).toFixed(2) + " " + currency;
+  };
+
+  const price = line.priceSnapshot,
+    window = line.serviceWindow,
+    payment = line.paymentArrangement;
+  const language = catalogLanguages.find((x) => x.code === window.language);
+  requireValue(
+    language &&
+      window.city === "shanghai" &&
+      Object.hasOwn(serviceProductMap, line.productKey) &&
+      serviceProductMap[line.productKey].actions.some((a) => a === line.actionCode),
+  );
+  const start = catalogInstant(window.startsAt);
+  const end = catalogInstant(window.endsAt);
+  requireValue(
+    catalogInstant(price.validFrom) <= start &&
+      start < end &&
+      end < catalogInstant(price.validUntil),
+  );
+  requireValue(
+    (payment.kind === "pay-third-party") ===
+      (line.responsibilitySnapshot.payee.kind === "provider"),
+  );
+  requireValue(
+    price.currency === currency &&
+      price.unitMinor === line.unitMinor &&
+      price.unit === line.unit &&
+      (line.unit === "per-hour" || line.unit === "per-action") &&
+      Number.isSafeInteger(price.version) &&
+      price.version > 0,
+  );
+  requireValue(
+    price.priceMode === "fixed" ||
+      (price.priceMode === "from" &&
+        requiredText(price.priceConditions!) &&
+        requiredText(line.conditionsAcknowledgement!)),
+  );
+  requireValue(
+    line.adjustment === null
+      ? price.baseMinor === line.unitMinor
+      : line.adjustment.baseMinor === price.baseMinor &&
+          line.adjustment.unitMinor === line.unitMinor,
+  );
+  requireValue(
+    payment.kind === "hua-collects-for-third-party"
+      ? payment.collection?.beneficiary.kind === "provider"
+      : payment.collection === null,
+  );
+  return (
+    <details key={line.lineId}>
+      <summary>
+        {requiredText(line.label)} · {line.quantity} × {money(line.unitMinor)} ={" "}
+        {money(line.quantity * line.unitMinor)}
+      </summary>
+      <p>
+        {t("Product / action", "产品／动作")} · {line.productKey} / {line.actionCode}
+      </p>
+      <p>
+        {label(fulfillment[line.fulfillment])} · {t("Shanghai", "上海")} · {language[lang]}
+      </p>
+      <p>
+        {t("Service window", "服务时间")} · {instant(window.startsAt)} – {instant(window.endsAt)}
+      </p>
+      <p>
+        {t("Source price version", "来源价格版本")} {price.version} ·{" "}
+        {price.priceMode === "from" ? t("Starting price", "起价") : t("Fixed price", "固定价")} ·{" "}
+        {money(price.baseMinor)}
+      </p>
+      <p>
+        {t("Agreed unit price", "约定单价")} · {money(line.unitMinor)} /{" "}
+        {line.unit === "per-hour" ? t("hour", "小时") : t("action", "项")}
+      </p>
+      <p>
+        {t("Price validity", "价格适用期")} · {instant(price.validFrom)} –{" "}
+        {instant(price.validUntil)}
+      </p>
+      {price.priceConditions !== null && (
+        <p>
+          {t("Price conditions", "价格条件")} · {requiredText(price.priceConditions)}
+        </p>
+      )}
+      {line.conditionsAcknowledgement !== null && (
+        <p>
+          {t("Conditions reviewed", "条件核对说明")} ·{" "}
+          {requiredText(line.conditionsAcknowledgement)}
+        </p>
+      )}
+      {line.adjustment !== null && (
+        <p>
+          {t("Price adjustment", "调价说明")} · {requiredText(line.adjustment.customerNote)}
+        </p>
+      )}
+      <p>
+        {t("Tax treatment", "税费说明")} · {requiredText(price.taxNote)}
+      </p>
+      <dl>
+        {(Object.keys(scopes) as (keyof typeof scopes)[]).map((k) => (
+          <div key={k}>
+            <dt>{label(scopes[k])}</dt>
+            <dd>{requiredText(price.scopeSnapshot[k])}</dd>
+          </div>
+        ))}
+      </dl>
+      <h4>{t("Responsibilities", "责任分工")}</h4>
+      <dl>
+        {(Object.keys(roles) as (keyof typeof roles)[]).map((k) => (
+          <div key={k}>
+            <dt>{label(roles[k])}</dt>
+            <dd>{party(line.responsibilitySnapshot[k])}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>
+        {t("Limits of Hua Companion’s commitments", "华伴承诺边界")} ·{" "}
+        {requiredText(line.responsibilitySnapshot.huaCommitment.limitations)}
+      </p>
+      <h4>{t("Payment arrangements", "收款约定")}</h4>
+      <p>{label(payments[payment.kind])}</p>
+      {payment.collection !== null && (
+        <>
+          <p>
+            {t("Beneficiary", "代收受益方")} · {party(payment.collection.beneficiary)}
+          </p>
+          <p>
+            {t("Collection disclosure", "代收说明")} ·{" "}
+            {requiredText(payment.collection.customerNote)}
+          </p>
+        </>
+      )}
+      <p>
+        {t("Third-party fees", "第三方费用")} · {requiredText(payment.thirdPartyFeeNote)}
+      </p>
+      <p>
+        {t("Deposit", "押金")} · {requiredText(payment.depositNote)}
+      </p>
+    </details>
+  );
 }

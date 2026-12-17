@@ -1,4 +1,5 @@
 "use client";
+import CustomerDelivery from "./CustomerDelivery";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/locales";
 import { customerCopy, customerStatus, customerNotificationCopy } from "@/lib/customer-copy";
@@ -6,7 +7,7 @@ import ScopedPortal from "./ScopedPortal";
 import { LegacyConfirmation, LegacyQuoteConfirm, LegacyQuoteControl } from "./LegacyConfirmation";
 import { quoteAnonymous } from "./quote-confirm-draft.ts";
 import { retainCustomerConfirmations } from "./quote-v3/coordinator.ts";
-import { portalEpoch } from "./portal-session";
+import { portalEpoch, retainCustomerDeliveries } from "./portal-session";
 import QuoteRead from "./QuoteRead";
 import { quoteConfirmationSessionHeader } from "../../lib/quote-v3-types";
 import type { CustomerQuoteOffer } from "./quote-v3/Confirm";
@@ -18,7 +19,13 @@ function LegacyQuoteRead(
   const control = useContext(LegacyQuoteControl);
   return <QuoteRead {...props} offer={control && { ...props.context, control, track: "legacy" }} />;
 }
-export default function CustomerPortal({ locale }: { locale: Locale }) {
+export default function CustomerPortal({
+  locale,
+  deliveryEnabled = false,
+}: {
+  locale: Locale;
+  deliveryEnabled?: boolean;
+}) {
   const t = useMemo(() => customerCopy(locale), [locale]),
     nt = customerNotificationCopy[locale];
   const [data, setData] = useState<any>(null),
@@ -41,7 +48,10 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
   const expired = useCallback(
     (expected?: number, status?: number) => {
       if (expected !== undefined && !epoch.current.current(expected)) return;
-      if (status === 401 || status === 403) retainCustomerConfirmations(undefined);
+      if (status === 401 || status === 403) {
+        retainCustomerConfirmations(undefined);
+        retainCustomerDeliveries();
+      }
       epoch.current.invalidate();
       clear();
       setEmail("");
@@ -98,6 +108,8 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
               !d.email ||
               (d.track !== "legacy" && !(d.track === "v1" && d.authenticated === true)))
           )
+            throw Error();
+          if (!retainCustomerDeliveries(!anonymous ? d.customerID : undefined) && !anonymous)
             throw Error();
           if (!retainCustomerConfirmations(!anonymous ? d.customerID : undefined) && !anonymous)
             throw Error();
@@ -167,6 +179,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
     authPending.current = true;
     const stamp = epoch.current.begin();
     if (action !== "request") {
+      retainCustomerDeliveries();
       if (action !== "logout") retainCustomerConfirmations(undefined);
       clear();
     }
@@ -308,6 +321,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
           </button>
           <button onClick={() => void refresh().catch(() => {})}>{t[17]}</button>
           <ScopedPortal
+            deliveryEnabled={deliveryEnabled}
             key={String(data.customerID) + ":" + data.portalStamp}
             locale={locale}
             customerID={data.customerID}
@@ -358,12 +372,20 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
               <h3>
                 {c.title} · {c.reference}
               </h3>
-              <p>{status(c.stage)}</p>
+              {!deliveryEnabled && <p>{status(c.stage)}</p>}
               <p>{c.customerSummary}</p>
               {c.publicArrangement && (
                 <p>
                   {t[25]}: {c.publicArrangement} {date(c.scheduledAt)}
                 </p>
+              )}
+              {deliveryEnabled && (
+                <CustomerDelivery
+                  originalStage={status(c.stage)}
+                  caseID={c.id}
+                  customerID={data.customerID}
+                  zh={locale === "zh"}
+                />
               )}
               {c.quotes
                 ?.filter(
