@@ -3,6 +3,9 @@ import type { Payload, Where } from "payload";
 import type { ServiceCase, ServiceQuote } from "../../../payload-types";
 import { inquiryScope, relationID } from "../../cms/access";
 import { currentNativeActor, type CrmActor } from "../crm/access";
+import { CrmError } from "../../lib/crm";
+import { quoteCatalogContext } from "../business/quote-v3-catalog";
+import { verifyQuoteV3ReviewProof } from "../business/quote-v3-revalidate";
 import { deliveryEvidence } from "./pending-evidence";
 import { readDeliveryTransaction } from "./transaction";
 import { resourceFail as fail, id, parse } from "./resource-contract";
@@ -101,16 +104,30 @@ export async function previewDeliveryUpgrade(
       if (row.state === "unconfirmed") continue;
       const q = sources.get(row.caseID)?.quote ?? legacy.get(row.caseID);
       const lines = q ? locate(q) : [];
-      const state: keyof typeof counts =
-        !q || !lines.length
-          ? "rejected"
-          : row.state === "legacy-review"
-            ? "review"
-            : row.state === "itemized"
-              ? "itemized"
-              : q.reviewStatus === "approved"
-                ? "eligible"
-                : "rejected";
+      let state: keyof typeof counts = "rejected";
+      if (q && lines.length) {
+        if (row.state === "legacy-review") state = "review";
+        else if (q.reviewStatus === "approved") {
+          // Use the original approval bundle, including its private references. Never reprice.
+          const context = await quoteCatalogContext(
+            p,
+            user,
+            {
+              expectedActorID: staff.id,
+              caseID: row.caseID,
+              expectedCaseRevision: row.caseRevision,
+            },
+            req,
+          );
+          try {
+            await verifyQuoteV3ReviewProof(p, user, req, context, q.id);
+            state = row.state === "itemized" ? "itemized" : "eligible";
+          } catch (error) {
+            // Unverifiable approval affects this case only. Propagate access and scope errors.
+            if (!(error instanceof CrmError) || error.status !== 503) throw error;
+          }
+        }
+      }
       counts[state]++;
       rows.push({
         caseID: row.caseID,

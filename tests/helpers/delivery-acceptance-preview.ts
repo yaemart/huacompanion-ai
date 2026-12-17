@@ -57,6 +57,27 @@ export async function acceptancePreview(
   assert.doesNotMatch(JSON.stringify(rows), /PRIVATE|Public help|internalCost|signature|basisRef/);
   assert.deepEqual(await databaseFingerprints(db), before);
 
+  // Invalidate only the review event covered by the approval signature. Confirmation stays intact.
+  const originalFind = p.db.findOne.bind(p.db);
+  let damaged = false;
+  p.db.findOne = (async (args: Parameters<typeof originalFind>[0]) => {
+    const row = await originalFind(args);
+    if (args.collection === "service-events" && row && "action" in row && row.action === "review") {
+      damaged = true;
+      return { ...row, dedupe: randomUUID() };
+    }
+    return row;
+  }) as typeof originalFind;
+  try {
+    const invalid = await previewDeliveryUpgrade(p, actor, 50);
+    assert.deepEqual(invalid.counts, { eligible: 0, review: 2, rejected: 1, itemized: 0 });
+    assert.ok(damaged);
+    assert.equal(invalid.rows[0].state, "rejected");
+    assert.deepEqual(invalid.rows.slice(1), rows.slice(1));
+    assert.deepEqual(await databaseFingerprints(db), before);
+  } finally {
+    p.db.findOne = originalFind;
+  }
   const extra = await confirmFixture(p, admin);
   const stable = randomUUID();
   const duplicate = randomUUID();

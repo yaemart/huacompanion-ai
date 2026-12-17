@@ -38,8 +38,19 @@ export async function verifyDeliveryRestore(db: pg.Client, snapshot: AcceptanceS
       await mkdir(root, { mode: 0o700 });
       await mkdir(join(root, "source-media"), { mode: 0o700 });
       const proof = await captureCrmAccessRestore(input);
+      const probe = new pg.Client({ connectionString: targetURL });
+      await probe.connect();
+      try {
+        await probe.query("CREATE TABLE delivery_restore_probe AS SELECT 1 AS sentinel");
+        const occupied = await databaseFingerprints(probe);
+        await assert.rejects(restoreCrmAccess(input, proof), /Restore target not empty/);
+        assert.deepEqual(await databaseFingerprints(probe), occupied);
+        await probe.query("DROP TABLE delivery_restore_probe");
+      } finally {
+        await probe.end();
+      }
       await restoreCrmAccess(input, proof);
-      await assert.rejects(restoreCrmAccess(input, proof));
+      await assert.rejects(restoreCrmAccess(input, proof), /Restore proof rejected/);
       await owner.query(`ALTER DATABASE "${name}" SET hua.delivery_owner TO '${runID}'`);
       const target = new pg.Client({ connectionString: targetURL });
       await target.connect();
