@@ -119,6 +119,15 @@ export async function writeAmendment(
     return ctx;
   };
   const receipt = async (ctx: AmendmentContext) => {
+    // C08 and C09 staff actions share the same protocol and the same transaction locks.
+    if (
+      (
+        await ctx.query(
+          sql`SELECT 1 FROM delivery_amendment_actions WHERE staff_id=${ctx.actor.id} AND operation_key=${cmd.operationKey}`,
+        )
+      ).rows.length
+    )
+      return fail();
     const row = (
       await ctx.query(
         sql`SELECT * FROM delivery_amendment_events WHERE staff_id=${ctx.actor.id} AND operation_key=${cmd.operationKey}`,

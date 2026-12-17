@@ -1,6 +1,7 @@
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload, PayloadRequest } from "payload";
 import { isDeepStrictEqual } from "node:util";
+import { CrmError } from "../../lib/crm";
 import { validateQuoteV3Stored } from "../../lib/quote-v3-contract";
 import type { CrmActor } from "../crm/access";
 import { currentQuoteV3Customer, type QuoteV3CustomerPrincipal } from "../customer/quote-v3-auth";
@@ -71,10 +72,7 @@ function staffAction(
         if (!isDeepStrictEqual(fresh, material)) return fail();
       } else if (status !== "approved" && status !== "sent") return fail();
       const at = await dbTime(ctx);
-      if (cmd.action === "send") {
-        if (at >= material.proposal.expiresAt) return fail();
-        if (material.bundle) requireConfirmationTime(material.bundle.quote, at);
-      }
+      if (cmd.action === "send") checkTime(stored, at);
       await appendAction(ctx, cmd, stored, at);
     },
   );
@@ -159,6 +157,15 @@ async function offer(ctx: CustomerContext, stored: Stored) {
     },
   };
 }
+function requirePublished(stored: Stored) {
+  if (stored.status !== "sent" && stored.revision !== 5) return fail(404);
+}
+
+function checkTime(stored: Stored, at: string) {
+  if (at >= stored.material.proposal.expiresAt) return fail();
+  if (stored.material.bundle) requireConfirmationTime(stored.material.bundle.quote, at);
+}
+
 export async function readCustomerAmendment(
   p: Payload,
   principal: QuoteV3CustomerPrincipal,
@@ -168,8 +175,18 @@ export async function readCustomerAmendment(
   return readDeliveryTransaction(p, async (req) => {
     const ctx = await customerContext(p, principal, req, id(caseID), true);
     const stored = await lifecycle(ctx, caseID, id(amendmentID));
-    if (stored.status !== "sent" && stored.revision !== 5) return fail(404);
-    return (await offer(ctx, stored)).view;
+    requirePublished(stored);
+    const { view } = await offer(ctx, stored);
+    if (view.canConfirm) {
+      try {
+        await verifyCurrent(ctx, stored);
+        checkTime(stored, await dbTime(ctx));
+      } catch (error) {
+        if (!(error instanceof CrmError) || error.status !== 409) throw error;
+        view.canConfirm = false;
+      }
+    }
+    return view;
   });
 }
 async function verifyCurrent(ctx: CustomerContext, stored: Stored) {
@@ -226,7 +243,8 @@ export async function confirmAmendment(
     (ctx) => actionReceipt(ctx, cmd),
     async (ctx) => {
       const stored = await lifecycle(ctx, cmd.caseID, cmd.amendmentID);
-      if (stored.status !== "sent") return fail(stored.revision < 4 ? 404 : 409);
+      requirePublished(stored);
+      if (stored.status !== "sent") return fail();
       const { grantID, view } = await offer(ctx, stored);
       const accepting = cmd.action === "confirm";
       if (accepting && view.target.dispositions.length && !grantID) return fail(403);
@@ -238,18 +256,16 @@ export async function confirmAmendment(
         return fail();
       if (accepting) await verifyCurrent(ctx, stored);
       const customer = await currentQuoteV3Customer(p, principal, ctx.req);
+      // Grant validity and the signed fact must be evaluated at exactly the same instant.
+      const at = await dbTime(ctx);
       if (
         accepting &&
         grantID &&
-        (await currentDecisionGrant(ctx, { caseID: cmd.caseID, customerID: customer.id })) !==
+        (await currentDecisionGrant(ctx, { caseID: cmd.caseID, customerID: customer.id }, at)) !==
           grantID
       )
         return fail(403);
-      const at = await dbTime(ctx);
-      if (accepting) {
-        if (at >= view.expiresAt) return fail();
-        if (stored.material.bundle) requireConfirmationTime(stored.material.bundle.quote, at);
-      }
+      if (accepting) checkTime(stored, at);
       await appendAction(
         ctx,
         cmd,

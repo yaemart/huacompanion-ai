@@ -75,6 +75,15 @@ export async function lifecycle(ctx: ActionContext, caseID: number, amendmentID:
   return { ...stored, status, prior, revision, last };
 }
 export async function actionReceipt(ctx: ActionContext, cmd: LifecycleCommand) {
+  if (
+    "expectedActorID" in cmd &&
+    (
+      await ctx.query(
+        sql`SELECT 1 FROM delivery_amendment_events WHERE staff_id=${cmd.expectedActorID} AND operation_key=${cmd.operationKey}`,
+      )
+    ).rows.length
+  )
+    return fail();
   const actor =
     "expectedActorID" in cmd
       ? sql`staff_id=${cmd.expectedActorID}`

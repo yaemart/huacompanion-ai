@@ -14,9 +14,14 @@
 迁移 `20261217_160000_delivery_amendment_confirm` 新增受控动作表，在 `delivery_items` 增加可空的变更动作引用。初始建项仍单独验证原合同，新行仅由生效事务中的触发器生成。有动作历史拒绝降级。先备份，保持 `HUA_DEMO_SCHEMA_PUSH=false`，按顺序迁移并重启。无新增环境变量。仅使用专属无宿主端口的 Node 24.22.1、PostgreSQL 15 和虚构客户，不开放生产入口。
 
 - 依次观察到未注册模式、缺动作表、缺签认服务，另补测复现单项安排仍显示待安排。修正后 `node scripts/test-crm.mjs delivery-amendment-confirm` 通过。实测客户身份伪造、缺授权、缺同意、错指纹、错余量、拒绝与撤回、过期预留、真实数据库锁等待的两种先后顺序、新子项写入失败回滚、COMMIT 后丢响应和读回中断、原键零写恢复、连续换版、纯新增及新项目预约、双请求仅一次签认、非空降级拒绝。
-- `npm run check` 通过，1,542 项测试通过、零跳过，ESLint 零错误，440 条既有警告。已核对 1,634 份源码 SHA-256 与隔离运行环境一致。原始日志保存在本机忽略目录 `.local/p2c-confirm/`，未上传。
-
+- `npm run check` 通过，1,542 项测试通过、零跳过，ESLint 零错误，440 条既有警告。首轮已核对 1,634 份源码 SHA-256 与隔离运行环境一致。原始日志保存在本机忽略目录 `.local/p2c-confirm/`，未上传。
 - `node scripts/test-crm.mjs delivery` 八个模式全部通过。`quote-snapshot-acceptance`、`quote-snapshot-confirm`、`quote-snapshot-lifecycle` 和 `provider-capabilities` 通过。最终提交和云端作业以草稿 PR 为准。
+
+## [草稿 PR #257](https://github.com/yaemart/huacompanion-ai/pull/257) 独立复核
+
+复核 `c3abab1..67a5dfd` 后补测并修正四项边界。签认的授权有效期和签名记录采用同一数据库时刻，恰好到期即失效。员工在送审、审核、发送和撤回各步共用原键冲突检查。读取可确认状态时重核新行窗口及资质，失效时可查看但不可确认。批准后未发送即撤回的记录，客户读取和提交均返回 404。
+
+修正后 `npm run check` 仍为 1,542 项通过、零跳过、ESLint 零错误及 440 条既有警告。签认专项、交付聚合八个模式及上述四项兼容回归全部重跑通过。最终 1,635 份源码 SHA-256 一致。多子项读取可能重复核验同一段变更历史，长链耗时留待 C11 评估。
 
 ## 后续范围
 

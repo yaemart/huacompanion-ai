@@ -255,6 +255,9 @@ try {
           await import("../helpers/delivery-amendment-continuation");
         await amendmentContinuation(p, db, x, a.fingerprint, prepare);
         assert.deepEqual(await confirm(), receipt);
+      } else {
+        const { reviewBoundaries } = await import("../helpers/delivery-amendment-boundaries");
+        await reviewBoundaries(p, db, x, a.fingerprint);
       }
     }
   } finally {
