@@ -1,6 +1,7 @@
 import type { Payload } from "payload";
 import { isManager } from "../../cms/access";
 import type { CrmActor } from "../crm/access";
+import { quoteReviewLines } from "../business/quote-v3-projection";
 import { readDeliveryTransaction } from "./transaction";
 import { id, parse } from "./resource-contract";
 import { draftInput } from "./amendment-contract";
@@ -28,9 +29,17 @@ export async function readAmendment(
       caseID,
       id(amendmentID),
     );
+    const current = await p.findByID({
+      collection: "service-cases",
+      id: caseID,
+      select: { revision: true },
+      depth: 0,
+      req,
+    });
     const review = isManager(ctx.actor)
       ? {
           required: material.required,
+          lines: material.bundle ? quoteReviewLines(material.bundle) : [],
           costs: material.bundle?.lines.map((l) => ({ lineId: l.lineId, cost: l.cost })) ?? [],
           reason: draft.reason,
           createdBy: draft.expectedActorID,
@@ -39,6 +48,7 @@ export async function readAmendment(
       : undefined;
     return {
       ...material.proposal,
+      caseRevision: current.revision,
       fingerprint: material.fingerprint,
       status,
       revision,

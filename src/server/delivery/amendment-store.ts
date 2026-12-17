@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload, PayloadRequest } from "payload";
-import { isManager } from "../../cms/access";
+import { isAdmin, isManager } from "../../cms/access";
 import type { CrmActor } from "../crm/access";
 import { requireAccessTarget } from "../customer/access-auth";
 import { resourceContext } from "./resource-transaction";
@@ -99,7 +99,21 @@ export async function writeAmendment(
 ) {
   const authorize = async (req: PayloadRequest, readOnly: boolean) => {
     const ctx = await amendmentContext(p, user, req, cmd.caseID, readOnly);
-    if (ctx.actor.id !== cmd.expectedActorID || (cmd.action === "review" && !isManager(ctx.actor)))
+    if (ctx.actor.id !== cmd.expectedActorID) return fail(403);
+    if (
+      cmd.action === "review" &&
+      (!isManager(ctx.actor) || (cmd.selfReview && !isAdmin(ctx.actor)))
+    )
+      return fail(403);
+    if (
+      cmd.action === "draft" &&
+      !isManager(ctx.actor) &&
+      Array.isArray(cmd.quote.lines) &&
+      cmd.quote.lines.some(
+        (line: unknown) =>
+          line !== null && typeof line === "object" && Object.hasOwn(line, "costVersionID"),
+      )
+    )
       return fail(403);
     return ctx;
   };

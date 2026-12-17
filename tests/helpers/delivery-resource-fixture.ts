@@ -16,6 +16,7 @@ export async function resourceFixture(
   p: Payload,
   db: pg.Client,
   backup: boolean | "supplier" | "execution" | "historical" | "amendment" = true,
+  templated = false,
 ) {
   const f = await quoteCommandFixture(p);
   if (backup === true || backup === "execution" || backup === "amendment")
@@ -79,6 +80,19 @@ export async function resourceFixture(
     car.capabilityID = (await f.createCapability(f.admin, { backup: f.capability.id })).id;
     car.responsibility.execution.id = f.admin.id;
     body.quote.lines.push(hourly, car);
+  }
+  if (templated) {
+    const { included, excluded, terms } = body.quote;
+    const settings = await p.updateGlobal({
+      slug: "quote-template-settings",
+      user: f.admin,
+      data: { templates: [{ category: "arrival", enabled: true, included, excluded, terms }] },
+    });
+    body.quote.termsSource = {
+      kind: "template",
+      templateKey: "arrival",
+      sourceUpdatedAt: settings.updatedAt!,
+    };
   }
   const x = await approveSingleUnknownLifecycle(p, f, body);
   await quoteV3Action(p, f.actor, await x.send());

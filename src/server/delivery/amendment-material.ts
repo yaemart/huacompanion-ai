@@ -46,7 +46,7 @@ async function fresh(
   cmd: Draft,
   base: QuoteV3Stored,
   amendmentID: number,
-  keys?: string[],
+  signedDraft?: QuoteV3Stored | null,
 ) {
   const { p, req, actor } = ctx;
   if (!cmd.mapping.some((m) => "clientLineKey" in m)) {
@@ -72,7 +72,7 @@ async function fresh(
     (v) =>
       parseQuoteV3Create(
         v,
-        keys
+        signedDraft
           ? new Date(Date.parse(catalogInstant(cmd.quote.expiresAt)) - 366 * 86400000).toISOString()
           : now,
       ),
@@ -92,13 +92,21 @@ async function fresh(
     intent.quote.lines.some((l) => l.serviceWindow.startsAt < now)
   )
     return fail();
-  const resolved = await resolveQuoteCatalogInTransaction(p, user, intent, req);
+  const resolved = await resolveQuoteCatalogInTransaction(
+    p,
+    user,
+    intent,
+    req,
+    signedDraft ?? base,
+  );
   const byKey = new Map<string, QuoteV3FrozenLine>();
   for (const [i, line] of resolved.quote.lines.entries()) {
     // The resolver allocates fresh IDs. Reuse the draft's IDs only for its own signed intent.
-    if (keys) {
-      line.lineId = keys[i];
-      resolved.lines[i].lineId = keys[i];
+    if (signedDraft) {
+      const frozen = signedDraft.lines[i];
+      if (!frozen) return fail(503);
+      line.lineId = frozen.lineId;
+      resolved.lines[i].lineId = frozen.lineId;
     }
     byKey.set(intent.quote.lines[i].clientLineKey, line);
   }
@@ -123,7 +131,7 @@ export async function assembleAmendment(
   user: CrmActor,
   cmd: Draft,
   amendmentID: number,
-  keys?: string[],
+  signedDraft?: QuoteV3Stored | null,
 ) {
   const { p, req, query, actor } = ctx;
   const scope = await quoteCatalogContext(
@@ -160,7 +168,7 @@ export async function assembleAmendment(
     cmd,
     base,
     amendmentID,
-    keys,
+    signedDraft,
   );
   const allAffected = !isDeepStrictEqual(shared(base), terms);
   const lines = [];
@@ -192,7 +200,7 @@ export async function assembleAmendment(
     const stale =
       (h?.revision ?? 1) !== m.expectedItemRevision ||
       (decision?.sequence ?? 0) !== m.expectedDecisionRevision;
-    if (stale && (!keys || m.action !== "keep")) return fail();
+    if (stale && (signedDraft === undefined || m.action !== "keep")) return fail();
     if (m.action === "keep") {
       if (allAffected) return fail();
       // Sibling execution may advance; no mutable work totals are copied into an unchanged binding.
@@ -235,7 +243,13 @@ export async function assembleAmendment(
     if (history.done) count++;
     if (next) count++;
   }
-  if (current.size || byKey.size || count > 30 || cmd.mapping.every((m) => m.action === "keep"))
+  if (
+    current.size ||
+    byKey.size ||
+    count < 1 ||
+    count > 30 ||
+    cmd.mapping.every((m) => m.action === "keep")
+  )
     return fail();
   const totalMinor = lines.reduce((n, l) => n + l.retainedMinor + l.newMinor, 0);
   if (!Number.isSafeInteger(totalMinor) || totalMinor > 1000000000) return fail();

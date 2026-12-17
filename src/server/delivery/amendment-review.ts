@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
-import { isAdmin } from "../../cms/access";
+import { quoteCatalogContext } from "../business/quote-v3-catalog";
 import type { CrmActor } from "../crm/access";
 import { confirmsQuoteV3ReviewSets } from "../../lib/quote-v3-protocol";
 import { parse, resourceFail as fail } from "./resource-contract";
@@ -24,7 +24,8 @@ function advance(
       cmd.contractFingerprint !== draft.contractFingerprint ||
       cmd.quoteID !== draft.quoteID ||
       cmd.quoteRevision !== draft.quoteRevision ||
-      cmd.expectedCaseRevision !== draft.expectedCaseRevision
+      ((cmd.action !== "review" || cmd.decision !== "rejected") &&
+        cmd.expectedCaseRevision !== draft.expectedCaseRevision)
     )
       return fail();
     const slot = (
@@ -38,8 +39,10 @@ function advance(
     } else {
       if (stored.status !== "pending" || slot?.amendment_id !== amendmentID) return fail();
       const self = ctx.actor.id === draft.expectedActorID;
-      if (self !== cmd.selfReview || (self && !isAdmin(ctx.actor))) return fail(403);
+      if (self !== cmd.selfReview) return fail(403);
       if (cmd.decision === "rejected") {
+        // A stale proposal may be returned, but only from a current view of the locked case.
+        await quoteCatalogContext(p, user, cmd, ctx.req, true);
         for (const key of [
           "responsibility",
           "priceAdjustment",
@@ -52,8 +55,13 @@ function advance(
       }
       if (!confirmsQuoteV3ReviewSets(cmd.confirmations, material.required)) return fail();
     }
-    const ids = material.bundle?.quote.lines.map((line) => line.lineId) ?? [];
-    const fresh = await assembleAmendment(ctx, user, draft, amendmentID, ids);
+    const fresh = await assembleAmendment(
+      ctx,
+      user,
+      draft,
+      amendmentID,
+      material.bundle?.quote ?? null,
+    );
     if (!isDeepStrictEqual(fresh, material)) return fail();
     return stored;
   });

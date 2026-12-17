@@ -9,6 +9,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { CrmActor } from "../crm/access";
 import { relationID } from "../../cms/access";
 import { publicQuote } from "../../lib/business";
+import type { QuoteV3PrivateBundle } from "../../lib/quote-v3-types";
 import type { QuoteLineView } from "../../lib/quote-lines";
 import { catalogInstant } from "../../lib/catalog-pricing";
 import { ContentError } from "../content/service";
@@ -25,6 +26,22 @@ import { quoteV3Transaction } from "./quote-v3-transaction";
 import { quoteCatalogContext } from "./quote-v3-catalog";
 import { readQuoteV3PrivateMaterial } from "./quote-v3-revalidate";
 import { quoteV3CostDefinition } from "../../cms/business/quote-v3-private-guards";
+
+export function quoteReviewLines(bundle: QuoteV3PrivateBundle) {
+  return bundle.lines.map(({ lineId, reference, cost }) => ({
+    lineId,
+    costMinor: cost.lineCostMinor,
+    basis: Object.fromEntries(
+      Object.entries(reference.responsibilitySources).map(([role, source]) => [
+        role,
+        source.basisRef,
+      ]),
+    ),
+    adjustmentReason: reference.adjustmentReason,
+    collectionReason: reference.collectionReason,
+    beneficiaryBasis: reference.collectionBeneficiary?.basisRef ?? null,
+  }));
+}
 
 export const publishedQuoteFields = {
   serviceCase: true,
@@ -314,19 +331,7 @@ export async function readQuoteV3Private(
               fingerprint: q.contractFingerprint,
               required,
               selfReview,
-              lines: bundle.lines.map(({ lineId, reference, cost }) => ({
-                lineId,
-                costMinor: cost.lineCostMinor,
-                basis: Object.fromEntries(
-                  Object.entries(reference.responsibilitySources).map(([role, source]) => [
-                    role,
-                    source.basisRef,
-                  ]),
-                ),
-                adjustmentReason: reference.adjustmentReason,
-                collectionReason: reference.collectionReason,
-                beneficiaryBasis: reference.collectionBeneficiary?.basisRef ?? null,
-              })),
+              lines: quoteReviewLines(bundle),
             },
           }),
           case: scope.caseID,

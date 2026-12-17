@@ -392,21 +392,19 @@ try {
     const request = { ...submit(valid), ...basis };
     await submitAmendment(p, y.admin, request);
     const check = await readAmendment(p, y.admin, y.source.caseID, valid.amendmentID);
-    assert.equal(
-      (
-        await reviewAmendment(p, y.admin, {
-          ...approve,
-          operationKey: randomUUID(),
-          amendmentID: valid.amendmentID,
-          fingerprint: valid.fingerprint,
-          confirmations: check.review!.required,
-        })
-      ).status,
-      "approved",
-    );
+    const selfApproval = {
+      ...approve,
+      operationKey: randomUUID(),
+      amendmentID: valid.amendmentID,
+      fingerprint: valid.fingerprint,
+      confirmations: check.review!.required,
+    };
+    assert.equal((await reviewAmendment(p, y.admin, selfApproval)).status, "approved");
     console.log(
       "PASS fresh reference rechecked on approval, stale retirement rejected, admin self-review requires explicit consent and reason",
     );
+    const { reviewBoundaries } = await import("../helpers/delivery-amendment-review");
+    await reviewBoundaries(p, db, y, selfApproval);
   } finally {
     await p.destroy();
   }
