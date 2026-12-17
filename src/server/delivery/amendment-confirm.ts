@@ -10,7 +10,8 @@ import {
   requireConfirmationTime,
   verifyAmendmentReferences,
 } from "../customer/quote-v3-references";
-import { authorizeDeliveryCustomer } from "./decisions";
+import { quoteConfirmationSession } from "../../lib/customer";
+import { authorizeDeliveryCustomer, offers } from "./decisions";
 import { currentDecisionGrant } from "./decision-grants";
 import { decisionSeal, decisionWrite } from "./decision-transaction";
 import { readDeliveryTransaction } from "./transaction";
@@ -21,7 +22,7 @@ import { actionReceipt, appendAction, lifecycle } from "./amendment-actions";
 import { assembleAmendment } from "./amendment-material";
 import { dbTime } from "./capacity";
 import { deliveryClosed } from "./case-progress";
-import { activeDeliveryStage, latest } from "./resources";
+import { activeDeliveryStage, latest, publicSchedule } from "./resources";
 import { effectiveContract } from "./effective-contract";
 import { deliveryEvidence } from "./pending-evidence";
 import { workHistory } from "./execution";
@@ -174,21 +175,80 @@ export async function readCustomerAmendment(
 ) {
   return readDeliveryTransaction(p, async (req) => {
     const ctx = await customerContext(p, principal, req, id(caseID), true);
-    const stored = await lifecycle(ctx, caseID, id(amendmentID));
-    requirePublished(stored);
-    const { view } = await offer(ctx, stored);
-    if (view.canConfirm) {
-      try {
-        await verifyCurrent(ctx, stored);
-        checkTime(stored, await dbTime(ctx));
-      } catch (error) {
-        if (!(error instanceof CrmError) || error.status !== 409) throw error;
-        view.canConfirm = false;
-      }
-    }
-    return view;
+    return publishedAmendment(ctx, id(amendmentID));
   });
 }
+
+async function publishedAmendment(ctx: CustomerContext, amendmentID: number) {
+  const stored = await lifecycle(ctx, ctx.caseID, amendmentID);
+  requirePublished(stored);
+  const { view } = await offer(ctx, stored);
+  if (view.canConfirm) {
+    try {
+      await verifyCurrent(ctx, stored);
+      checkTime(stored, await dbTime(ctx));
+    } catch (error) {
+      if (!(error instanceof CrmError) || error.status !== 409) throw error;
+      view.canConfirm = false;
+    }
+  }
+  return view;
+}
+
+// Share a single authorized snapshot across the live contract, decisions and published history.
+export function customerDeliveryWorkspace(
+  p: Payload,
+  principal: QuoteV3CustomerPrincipal,
+  caseID: number,
+) {
+  return readDeliveryTransaction(p, async (req) => {
+    const ctx = await customerContext(p, principal, req, id(caseID), true);
+    const { view, contract } = await offers(ctx);
+    const { title, scope, included, excluded, terms, currency } = contract.terms;
+    const rows = await ctx.query(
+      sql`SELECT amendment_id FROM delivery_amendment_actions WHERE service_case_id=${caseID} AND status='sent' ORDER BY id DESC`,
+    );
+    const amendments = [];
+    for (const row of rows.rows) {
+      const a = await publishedAmendment(ctx, id(row.amendment_id));
+      amendments.push({ ...a, canDecline: ctx.canConfirm && a.status === "sent" });
+    }
+    const items = [];
+    for (const item of view.items) {
+      const itemID = item.target.itemID;
+      const line = contract.lines.get(itemID);
+      if (!line) return fail(503);
+      items.push({
+        ...item,
+        line,
+        archived: contract.archived.has(itemID),
+        schedule: publicSchedule(await latest(ctx, itemID), item.status),
+      });
+    }
+    return {
+      ...view,
+      canConfirm: ctx.canConfirm,
+      customerID: ctx.customer.id,
+      sessionBinding: quoteConfirmationSession(p.secret, {
+        id: ctx.customer.id,
+        customerSessionID: id(ctx.customer.customerSessionID),
+      }),
+      items,
+      amendments,
+      agreement: {
+        title,
+        scope,
+        included,
+        excluded,
+        terms,
+        currency,
+        totalMinor: contract.totalMinor,
+        retained: contract.retained,
+      },
+    };
+  });
+}
+
 async function verifyCurrent(ctx: CustomerContext, stored: Stored) {
   const { caseID, p, req } = ctx;
   const c = await p.findByID({ collection: "service-cases", id: caseID, req, depth: 0 });
@@ -276,4 +336,20 @@ export async function confirmAmendment(
       );
     },
   );
+}
+
+export function verifyWorkspaceAccess(
+  p: Payload,
+  principal: QuoteV3CustomerPrincipal,
+  caseID: number,
+) {
+  return readDeliveryTransaction(p, async (req) => {
+    const ctx = await customerContext(p, principal, req, id(caseID), true);
+    const customerID = ctx.customer.id;
+    return {
+      customerID,
+      canConfirm: ctx.canConfirm,
+      authorized: !!(await currentDecisionGrant(ctx, { customerID, caseID })),
+    };
+  });
 }

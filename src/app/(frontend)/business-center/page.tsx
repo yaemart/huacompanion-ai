@@ -1,3 +1,4 @@
+import { deliveryEnvironmentMatches } from "@/server/delivery/transaction";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { quoteSnapshotReleased } from "@/server/business/quote-v3-release";
@@ -45,6 +46,7 @@ export default async function Page({
   const recoveryInquiryID = inquiryCaseID(query.recoverInquiry);
   return (
     <BusinessDesk
+      deliveryEnabled={deliveryEnvironmentMatches()}
       quoteRecoveryEnabled={await quoteSnapshotReleased(auth.p)}
       initialCaseID={inquiryCaseID(query.id)}
       initialAccessKind={query.access === "inquiry" ? "inquiry" : "service-case"}

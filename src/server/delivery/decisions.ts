@@ -58,7 +58,7 @@ export async function authorizeDeliveryCustomer(
   return { ...ctx, customer, caseID };
 }
 type Context = Awaited<ReturnType<typeof authorizeDeliveryCustomer>>;
-async function offers(ctx: Context) {
+export async function offers(ctx: Context) {
   const { caseID, p, req, query, customer } = ctx;
   const c = await p.findByID({ collection: "service-cases", id: caseID, depth: 0, req });
   const evidence = await deliveryEvidence(p, req, [c]);
@@ -153,7 +153,12 @@ async function offers(ctx: Context) {
     ]);
     items.push({ ...display, target: { ...target, proposalDigest } });
   }
-  return { batchID: origin.existing.batchID, grantID, view: { caseID, canDecide, items } };
+  return {
+    contract,
+    batchID: origin.existing.batchID,
+    grantID,
+    view: { caseID, canDecide, items },
+  };
 }
 export function readCustomerDelivery(
   p: Payload,

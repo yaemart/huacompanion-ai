@@ -1,4 +1,5 @@
 "use client";
+import CustomerDelivery from "./CustomerDelivery";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/locales";
 import { customerCopy, customerStatus, customerNotificationCopy } from "@/lib/customer-copy";
@@ -18,7 +19,13 @@ function LegacyQuoteRead(
   const control = useContext(LegacyQuoteControl);
   return <QuoteRead {...props} offer={control && { ...props.context, control, track: "legacy" }} />;
 }
-export default function CustomerPortal({ locale }: { locale: Locale }) {
+export default function CustomerPortal({
+  locale,
+  deliveryEnabled = false,
+}: {
+  locale: Locale;
+  deliveryEnabled?: boolean;
+}) {
   const t = useMemo(() => customerCopy(locale), [locale]),
     nt = customerNotificationCopy[locale];
   const [data, setData] = useState<any>(null),
@@ -308,6 +315,7 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
           </button>
           <button onClick={() => void refresh().catch(() => {})}>{t[17]}</button>
           <ScopedPortal
+            deliveryEnabled={deliveryEnabled}
             key={String(data.customerID) + ":" + data.portalStamp}
             locale={locale}
             customerID={data.customerID}
@@ -364,6 +372,9 @@ export default function CustomerPortal({ locale }: { locale: Locale }) {
                 <p>
                   {t[25]}: {c.publicArrangement} {date(c.scheduledAt)}
                 </p>
+              )}
+              {deliveryEnabled && (
+                <CustomerDelivery caseID={c.id} customerID={data.customerID} zh={locale === "zh"} />
               )}
               {c.quotes
                 ?.filter(

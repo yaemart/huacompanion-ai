@@ -1,0 +1,76 @@
+.panel {
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid #ccdcd7;
+  border-radius: 12px;
+  background: #f6faf8;
+  color: #183630;
+  overflow-wrap: anywhere;
+}
+.panel fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.panel fieldset.confirm,
+.panel article {
+  margin-top: 1rem;
+  background: white;
+  padding: 1rem;
+  border: 1px solid #ccdcd7;
+  border-radius: 8px;
+}
+.panel label,
+.panel summary {
+  display: block;
+  margin-block: 0.65rem;
+  cursor: pointer;
+}
+.panel summary {
+  display: list-item;
+}
+.panel button {
+  max-width: 100%;
+  white-space: normal;
+  min-height: 44px;
+  margin: 0.3rem 0.5rem 0.3rem 0;
+  padding: 0.5rem 0.8rem;
+  border-radius: 8px;
+  background: #125944;
+  color: white;
+  border: 1px solid #125944;
+  cursor: pointer;
+}
+.panel button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.panel textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 5rem;
+}
+.panel input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  vertical-align: middle;
+  margin-inline-end: 0.6rem;
+}
+.panel :focus-visible {
+  outline: 3px solid #b25605;
+  outline-offset: 3px;
+}
+.panel dd {
+  margin-inline-start: 1rem;
+}
+@media (max-width: 480px) {
+  .panel,
+  .panel article,
+  .panel fieldset.confirm {
+    padding: 0.65rem;
+  }
+}

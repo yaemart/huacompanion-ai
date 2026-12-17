@@ -483,3 +483,21 @@ async function effectiveArrangement(
   }
   return { status, payment };
 }
+
+/** Publish only the currently confirmed appointment, never roster evidence or release notes. */
+export function publicSchedule(h: Awaited<ReturnType<typeof latest>>, status: string) {
+  if (
+    !h ||
+    !["confirmed", "in-progress"].includes(h.phase) ||
+    !["ready", "pending", "in-progress"].includes(status)
+  )
+    return null;
+  const { location, customerConditions, executor } = h.details;
+  if (
+    typeof location !== "string" ||
+    typeof customerConditions !== "string" ||
+    typeof executor !== "string"
+  )
+    return fail(503);
+  return { startsAt: h.startsAt, endsAt: h.endsAt, location, customerConditions, executor };
+}

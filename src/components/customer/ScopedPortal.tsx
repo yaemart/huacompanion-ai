@@ -1,3 +1,4 @@
+import CustomerDelivery from "./CustomerDelivery";
 import { quoteConfirmationSessionHeader } from "../../lib/quote-v3-types";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../lib/locales";
@@ -118,11 +119,13 @@ function Resource<T>({
   );
 }
 export default function ScopedPortal({
+  deliveryEnabled = false,
   locale,
   customerID,
   onExpired,
 }: {
   locale: Locale;
+  deliveryEnabled?: boolean;
   customerID: number;
   onExpired: (status?: number) => void;
 }) {
@@ -193,6 +196,14 @@ export default function ScopedPortal({
             <p>{status(c.stage)}</p>
             <p>{c.customerSummary}</p>
             <p>{c.publicArrangement}</p>
+            {deliveryEnabled && (
+              <CustomerDelivery
+                key={customerID + ":" + c.id}
+                caseID={c.id}
+                customerID={customerID}
+                zh={zh}
+              />
+            )}
             {c.scheduledAt && <p>{quoteTimeLabel(c.scheduledAt, locale)}</p>}
             <p>
               {c.capabilities.confirmQuote

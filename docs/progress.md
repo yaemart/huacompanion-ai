@@ -1,5 +1,7 @@
 ## 当前进度索引
 
+- [C10 员工工作台与两个客户入口](handoffs/shanghai-p2c-delivery-http.md) · [一页小结](shanghai-p2c-delivery-http-summary.md)。#257 合入 `081b512`，[main CI #1325](https://github.com/yaemart/huacompanion-ai/actions/runs/50118841816) 七项通过。
+
 - [C09 客户签认变更与原子生效](handoffs/shanghai-p2c-delivery-amendment-confirm.md) · [一页小结](shanghai-p2c-delivery-amendment-confirm-summary.md)。#256 合入 `c3abab1`，[main CI #1320](https://github.com/yaemart/huacompanion-ai/actions/runs/50060989880) 七项通过。
 
 - [C08 履约变更报价、映射与审核](handoffs/shanghai-p2c-delivery-amendments.md) · [一页小结](shanghai-p2c-delivery-amendments-summary.md)。#255 合入 `c7fc571`，[main CI #1315](https://github.com/yaemart/huacompanion-ai/actions/runs/50041336084) 七项通过。

@@ -1,4 +1,5 @@
 "use client";
+import { StaffDelivery, PendingDeliveries } from "./StaffDelivery";
 import { staffDateTime, staffVersion } from "@/lib/staff-display";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { MobileSaveBar, StaffEditorGroup } from "@/components/admin/StaffMobileEditor";
@@ -76,6 +77,7 @@ function CaseWorkArea({
   );
 }
 export default function BusinessDesk({
+  deliveryEnabled = false,
   quoteRecoveryEnabled = false,
   initialCaseID,
   initialAccessKind = "service-case",
@@ -83,6 +85,7 @@ export default function BusinessDesk({
   staffID,
   administrator,
 }: {
+  deliveryEnabled?: boolean;
   quoteRecoveryEnabled?: boolean;
   initialCaseID?: number;
   initialAccessKind?: "inquiry" | "service-case";
@@ -327,24 +330,33 @@ export default function BusinessDesk({
     return (
       <main className="section support-page">
         {c && c.id === id && recovery.targetVisible ? (
-          <FrozenQuoteDesk
-            key={staffID + ":" + c.id}
-            caseID={c.id}
-            staffID={staffID}
-            teamID={view.inquiry?.team}
-            onDenied={recovery.denyStaff}
-            onUnavailable={recovery.unavailable}
-            copy={
-              quoteRecoveryEnabled
-                ? {
-                    submit: quotePanel.submit,
-                    work: copyWork,
-                    setWork: setCopyWork,
-                    locked: quotePanel.locked || recovery.locked,
-                  }
-                : undefined
-            }
-          />
+          <>
+            {deliveryEnabled && (
+              <StaffDelivery
+                key={"delivery:" + staffID + ":" + c.id}
+                staffID={staffID}
+                caseID={c.id}
+              />
+            )}
+            <FrozenQuoteDesk
+              key={staffID + ":" + c.id}
+              caseID={c.id}
+              staffID={staffID}
+              teamID={view.inquiry?.team}
+              onDenied={recovery.denyStaff}
+              onUnavailable={recovery.unavailable}
+              copy={
+                quoteRecoveryEnabled
+                  ? {
+                      submit: quotePanel.submit,
+                      work: copyWork,
+                      setWork: setCopyWork,
+                      locked: quotePanel.locked || recovery.locked,
+                    }
+                  : undefined
+              }
+            />
+          </>
         ) : (
           <p role="alert">请先核验当前员工身份与服务单，再查看冻结报价。</p>
         )}
@@ -394,6 +406,12 @@ export default function BusinessDesk({
       <div className="support-grid">
         <aside className="support-panel">
           <h2>权限内服务单</h2>
+          {deliveryEnabled && (
+            <PendingDeliveries
+              key={staffID}
+              navigate={() => recovery.canNavigate() && confirmDiscard()}
+            />
+          )}
           <button
             disabled={busy}
             onClick={() => {

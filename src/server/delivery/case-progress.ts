@@ -135,7 +135,7 @@ export async function deliveryClosed(ctx: DeliveryContext, caseID: number) {
 async function access(ctx: ResourceContext, caseID: number) {
   await requireAccessTarget(ctx.p, ctx.actor, { kind: "service-case", id: id(caseID) }, ctx.req);
 }
-async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
+export async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
   const { p, req, query } = ctx;
   const c = await p.findByID({ collection: "service-cases", id: caseID, req, depth: 0 });
   const origin = (await deliveryEvidence(p, req, [c])).sources.get(caseID);
@@ -198,6 +198,7 @@ async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
   return {
     batchID: origin.existing.batchID,
     balances,
+    effective,
     view: { ...source, items, stage, readOnly, progressDigest },
   };
 }
