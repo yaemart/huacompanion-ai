@@ -1,5 +1,7 @@
 ## 当前进度索引
 
+- [C08 履约变更报价、映射与审核](handoffs/shanghai-p2c-delivery-amendments.md) · [一页小结](shanghai-p2c-delivery-amendments-summary.md)。#255 合入 `c7fc571`，[main CI #1315](https://github.com/yaemart/huacompanion-ai/actions/runs/50041336084) 七项通过。
+
 - [C07 客户交付决定与独立授权](handoffs/shanghai-p2c-delivery-decisions.md) · [一页小结](shanghai-p2c-delivery-decisions-summary.md)。#254 合入 `cf38b94`，[main CI #1310](https://github.com/yaemart/huacompanion-ai/actions/runs/49924415764) 七项通过。
 
 - [C06 分次执行、暂停、争议与结案](handoffs/shanghai-p2c-delivery-execution.md) · [一页小结](shanghai-p2c-delivery-execution-summary.md)。#253 合入 `0baff2f`，[main CI #1305](https://github.com/yaemart/huacompanion-ai/actions/runs/49898571520) 七项通过。

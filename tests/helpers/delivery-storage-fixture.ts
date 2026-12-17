@@ -1,3 +1,4 @@
+import * as amendments from "../../src/migrations/20261217_120000_delivery_amendments";
 import * as decisions from "../../src/migrations/20261217_080000_delivery_decisions";
 import * as execution from "../../src/migrations/20261217_060000_delivery_execution";
 import { sql, type MigrateDownArgs } from "@payloadcms/db-postgres";
@@ -33,6 +34,7 @@ export async function downgradeDelivery(db: pg.Client) {
   const adapter = {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateDownArgs;
+  await amendments.down(adapter);
   await decisions.down(adapter);
   await execution.down(adapter);
   await removeResources(adapter);
@@ -47,6 +49,7 @@ export async function verifyDeliveryUpgrade(db: pg.Client) {
     "20261216_210000_delivery_resources",
     "20261217_060000_delivery_execution",
     "20261217_080000_delivery_decisions",
+    "20261217_120000_delivery_amendments",
   ];
   await db.query("BEGIN");
   try {

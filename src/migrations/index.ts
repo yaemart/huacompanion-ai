@@ -1,3 +1,4 @@
+import * as migration_20261217_120000_delivery_amendments from "./20261217_120000_delivery_amendments";
 import * as migration_20261217_080000_delivery_decisions from "./20261217_080000_delivery_decisions";
 import * as migration_20261217_060000_delivery_execution from "./20261217_060000_delivery_execution";
 import * as migration_20261216_210000_delivery_resources from "./20261216_210000_delivery_resources";
@@ -477,6 +478,11 @@ export const migrations = [
     up: migration_20261217_080000_delivery_decisions.up,
     down: migration_20261217_080000_delivery_decisions.down,
     name: "20261217_080000_delivery_decisions",
+  },
+  {
+    up: migration_20261217_120000_delivery_amendments.up,
+    down: migration_20261217_120000_delivery_amendments.down,
+    name: "20261217_120000_delivery_amendments",
   },
 ];
 import * as migration_20261120_110000_subscription_campaign_drafts from "./20261120_110000_subscription_campaign_drafts";
