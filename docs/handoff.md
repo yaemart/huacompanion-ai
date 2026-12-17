@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [C11 分项交付组合验收、兼容与恢复](handoffs/shanghai-p2c-delivery-acceptance.md) · [一页小结](shanghai-p2c-delivery-acceptance-summary.md)。#258 合入 `53628a5`，[main CI #1330](https://github.com/yaemart/huacompanion-ai/actions/runs/50147866276) 七项成功。隔离验证存量建项、替补余量签认、受权结案与 PG15 恢复。真实资金留待 P3。
+
 - [C10 员工工作台与两个客户入口](handoffs/shanghai-p2c-delivery-http.md) · [一页小结](shanghai-p2c-delivery-http-summary.md)。#257 合入 `081b512`，[main CI #1325](https://github.com/yaemart/huacompanion-ai/actions/runs/50118841816) 七项通过。
 
 - [C09 客户签认变更与原子生效](handoffs/shanghai-p2c-delivery-amendment-confirm.md) · [一页小结](shanghai-p2c-delivery-amendment-confirm-summary.md)。#256 合入 `c3abab1`，[main CI #1320](https://github.com/yaemart/huacompanion-ai/actions/runs/50060989880) 七项通过。

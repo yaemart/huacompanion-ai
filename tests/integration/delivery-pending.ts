@@ -153,6 +153,17 @@ try {
     assert.equal((await confirm()).status, 200);
     const accepted = await databaseFingerprints(db);
     const first = await get("?limit=1", admin);
+    const count = (await db.query("SELECT count(*)::int n FROM service_cases")).rows[0].n;
+    const pairs = [];
+    for (let sample = 0; sample < 3; sample++) {
+      const start = performance.now();
+      const listed = await get("?limit=1", admin);
+      const checked = await get("?limit=1", admin);
+      pairs.push(Math.round(performance.now() - start));
+      assert.deepEqual(checked, listed);
+      assert.deepEqual(checked, first);
+    }
+    console.log("PERF delivery list with recheck", { cases: count, pairMs: pairs });
     assert.equal(first.total, 2);
     assert.deepEqual(
       first.rows.map((r: { caseID: number }) => r.caseID),

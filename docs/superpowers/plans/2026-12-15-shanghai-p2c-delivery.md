@@ -104,12 +104,16 @@ C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新
 
 ### C10　员工工作台、两个客户入口与原生 HTTP
 
-- [ ] 在 `tests/integration/delivery-http.ts` 验证确认后首次打开待建项列表就可找到、存量单可找到、只读员工能看但不能代负责人提交。网络丢响应后原键恢复；明确冲突需重新读取和核对。
-- [ ] 接入 `src/components/business/BusinessDesk.tsx`、`src/components/customer/CustomerPortal.tsx`、`ScopedPortal.tsx` 及同目录交付组件。前端只提交意图，允许客户查看公开安排、明确验收／选择方案；普通页面、通知、CSV 不显示主管成本和原始证明。两个客户入口共用交互与回放，撤权／换号丢弃旧响应。
-- [ ] 运行 `node scripts/test-crm.mjs delivery-http`。实测桌面、窄屏、键盘、双标签和原生 HTTP 拒绝；同一子项只出现一次有效决定。覆盖 DLV01、02、07、08。
+- [x] 在 `tests/integration/delivery-http.ts` 验证确认后首次打开待建项列表就可找到、存量单可找到、只读员工能看但不能代负责人提交。网络丢响应后原键恢复；明确冲突需重新读取和核对。
+- [x] 接入 `src/components/business/BusinessDesk.tsx`、`src/components/customer/CustomerPortal.tsx`、`ScopedPortal.tsx` 及同目录交付组件。前端只提交意图，允许客户查看公开安排、明确验收／选择方案；普通页面、通知、CSV 不显示主管成本和原始证明。两个客户入口共用交互与回放，撤权／换号丢弃旧响应。
+- [x] 运行 `node scripts/test-crm.mjs delivery-http`。实测桌面、窄屏、键盘、双标签和原生 HTTP 拒绝；同一子项只出现一次有效决定。覆盖 DLV01、02、07、08。
+
+[C10 交接与实测](../../handoffs/shanghai-p2c-delivery-http.md)
 
 ### C11　组合验收、兼容与恢复
 
-- [ ] 在 `tests/integration/delivery-acceptance.ts` 串起存量单、混合套餐、供应商取消、替补重报、余量签认、受权结案。另在构造的前版库上跑批次预览、续跑、重复升级及备份恢复。无稳定 ID 的旧单只列核对清单；原合同、签名、B15 报表和回执保持可验证。
-- [ ] 跑 `node scripts/test-crm.mjs delivery`、`node scripts/test-crm.mjs quote-snapshot`、`npm run test:crm` 后全新库 `npm run test:modules`、生产构建与 `npm run check`。逐项登记 DLV01–DLV10 的真实观察、测试库清理和仍待经营验收的事项。
+- [x] 在 `tests/integration/delivery-acceptance.ts` 串起存量单、混合套餐、供应商取消、替补重报、余量签认、受权结案。另在构造的前版库上跑批次预览、续跑、重复升级及备份恢复。无稳定 ID 的旧单只列核对清单；原合同、签名、B15 报表和回执保持可验证。
+- [x] 跑 `node scripts/test-crm.mjs delivery`、`node scripts/test-crm.mjs quote-snapshot`、`npm run test:crm` 后全新库 `npm run test:modules`、生产构建与 `npm run check`。逐项登记 DLV01–DLV10 的真实观察、测试库清理和仍待经营验收的事项。
 - [ ] 核实最终提交的全部 CI 以及合并后的 main CI。工作区交接记录应能区分实际通过的功能、只做过虚构演练的门禁、仍由 P3 提供的资金依据及实体设备／生产验收。
+
+[C11 交接与实测](../../handoffs/shanghai-p2c-delivery-acceptance.md) · 合并后核实 main CI。

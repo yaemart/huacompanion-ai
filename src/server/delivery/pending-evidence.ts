@@ -86,6 +86,7 @@ export async function deliveryEvidence(p: Payload, req: PayloadRequest, cases: C
     unverifiable.add(caseID);
     return "needs-review" as const;
   }
+  const legacy = new Map<number, ServiceQuote>();
   const sources = new Map<
     number,
     {
@@ -132,12 +133,14 @@ export async function deliveryEvidence(p: Payload, req: PayloadRequest, cases: C
       batches.length > 1
     )
       return "needs-review";
-    if (q.lineFormat !== 3)
-      return (q.lineFormat == null || q.lineFormat === 1 || q.lineFormat === 2) &&
+    if (q.lineFormat !== 3) {
+      const valid =
+        (q.lineFormat == null || q.lineFormat === 1 || q.lineFormat === 2) &&
         !batches.length &&
-        !rows.length
-        ? "legacy-review"
-        : "needs-review";
+        !rows.length;
+      if (valid) legacy.set(c.id, q);
+      return valid ? "legacy-review" : "needs-review";
+    }
     const receipts = byQuote.get(q.id) ?? [];
     const event = byEvent.get(Number(receipts[0]?.event));
     if (receipts.length !== 1 || !event) return badProof(c.id);
@@ -193,5 +196,5 @@ export async function deliveryEvidence(p: Payload, req: PayloadRequest, cases: C
     caseRevision: c.revision,
     state: stateFor(c, byCase.get(c.id) ?? []),
   }));
-  return { states, sources, unverifiable };
+  return { states, sources, unverifiable, legacy };
 }
