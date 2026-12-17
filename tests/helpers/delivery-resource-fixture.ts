@@ -79,7 +79,7 @@ export async function resourceFixture(
     p,
     new Headers({ cookie: "hua-customer=" + customer.token }),
   );
-  await confirmQuoteV3(p, principal, {
+  const confirmation = {
     action: "confirm",
     quote: x.quote.id,
     key: randomUUID(),
@@ -87,7 +87,8 @@ export async function resourceFixture(
     expectedQuoteUpdatedAt: (await x.row())!.updatedAt,
     expectedQuoteFingerprint: x.quote.contractFingerprint,
     confirmationVersion: 2,
-  });
+  };
+  await confirmQuoteV3(p, principal, confirmation);
   // A legacy whole-case flag alone must never let a delivery item start.
   const c = await p.update({
     collection: "service-cases",
@@ -155,6 +156,9 @@ export async function resourceFixture(
     executor: f.operator.name,
   });
   return {
+    confirmation,
+    customer,
+    principal,
     lines: x.quote.lines,
     windowStart,
     f,

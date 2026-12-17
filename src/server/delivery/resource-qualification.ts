@@ -5,12 +5,12 @@ import {
   capabilityUsable,
 } from "../../lib/provider-capabilities";
 import type { QuoteV3FrozenLine } from "../../lib/quote-v3-types";
-import type { ResourceContext } from "./resource-transaction";
+import type { DeliveryContext } from "./resource-transaction";
 import type { Subject } from "./capacity";
 import { resourceFail as fail, id } from "./resource-contract";
 
 export async function qualify(
-  ctx: ResourceContext,
+  ctx: DeliveryContext,
   subject: Subject,
   line: QuoteV3FrozenLine,
   now: string,

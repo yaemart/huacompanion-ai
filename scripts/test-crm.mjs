@@ -15,6 +15,7 @@ const deliveryModes = [
   "delivery-itemize",
   "delivery-resources",
   "delivery-execution",
+  "delivery-decisions",
 ];
 const deliverySuite = deliveryModes.includes(mode);
 if (

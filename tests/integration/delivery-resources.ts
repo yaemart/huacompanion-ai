@@ -172,6 +172,12 @@ try {
       [expiring.expiresAt],
     );
     await denied(() => confirmArrangement(p, a.manager, a.confirm(saved.revision)));
+    const { readCustomerDelivery } = await import("../../src/server/delivery/decisions");
+    const customerItem = async (y: typeof a) =>
+      (await readCustomerDelivery(p, y.principal, y.source.caseID)).items[0];
+    const stale = await customerItem(a);
+    assert.equal(stale.status, "pending");
+    assert.deepEqual(stale.options, []);
     // Reuse the overlapping seat before the first holder reports its expired reservation.
     const r = await reserveResources(
       p,
@@ -204,6 +210,7 @@ try {
       reason: "No longer available",
     });
     await denied(() => confirmArrangement(p, b.manager, b.confirm(r.revision)));
+    assert.equal((await customerItem(b)).status, "paused");
     await releaseResources(p, b.manager, {
       ...b.command(r.revision),
       reason: "Supplier cancelled",

@@ -1,3 +1,4 @@
+import * as decisions from "../../src/migrations/20261217_080000_delivery_decisions";
 import * as execution from "../../src/migrations/20261217_060000_delivery_execution";
 import {
   up as evidenceUp,
@@ -140,6 +141,7 @@ try {
     (v) => v.table !== "provider_capabilities",
   );
   const events = await import("../../src/migrations/20261205_110000_catalog_version_events");
+  await decisions.down(args);
   await execution.down(args);
   await deliveryResources.down(args);
   await evidenceDown(args);
@@ -161,6 +163,7 @@ try {
   await lifecycleReasonUp(args);
   await deliveryResources.up(args);
   await execution.up(args);
+  await decisions.up(args);
   assert.deepEqual(await databaseFingerprints(db, legacy), legacy, "DDL preserves existing rows");
   for (let i = 0; i < quotes.length; i++) {
     const value: ServiceQuote = await p.findByID({

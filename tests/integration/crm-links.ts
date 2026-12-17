@@ -1,3 +1,4 @@
+import * as decisions from "../../src/migrations/20261217_080000_delivery_decisions";
 import {
   up as upAccess,
   down as downAccess,
@@ -32,6 +33,10 @@ async function migrate(fn: typeof up) {
   const c = await pool.connect();
   try {
     await c.query("BEGIN");
+    const adapter = { db: { execute: (query: string) => c.query(query) } } as unknown as Parameters<
+      typeof decisions.up
+    >[0];
+    if (fn === down) await decisions.down(adapter);
     if (fn === down)
       await downAccess({ db: { execute: (q: string) => c.query(q) } } as unknown as Parameters<
         typeof downAccess
@@ -41,6 +46,7 @@ async function migrate(fn: typeof up) {
       await upAccess({ db: { execute: (q: string) => c.query(q) } } as unknown as Parameters<
         typeof upAccess
       >[0]);
+    if (fn === up) await decisions.up(adapter);
     await c.query("COMMIT");
   } catch (e) {
     await c.query("ROLLBACK");

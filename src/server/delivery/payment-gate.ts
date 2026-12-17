@@ -10,7 +10,7 @@ import {
 } from "../../lib/quote-v3-contract";
 import { deliveryEnvironmentMatches } from "./transaction";
 import { id, type ItemInput } from "./resource-contract";
-import type { ResourceContext } from "./resource-transaction";
+import type { DeliveryContext } from "./resource-transaction";
 
 const proof = quoteV3Shape({
   caseID: id,
@@ -30,7 +30,7 @@ export type PaymentTarget = Pick<
 // There is no finance provider yet. Only the isolated PG fixture installs this relation.
 // Read the newest assertion even on revocation; never fall back to an older approval.
 export async function paymentGate(
-  { p, query }: ResourceContext,
+  { p, query }: DeliveryContext,
   target: PaymentTarget,
   now: string,
 ) {

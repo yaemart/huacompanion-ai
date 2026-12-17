@@ -1,3 +1,4 @@
+import * as decisions from "../../src/migrations/20261217_080000_delivery_decisions";
 import {
   up as upAccess,
   down as downAccess,
@@ -43,6 +44,10 @@ async function migrate(fn: typeof up, rollback = false) {
   const db = await pool.connect();
   try {
     await db.query("BEGIN");
+    const adapter = {
+      db: { execute: (query: string) => db.query(query) },
+    } as unknown as Parameters<typeof decisions.up>[0];
+    if (fn === down) await decisions.down(adapter);
     if (fn === down)
       await downAccess({ db: { execute: (sql: string) => db.query(sql) } } as unknown as Parameters<
         typeof downAccess
@@ -78,6 +83,7 @@ async function migrate(fn: typeof up, rollback = false) {
       await upAccess({ db: { execute: (sql: string) => db.query(sql) } } as unknown as Parameters<
         typeof upAccess
       >[0]);
+    if (fn === up) await decisions.up(adapter);
     await db.query(rollback ? "ROLLBACK" : "COMMIT");
   } catch (e) {
     await db.query("ROLLBACK");
@@ -169,6 +175,10 @@ try {
     },
   });
   const added = new Set([
+    "delivery_decision_grants",
+    "delivery_grant_lapses",
+    "delivery_decisions",
+    "delivery_decision_events",
     "customer_business_grants",
     "customer_grant_sources",
     "customer_access_cutovers",
