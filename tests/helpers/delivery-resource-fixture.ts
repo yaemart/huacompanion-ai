@@ -15,10 +15,11 @@ export const at = (ms: number) => new Date(ms).toISOString();
 export async function resourceFixture(
   p: Payload,
   db: pg.Client,
-  backup: boolean | "supplier" | "execution" | "historical" = true,
+  backup: boolean | "supplier" | "execution" | "historical" | "amendment" = true,
+  templated = false,
 ) {
   const f = await quoteCommandFixture(p);
-  if (backup === true || backup === "execution")
+  if (backup === true || backup === "execution" || backup === "amendment")
     await p.update({
       collection: "provider-capabilities",
       id: f.capability.id,
@@ -45,6 +46,18 @@ export async function resourceFixture(
   }
   const windowStart = Date.now() + 15000;
   body.quote.lines[0].serviceWindow.startsAt = at(windowStart);
+  if (backup === "amendment") {
+    const first = body.quote.lines[0];
+    first.unit = "per-hour";
+    first.quantity = 10;
+    first.priceID = (await f.createPrice({ unit: "per-hour" })).id;
+    await p.update({
+      collection: "provider-capabilities",
+      id: f.alternative.id,
+      context: { capabilityWriteToken },
+      data: { revision: 2, backup: f.capability.id },
+    });
+  }
   if (backup === "execution") {
     const first = body.quote.lines[0];
     first.label = "材料";
@@ -67,6 +80,19 @@ export async function resourceFixture(
     car.capabilityID = (await f.createCapability(f.admin, { backup: f.capability.id })).id;
     car.responsibility.execution.id = f.admin.id;
     body.quote.lines.push(hourly, car);
+  }
+  if (templated) {
+    const { included, excluded, terms } = body.quote;
+    const settings = await p.updateGlobal({
+      slug: "quote-template-settings",
+      user: f.admin,
+      data: { templates: [{ category: "arrival", enabled: true, included, excluded, terms }] },
+    });
+    body.quote.termsSource = {
+      kind: "template",
+      templateKey: "arrival",
+      sourceUpdatedAt: settings.updatedAt!,
+    };
   }
   const x = await approveSingleUnknownLifecycle(p, f, body);
   await quoteV3Action(p, f.actor, await x.send());
@@ -156,6 +182,7 @@ export async function resourceFixture(
     executor: f.operator.name,
   });
   return {
+    body,
     confirmation,
     customer,
     principal,

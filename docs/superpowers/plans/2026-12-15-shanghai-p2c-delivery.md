@@ -88,9 +88,11 @@ C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新
 
 ### C08　履约变更报价、映射与审核
 
-- [ ] 在 `tests/integration/delivery-amendments.ts` 固定例：10 小时原单价 100，已做 3 小时，新执行人余下 7 小时单价 120，展示 300＋840＝1140、差额 140；不产生资金流水。测试旧价退役、名称相同、行调序、公共条款变化和无法用原单位表示的余量。
-- [ ] 新增 `src/server/delivery/amendments.ts`、`amendment-review.ts` 及受限变更存储。每份绑定基础合同、上次生效指纹和全量对应关系；已做部分保留，新增／变更余量重核并重审。履行 B08 的自审例外、原因与逐行未知成本规则，正式变更按服务单唯一，其他草稿需重新基于现行版本审核。
-- [ ] 运行 `node scripts/test-crm.mjs delivery-amendments`，同一单并行送审只能进一份；普通格式 3 报价接口不能更改已履约绑定。覆盖 DLV05、06、10。
+- [x] 在 `tests/integration/delivery-amendments.ts` 固定例：10 小时原单价 100，已做 3 小时，新执行人余下 7 小时单价 120，展示 300＋840＝1140、差额 140；不产生资金流水。测试旧价退役、名称相同、行调序、公共条款变化和无法用原单位表示的余量。
+- [x] 新增 `src/server/delivery/amendments.ts`、`amendment-review.ts` 及受限变更存储。每份绑定基础合同、上次生效指纹和全量对应关系；已做部分保留，新增／变更余量重核并重审。履行 B08 的自审例外、原因与逐行未知成本规则，正式变更按服务单唯一，其他草稿需重新基于现行版本审核。
+- [x] 运行 `node scripts/test-crm.mjs delivery-amendments`，同一单并行送审只能进一份；普通格式 3 报价接口不能更改已履约绑定。覆盖 DLV05、06、10。
+
+[C08 交接与实测](../../handoffs/shanghai-p2c-delivery-amendments.md)
 
 ### C09　客户签认变更与原子生效
 

@@ -32,6 +32,8 @@ export async function resolveQuoteCatalogInTransaction(
   user: CrmActor,
   input: unknown,
   req: PayloadRequest,
+  // Only the delivery service supplies a verified original contract or signed proposal here.
+  signedTerms?: QuoteV3Stored,
 ) {
   await quoteV3Session(p, req, true);
   let intent: ReturnType<typeof parseQuoteV3Create>;
@@ -42,8 +44,13 @@ export async function resolveQuoteCatalogInTransaction(
   }
   const references = await resolveQuoteCatalogReferencesInTransaction(p, user, intent, req);
   const scope = await quoteCatalogContext(p, user, intent, req, true);
-  const source = intent.quote.termsSource;
-  if (source.kind === "template") {
+  const inherited =
+    signedTerms?.serviceCase === scope.caseID &&
+    (["included", "excluded", "terms"] as const).every(
+      (key) => intent.quote[key] === signedTerms[key],
+    );
+  const source = inherited ? signedTerms.termsSource : intent.quote.termsSource;
+  if (!inherited && source.kind === "template") {
     await transactionSession(p, (await req.transactionID)!).db.execute(
       "SELECT pg_advisory_xact_lock_shared(726286)",
     );
@@ -150,7 +157,7 @@ export async function resolveQuoteCatalogInTransaction(
     terms: q.terms,
     currency: q.currency,
     expiresAt: q.expiresAt,
-    termsSource: { ...q.termsSource },
+    termsSource: { ...source },
     termsRevision: createHash("sha256").update(q.terms).digest("hex"),
     totalMinor,
     lines: publicLines,
