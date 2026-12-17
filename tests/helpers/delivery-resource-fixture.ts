@@ -15,11 +15,17 @@ export const at = (ms: number) => new Date(ms).toISOString();
 export async function resourceFixture(
   p: Payload,
   db: pg.Client,
-  backup: boolean | "supplier" | "execution" | "historical" | "amendment" = true,
+  backup: boolean | "supplier" | "execution" | "historical" | "amendment" | "acceptance" = true,
   templated = false,
+  beforeItemization?: (f: Awaited<ReturnType<typeof quoteCommandFixture>>) => Promise<void>,
 ) {
   const f = await quoteCommandFixture(p);
-  if (backup === true || backup === "execution" || backup === "amendment")
+  if (
+    backup === true ||
+    backup === "execution" ||
+    backup === "amendment" ||
+    backup === "acceptance"
+  )
     await p.update({
       collection: "provider-capabilities",
       id: f.capability.id,
@@ -27,7 +33,8 @@ export async function resourceFixture(
       data: { revision: 2, backup: f.alternative.id },
     });
   const body = structuredClone(f.intent);
-  const supplier = backup === "supplier" ? await assemblyProvider(f) : null;
+  const supplier =
+    backup === "supplier" || backup === "acceptance" ? await assemblyProvider(f) : null;
   if (supplier) {
     const capability = await f.createCapability(f.operator, {
       subjectType: "provider",
@@ -46,7 +53,7 @@ export async function resourceFixture(
   }
   const windowStart = Date.now() + 15000;
   body.quote.lines[0].serviceWindow.startsAt = at(windowStart);
-  if (backup === "amendment") {
+  if (backup === "amendment" || backup === "acceptance") {
     const first = body.quote.lines[0];
     first.unit = "per-hour";
     first.quantity = 10;
@@ -57,6 +64,18 @@ export async function resourceFixture(
       context: { capabilityWriteToken },
       data: { revision: 2, backup: f.capability.id },
     });
+  }
+  if (backup === "acceptance") {
+    const material = structuredClone(f.intent.quote.lines[0]);
+    material.label = "材料核对";
+    material.clientLineKey = randomUUID();
+    material.serviceWindow.startsAt = at(windowStart);
+    const car = structuredClone(material);
+    car.clientLineKey = randomUUID();
+    car.label = "车辆安排";
+    car.capabilityID = (await f.createCapability(f.admin, { backup: f.capability.id })).id;
+    car.responsibility.execution.id = f.admin.id;
+    body.quote.lines.push(material, car);
   }
   if (backup === "execution") {
     const first = body.quote.lines[0];
@@ -132,12 +151,14 @@ export async function resourceFixture(
     contractFingerprint: x.quote.contractFingerprint,
     expectedCaseRevision: c.revision,
   };
-  const { batchID } = await itemizeConfirmedQuote(p, f.actor, {
+  await beforeItemization?.(f);
+  const itemization = {
     ...source,
     protocol: "delivery-itemize-v1",
     expectedActorID: f.operator.id,
     operationKey: randomUUID(),
-  });
+  };
+  const { batchID } = await itemizeConfirmedQuote(p, f.actor, itemization);
   const itemID = Number(
     (await db.query("SELECT id FROM delivery_items WHERE batch_id=$1 ORDER BY id", [batchID]))
       .rows[0].id,
@@ -183,6 +204,7 @@ export async function resourceFixture(
   });
   return {
     body,
+    itemization,
     confirmation,
     customer,
     principal,

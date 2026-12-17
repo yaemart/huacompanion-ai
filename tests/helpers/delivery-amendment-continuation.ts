@@ -164,6 +164,27 @@ export async function amendmentContinuation(
     lineId: added.lineId,
   });
   assert.equal((await readArrangement(p, manager, caseID, added.itemID)).status, "reserved");
+  // Exercise the same signed predecessor chain after more additions, including a reserved sibling.
+  previousFingerprint = extra.d.fingerprint;
+  for (let depth = 3; depth <= 8; depth++) {
+    if (depth > 3) {
+      const change = await proposal(true);
+      assert.equal((await change.confirm()).status, "confirmed");
+      previousFingerprint = change.d.fingerprint;
+    }
+    if (depth !== 3 && depth !== 8) continue;
+    const samples = [];
+    for (let n = 0; n < 3; n++) {
+      const start = performance.now();
+      const result = await progress();
+      samples.push(Math.round(performance.now() - start));
+      assert.equal(result.effectiveFingerprint, previousFingerprint);
+      assert.equal(result.items.length, depth + 2);
+      assert.equal(result.items[0].done, 1);
+      assert.equal(result.items[4].status, "reserved");
+    }
+    console.log("PERF delivery progress", { depth, items: depth + 2, ms: samples });
+  }
   await db.query("BEGIN");
   try {
     await assert.rejects(
