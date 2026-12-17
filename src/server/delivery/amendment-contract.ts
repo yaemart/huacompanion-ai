@@ -70,3 +70,33 @@ export const reviewInput = shape({
 });
 export type Draft = ReturnType<typeof draftInput>;
 export type Command = Draft | ReturnType<typeof submitInput> | ReturnType<typeof reviewInput>;
+
+export const sendInput = shape({ ...target, action: literal("send") });
+export const withdrawInput = shape({ ...target, action: literal("withdraw"), reason: text(2000) });
+const disposition = shape({
+  itemID: id,
+  acceptCompleted: integer(600000, 0),
+  cancelRemaining: integer(600000),
+});
+export const customerInput = shape({
+  protocol: literal("delivery-amendment-confirm-v1"),
+  caseID: id,
+  amendmentID: id,
+  expectedRevision: id,
+  expectedCustomerID: id,
+  expectedCaseRevision: integer(),
+  fingerprint: digest,
+  previousFingerprint: digest,
+  proposalDigest: digest,
+  operationKey: uuid,
+  action: choice(["confirm", "decline"] as const),
+  explicit: (v: unknown) => (v === true ? true : fail(400)),
+  dispositions(v) {
+    if (!Array.isArray(v) || v.length > 30 || Reflect.ownKeys(v).length !== v.length + 1)
+      return fail(400);
+    return Array.from(v, disposition);
+  },
+});
+export type LifecycleCommand = ReturnType<
+  typeof sendInput | typeof withdrawInput | typeof customerInput
+>;

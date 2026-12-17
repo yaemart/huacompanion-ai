@@ -8,6 +8,7 @@ import { customerOwnsInquiry } from "../customer/service";
 import { deliveryContext } from "./resource-transaction";
 import { resourceFail as fail, id, parse } from "./resource-contract";
 import { readDeliveryTransaction } from "./transaction";
+import { effectiveContract } from "./effective-contract";
 import { deliveryEvidence } from "./pending-evidence";
 import { workHistory } from "./execution";
 import { activeDeliveryStage, latest, customerArrangementStatus } from "./resources";
@@ -25,7 +26,7 @@ import {
 import { currentDecisionGrant } from "./decision-grants";
 import { dbTime } from "./capacity";
 
-async function authorize(
+export async function authorizeDeliveryCustomer(
   p: Payload,
   principal: QuoteV3CustomerPrincipal,
   req: PayloadRequest,
@@ -56,7 +57,7 @@ async function authorize(
     return fail(404);
   return { ...ctx, customer, caseID };
 }
-type Context = Awaited<ReturnType<typeof authorize>>;
+type Context = Awaited<ReturnType<typeof authorizeDeliveryCustomer>>;
 async function offers(ctx: Context) {
   const { caseID, p, req, query, customer } = ctx;
   const c = await p.findByID({ collection: "service-cases", id: caseID, depth: 0, req });
@@ -65,6 +66,7 @@ async function offers(ctx: Context) {
   const origin = evidence.sources.get(caseID);
   if (!origin?.existing || origin.quote.reviewStatus !== "approved") return fail(409);
   const q = validateQuoteV3Stored(origin.quote);
+  const contract = await effectiveContract(ctx, q);
   const grantID = await currentDecisionGrant(ctx, { caseID, customerID: customer.id });
   const closed = await deliveryClosed(ctx, caseID);
   const canDecide = !!grantID && !closed && activeDeliveryStage(c.stage);
@@ -76,7 +78,7 @@ async function offers(ctx: Context) {
   ).rows;
   const items = [];
   for (const row of rows) {
-    const line = q.lines.find((l) => l.lineId === row.line_id);
+    const line = contract.lines.get(id(row.id));
     if (!line) return fail(503);
     const itemID = id(row.id);
     const h = await latest(ctx, itemID);
@@ -84,6 +86,8 @@ async function offers(ctx: Context) {
     const raw = h?.phase ?? "pending";
     const phase = raw === "released" ? "pending" : raw;
     const decision = decisions.get(itemID);
+    const archived = contract.archived.get(itemID);
+    const paused = contract.paused.has(itemID);
     const target = {
       caseID,
       itemID,
@@ -96,20 +100,33 @@ async function offers(ctx: Context) {
       contractFingerprint: q.contractFingerprint,
       lineId: line.lineId,
     };
-    const effective = await customerArrangementStatus(ctx, target, h, line);
+    const effective = await customerArrangementStatus(
+      ctx,
+      target,
+      h,
+      line,
+      contract.references.get(line.lineId),
+    );
     const { reports, unit, total, done, remaining } = await workHistory(ctx, itemID, line);
-    const status = decisionStatus({
-      revision,
-      status: effective,
-      total,
-      done,
-      remaining,
-      decision,
-    });
+    const status = paused
+      ? "paused"
+      : decisionStatus({
+          revision,
+          status: effective,
+          total,
+          done,
+          remaining,
+          decision: archived ?? decision,
+        });
     const options: DecisionInput["choice"][] = [];
     // Only a recorded pause or release frees capacity. A derived pause is display-only.
     const disputed = decision?.kind === "dispute";
-    if (canDecide && (!decision || disputed || decision.kind === "continue")) {
+    if (
+      canDecide &&
+      !archived &&
+      !paused &&
+      (!decision || disputed || decision.kind === "continue")
+    ) {
       if (phase === "delivered") options.push("accept");
       if (phase === "pending" || phase === "paused") options.push("cancel");
       if (disputed && phase === "paused") options.push("continue");
@@ -145,7 +162,8 @@ export function readCustomerDelivery(
 ) {
   return readDeliveryTransaction(
     p,
-    async (req) => (await offers(await authorize(p, principal, req, caseID, true))).view,
+    async (req) =>
+      (await offers(await authorizeDeliveryCustomer(p, principal, req, caseID, true))).view,
   );
 }
 export async function decideDelivery(
@@ -155,7 +173,7 @@ export async function decideDelivery(
 ) {
   const cmd = parse(decisionInput, raw);
   const authenticate = async (req: PayloadRequest, readOnly: boolean) => {
-    const ctx = await authorize(p, principal, req, cmd.caseID, readOnly);
+    const ctx = await authorizeDeliveryCustomer(p, principal, req, cmd.caseID, readOnly);
     if (ctx.customer.id !== cmd.expectedCustomerID) return fail(403);
     return ctx;
   };

@@ -72,7 +72,7 @@ export function verifyGrant(p: Payload, g: Record<string, unknown>) {
   if (g.signature !== signature(p, g)) return fail(503);
   return JSON.parse(String(g.record)) as { cmd: ReturnType<typeof command>; at: string };
 }
-async function state(ctx: DeliveryContext, subject: Subject) {
+async function state(ctx: DeliveryContext, subject: Subject, recordedAt?: string) {
   const view = await nativeView(ctx, subject);
   const row = (
     await ctx.query(sql`SELECT g.*,l.revoked_at FROM delivery_decision_grants g LEFT JOIN delivery_grant_lapses l ON l.grant_id=g.id
@@ -80,7 +80,7 @@ async function state(ctx: DeliveryContext, subject: Subject) {
   ).rows[0];
   if (!row) return { revision: 0, view, active: null };
   const { cmd, at } = verifyGrant(ctx.p, row);
-  const now = await dbTime(ctx);
+  const now = recordedAt ?? (await dbTime(ctx));
   const active =
     cmd.action === "grant" &&
     !row.revoked_at &&
@@ -91,8 +91,12 @@ async function state(ctx: DeliveryContext, subject: Subject) {
       : null;
   return { revision: id(row.revision), view, active };
 }
-export async function currentDecisionGrant(ctx: DeliveryContext, subject: Subject) {
-  return (await state(ctx, subject)).active;
+export async function currentDecisionGrant(
+  ctx: DeliveryContext,
+  subject: Subject,
+  recordedAt?: string,
+) {
+  return (await state(ctx, subject, recordedAt)).active;
 }
 async function staffContext(
   p: Payload,

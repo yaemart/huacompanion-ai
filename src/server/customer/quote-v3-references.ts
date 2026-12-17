@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { Payload, PayloadRequest } from "payload";
 import type { ServiceQuote } from "../../../payload-types";
-import type { QuoteV3Stored } from "../../lib/quote-v3-types";
+import type { QuoteV3Stored, QuoteV3PrivateBundle } from "../../lib/quote-v3-types";
 import { quoteV3Text, validateQuoteV3Stored } from "../../lib/quote-v3-contract";
 import { validateQuoteV3Reference } from "../../lib/quote-v3-protocol";
 import { normalizeVersionRecord } from "../../lib/catalog-version-storage";
@@ -71,6 +71,26 @@ export async function verifyConfirmationReferences(
   q: QuoteV3Stored,
   team: number,
 ) {
+  return verifyLines(p, req, q, team);
+}
+
+/** Trusted caller supplies the complete, signature-verified amendment bundle. */
+export function verifyAmendmentReferences(
+  p: Payload,
+  req: PayloadRequest,
+  bundle: QuoteV3PrivateBundle,
+  team: number,
+) {
+  if (bundle.teamID !== team) return confirmFail(409);
+  return verifyLines(p, req, bundle.quote, team, bundle);
+}
+async function verifyLines(
+  p: Payload,
+  req: PayloadRequest,
+  q: QuoteV3Stored,
+  team: number,
+  amendment?: QuoteV3PrivateBundle,
+) {
   await quoteV3Session(p, req);
   const settings = await p.findGlobal({ slug: "public-company-settings", req });
   const company = quoteV3Text(200)(settings.companyName);
@@ -123,24 +143,32 @@ export async function verifyConfirmationReferences(
     };
   };
   for (const line of q.lines) {
-    const link = await p.db.findOne<{ id: number } & Record<string, unknown>>({
-      collection: "service-quote-catalog-links",
-      req,
-      where: { quote: { equals: q.id }, lineId: { equals: line.lineId } },
-    });
-    if (!link) return confirmFail();
-    const r = validateQuoteV3Reference(link.definition);
-    if (
-      !isDeepStrictEqual(r, link.definition) ||
-      link.quote !== q.id ||
-      link.lineId !== line.lineId ||
-      link.price !== r.priceID ||
-      link.capability !== r.capabilityID ||
-      link.staff !== (r.subjectType === "staff" ? r.subjectID : null) ||
-      link.provider !== (r.subjectType === "provider" ? r.subjectID : null)
-    )
-      return confirmFail();
-    if (link.team !== team) return confirmFail(409);
+    let r: ReturnType<typeof validateQuoteV3Reference>;
+    if (amendment) {
+      const ref = amendment.lines.find((l) => l.lineId === line.lineId)?.reference;
+      if (!ref) return confirmFail();
+      r = validateQuoteV3Reference(ref);
+      if (!isDeepStrictEqual(r, ref)) return confirmFail();
+    } else {
+      const link = await p.db.findOne<{ id: number } & Record<string, unknown>>({
+        collection: "service-quote-catalog-links",
+        req,
+        where: { quote: { equals: q.id }, lineId: { equals: line.lineId } },
+      });
+      if (!link) return confirmFail();
+      r = validateQuoteV3Reference(link.definition);
+      if (
+        !isDeepStrictEqual(r, link.definition) ||
+        link.quote !== q.id ||
+        link.lineId !== line.lineId ||
+        link.price !== r.priceID ||
+        link.capability !== r.capabilityID ||
+        link.staff !== (r.subjectType === "staff" ? r.subjectID : null) ||
+        link.provider !== (r.subjectType === "provider" ? r.subjectID : null)
+      )
+        return confirmFail();
+      if (link.team !== team) return confirmFail(409);
+    }
     const row = await original("catalog-price-versions", r.priceID);
     if (!row || row.id !== r.priceID) return confirmFail();
     const price = normalizeVersionRecord("price", row, "read"),

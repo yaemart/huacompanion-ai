@@ -9,6 +9,7 @@ import { quoteCatalogContext } from "../business/quote-v3-catalog";
 import { verifyQuoteV3ReviewProof } from "../business/quote-v3-revalidate";
 import type { CrmActor } from "../crm/access";
 import { requireAccessTarget } from "../customer/access-auth";
+import { effectiveContract } from "./effective-contract";
 import { deliveryEvidence } from "./pending-evidence";
 import { readDeliveryTransaction } from "./transaction";
 import {
@@ -101,7 +102,10 @@ export async function currentOrigin(
   const source = evidence.sources.get(c.id);
   if (!source?.existing || source.quote.reviewStatus !== "approved") return fail(503);
   const q = validateQuoteV3Stored(source.quote);
-  const line = q.lines.find((l) => l.lineId === cmd.lineId);
+  const effective = await effectiveContract(ctx, q);
+  if (action !== "read" && (effective.paused.has(cmd.itemID) || effective.archived.has(cmd.itemID)))
+    return fail();
+  const line = effective.lines.get(cmd.itemID);
   if (
     !line ||
     q.revision !== cmd.quoteRevision ||
@@ -109,7 +113,17 @@ export async function currentOrigin(
   )
     return fail();
   await verifyQuoteV3ReviewProof(p, user, req, scope, q.id);
-  return { history, line, subject: await resourceSubject(ctx, q.id, line.lineId, scope.teamID) };
+  return {
+    history,
+    line,
+    subject: await resourceSubject(
+      ctx,
+      q.id,
+      line.lineId,
+      scope.teamID,
+      effective.references.get(line.lineId),
+    ),
+  };
 }
 
 async function resourceSubject(
@@ -117,7 +131,15 @@ async function resourceSubject(
   quoteID: number,
   lineID: string,
   teamID: number,
+  amended?: ReturnType<typeof validateQuoteV3Reference>,
 ) {
+  if (amended)
+    return {
+      kind: amended.subjectType,
+      id: amended.subjectID,
+      team: teamID,
+      capabilityID: amended.capabilityID,
+    };
   const link = (
     await query(sql`SELECT definition,capability_id,team_id FROM service_quote_catalog_links
     WHERE quote_id=${quoteID} AND line_id=${lineID}`)
@@ -319,7 +341,20 @@ export async function releaseResources(p: Payload, user: CrmActor, raw: unknown)
 export async function readArrangement(p: Payload, user: CrmActor, caseID: number, itemID: number) {
   return readDeliveryTransaction(p, async (req) => {
     const ctx = await resourceContext(p, req, user, true);
-    return arrangementInTransaction(ctx, user, caseID, itemID);
+    const state = await arrangementInTransaction(ctx, user, caseID, itemID);
+    const c = await p.findByID({ collection: "service-cases", id: caseID, req, depth: 0 });
+    const source = (await deliveryEvidence(p, req, [c])).sources.get(caseID);
+    if (!source?.existing) return fail(503);
+    const contract = await effectiveContract(ctx, validateQuoteV3Stored(source.quote));
+    const archived = contract.archived.has(itemID);
+    if (!archived && !contract.paused.has(itemID)) return state;
+    return {
+      revision: state.revision,
+      payment: state.payment,
+      status: archived ? "cancelled" : "paused",
+      arrangement: "unconfirmed",
+      pauseAction: undefined,
+    };
   });
 }
 export async function arrangementInTransaction(
@@ -332,7 +367,8 @@ export async function arrangementInTransaction(
   await requireAccessTarget(p, ctx.actor, { kind: "service-case", id: id(caseID) }, req);
   const binding = (
     await ctx.query(
-      sql`SELECT * FROM delivery_bindings WHERE service_case_id=${caseID} AND item_id=${id(itemID)}`,
+      sql`SELECT i.quote_id,i.line_id,b.quote_revision,b.contract_fingerprint FROM delivery_items i JOIN delivery_batches b ON b.id=i.batch_id
+      WHERE i.service_case_id=${caseID} AND i.id=${id(itemID)}`,
     )
   ).rows[0];
   if (!binding) return fail(404);
@@ -396,6 +432,7 @@ export async function customerArrangementStatus(
   target: PaymentTarget,
   h: History,
   line: QuoteV3FrozenLine,
+  amended?: ReturnType<typeof validateQuoteV3Reference>,
 ) {
   const { status } = await effectiveArrangement(ctx, target, h, async () => {
     const row = (
@@ -406,7 +443,7 @@ export async function customerArrangementStatus(
     if (!row?.team_id || !activeDeliveryStage(String(row.stage))) return fail();
     return {
       line,
-      subject: await resourceSubject(ctx, target.quoteID, line.lineId, id(row.team_id)),
+      subject: await resourceSubject(ctx, target.quoteID, line.lineId, id(row.team_id), amended),
     };
   });
   return status;
