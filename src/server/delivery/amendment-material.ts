@@ -27,6 +27,7 @@ import { deliveryClosed } from "./case-progress";
 import { nativeDecisions } from "./decision-evidence";
 import { workHistory } from "./execution";
 import { dbTime } from "./capacity";
+import { effectiveContract } from "./effective-contract";
 import type { Draft } from "./amendment-contract";
 
 function shared(
@@ -146,12 +147,13 @@ export async function assembleAmendment(
   const origin = (await deliveryEvidence(p, req, [c])).sources.get(c.id);
   if (!origin?.existing || origin.quote.reviewStatus !== "approved") return fail(503);
   const base = validateQuoteV3Stored(origin.quote);
-  // C08 never activates a proposal. The initial effective fingerprint is the accepted contract.
+  const effective = await effectiveContract(ctx, base);
+  const currentBase = { ...base, ...effective.terms, totalMinor: effective.totalMinor };
   if (
     base.id !== cmd.quoteID ||
     base.revision !== cmd.quoteRevision ||
     base.contractFingerprint !== cmd.contractFingerprint ||
-    cmd.previousFingerprint !== base.contractFingerprint
+    cmd.previousFingerprint !== effective.fingerprint
   )
     return fail();
   await verifyQuoteV3ReviewProof(p, user, req, scope, base.id);
@@ -160,19 +162,23 @@ export async function assembleAmendment(
       sql`SELECT id,line_id FROM delivery_items WHERE batch_id=${origin.existing.batchID} ORDER BY id FOR UPDATE`,
     )
   ).rows;
-  const current = new Map(rows.map((row) => [id(row.id), String(row.line_id)]));
+  const current = new Map(
+    rows
+      .filter((row) => !effective.archived.has(id(row.id)))
+      .map((row) => [id(row.id), String(row.line_id)]),
+  );
   const decisions = await nativeDecisions(ctx, c.id);
   const { terms, expiresAt, byKey, bundle, required } = await fresh(
     ctx,
     user,
     cmd,
-    base,
+    currentBase,
     amendmentID,
     signedDraft,
   );
-  const allAffected = !isDeepStrictEqual(shared(base), terms);
+  const allAffected = !isDeepStrictEqual(shared(currentBase), terms);
   const lines = [];
-  let count = 0;
+  let count = effective.retained.length;
   for (const m of cmd.mapping) {
     const next = "clientLineKey" in m ? byKey.get(m.clientLineKey) : undefined;
     if ("clientLineKey" in m && (!next || !byKey.delete(m.clientLineKey))) return fail();
@@ -190,7 +196,7 @@ export async function assembleAmendment(
       continue;
     }
     if (current.get(m.itemID) !== m.lineId || !current.delete(m.itemID)) return fail();
-    const original = base.lines.find((l) => l.lineId === m.lineId);
+    const original = effective.lines.get(m.itemID);
     if (!original) return fail(503);
     const h = await latest(ctx, m.itemID);
     const decision = decisions.get(m.itemID);
@@ -218,7 +224,9 @@ export async function assembleAmendment(
     if (
       (decision && decision.kind !== "continue") ||
       !history.remaining ||
-      (h && !["paused", "pending", "released"].includes(h.phase))
+      (h &&
+        !["paused", "pending", "released"].includes(h.phase) &&
+        !(h.phase === "reserved" && h.expiresAt <= (await dbTime(ctx))))
     )
       return fail();
     const scale = original.unit === "per-hour" ? 60 : 1;
@@ -251,7 +259,8 @@ export async function assembleAmendment(
     cmd.mapping.every((m) => m.action === "keep")
   )
     return fail();
-  const totalMinor = lines.reduce((n, l) => n + l.retainedMinor + l.newMinor, 0);
+  const carried = effective.retained.reduce((n, l) => n + l.retainedMinor, 0);
+  const totalMinor = lines.reduce((n, l) => n + l.retainedMinor + l.newMinor, carried);
   if (!Number.isSafeInteger(totalMinor) || totalMinor > 1000000000) return fail();
   const proposal = {
     caseID: c.id,
@@ -264,9 +273,10 @@ export async function assembleAmendment(
     expiresAt,
     allAffected,
     lines,
-    previousTotalMinor: base.totalMinor,
+    ...(effective.retained.length ? { retained: effective.retained } : {}),
+    previousTotalMinor: effective.totalMinor,
     totalMinor,
-    deltaMinor: totalMinor - base.totalMinor,
+    deltaMinor: totalMinor - effective.totalMinor,
   };
   const fingerprint = createHash("sha256")
     .update(JSON.stringify(["delivery-amendment-v1", proposal]))

@@ -96,9 +96,11 @@ C01–C11 是顺序评审边界，每批从上一批合并且 CI 通过的最新
 
 ### C09　客户签认变更与原子生效
 
-- [ ] 在 `tests/integration/delivery-amendment-confirm.ts` 测发送、客户拒绝／撤回、签认与另一项执行竞争、过期预约和原键恢复。仅变更项暂停；拒绝不会恢复已失效资源。
-- [ ] 新增 `src/server/delivery/amendment-confirm.ts`，实现 `confirmAmendment`。复用原生客户签认依据；含取消余量时同时验证 delivery-decision。在同一事务推进当前生效指针、映射、签名和审计；原 acceptedQuote、原已做数量、他项新进度及原 B15 成交事实保留。
-- [ ] 运行 `node scripts/test-crm.mjs delivery-amendment-confirm` 与 `node scripts/test-crm.mjs quote-snapshot-acceptance`；两种竞争顺序只允许一致结果，重放零重复业务写。覆盖 DLV02、05、06、09。
+- [x] 在 `tests/integration/delivery-amendment-confirm.ts` 测发送、客户拒绝／撤回、签认与另一项执行竞争、过期预约和原键恢复。仅变更项暂停；拒绝不会恢复已失效资源。
+- [x] 新增 `src/server/delivery/amendment-confirm.ts`，实现 `confirmAmendment`。复用原生客户签认依据；含取消余量时同时验证 delivery-decision。在同一事务推进当前生效指针、映射、签名和审计；原 acceptedQuote、原已做数量、他项新进度及原 B15 成交事实保留。
+- [x] 运行 `node scripts/test-crm.mjs delivery-amendment-confirm` 与 `node scripts/test-crm.mjs quote-snapshot-acceptance`；两种竞争顺序只允许一致结果，重放零重复业务写。覆盖 DLV02、05、06、09。
+
+[C09 交接与实测](../../handoffs/shanghai-p2c-delivery-amendment-confirm.md)
 
 ### C10　员工工作台、两个客户入口与原生 HTTP
 

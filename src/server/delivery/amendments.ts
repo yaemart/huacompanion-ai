@@ -5,7 +5,8 @@ import { quoteReviewLines } from "../business/quote-v3-projection";
 import { readDeliveryTransaction } from "./transaction";
 import { id, parse } from "./resource-contract";
 import { draftInput } from "./amendment-contract";
-import { amendmentContext, history, writeAmendment } from "./amendment-store";
+import { amendmentContext, writeAmendment } from "./amendment-store";
+import { lifecycle } from "./amendment-actions";
 import { assembleAmendment } from "./amendment-material";
 
 export async function draftAmendment(p: Payload, user: CrmActor, raw: unknown) {
@@ -24,7 +25,7 @@ export async function readAmendment(
 ) {
   return readDeliveryTransaction(p, async (req) => {
     const ctx = await amendmentContext(p, user, req, caseID, true);
-    const { material, revision, status, entries, draft } = await history(
+    const { material, revision, status, entries, draft } = await lifecycle(
       ctx,
       caseID,
       id(amendmentID),

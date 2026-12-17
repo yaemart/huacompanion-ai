@@ -17,6 +17,7 @@ const deliveryModes = [
   "delivery-execution",
   "delivery-decisions",
   "delivery-amendments",
+  "delivery-amendment-confirm",
 ];
 const deliverySuite = deliveryModes.includes(mode);
 if (

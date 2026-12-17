@@ -1,3 +1,4 @@
+import { effectiveContract } from "./effective-contract";
 import { nativeDecisions } from "./decision-evidence";
 import { createHash, createHmac } from "node:crypto";
 import { sql } from "@payloadcms/db-postgres";
@@ -140,6 +141,7 @@ async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
   const origin = (await deliveryEvidence(p, req, [c])).sources.get(caseID);
   if (!origin?.existing || origin.quote.reviewStatus !== "approved") return fail(503);
   const q = validateQuoteV3Stored(origin.quote);
+  const effective = await effectiveContract(ctx, q);
   const rows = (
     await query(
       sql`SELECT id,line_id FROM delivery_items WHERE service_case_id=${caseID} ORDER BY id ${ctx.readOnly ? sql`` : sql`FOR UPDATE`}`,
@@ -151,20 +153,26 @@ async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
   let started = false;
   for (const row of rows) {
     const itemID = id(row.id);
-    const line = q.lines.find((l) => l.lineId === row.line_id);
+    const line = effective.lines.get(itemID);
     if (!line) return fail(503);
     const state = await arrangementInTransaction(ctx, user, caseID, itemID);
     const { startedAt, ...work } = await workHistory(ctx, itemID, line);
     if (startedAt) started = true;
-    const balance = { ...state, ...work, decision: decisions.get(itemID) };
+    const balance = {
+      ...state,
+      ...work,
+      decision: effective.archived.get(itemID) ?? decisions.get(itemID),
+    };
     balances.push(balance);
-    const status = decisionStatus(balance);
+    const status = effective.paused.has(itemID) ? "paused" : decisionStatus(balance);
     items.push({
       itemID,
       decisionRevision: decisions.get(itemID)?.sequence ?? 0,
       lineId: line.lineId,
       label: line.label,
       ...state,
+      ...(effective.paused.has(itemID) ? { pauseAction: undefined, amendmentPending: true } : {}),
+      ...(effective.archived.has(itemID) ? { pauseAction: undefined, archived: true } : {}),
       ...work,
       status,
     });
@@ -184,6 +192,7 @@ async function progress(ctx: ResourceContext, user: CrmActor, caseID: number) {
     quoteID: q.id,
     quoteRevision: q.revision,
     contractFingerprint: q.contractFingerprint,
+    effectiveFingerprint: effective.fingerprint,
   };
   const progressDigest = hash([source, c.stage, items]);
   return {
@@ -225,6 +234,14 @@ export async function closeCase(p: Payload, user: CrmActor, raw: unknown) {
         v.quoteRevision !== cmd.quoteRevision ||
         v.contractFingerprint !== cmd.contractFingerprint ||
         v.readOnly
+      )
+        return fail();
+      if (
+        (
+          await ctx.query(
+            sql`SELECT 1 FROM delivery_amendment_slots WHERE service_case_id=${cmd.caseID}`,
+          )
+        ).rows.length
       )
         return fail();
       const stage = settleItems(balances, cmd.aftercare);

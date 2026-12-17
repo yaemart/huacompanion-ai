@@ -5,7 +5,7 @@ import type { Payload, PayloadRequest } from "payload";
 import { isAdmin, isManager } from "../../cms/access";
 import type { CrmActor } from "../crm/access";
 import { requireAccessTarget } from "../customer/access-auth";
-import { resourceContext } from "./resource-transaction";
+import { resourceContext, type DeliveryContext } from "./resource-transaction";
 import { decisionWrite as writeWithReceipt } from "./decision-transaction";
 import { dbTime } from "./capacity";
 import { resourceFail as fail, id } from "./resource-contract";
@@ -58,13 +58,14 @@ function sign(p: Payload, row: Record<string, unknown>) {
     )
     .digest("hex");
 }
-function verified(ctx: AmendmentContext, row: Record<string, unknown>) {
+type EvidenceContext = DeliveryContext & { teamID: number };
+function verified(ctx: EvidenceContext, row: Record<string, unknown>) {
   if (sign(ctx.p, row) !== row.signature) return fail(503);
   const entry = JSON.parse(String(row.record)) as Entry;
   if (entry.teamID !== ctx.teamID) return fail(404);
   return entry;
 }
-export async function history(ctx: AmendmentContext, caseID: number, amendmentID: number) {
+export async function history(ctx: EvidenceContext, caseID: number, amendmentID: number) {
   const { rows } = await ctx.query(sql`SELECT * FROM delivery_amendment_events
  WHERE service_case_id=${caseID} AND amendment_id=${amendmentID} ORDER BY revision`);
   if (!rows.length) return fail(404);

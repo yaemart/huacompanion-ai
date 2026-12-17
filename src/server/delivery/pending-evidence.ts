@@ -63,7 +63,7 @@ async function originalBindings(p: Payload, req: PayloadRequest, ids: number[]) 
     SELECT coalesce(d.service_case_id,i.service_case_id) AS "caseID", d.item_id AS "itemID", d.batch_id AS "batchID",
       d.quote_id AS "quoteID",d.quote_revision AS "quoteRevision",d.contract_fingerprint AS "contractFingerprint",
       d.line_id AS "lineId", i.quantity,i.unit
-    FROM (SELECT * FROM delivery_items WHERE service_case_id IN (${cases})) i
+    FROM (SELECT * FROM delivery_items WHERE amendment_action_id IS NULL AND service_case_id IN (${cases})) i
     FULL JOIN (SELECT * FROM delivery_bindings WHERE service_case_id IN (${cases})) d
       ON d.item_id=i.id AND d.batch_id=i.batch_id AND d.service_case_id=i.service_case_id
       AND d.quote_id=i.quote_id AND d.line_id=i.line_id`,
