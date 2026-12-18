@@ -1,5 +1,7 @@
 ## 当前进度索引
 
+- [P3a F02 命令、摘要与回执](handoffs/shanghai-p3a-f02-protocol.md) · [一页小结](shanghai-p3a-f02-protocol-summary.md)。[#262](https://github.com/yaemart/huacompanion-ai/pull/262) 已合入 `fae0667`，[main CI #1346](https://github.com/yaemart/huacompanion-ai/actions/runs/50306381080) 七项通过。F02 只交付纯协议，待合并。F03 尚未开始。
+
 - [P3a F01 金额、分期与覆盖](handoffs/shanghai-p3a-f01-amounts.md) · [一页小结](shanghai-p3a-f01-amounts-summary.md)。[#261](https://github.com/yaemart/huacompanion-ai/pull/261) 已合入 `39d662b`，[main CI #1343](https://github.com/yaemart/huacompanion-ai/actions/runs/50292967056) 七项通过。F01 仅交付纯契约，待合并。F02 尚未开始。
 
 - [P3a 资金依据分批计划](superpowers/plans/2026-12-18-shanghai-p3a-funds.md) · [交接](handoffs/shanghai-p3a-funds-plan.md) · [一页小结](shanghai-p3a-funds-plan-summary.md)。#260 合入 `c29f547`，[main CI #1340](https://github.com/yaemart/huacompanion-ai/actions/runs/50282540741) 七项成功。P3 设计及四项规则已接受，F01–F20 待评审，未实施。
