@@ -1,6 +1,6 @@
 # 上海首批订单分阶段实施计划
 
-> 2026-12-18，[#261](https://github.com/yaemart/huacompanion-ai/pull/261) 已合入 `39d662b`，[main CI #1343](https://github.com/yaemart/huacompanion-ai/actions/runs/50292967056) 七项通过。[P3a 资金依据分批计划](2026-12-18-shanghai-p3a-funds.md)已接受。首批 [F01 金额、分期与覆盖](../../handoffs/shanghai-p3a-f01-amounts.md) 仅交付纯契约，待合并。F02–F20、P3b、P3c 和真实经营放行另列。
+> 2026-12-18，[#262](https://github.com/yaemart/huacompanion-ai/pull/262) 已合入 `fae0667`，[main CI #1346](https://github.com/yaemart/huacompanion-ai/actions/runs/50306381080) 七项通过。[P3a 资金依据分批计划](2026-12-18-shanghai-p3a-funds.md)已接受。[F01](../../handoffs/shanghai-p3a-f01-amounts.md) 已合并，[F02 命令、摘要与回执](../../handoffs/shanghai-p3a-f02-protocol.md) 待合并。F03–F20、P3b、P3c 和真实经营放行另列。
 
 > [P3 资金依据、退款与结算详细设计评审稿](../specs/2026-12-18-shanghai-p3-finance-design.md) 覆盖 P3a、P3b 和 P3c 的数据衔接。财务能力与真实渠道待实施及批准。
 

@@ -8,7 +8,7 @@
 
 **Tech Stack**　Node 24.22.1、TypeScript、Next.js App Router、Payload、PostgreSQL 15、node:test、真实 HTTP 和 Chromium。
 
-**Spec**　[已接受的 P3 详细设计](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [C11 证据](../../handoffs/shanghai-p2c-delivery-acceptance.md)。#260 已合入 `c29f547`，[main CI #1340](https://github.com/yaemart/huacompanion-ai/actions/runs/50282540741) 七项通过。[#261](https://github.com/yaemart/huacompanion-ai/pull/261) 已合入 `39d662b`，[main CI #1343](https://github.com/yaemart/huacompanion-ai/actions/runs/50292967056) 七项通过。[F01 交接](../../handoffs/shanghai-p3a-f01-amounts.md)待合并，F02–F20 尚未实施。
+**Spec**　[已接受的 P3 详细设计](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [C11 证据](../../handoffs/shanghai-p2c-delivery-acceptance.md)。[#262](https://github.com/yaemart/huacompanion-ai/pull/262) 已合入 `fae0667`，[main CI #1346](https://github.com/yaemart/huacompanion-ai/actions/runs/50306381080) 七项通过。[F01](../../handoffs/shanghai-p3a-f01-amounts.md) 已合并，[F02](../../handoffs/shanghai-p3a-f02-protocol.md) 待合并，F03–F20 尚未实施。
 
 ## Global Constraints
 
@@ -81,7 +81,7 @@
 
 **接口**　F01 Terms。`parseFinance(v: unknown): FinanceCommand`、`parseCustomerFunds(v: unknown): CustomerFundsCommand`、`digestCommand(cmd: FinanceCommand | CustomerFundsCommand): string`。
 
-- [ ] 写失败用例。FIN03／08「变更一项就变摘要」覆盖键序、重复来源、受控字段注入、异身份、换行、换币、换客户和旧报价原文。
+- [x] 写失败用例。FIN03／08「变更一项就变摘要」覆盖键序、重复来源、受控字段注入、异身份、换行、换币、换客户和旧报价原文。
 
   ```ts
   assert.equal(original, reorderedKeys);
@@ -89,10 +89,10 @@
   assert.throws(() => parseFinance(injectedBalance));
   ```
 
-- [ ] 运行 `node --experimental-strip-types --test tests/finance-protocol.test.ts`，确认上述断言失败，记录实际差异。
-- [ ] 实现。按设计 §7 判别联合逐动作白名单，协议 finance-v1、finance-terms-v1。统一 UUID、时间、金额、固定字段序和域分隔 SHA-256，保留有意义的数组顺序。定义 SafeReceipt（动作、原键、对象 ID、版本、结果码），员工和客户回执只减字段。签名私钥留服务端。明确 FinanceCommand 的动作组为人员／授权、条款、入款、分配、更正、改约转用及对账；CustomerFundsCommand 仅补签、本人线索、转用同意或撤销。联合确认沿用报价和变更入口。
-- [ ] 复跑同一命令，要求退出码 0、全部断言通过。
-- [ ] 按统一检查和交接要求提交 `git commit -m "F02 bind finance intent and receipt protocols"`。
+- [x] 运行 `node --experimental-strip-types --test tests/finance-protocol.test.ts`，确认上述断言失败，记录实际差异。
+- [x] 实现。按设计 §7 判别联合逐动作白名单，协议 finance-v1、finance-terms-v1。统一 UUID、时间、金额、固定字段序和域分隔 SHA-256，保留有意义的数组顺序。定义 SafeReceipt（动作、原键、对象 ID、版本、结果码），员工和客户回执只减字段。签名私钥留服务端。明确 FinanceCommand 的动作组为人员／授权、条款、入款、分配、更正、改约转用及对账；CustomerFundsCommand 仅补签、本人线索、转用同意或撤销。联合确认沿用报价和变更入口。
+- [x] 复跑同一命令，要求退出码 0、全部断言通过。
+- [x] 按统一检查和交接要求提交 `git commit -m "F02 bind finance intent and receipt protocols"`。
 
 ### Task 3: F03 PG15 运行器与追加存储
 
