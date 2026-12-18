@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [P3a F01 金额、分期与覆盖](handoffs/shanghai-p3a-f01-amounts.md) · [一页小结](shanghai-p3a-f01-amounts-summary.md)。[#261](https://github.com/yaemart/huacompanion-ai/pull/261) 已合入 `39d662b`，[main CI #1343](https://github.com/yaemart/huacompanion-ai/actions/runs/50292967056) 七项通过。F01 仅交付纯契约，待合并。F02 尚未开始。
+
 - [P3a 资金依据分批计划](superpowers/plans/2026-12-18-shanghai-p3a-funds.md) · [交接](handoffs/shanghai-p3a-funds-plan.md) · [一页小结](shanghai-p3a-funds-plan-summary.md)。#260 合入 `c29f547`，[main CI #1340](https://github.com/yaemart/huacompanion-ai/actions/runs/50282540741) 七项成功。P3 设计及四项规则已接受，F01–F20 待评审，未实施。
 
 - [P2c 技术收口与 P3 设计](handoffs/shanghai-p2c-closeout-p3-design.md) · [一页小结](shanghai-p2c-closeout-p3-design-summary.md)。2026-12-18，P2c C01–C11 已合入。[#259](https://github.com/yaemart/huacompanion-ai/pull/259) 对应 `08733bc`，[main CI #1335](https://github.com/yaemart/huacompanion-ai/actions/runs/50175715594) 七项成功。分项交付完成隔离技术验收，进入 P3 人工经营账设计。真实收退款、供应商付款与对外派工仍关闭。

@@ -1,6 +1,6 @@
 # P3 人工经营账详细设计 · 资金依据、退款与结算
 
-2026-12-18 项目负责人已接受详细设计及四项规则。[P3a 分批实施计划](../plans/2026-12-18-shanghai-p3a-funds.md)待评审。基线为 [#259](https://github.com/yaemart/huacompanion-ai/pull/259) 合并提交 `08733bc`。[隔离验收和未开放事项](../../handoffs/shanghai-p2c-closeout-p3-design.md) · [总计划](../plans/2026-12-01-shanghai-first-orders.md) · [权限矩阵](../../planning/shanghai-first-orders/04-identity-permissions.md) · [经营事项 B01–B08](../../planning/shanghai-first-orders/12-operating-manual-working.md)
+2026-12-18 项目负责人已接受详细设计及四项规则。[P3a 分批实施计划](../plans/2026-12-18-shanghai-p3a-funds.md)已接受并合入 #261。基线为 [#259](https://github.com/yaemart/huacompanion-ai/pull/259) 合并提交 `08733bc`。[隔离验收和未开放事项](../../handoffs/shanghai-p2c-closeout-p3-design.md) · [总计划](../plans/2026-12-01-shanghai-first-orders.md) · [权限矩阵](../../planning/shanghai-first-orders/04-identity-permissions.md) · [经营事项 B01–B08](../../planning/shanghai-first-orders/12-operating-manual-working.md)
 
 ## 1. 要解决的经营问题
 
