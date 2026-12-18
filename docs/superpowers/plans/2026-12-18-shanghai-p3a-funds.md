@@ -8,7 +8,7 @@
 
 **Tech Stack**　Node 24.22.1、TypeScript、Next.js App Router、Payload、PostgreSQL 15、node:test、真实 HTTP 和 Chromium。
 
-**Spec**　[已接受的 P3 详细设计](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [C11 证据](../../handoffs/shanghai-p2c-delivery-acceptance.md)。#260 已合入 `c29f547`，[main CI #1340](https://github.com/yaemart/huacompanion-ai/actions/runs/50282540741) 七项通过。以下 20 批待评审、待实施。
+**Spec**　[已接受的 P3 详细设计](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [C11 证据](../../handoffs/shanghai-p2c-delivery-acceptance.md)。#260 已合入 `c29f547`，[main CI #1340](https://github.com/yaemart/huacompanion-ai/actions/runs/50282540741) 七项通过。[#261](https://github.com/yaemart/huacompanion-ai/pull/261) 已合入 `39d662b`，[main CI #1343](https://github.com/yaemart/huacompanion-ai/actions/runs/50292967056) 七项通过。[F01 交接](../../handoffs/shanghai-p3a-f01-amounts.md)待合并，F02–F20 尚未实施。
 
 ## Global Constraints
 
@@ -57,7 +57,7 @@
 
 **接口**　设计 §2、§4、§5。`money(v: unknown): bigint`、`parseTerms(v: unknown): Terms`、`coverage(due: bigint, parts: Part[]): Coverage`。Part 含 A、R、H、S、J，结果含 gap、topUp、free。
 
-- [ ] 写失败用例。FIN02／04「先占后退」另测零、负、浮点、字符串、上限加一、跨币、重复期号、无时区、期限矛盾与零价。
+- [x] 写失败用例。FIN02／04「先占后退」另测零、负、浮点、字符串、上限加一、跨币、重复期号、无时区、期限矛盾与零价。
 
   ```ts
   assert.deepEqual(
@@ -70,10 +70,10 @@
   assert.throws(() => coverage(100n, overdrawnParts));
   ```
 
-- [ ] 运行 `node --experimental-strip-types --test tests/finance-amounts.test.ts`，确认上述断言失败，记录实际差异。
-- [ ] 实现。以 D=A=100，H=30 或 R=30，减免后 D=70。gap=max(0,D−Σ(A−R−H))，topUp=max(0,D−Σ(A−R))，每桶 free=A−R−H−S−J 不得负。校验逐行、分期及总额相等，节点与提前截止取先到者，完成后只能按签认事件加期限。代收 A=100、J=80 后剩 20，再占 H=50 拒绝，反向同样拒绝。各分量非负且已保留或争议部分不可转。
-- [ ] 复跑同一命令，要求退出码 0、全部断言通过。
-- [ ] 按统一检查和交接要求提交 `git commit -m "F01 define installment amounts and coverage"`。
+- [x] 运行 `node --experimental-strip-types --test tests/finance-amounts.test.ts`，确认上述断言失败，记录实际差异。
+- [x] 实现。以 D=A=100，H=30 或 R=30，减免后 D=70。gap=max(0,D−Σ(A−R−H))，topUp=max(0,D−Σ(A−R))，每桶 free=A−R−H−S−J 不得负。校验逐行、分期及总额相等，节点与提前截止取先到者，完成后只能按签认事件加期限。代收 A=100、J=80 后剩 20，再占 H=50 拒绝，反向同样拒绝。各分量非负且已保留或争议部分不可转。
+- [x] 复跑同一命令，要求退出码 0、全部断言通过。
+- [x] 按统一检查和交接要求提交 `git commit -m "F01 define installment amounts and coverage"`。
 
 ### Task 2: F02 命令、摘要与回执纯协议
 
