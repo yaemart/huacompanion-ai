@@ -1,5 +1,9 @@
 # 首批订单总计划实施位置
 
+[P3 资金依据、退款与结算详细设计评审稿](../../superpowers/specs/2026-12-18-shanghai-p3-finance-design.md) 覆盖 P3a、P3b 和 P3c 的数据衔接。财务能力与真实渠道待实施及批准。
+
+2026-12-18，P2c C01–C11 已合入。[#259](https://github.com/yaemart/huacompanion-ai/pull/259) 对应 `08733bc`，[main CI #1335](https://github.com/yaemart/huacompanion-ai/actions/runs/50175715594) 七项成功。分项交付完成隔离技术验收，进入 P3 人工经营账设计。真实收退款、供应商付款与对外派工仍关闭。[验收与交接](../../handoffs/shanghai-p2c-closeout-p3-design.md)
+
 2026-12-15 更新。#247 已合并，合并提交的六项 CI 均成功。P2c [分项交付详细设计](../../superpowers/specs/2026-12-15-shanghai-p2c-delivery-design.md)已确认由负责人核对后一次建全；[分批实施计划](../../superpowers/plans/2026-12-15-shanghai-p2c-delivery.md)供评审。[验证交接](../../handoffs/shanghai-p2c-delivery-design.md)
 
 ## 2026-12-15 P2b 报价组合验收

@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- [P2c 技术收口与 P3 设计](handoffs/shanghai-p2c-closeout-p3-design.md) · [一页小结](shanghai-p2c-closeout-p3-design-summary.md)。2026-12-18，P2c C01–C11 已合入。[#259](https://github.com/yaemart/huacompanion-ai/pull/259) 对应 `08733bc`，[main CI #1335](https://github.com/yaemart/huacompanion-ai/actions/runs/50175715594) 七项成功。分项交付完成隔离技术验收，进入 P3 人工经营账设计。真实收退款、供应商付款与对外派工仍关闭。
+
 - [C11 分项交付组合验收、兼容与恢复](handoffs/shanghai-p2c-delivery-acceptance.md) · [一页小结](shanghai-p2c-delivery-acceptance-summary.md)。#258 合入 `53628a5`，[main CI #1330](https://github.com/yaemart/huacompanion-ai/actions/runs/50147866276) 七项成功。隔离验证存量建项、替补余量签认、受权结案与 PG15 恢复。真实资金留待 P3。
 
 - [C10 员工工作台与两个客户入口](handoffs/shanghai-p2c-delivery-http.md) · [一页小结](shanghai-p2c-delivery-http-summary.md)。#257 合入 `081b512`，[main CI #1325](https://github.com/yaemart/huacompanion-ai/actions/runs/50118841816) 七项通过。
