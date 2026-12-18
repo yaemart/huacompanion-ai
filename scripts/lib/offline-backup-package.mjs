@@ -1,5 +1,4 @@
 import path from "node:path";
-import { rename } from "node:fs/promises";
 import { parseReaderRecord } from "./trial-backup-reader-config.mjs";
 import { BATCH_PATTERN, verifyBackupRead } from "./trial-backup-verify.mjs";
 import { FILE_NAMES, sha256 } from "./trial-backup-config.mjs";
@@ -9,6 +8,8 @@ import {
   writePrivate,
   ownedSpace,
   syncDirectory,
+  commitMarker,
+  existsPrivate,
 } from "./offline-backup-files.mjs";
 
 function approvalRecord(bytes) {
@@ -72,7 +73,7 @@ export async function materialize({
       )
     )
       throw Error("Offline object rejected");
-    const bytes = await readPrivate(path.join(input, key), limit);
+    const bytes = await readPrivate(path.join(input, key), limit, input);
     if (captured.has(key) && !captured.get(key).equals(bytes))
       throw Error("Offline object changed");
     captured.set(key, bytes);
@@ -110,17 +111,16 @@ export async function materialize({
   }
   const receiptBytes = Buffer.from(JSON.stringify({ ...receipt, kind: "synthetic-v1" }));
   await writePrivate(path.join(work.directory, "receipt.json"), receiptBytes);
-  await writePrivate(path.join(work.directory, "SEAL.tmp"), sha256(receiptBytes));
   await work.check();
   await syncDirectory(work.directory);
   signal.throwIfAborted();
-  await rename(path.join(work.directory, "SEAL.tmp"), path.join(work.directory, "COMPLETE"));
-  await syncDirectory(work.directory);
+  await commitMarker(work.directory, "COMPLETE", Buffer.from(sha256(receiptBytes)), signal);
   return { directory: work.directory, receipt };
 }
 export async function readPackage(directory, signal = AbortSignal.timeout(60000)) {
   signal.throwIfAborted();
   await privateDirectory(directory);
+  if (await existsPrivate(path.join(directory, "INVALID"))) throw Error("Offline package invalid");
   const receiptBytes = await readPrivate(path.join(directory, "receipt.json"), 16384);
   const seal = await readPrivate(path.join(directory, "COMPLETE"), 64);
   if (seal.toString() !== sha256(receiptBytes)) throw Error("Offline seal rejected");
@@ -151,5 +151,6 @@ export async function readPackage(directory, signal = AbortSignal.timeout(60000)
   if (!("sourceSHA" in receipt)) throw Error("Offline receipt incomplete");
   for (const key of ["batch", "sourceSHA", "indexSHA256", "completeSHA256", "operationID"])
     if (receipt[key] !== storedReceipt[key]) throw Error("Offline receipt rejected");
+  if (await existsPrivate(path.join(directory, "INVALID"))) throw Error("Offline package invalid");
   return { record, receipt, files };
 }

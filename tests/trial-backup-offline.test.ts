@@ -13,6 +13,11 @@ test("offline materialization seals exact bytes and independently rechecks packa
     assert.equal(restored.receipt.sourceSHA, f.record.sourceSHA);
     for (const [name, bytes] of Object.entries(f.files))
       assert.deepEqual(restored.files[name], bytes);
+    await writeFile(path.join(result.directory, "INVALID"), "synthetic failed publication", {
+      mode: 0o600,
+    });
+    await assert.rejects(readPackage(result.directory));
+    await unlink(path.join(result.directory, "INVALID"));
     await writeFile(path.join(result.directory, "database.dump"), "same sized bad bytes");
     await assert.rejects(readPackage(result.directory));
   } finally {

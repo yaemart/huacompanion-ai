@@ -1,6 +1,6 @@
 # 离线备份落盘与隔离恢复 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 仅用虚构备份，交付受控本机落盘和自有 PG15 隔离恢复工具。
 
@@ -27,13 +27,13 @@
 
 ### Task 1: 受控落盘
 
-**Files:** scripts/lib/offline-backup-{files,package}.mjs、scripts/backup-materialize.mjs、tests/trial-backup-offline.test.ts。
+**Files:** scripts/lib/offline-backup-{files,fs-actor,package}.mjs、scripts/backup-materialize.mjs、tests/trial-backup-offline.test.ts及边界回归。
 
 **Interfaces:** materialize({approval,input,parent,signal}) → {directory,receipt}；readPackage(directory,signal) → 已复算的载荷及收据。
 
-- [ ] 先写固定虚构包成功/批次绑定、损坏摘要、链接、权限、重复审批与 incomplete 拒绝测试，运行并观察缺失入口 RED。
-- [ ] 实现严格审批、私有文件/目录、本机 store、同批验证及无覆盖完整标记。
-- [ ] 运行专项 GREEN；记录证据，建立早期草稿 PR。
+- [x] 先写固定虚构包成功/批次绑定、损坏摘要、链接、权限、重复审批与 incomplete 拒绝测试，运行并观察缺失入口 RED。
+- [x] 实现严格审批、私有文件/目录、本机 store、同批验证及无覆盖完整标记。
+- [x] 运行专项 GREEN；记录证据，建立早期草稿 PR。
 
 ### Task 2: 安全媒体还原
 
@@ -41,9 +41,9 @@
 
 **Interfaces:** unpackMedia(bytes,parent,inventory,signal) → 新建媒体目录。
 
-- [ ] 先写真实 gzip/tar 正常包与越界、链接、重复、PAX、校验和、截断、超额测试并 RED。
-- [ ] 实现有界 gunzip/tar 解析，先验证再落盘并核对 inventory。
-- [ ] 专项 GREEN；新测试按真实成员字节生成，不依赖实现返回常量。
+- [x] 先写真实 gzip/tar 正常包与越界、链接、重复、PAX、校验和、截断、超额测试并 RED。
+- [x] 实现有界 gunzip/tar 解析，先验证再落盘并核对 inventory。
+- [x] 专项 GREEN；新测试按真实成员字节生成，不依赖实现返回常量。
 
 ### Task 3: 自有 PG 恢复及整体验收
 
@@ -51,8 +51,9 @@
 
 **Interfaces:** restoreOffline({bundle,parent,bin,signal}) → 成功报告；不接受外部连接目标。自有 PG helper 提供 client/run/stop。
 
-- [ ] 先写原生集成：虚构源 dump→封存→另一新集群恢复；要求内容/媒体/序列证据及无 TCP 监听。先跑 RED。
-- [ ] 实现受控子进程、SCRAM/socket-only PG15、自有实例身份检查和停止、包验真/媒体还原/inventory 比对及结构观察。
-- [ ] 增加同数量改行/归属变化/取消失败场景，验证非零且无成功报告。
-- [ ] 使用 Node24 运行 npm run check、备份专项、原生新集成、既有备份故障回归；CI 接入虚构演练。
-- [ ] 更新独立交接/一页小结；整体复核，修正重要问题，fetch main 后评估组合，提交推送并核对精确 SHA CI。
+- [x] 先写原生集成：虚构源 dump→封存→另一新集群恢复；要求内容/媒体/序列证据及无 TCP 监听。先跑 RED。
+- [x] 实现受控子进程、SCRAM/socket-only PG15、自有实例身份检查和停止、包验真/媒体还原/inventory 比对及结构观察。
+- [x] 增加同数量改行/归属变化/取消失败场景，验证非零且无成功报告。
+- [x] 使用 Node24 运行 npm run check、备份专项、原生新集成、既有备份故障回归；CI 接入虚构演练。
+- [x] 更新独立交接/一页小结；一次整体复核、单轮修正与复验，fetch main 后评估组合。
+- [ ] 最终推送及精确 SHA CI 回执在 PR 实核，不以本清单提交时状态代替最终结果。

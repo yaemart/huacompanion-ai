@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { open, mkdtemp, realpath } from "node:fs/promises";
+import { mkdtemp, realpath } from "node:fs/promises";
 import { once } from "node:events";
 import path from "node:path";
 import pg from "pg";
@@ -10,6 +10,7 @@ import {
   readPrivate,
   writePrivate,
   ownedSpace,
+  appendPrivate,
 } from "./offline-backup-files.mjs";
 import { runOffline } from "./offline-backup-process.mjs";
 
@@ -92,6 +93,12 @@ export async function startOfflinePostgres({ parent, bin, signal = AbortSignal.t
   let identity;
   let systemID;
   let stopped = false;
+  let logFailed = false;
+  const reference = (enabled) => {
+    for (const handle of [child, child?.stdout, child?.stderr])
+      if (enabled) handle?.ref?.();
+      else handle?.unref?.();
+  };
   const inspect = async () => {
     const c = await client();
     try {
@@ -118,7 +125,7 @@ export async function startOfflinePostgres({ parent, bin, signal = AbortSignal.t
       await c.end();
     }
   };
-  const stop = async () => {
+  const stopOwned = async () => {
     if (stopped) return;
     await work.check();
     const owner = JSON.parse(await readPrivate(path.join(work.directory, "owner.json"), 16384));
@@ -140,6 +147,17 @@ export async function startOfflinePostgres({ parent, bin, signal = AbortSignal.t
     if (result[0] !== 0) throw Error("Offline stop failed");
     stopped = true;
   };
+  const stop = async () => {
+    reference(true);
+    try {
+      await stopOwned();
+      if (logFailed) throw Error("Offline private log failed");
+    } catch {
+      // Refusal never authorizes a signal. Let the CLI exit with retained handoff evidence.
+      reference(false);
+      throw Error("Offline stop refused or incomplete; verify retained resources");
+    }
+  };
   try {
     await run("initdb", [
       "-D",
@@ -159,18 +177,23 @@ export async function startOfflinePostgres({ parent, bin, signal = AbortSignal.t
       path.join(work.directory, "owner.json"),
       JSON.stringify({ nonce, pgdata, socket, role, systemID }),
     );
-    const log = await open(path.join(work.directory, "postgres.log"), "wx", 0o600);
-    try {
-      child = spawn(
-        path.join(bin, "postgres"),
-        ["-D", pgdata, "-h", "", "-k", socket, "-c", "unix_socket_permissions=0700"],
-        { env, stdio: ["ignore", log.fd, log.fd] },
-      );
-      closed = once(child, "close");
-      closed.catch(() => {});
-    } finally {
-      await log.close();
-    }
+    const logfile = path.join(work.directory, "postgres.log");
+    await writePrivate(logfile, Buffer.alloc(0));
+    child = spawn(
+      path.join(bin, "postgres"),
+      ["-D", pgdata, "-h", "", "-k", socket, "-c", "unix_socket_permissions=0700"],
+      { env, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    closed = once(child, "close");
+    closed.catch(() => {});
+    for (const stream of [child.stdout, child.stderr])
+      stream.on("data", (bytes) => {
+        try {
+          appendPrivate(logfile, bytes);
+        } catch {
+          logFailed = true;
+        }
+      });
     const until = Date.now() + 10000;
     while (!identity) {
       signal.throwIfAborted();
@@ -178,13 +201,18 @@ export async function startOfflinePostgres({ parent, bin, signal = AbortSignal.t
       identity = await inspect().catch(() => undefined);
       if (!identity) await new Promise((resolve) => setTimeout(resolve, 30));
     }
+    if (logFailed) throw Error("Offline startup log failed");
     return { directory: work.directory, pgdata, socket, client, run, stop, systemID };
   } catch {
     // Only this held child handle is eligible for startup cleanup, never a disk PID.
     if (child && child.exitCode === null && child.signalCode === null) {
-      await work.check();
-      child.kill("SIGINT");
-      await closed;
+      try {
+        await work.check();
+        child.kill("SIGINT");
+        await closed;
+      } catch {
+        reference(false);
+      }
     }
     throw Error("Offline cluster startup failed");
   }

@@ -1,83 +1,100 @@
-import { constants } from "node:fs";
-import { lstat, realpath, open, mkdtemp, statfs } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-const reject = () => {
-  throw Error("Offline file boundary rejected");
-};
-export async function checkedPath(value) {
-  if (typeof value !== "string" || !path.isAbsolute(value) || path.resolve(value) !== value)
-    reject();
-  let cursor = path.parse(value).root;
-  for (const part of value.slice(cursor.length).split(path.sep).filter(Boolean)) {
-    cursor = path.join(cursor, part);
-    if ((await lstat(cursor)).isSymbolicLink()) reject();
+const actor = fileURLToPath(new URL("./offline-backup-fs-actor.mjs", import.meta.url));
+function operation(request, input) {
+  const result = spawnSync(process.execPath, [actor, JSON.stringify(request)], {
+    env: {},
+    input,
+    timeout: 10000,
+    maxBuffer: 67125248,
+  });
+  if (result.error || result.status !== 0) {
+    const failure = Error("Offline filesystem rejected");
+    try {
+      failure.code = JSON.parse(result.stderr.toString()).code;
+    } catch {
+      /* Fixed message only. */
+    }
+    throw failure;
   }
-  if ((await realpath(value)) !== value) reject();
-  return lstat(value);
+  return result.stdout;
+}
+const statValue = (value) => ({
+  ...value,
+  isDirectory: () => value.kind === "directory",
+  isFile: () => value.kind === "file",
+});
+export async function checkedPath(value) {
+  return statValue(JSON.parse(operation({ op: "stat", value })));
 }
 export async function privateDirectory(value) {
   const st = await checkedPath(value);
-  if (!st.isDirectory() || st.uid !== process.getuid() || st.mode & 0o077) reject();
+  if (!st.isDirectory() || st.uid !== process.getuid() || st.mode & 0o077)
+    throw Error("Offline directory rejected");
   return st;
 }
-export async function readPrivate(value, limit = 64 * 1024 * 1024) {
-  await checkedPath(value);
-  const file = await open(value, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const st = await file.stat();
-    if (
-      !st.isFile() ||
-      st.nlink !== 1 ||
-      st.uid !== process.getuid() ||
-      st.mode & 0o077 ||
-      st.size > limit
-    )
-      reject();
-    const chunks = [];
-    let total = 0;
-    for (;;) {
-      const bytes = Buffer.alloc(Math.min(65536, limit + 1 - total));
-      const { bytesRead } = await file.read(bytes);
-      if (!bytesRead) break;
-      total += bytesRead;
-      if (total > limit) reject();
-      chunks.push(bytes.subarray(0, bytesRead));
-    }
-    return Buffer.concat(chunks);
-  } finally {
-    await file.close();
-  }
+export async function readPrivate(value, limit = 67108864, boundary = path.dirname(value)) {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 67108864)
+    throw Error("Offline limit rejected");
+  return operation({ op: "read", value, boundary, limit });
 }
 export async function writePrivate(value, bytes) {
-  await privateDirectory(path.dirname(value));
-  const file = await open(value, "wx", 0o600);
-  try {
-    await file.writeFile(bytes);
-    await file.sync();
-  } finally {
-    await file.close();
-  }
+  const input = Buffer.from(bytes);
+  if (input.length > 67108864) throw Error("Offline write limit rejected");
+  operation({ op: "write", value, boundary: path.dirname(value) }, input);
 }
-export async function syncDirectory(directory) {
-  const file = await open(directory, constants.O_RDONLY | constants.O_NOFOLLOW);
+export function appendPrivate(value, bytes) {
+  operation({ op: "append", value, boundary: path.dirname(value) }, Buffer.from(bytes));
+}
+export async function syncDirectory(value) {
+  operation({ op: "sync", value, boundary: value });
+}
+export async function existsPrivate(value) {
   try {
-    await file.sync();
-  } finally {
-    await file.close();
+    await checkedPath(value);
+    return true;
+  } catch (error) {
+    if (error.code === "ENOENT") return false;
+    throw error;
   }
 }
 export async function ownedSpace(parent, prefix, minimumBytes = 0) {
-  await privateDirectory(parent);
-  const space = await statfs(parent);
-  if (space.bavail * space.bsize < minimumBytes) reject();
-  const directory = await mkdtemp(path.join(parent, prefix));
-  const original = await privateDirectory(directory);
+  const created = JSON.parse(
+    operation({ op: "space", value: parent, boundary: parent, prefix, minimumBytes }),
+  );
+  const directory = path.join(parent, created.name);
   const check = async () => {
     const st = await privateDirectory(directory);
-    if (st.dev !== original.dev || st.ino !== original.ino) reject();
+    if (st.dev !== created.stat.dev || st.ino !== created.stat.ino)
+      throw Error("Offline directory changed");
   };
   return { directory, check };
+}
+export async function commitMarker(directory, name, bytes, signal = AbortSignal.timeout(60000)) {
+  const temporary = path.join(directory, name + ".tmp");
+  try {
+    await writePrivate(temporary, bytes);
+    await syncDirectory(directory);
+    signal.throwIfAborted();
+    operation({ op: "publish", value: temporary, boundary: directory, target: name });
+    await syncDirectory(directory);
+    await syncDirectory(path.dirname(directory));
+    signal.throwIfAborted();
+  } catch {
+    try {
+      await writePrivate(path.join(directory, "INVALID"), "publication failed\n");
+    } catch {
+      /* Retain original failure. */
+    }
+    try {
+      operation({ op: "remove", value: path.join(directory, name), boundary: directory });
+    } catch {
+      /* INVALID takes precedence. */
+    }
+    throw Error("Offline publication failed; evidence is invalid or indeterminate");
+  }
 }
 export function offlineEnvironment(env) {
   const forbidden =

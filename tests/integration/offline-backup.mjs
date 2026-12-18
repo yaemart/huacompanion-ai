@@ -7,8 +7,8 @@ import { restoreOffline } from "../../scripts/lib/offline-backup-restore.mjs";
 import { materialize } from "../../scripts/lib/offline-backup-package.mjs";
 import { canonicalInventory } from "../../scripts/lib/trial-backup-bundle.mjs";
 import { offlineFixture } from "../helpers/offline-backup-fixture.mjs";
-import { mediaGzip } from "../helpers/offline-media-fixture.mjs";
 import { interruptOfflineRestore } from "../helpers/offline-restore-interrupt.mjs";
+import { runOffline } from "../../scripts/lib/offline-backup-process.mjs";
 
 const bin = process.env.PG_BINDIR || "/opt/homebrew/opt/postgresql@15/bin";
 const parent = await realpath(await mkdtemp(path.join(os.tmpdir(), "hua-offline-integration-")));
@@ -28,13 +28,20 @@ try {
   await c.query("INSERT INTO content_media VALUES('abc.webp')");
   assert.equal((await c.query("SHOW listen_addresses")).rows[0].listen_addresses, "");
   const inventory = await canonicalInventory(c, media);
+  const tarVersion = await runOffline("/usr/bin/tar", ["--version"]);
+  const tarFormat = tarVersion.toString().includes("bsdtar") ? "gnutar" : "gnu";
+  const actualTar = await runOffline("/usr/bin/tar", [
+    "--format=" + tarFormat,
+    "-czf",
+    "-",
+    "-C",
+    media,
+    ".",
+  ]);
   const dump = await source.run("pg_dump", ["--format=custom", "--no-owner", "--no-acl"]);
   const fixture = await offlineFixture({
     "database.dump": dump,
-    "media.tar.gz": mediaGzip([
-      { name: "./", type: "5" },
-      { name: "./abc.webp", bytes: image },
-    ]),
+    "media.tar.gz": actualTar,
     "inventory.json": Buffer.from(JSON.stringify(inventory)),
   });
   const bundle = await materialize({
@@ -69,8 +76,8 @@ try {
   for (const name of (await readdir(parent)).filter((n) => !before.has(n))) {
     const children = await readdir(path.join(parent, name));
     assert.ok(!children.includes("SUCCESS"));
-    if (children.includes("pgdata")) {
-      const pgfiles = await readdir(path.join(parent, name, "pgdata"));
+    for (const clusterName of children.filter((child) => child.startsWith("pg-"))) {
+      const pgfiles = await readdir(path.join(parent, name, clusterName, "pgdata"));
       assert.ok(!pgfiles.includes("postmaster.pid"));
     }
   }
@@ -99,6 +106,14 @@ try {
   }
   console.log("PASS replaced postmaster startup identity refuses signal");
   await interruptOfflineRestore({ source, client: c, parent, files: fixture.files, bin });
+  await interruptOfflineRestore({
+    source,
+    client: c,
+    parent,
+    files: fixture.files,
+    bin,
+    refuseStop: true,
+  });
 } finally {
   await c?.end();
   await source.stop();

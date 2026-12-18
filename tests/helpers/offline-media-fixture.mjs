@@ -12,6 +12,7 @@ export function mediaTar(entries) {
     header.write(entry.type || "0", 156, "ascii");
     header.write("ustar\0", 257, "ascii");
     header.write("00", 263, "ascii");
+    if (entry.gnu) header.write("ustar  \0", 257, "ascii");
     const sum = header.reduce((s, b) => s + b, 0);
     header.write(sum.toString(8).padStart(6, "0") + "\0 ", 148, "ascii");
     blocks.push(header, bytes, Buffer.alloc((512 - (bytes.length % 512)) % 512));

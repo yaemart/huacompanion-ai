@@ -1,14 +1,23 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
 import { offlineFixture } from "./offline-backup-fixture.mjs";
 import { materialize } from "../../scripts/lib/offline-backup-package.mjs";
+import { runOffline } from "../../scripts/lib/offline-backup-process.mjs";
 
-export async function interruptOfflineRestore({ source, client, parent, files, bin }) {
-  await client.query(`CREATE FUNCTION offline_sleep() RETURNS boolean LANGUAGE plpgsql AS $$
+export async function interruptOfflineRestore({
+  source,
+  client,
+  parent,
+  files,
+  bin,
+  refuseStop = false,
+}) {
+  if (!refuseStop)
+    await client.query(`CREATE FUNCTION offline_sleep() RETURNS boolean LANGUAGE plpgsql AS $$
     BEGIN
       IF current_setting('application_name') = 'pg_restore' THEN PERFORM pg_sleep(60); END IF;
       RETURN true;
@@ -46,6 +55,10 @@ export async function interruptOfflineRestore({ source, client, parent, files, b
   let observer;
   let directory;
   let pgdir;
+  let owner;
+  let clusterWork;
+  let expectedPID;
+  let expectedStarted;
   let ready = false;
   try {
     const deadline = Date.now() + 15000;
@@ -57,7 +70,8 @@ export async function interruptOfflineRestore({ source, client, parent, files, b
         if (pgdir && !observer) {
           const work = path.join(root, pgdir);
           try {
-            const owner = JSON.parse(await readFile(path.join(work, "owner.json"), "utf8"));
+            owner = JSON.parse(await readFile(path.join(work, "owner.json"), "utf8"));
+            clusterWork = work;
             observer = new pg.Client({
               host: owner.socket,
               port: 5432,
@@ -72,6 +86,12 @@ export async function interruptOfflineRestore({ source, client, parent, files, b
               await observer.query("SELECT system_identifier::text AS id FROM pg_control_system()")
             ).rows[0].id;
             assert.equal(id, owner.systemID);
+            expectedPID = (await readFile(path.join(owner.pgdata, "postmaster.pid"), "utf8")).split(
+              "\n",
+            );
+            expectedStarted = (
+              await observer.query("SELECT pg_postmaster_start_time() AS started")
+            ).rows[0].started.toISOString();
           } catch {
             await observer?.end();
             observer = undefined;
@@ -87,23 +107,48 @@ export async function interruptOfflineRestore({ source, client, parent, files, b
       if (!ready) await new Promise((resolve) => setTimeout(resolve, 30));
     }
     assert.equal(ready, true, "restore must be synchronously observed inside pg_sleep");
+    if (refuseStop)
+      await writeFile(path.join(clusterWork, "owner.json"), JSON.stringify({ wrong: true }));
   } finally {
-    await observer?.end();
+    if (!refuseStop) await observer?.end();
     if (child.exitCode === null) child.kill("SIGTERM");
   }
   let timer;
-  const [code] = await Promise.race([
+  const result = await Promise.race([
     closed,
-    new Promise((_, reject) => {
-      timer = setTimeout(() => reject(Error("offline SIGTERM pending; evidence retained")), 15000);
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), refuseStop ? 5000 : 15000);
     }),
   ]).finally(() => clearTimeout(timer));
+  if (refuseStop) {
+    const identity = (
+      await observer.query(
+        `SELECT current_setting('data_directory') AS dir,system_identifier::text AS id,
+           pg_postmaster_start_time() AS started FROM pg_control_system()`,
+      )
+    ).rows[0];
+    assert.equal(identity.id, owner.systemID);
+    assert.equal(identity.dir, owner.pgdata);
+    assert.equal(identity.started.toISOString(), expectedStarted);
+    const pid = (await readFile(path.join(owner.pgdata, "postmaster.pid"), "utf8")).split("\n");
+    assert.equal(pid[1], owner.pgdata);
+    assert.equal(pid[0], expectedPID[0]);
+    assert.equal(pid[2], expectedPID[2]);
+    await observer.end();
+    await runOffline(path.join(bin, "pg_ctl"), ["-D", owner.pgdata, "-m", "fast", "-w", "stop"]);
+    if (result === null) await closed;
+    assert.notEqual(result, null, "CLI must exit before fixture-only orphan cleanup");
+  }
+  assert.ok(result, "restore SIGTERM must exit within the bound");
+  const [code] = result;
   assert.equal(code, 1);
   assert.equal(output, "");
   const work = path.join(parent, directory);
   assert.ok(!(await readdir(work)).includes("SUCCESS"));
   assert.ok(!(await readdir(path.join(work, pgdir, "pgdata"))).includes("postmaster.pid"));
   console.log(
-    "PASS real restore CLI SIGTERM at observed pg_restore wait: nonzero, no success, owned PG stopped",
+    refuseStop
+      ? "PASS owner-refused restore CLI exits nonzero before verified fixture-only orphan cleanup"
+      : "PASS real restore CLI SIGTERM at observed pg_restore wait: nonzero, no success, owned PG stopped",
   );
 }

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { readPackage } from "./offline-backup-package.mjs";
-import { ownedSpace, writePrivate, syncDirectory } from "./offline-backup-files.mjs";
+import { ownedSpace, writePrivate, syncDirectory, commitMarker } from "./offline-backup-files.mjs";
 import { unpackMedia } from "./offline-backup-media.mjs";
 import { startOfflinePostgres } from "./offline-backup-postgres.mjs";
 import { canonicalInventory } from "./trial-backup-bundle.mjs";
@@ -150,7 +150,6 @@ export async function restoreOffline({
   await writePrivate(path.join(work.directory, "report.json"), bytes);
   await syncDirectory(work.directory);
   signal.throwIfAborted();
-  await writePrivate(path.join(work.directory, "SUCCESS"), sha256(bytes));
-  await syncDirectory(work.directory);
+  await commitMarker(work.directory, "SUCCESS", Buffer.from(sha256(bytes)), signal);
   return { ...report, reportSHA256: sha256(bytes) };
 }

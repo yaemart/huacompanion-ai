@@ -59,3 +59,22 @@ test("offline tar rejects unsafe members, extensions, duplicates and corrupt fra
     await rm(parent, { recursive: true, force: true });
   }
 });
+
+test("offline media accepts ordinary GNU headers without accepting extension members", async () => {
+  const parent = await realpath(await mkdtemp(path.join(os.tmpdir(), "hua-gnu-")));
+  const bytes = Buffer.from("synthetic GNU image");
+  const inventory = { "a.webp": { bytes: bytes.length, sha256: sha256(bytes) } };
+  try {
+    const directory = await unpackMedia(
+      mediaGzip([{ name: "a.webp", bytes, gnu: true }]),
+      parent,
+      inventory,
+    );
+    assert.deepEqual(await readFile(path.join(directory, "a.webp")), bytes);
+    await assert.rejects(
+      unpackMedia(mediaGzip([{ name: "a.webp", bytes, gnu: true, type: "L" }]), parent, inventory),
+    );
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});

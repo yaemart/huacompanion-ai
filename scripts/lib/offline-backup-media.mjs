@@ -27,9 +27,12 @@ function octal(bytes) {
 function member(header) {
   const expected = octal(header.subarray(148, 156));
   const actual = header.reduce((sum, b, i) => sum + (i >= 148 && i < 156 ? 32 : b), 0);
+  const format = header.subarray(257, 265);
+  const standard = format.equals(Buffer.from("ustar\0" + "00", "ascii"));
+  const gnu = format.equals(Buffer.from("ustar  \0", "ascii"));
   if (
     expected !== actual ||
-    text(header.subarray(257, 263)) !== "ustar" ||
+    (!standard && !gnu) ||
     text(header.subarray(345, 500)) !== "" ||
     text(header.subarray(157, 257)) !== ""
   )
