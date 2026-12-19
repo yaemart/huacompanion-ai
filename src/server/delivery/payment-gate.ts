@@ -35,8 +35,18 @@ export async function paymentGate(
   now: string,
 ) {
   const token = process.env.HUA_DELIVERY_STORAGE_RUN_ID;
-  if (!token || !deliveryEnvironmentMatches()) return { payment: "pending" as const };
+  if (
+    !token ||
+    !deliveryEnvironmentMatches() ||
+    process.env.HUA_FINANCE_STORAGE_RUN_ID !== undefined ||
+    process.env.HUA_FINANCE_SOURCE !== undefined ||
+    process.env.HUA_FINANCE_PURPOSE !== undefined
+  )
+    return { payment: "pending" as const };
   const available = await query(sql`SELECT delivery_storage_owner(${token}) AND
+    NOT EXISTS (SELECT 1 FROM pg_db_role_setting s JOIN pg_database d ON d.oid=s.setdatabase,
+      unnest(s.setconfig) setting WHERE d.datname=current_database()
+      AND starts_with(setting,'hua.finance_owner=')) AND
     to_regclass('public.fixture_delivery_clearance') IS NOT NULL AS ok`);
   if (!available.rows[0].ok) return { payment: "pending" as const };
   const row = (

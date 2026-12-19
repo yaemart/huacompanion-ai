@@ -1,0 +1,18 @@
+// Keep the runner allowlist and server purpose check in sync.
+export const financeModes = Object.freeze(["finance-storage"]);
+
+export function financeRunID() {
+  const env = process.env;
+  const run = env.HUA_FINANCE_STORAGE_RUN_ID;
+  if (
+    !financeModes.includes(env.HUA_FINANCE_PURPOSE ?? "") ||
+    env.HUA_FINANCE_SOURCE !== "ledger" ||
+    !run ||
+    !/^[a-f0-9]{32}$/.test(run) ||
+    run !== env.HUA_DELIVERY_STORAGE_RUN_ID ||
+    run !== env.HUA_QUOTE_SNAPSHOT_RUN_ID ||
+    run !== env.HUA_CRM_RESTORE_RUN_ID
+  )
+    throw Error("Finance purpose rejected");
+  return run;
+}
