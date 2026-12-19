@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- 2026-12-20 [平台化与服务商外包小结](shanghai-provider-platform-summary.md) · [第 14 章](planning/shanghai-first-orders/14-provider-platform.md) · [交接](handoffs/shanghai-provider-platform.md)。增补首单外包验证及后续门户计划，F03 顺序不变。
+
 - 2026-12-20 [上海首批订单总计划 · 方案 C](superpowers/plans/2026-12-01-shanghai-first-orders.md) · [阶段进展与 #263–#269 证据](planning/shanghai-first-orders/13-implementation-position.md) · [交接](handoffs/shanghai-first-orders-plan-integration.md) · [一页小结](shanghai-first-orders-plan-integration-summary.md)。F02 已合并，售前原题离线 50/50。整合 PR 合并并核实 main CI 后才开 F03。以下保留历史记录。
 
 - [P3a F02 命令、摘要与回执](handoffs/shanghai-p3a-f02-protocol.md) · [一页小结](shanghai-p3a-f02-protocol-summary.md)。[#262](https://github.com/yaemart/huacompanion-ai/pull/262) 已合入 `fae0667`，[main CI #1346](https://github.com/yaemart/huacompanion-ai/actions/runs/50306381080) 七项通过。F02 只交付纯协议，待合并。F03 尚未开始。

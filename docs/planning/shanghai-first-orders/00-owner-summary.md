@@ -1,5 +1,7 @@
 # 上海首批订单：经营者一页摘要
 
+**2026-12-20 更新。** 按[总计划](../../superpowers/plans/2026-12-01-shanghai-first-orders.md)与[当前实施位置](13-implementation-position.md)接续。华伴负责接待、标准、质量和售后，合格服务商分项执行。先验证上海人工协作和真实贡献，再发展[服务商门户与跨城网络](14-provider-platform.md)。P2 已有隔离验收，P3a 已合入 F01–F02，真实营业未放行。以下保留首版决策背景与当时的进度估计。
+
 日期：2026-12-01；2026-12-02总体方案获用户确认，按P1接续；不等于批准D4放行或营业。
 
 [2026-12-04当前实施位置](13-implementation-position.md)、[P2a设计](../../superpowers/specs/2026-12-04-shanghai-p2a-design.md)。
