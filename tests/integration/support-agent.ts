@@ -9,7 +9,7 @@ import {
   staffAction,
   staffRead,
 } from "../../src/server/support/service";
-import { runSupportJob } from "../../src/server/support/agent";
+import { knowledge, runSupportJob } from "../../src/server/support/agent";
 import { mutateContent } from "../../src/server/content/service";
 if (process.env.APP_ENV !== "local") throw Error("Local only");
 const p = await getPayload({ config });
@@ -43,6 +43,7 @@ try {
           type: "paragraph",
           text: "Fictional housekeeping information for the support integration test.",
         },
+        { type: "paragraph", text: "General billing terms for the fictional test." },
       ],
       sources: [{ id: "s", title: "Test source", url: "https://example.invalid" }],
     },
@@ -59,8 +60,13 @@ try {
     revision: submitted.revision,
     overrideReason: "Local support integration knowledge fixture",
   });
+  const voiceProjection = (await knowledge(p, "en", "general")).find(
+    (s) => s.id === "guide:" + sourceKey,
+  );
+  assert.ok(voiceProjection);
+  assert.match(JSON.parse(voiceProjection.text).blocks[0].text, /Fictional housekeeping/);
 
-  async function setup() {
+  async function setup(firstMessage = "housekeeping cleaning") {
     const visitor = randomUUID();
     const c = await visitorAction(p, visitor, {
       action: "start",
@@ -74,10 +80,11 @@ try {
       action: "message",
       id: c.id,
       key: randomUUID(),
-      text: "housekeeping cleaning",
+      text: firstMessage,
     });
     const latest = await p.findByID({ collection: "support-conversations", id: c.id });
     if (
+      latest.mode === "ai" &&
       !(await p.count({ collection: "support-runs", where: { conversation: { equals: c.id } } }))
         .totalDocs
     )
@@ -92,6 +99,104 @@ try {
       });
     return { visitor, c };
   }
+  const ambiguous = await setup("I need help with a vehicle.");
+  const beforeClarifying = await staffRead(p, admin, ambiguous.c.id);
+  let modelCalls = 0;
+  const unexpectedAdapter = {
+    name: "unexpected model call",
+    run: async () => {
+      modelCalls++;
+      throw Error("Unexpected external call");
+    },
+  };
+  assert.equal(await runSupportJob(p, unexpectedAdapter), true);
+  assert.equal(await runSupportJob(p, unexpectedAdapter), false);
+  const clarified = await visitorRead(p, ambiguous.visitor, ambiguous.c.id);
+  const question = clarified.messages.filter((m) => m.author === "ai");
+  assert.equal(clarified.conversation.mode, "ai");
+  assert.equal(question.length, 1);
+  assert.match(question[0].text ?? "", /renting.*eligibility/);
+  assert.equal(modelCalls, 0);
+  await assert.rejects(
+    staffAction(p, admin, {
+      action: "takeover",
+      id: ambiguous.c.id,
+      revision: beforeClarifying.conversation.revision,
+    }),
+    /refresh and retry/,
+  );
+  const localRun = (
+    await p.find({
+      collection: "support-runs",
+      where: { conversation: { equals: ambiguous.c.id } },
+    })
+  ).docs[0];
+  assert.equal(localRun.status, "succeeded");
+  assert.deepEqual(localRun.usage, { inputTokens: 0, outputTokens: 0 });
+  assert.equal(localRun.reserved, 0);
+
+  const intakeQuestion = "For arrival support, do I need to send my passport details?";
+  const intake = await setup(intakeQuestion);
+  let modelHistory: string[] = [];
+  await runSupportJob(
+    p,
+    {
+      name: "intake boundary",
+      run: async (input) => {
+        modelHistory = input.history.map((m: { text: string }) => m.text);
+        return {
+          reply: "Staff review",
+          handoff: true,
+          sourceIds: [],
+          usage: { inputTokens: 1, outputTokens: 1 },
+        };
+      },
+    },
+    { dailyTokens: 10000000 },
+  );
+  assert.deepEqual(modelHistory, ["What information is needed for an initial arrival enquiry?"]);
+  assert.ok(
+    (await visitorRead(p, intake.visitor, intake.c.id)).messages.some(
+      (m) => m.text === intakeQuestion,
+    ),
+  );
+  const waiting = await staffRead(p, admin, intake.c.id);
+  assert.match(waiting.conversation.summary ?? "", /初询所需资料/);
+  assert.doesNotMatch(waiting.conversation.summary ?? "", /私密资料/);
+  const original = waiting.messages.find(
+    (m) => m.author === "customer" && m.text === intakeQuestion,
+  );
+  assert.ok(original);
+  const translation = await p.create({
+    collection: "support-runs",
+    data: {
+      conversation: intake.c.id,
+      dedupe: randomUUID(),
+      revision: waiting.conversation.aiRevision ?? 1,
+      status: "queued",
+      task: { kind: "translate", message: original.id, locale: "zh", actor: admin.id },
+    },
+  });
+  await runSupportJob(p, unexpectedAdapter, { dailyTokens: 10000000 });
+  const translationResult = await p.findByID({ collection: "support-runs", id: translation.id });
+  assert.equal(translationResult.status, "failed");
+  assert.match(translationResult.error ?? "", /Private details/);
+  await visitorAction(p, intake.visitor, {
+    action: "message",
+    id: intake.c.id,
+    key: randomUUID(),
+    text: "I need help with a vehicle.",
+  });
+  assert.equal((await visitorRead(p, intake.visitor, intake.c.id)).conversation.mode, "waiting");
+  assert.equal(await runSupportJob(p, unexpectedAdapter), false);
+
+  const attached = await setup(intakeQuestion + " Here is my passport number XR1024.");
+  assert.equal(
+    (await visitorRead(p, attached.visitor, attached.c.id)).conversation.mode,
+    "waiting",
+  );
+  assert.equal(await runSupportJob(p, unexpectedAdapter), false);
+  assert.equal(modelCalls, 0);
   const a = await setup();
   await runSupportJob(p, undefined, { dailyTokens: 10000000 });
   assert.equal((await visitorRead(p, a.visitor, a.c.id)).conversation.mode, "waiting");

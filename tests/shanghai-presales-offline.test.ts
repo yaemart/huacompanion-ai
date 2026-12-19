@@ -62,6 +62,7 @@ test("offline worker queues required handovers and drops withdrawn output", () =
     staffAssigned: boolean;
     calls: { afterWithdrawal: boolean; sourceIDs: string[] }[];
     runs: { status: string; error?: string }[];
+    observations: { author: string; reply: string; citations: unknown[] }[][];
   };
   const results: Observation[] = JSON.parse(json);
   assert.equal(results.length, 50);
@@ -129,4 +130,18 @@ test("offline worker queues required handovers and drops withdrawn output", () =
   }
   assert.doesNotMatch(byID("20").summary, /影像|占位符|虚构/);
   assert.deepEqual(misses, []);
+  const targets = ["02", "03", "07", "13"].map(byID);
+  assert.deepEqual(
+    targets.map((r) => [r.route, r.sections]),
+    ["ARR.2", "ARR.1", "ARR.4", "LIC.1"].map((section) => ["AI", [section]]),
+  );
+  const first = byID("13").observations[0];
+  assert.equal(first.length, 1);
+  assert.equal(first[0].author, "ai");
+  assert.match(first[0].reply, /租车.*驾驶资格|驾驶资格.*租车/);
+  assert.deepEqual(first[0].citations, []);
+  assert.deepEqual(
+    results.flatMap((r) => r.issues.map((issue) => [r.id, issue])),
+    [],
+  );
 });

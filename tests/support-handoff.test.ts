@@ -72,4 +72,7 @@ test("a staff handover keeps only verified reply topics, latest business facts a
   assert.ok(followup.endsWith("依据：" + evidenceNote));
   assert.doesNotMatch(followup, /私有旧备注/);
   assert.doesNotMatch(handoffSummary(history, { previous: "不受控的备注" }), /不受控|依据：/);
+  const intake = handoffSummary([customer("请问抵沪接待需要先提交护照照片吗？")]);
+  assert.match(intake, /待核：.*初询所需资料/);
+  assert.doesNotMatch(intake, /私密资料|照片/);
 });
