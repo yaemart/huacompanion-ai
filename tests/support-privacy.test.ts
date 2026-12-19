@@ -24,3 +24,24 @@ test("contact, credential and specific address cues trigger private handling", (
   ])
     assert.equal(requiresPrivateHandling(s), true, s);
 });
+
+test("disclosed document images are private, including common bilingual descriptions", () => {
+  for (const s of [
+    "我刚贴了［虚构驾照影像占位符］",
+    "这是我的驾驶证扫描件",
+    "驾驶证号码：X1234",
+    "Attached is my driving licence scan.",
+    "Here is a photo of my driver's license.",
+    "data:image/png;base64,EXAMPLE",
+  ]) {
+    assert.equal(requiresPrivateHandling(s), true, s);
+  }
+  for (const s of [
+    "现在有必要发驾照照片才能弄清区别吗？",
+    "Do I need to send a driving licence photo?",
+    "这是我第一次在上海租车，外国驾照需要翻译吗？",
+    "Here is my question: does my driving licence need translation?",
+  ]) {
+    assert.equal(requiresPrivateHandling(s), false, s);
+  }
+});

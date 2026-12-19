@@ -76,6 +76,7 @@ if (
     "preview",
     "overview",
     "assignments",
+    "support-handoff",
     "modules",
     "followups",
     "status",
@@ -466,6 +467,9 @@ try {
     } else if (mode === "mail-dispatch") {
       run(["--import", "tsx", "tests/helpers/isolated-module-bootstrap.ts"]);
       run(["--import", "tsx", "tests/integration/crm-mail-dispatch.ts"]);
+    } else if (mode === "support-handoff") {
+      run(["--import", "tsx", "tests/helpers/isolated-module-bootstrap.ts"]);
+      run(["--import", "tsx", "tests/integration/support-agent.ts"]);
     } else if (mode === "status") {
       run(["--import", "tsx", "tests/helpers/isolated-module-bootstrap.ts"]);
       run(["--import", "tsx", "tests/integration/inquiry-status.ts"]);
