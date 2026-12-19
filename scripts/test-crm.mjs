@@ -93,8 +93,15 @@ if (
   ].includes(mode)
 )
   throw Error("Unknown CRM test mode");
-if (mode === "delivery" || mode === "finance") {
-  for (const child of mode === "finance" ? financeModes : deliveryModes)
+if (mode === "finance") {
+  // Allow the owner to stop its worker and verify cleanup before escalating.
+  const options = { stdio: "inherit", timeout: 1500000, killGrace: 60000 };
+  await runCRMChild(["tests/integration/finance-cancel.mjs"], options);
+  for (const child of financeModes) await runCRMChild(["scripts/test-crm.mjs", child], options);
+  process.exit(0);
+}
+if (mode === "delivery") {
+  for (const child of deliveryModes)
     execFileSync(process.execPath, ["scripts/test-crm.mjs", child], {
       stdio: "inherit",
       timeout: 600000,
@@ -215,7 +222,7 @@ if (mode === "test") {
       });
   }
 }
-const cancellation = mode === "trial-readiness" ? crmCancellation() : undefined;
+const cancellation = mode === "trial-readiness" || financeSuite ? crmCancellation() : undefined;
 const ci = process.env.GITHUB_ACTIONS === "true";
 const name = "hua_crm_test_" + randomUUID().replaceAll("-", "");
 const target = new URL("postgresql://crm_owner@127.0.0.1:55443/" + name);
@@ -397,16 +404,24 @@ try {
       { cwd, env: { ...env, ...overrides }, stdio: "inherit", signal: cancellation.signal },
     );
   if (financeSuite)
-    run([
+    await controlled([
       "--input-type=module",
       "-e",
       "await (await import('./tests/helpers/finance-preflight.mjs')).financePreflight()",
     ]);
+  if (mode === "finance-storage" && process.argv[3] === "--cancel-probe") {
+    // Never signal an unprotected owner, even if the cancellation handler regresses.
+    if (!process.send || !process.listenerCount("SIGTERM"))
+      throw Error("Unprotected finance owner");
+    process.send({ project: cwd });
+    await controlled(["-e", "setTimeout(() => process.exit(2), 15000)"]);
+    throw Error("Finance cancellation probe did not interrupt the worker");
+  }
   if (mode === "types") {
     run(["node_modules/payload/bin.js", "generate:types"]);
     run(["node_modules/payload/bin.js", "generate:importmap"]);
   } else {
-    if (mode === "trial-readiness")
+    if (mode === "trial-readiness" || financeSuite)
       await controlled(["node_modules/payload/bin.js", "migrate"], { APP_ENV: "migration-test" });
     else if (mode !== "customer-access-upgrade")
       run(["node_modules/payload/bin.js", "migrate"], { APP_ENV: "migration-test" });
@@ -422,7 +437,8 @@ try {
     }
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
-    if (deliverySuite) run(["--import", "tsx", `tests/integration/${mode}.ts`]);
+    if (financeSuite) await controlled(["--import", "tsx", `tests/integration/${mode}.ts`]);
+    else if (deliverySuite) run(["--import", "tsx", `tests/integration/${mode}.ts`]);
     else if (quoteSnapshot) {
       if (mode === "quote-snapshot-acceptance")
         run(["--import", "tsx", "tests/integration/quote-snapshot-acceptance.ts"]);
