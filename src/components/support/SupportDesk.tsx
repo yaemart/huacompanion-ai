@@ -236,8 +236,8 @@ export function SupportDesk() {
               </button>
               {c.summary && (
                 <aside className="notice">
-                  <strong>AI 摘要 · 请人工核实</strong>
-                  <p>{c.summary}</p>
+                  <strong>接待摘要 · 请人工核实</strong>
+                  <p style={{ whiteSpace: "pre-line" }}>{c.summary}</p>
                 </aside>
               )}
               <div className="support-messages">

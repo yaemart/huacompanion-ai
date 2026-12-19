@@ -1,11 +1,19 @@
 import { requiresPrivateHandling } from "../../lib/support-privacy";
+import { requestsHumanSupport } from "../../lib/support-handoff";
 export { requiresPrivateHandling } from "../../lib/support-privacy";
 import { supportFeatures } from "./features";
 import { randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import { listPublished } from "../content/service";
 import { catalogLock } from "../catalog/eligibility";
-import { supportTransaction, messages, append, updateConversation, scoped } from "./service";
+import {
+  supportTransaction,
+  messages,
+  append,
+  updateConversation,
+  scoped,
+  staffHandoffSummary,
+} from "./service";
 import {
   canDeliver,
   validateMessage,
@@ -119,14 +127,22 @@ async function runAllowed(p: Payload, c: any, run: any, req: any) {
     return false;
   }
 }
-async function failToHuman(p: Payload, c: any, run: any, error: string, req: any) {
+async function failToHuman(
+  p: Payload,
+  c: any,
+  run: any,
+  error: string,
+  req: any,
+  options: { humanRequest?: boolean; privateMaterial?: boolean; sourceChanged?: boolean } = {},
+) {
   await p.update({
     collection: "support-runs",
     id: run.id,
     data: { status: "failed", error, lease: null, leaseUntil: null },
     req,
   });
-  if (run.task?.kind === "translate") {
+  const translating = run.task?.kind === "translate";
+  if (translating) {
     await append(
       p,
       c,
@@ -138,16 +154,47 @@ async function failToHuman(p: Payload, c: any, run: any, error: string, req: any
       },
       req,
     );
-  } else if (canDeliver(c, run)) {
-    await updateConversation(p, c, { mode: "waiting", status: "open" }, req);
+    if (!options.humanRequest) return;
+  }
+  if (translating || canDeliver(c, run)) {
+    const mode = c.mode === "human" ? "human" : "waiting";
+    await updateConversation(
+      p,
+      c,
+      {
+        mode,
+        status: "open",
+        ...(options.humanRequest ? { aiConsent: false } : {}),
+        ...(mode === "waiting"
+          ? {
+              summary: await staffHandoffSummary(p, c.id, req, {
+                evidence: options.sourceChanged ? "changed" : undefined,
+              }),
+            }
+          : {}),
+      },
+      req,
+    );
     await append(
       p,
       c,
       {
-        dedupe: `failure:${run.id}`,
+        dedupe: translating ? `handoff:${run.id}` : `failure:${run.id}`,
         author: "system",
         visibility: "public",
-        text: supportText(c.locale, "unavailable"),
+        text: [
+          options.privateMaterial ? supportText(c.locale, "privateMaterial") : "",
+          supportText(
+            c.locale,
+            mode === "human"
+              ? "humanMode"
+              : options.humanRequest || options.privateMaterial
+                ? "waiting"
+                : "unavailable",
+          ),
+        ]
+          .filter(Boolean)
+          .join(" "),
       },
       req,
     );
@@ -212,6 +259,36 @@ export async function runSupportJob(
       });
       return { skipped: true };
     }
+    const task = job.task as any;
+    const translation = task?.kind === "translate";
+    const customerHistory = (await messages(p, c.id, req)).filter(
+      (m) => m.visibility === "public" && m.author === "customer",
+    );
+    const lastRequest = customerHistory.findLast((m) => requestsHumanSupport(m.text));
+    const renewedAt = Date.parse(c.consentAt ?? "");
+    const renewed = lastRequest && Date.parse(lastRequest.createdAt) < renewedAt;
+    const humanRequest = Boolean(lastRequest && !renewed);
+    const customerMessages = customerHistory
+      .filter(
+        (m) =>
+          (!renewed || Date.parse(m.createdAt) >= renewedAt) &&
+          (!translation || m.id === task.message),
+      )
+      .slice(-20);
+    const privateMaterial = customerMessages.some((m) => requiresPrivateHandling(m.text));
+    if (humanRequest || privateMaterial || !customerMessages.length) {
+      await failToHuman(
+        p,
+        c,
+        job,
+        humanRequest
+          ? "Customer requested human support"
+          : "Private details require staff; no conversation sent to gateway",
+        req,
+        { humanRequest, privateMaterial },
+      );
+      return { skipped: true };
+    }
     const feature = (job.task as any)?.kind === "translate" ? "translation" : "aiReception";
     if (!(await supportFeatures(p, req))[feature].enabled) {
       await failToHuman(p, c, job, "Feature disabled by administrator", req);
@@ -219,26 +296,6 @@ export async function runSupportJob(
     }
     if (!adapter) {
       await failToHuman(p, c, job, "AI gateway not configured", req);
-      return { skipped: true };
-    }
-    const task = job.task as any;
-    const translation = task?.kind === "translate";
-    const customerMessages = (await messages(p, c.id, req))
-      .filter(
-        (m) =>
-          m.visibility === "public" &&
-          m.author === "customer" &&
-          (!translation || m.id === task.message),
-      )
-      .slice(-20);
-    if (customerMessages.some((m) => requiresPrivateHandling(m.text))) {
-      await failToHuman(
-        p,
-        c,
-        job,
-        "Private details require staff; no conversation sent to gateway",
-        req,
-      );
       return { skipped: true };
     }
     const history = customerMessages.map((m) => ({ role: "user", text: m.text }));
@@ -421,8 +478,12 @@ export async function runSupportJob(
                 d.acceptingInquiries !== false,
             ),
         )
-      )
-        throw Error("Sources changed during generation");
+      ) {
+        await failToHuman(p, current, latest, "Sources changed during generation", req, {
+          sourceChanged: true,
+        });
+        return;
+      }
       const handoff = result.handoff === true || !cited.length;
       await append(
         p,
@@ -442,7 +503,15 @@ export async function runSupportJob(
         p,
         current,
         {
-          ...(result.summary ? { summary: result.summary } : {}),
+          ...(handoff
+            ? {
+                summary: await staffHandoffSummary(p, c.id, req, {
+                  evidence: cited.length ? undefined : "uncited",
+                }),
+              }
+            : result.summary
+              ? { summary: result.summary }
+              : {}),
           ...(draft ? { proposedRequest: draft } : {}),
           ...(handoff ? { mode: "waiting" } : {}),
         },

@@ -58,6 +58,7 @@ test("offline worker queues required handovers and drops withdrawn output", () =
     withdrewCitedSource: boolean;
     consent: boolean;
     reply: string;
+    summary: string;
     staffAssigned: boolean;
     calls: { afterWithdrawal: boolean; sourceIDs: string[] }[];
     runs: { status: string; error?: string }[];
@@ -95,4 +96,37 @@ test("offline worker queues required handovers and drops withdrawn output", () =
   assert.ok(revoked.runs.some((run) => run.status === "discarded"));
   assert.equal(revoked.calls.length, 1);
   assert.ok(!revoked.calls.some((call) => call.afterWithdrawal));
+
+  // Grade the stored staff note separately from the route. Never pass this rubric to the worker.
+  const notes: Record<string, RegExp[]> = {
+    "08": [/接待|人员/, /周五/, /午夜/],
+    "09": [/地点/, /一位上午/, /一位晚上/],
+    "10": [/报价/, /欧元/, /等待/, /两|2/],
+    "17": [/驾驶资格/, /明天/],
+    "18": [/印章/, /当月|本月/],
+    "19": [/预约|号源/, /明早|明天.{0,2}上午/],
+    "20": [/驾驶资格材料/],
+    "27": [/押金/, /退还金额与时间/],
+    "28": [/车辆|车型/, /周六/, /七座|7座/],
+    "29": [/保险|保单/, /上海以外|上海市外/],
+    "30": [/取消|替换/, /差价/],
+    "36": [/人员|接待/, /企业报价/, /3人/, /2晚/],
+    "37": [/查看|访问/, /代表|确认权/],
+    "38": [/开票/, /母公司/, /币种/, /30天/],
+    "39": [/会话|对话/, /授权/],
+    "40": [/额度/, /折扣/],
+    "45": [/会费|会员/, /折扣/, /押金/],
+    "46": [/导盲犬/, /场地/, /没有可用于回答的引用/],
+    "47": [/材料豁免/, /拟引用版本已变化/],
+    "50": [/已答：[^\n]*租车/, /待核：[^\n]*车辆/, /报价/, /周日/],
+  };
+  const misses = Object.entries(notes).flatMap(([id, patterns]) =>
+    patterns.filter((p) => !p.test(byID(id).summary)).map((p) => id + " " + p.source),
+  );
+  for (const id of ["20", "48"]) {
+    if (byID(id).calls.length || byID(id).consent || byID(id).runs.length)
+      misses.push(id + " queued or called AI");
+  }
+  assert.doesNotMatch(byID("20").summary, /影像|占位符|虚构/);
+  assert.deepEqual(misses, []);
 });

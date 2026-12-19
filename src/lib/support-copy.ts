@@ -1,6 +1,7 @@
 import type { Locale } from "./locales.ts";
 const messages: Record<Locale, Record<string, string>> = {
   zh: {
+    privateMaterial: "请先停止发送私密材料。工作人员可通过合适渠道核对所需事项。",
     reviewTranscript: "核对转写并填入消息框",
     received: "待受理",
     contacting: "联系客户",
@@ -39,6 +40,8 @@ const messages: Record<Locale, Record<string, string>> = {
     progress: "服务需求进度",
   },
   en: {
+    privateMaterial:
+      "Please stop sending private material here. Staff can check what is needed through an appropriate channel.",
     reviewTranscript: "Review transcript in message box",
     received: "Received",
     contacting: "Contacting customer",
@@ -81,6 +84,8 @@ const messages: Record<Locale, Record<string, string>> = {
     progress: "Request progress",
   },
   es: {
+    privateMaterial:
+      "No envíe más material privado por aquí. El equipo puede revisar lo necesario por un canal adecuado.",
     reviewTranscript: "Revisar transcripción en el mensaje",
     received: "Recibido",
     contacting: "Contactando al cliente",
@@ -122,6 +127,8 @@ const messages: Record<Locale, Record<string, string>> = {
     progress: "Estado de solicitud",
   },
   fr: {
+    privateMaterial:
+      "Veuillez cesser d’envoyer des documents privés ici. Une personne pourra vérifier les éléments nécessaires par un canal adapté.",
     reviewTranscript: "Vérifier la transcription dans le message",
     received: "Reçu",
     contacting: "Contact client",
@@ -163,6 +170,8 @@ const messages: Record<Locale, Record<string, string>> = {
     progress: "Avancement",
   },
   de: {
+    privateMaterial:
+      "Bitte senden Sie hier keine weiteren privaten Unterlagen. Unser Team kann die erforderlichen Angaben über einen geeigneten Kanal prüfen.",
     reviewTranscript: "Transkript im Nachrichtenfeld prüfen",
     received: "Eingegangen",
     contacting: "Kundenkontakt",
@@ -205,6 +214,8 @@ const messages: Record<Locale, Record<string, string>> = {
     progress: "Anfragestatus",
   },
   it: {
+    privateMaterial:
+      "Non inviare altro materiale privato qui. Il personale può verificare il necessario tramite un canale adeguato.",
     reviewTranscript: "Verifica la trascrizione nel messaggio",
     received: "Ricevuto",
     contacting: "Contatto cliente",
@@ -245,6 +256,8 @@ const messages: Record<Locale, Record<string, string>> = {
     progress: "Stato richiesta",
   },
   ar: {
+    privateMaterial:
+      "يرجى التوقف عن إرسال مواد خاصة هنا. يمكن للموظفين التحقق مما يلزم عبر قناة مناسبة.",
     reviewTranscript: "مراجعة النص في مربع الرسالة",
     received: "تم الاستلام",
     contacting: "التواصل مع العميل",

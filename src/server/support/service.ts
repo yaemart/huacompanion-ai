@@ -1,5 +1,11 @@
 import { intakeEnabled } from "../../lib/deployment";
 import { supportFeatures, requireSupportFeature } from "./features";
+import {
+  handoffSummary,
+  requestsHumanSupport,
+  type HandoffContext,
+} from "../../lib/support-handoff";
+import { requiresPrivateHandling } from "../../lib/support-privacy";
 import { supportAssignmentToken } from "../../cms/support/trusted";
 import { createHash } from "node:crypto";
 import type { Payload, PayloadRequest, RequiredDataFromCollectionSlug } from "payload";
@@ -127,6 +133,14 @@ export async function append(
     overrideAccess: true,
     req,
   });
+}
+export async function staffHandoffSummary(
+  p: Payload,
+  id: number,
+  req: Partial<PayloadRequest>,
+  context?: HandoffContext,
+) {
+  return handoffSummary(await messages(p, id, req), context);
 }
 export async function updateConversation(
   p: Payload,
@@ -335,6 +349,43 @@ export async function visitorAction(p: Payload, hash: string, input: VisitorActi
       }
       await cap(p, c, req);
       await append(p, c, { dedupe, author: "customer", visibility: "public", text }, req);
+      const humanRequest = requestsHumanSupport(text);
+      const sensitive = requiresPrivateHandling(text);
+      if (c.mode === "waiting" || humanRequest || sensitive) {
+        const mode = c.mode === "human" ? "human" : "waiting";
+        await updateConversation(
+          p,
+          c,
+          {
+            status: "open",
+            mode,
+            ...(humanRequest ? { aiConsent: false } : {}),
+            ...(mode === "waiting"
+              ? {
+                  summary: await staffHandoffSummary(p, c.id, req, {
+                    previous: c.mode === "waiting" ? c.summary : null,
+                  }),
+                }
+              : {}),
+          },
+          req,
+          true,
+        );
+        const notice = [
+          sensitive ? supportText(c.locale, "privateMaterial") : "",
+          c.mode === "ai" ? supportText(c.locale, "waiting") : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        if (notice)
+          await append(
+            p,
+            c,
+            { dedupe: "notice:" + dedupe, author: "system", visibility: "public", text: notice },
+            req,
+          );
+        return { ok: true };
+      }
       const next = await updateConversation(p, c, { status: "open" }, req, true);
       await queue(p, next, req);
       return { ok: true };
@@ -365,7 +416,18 @@ export async function visitorAction(p: Payload, hash: string, input: VisitorActi
       await updateConversation(
         p,
         c,
-        { mode: c.mode === "human" ? "human" : "waiting", aiConsent: false, status: "open" },
+        {
+          mode: c.mode === "human" ? "human" : "waiting",
+          aiConsent: false,
+          status: "open",
+          ...(c.mode === "human"
+            ? {}
+            : {
+                summary: await staffHandoffSummary(p, c.id, req, {
+                  previous: c.mode === "waiting" ? c.summary : null,
+                }),
+              }),
+        },
         req,
       );
       return { ok: true };

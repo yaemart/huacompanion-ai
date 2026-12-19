@@ -222,6 +222,113 @@ try {
     { dailyTokens: 10000000 },
   );
   assert.equal(leaked, false);
+  // The handoff arrives while a previous answer is being generated.
+  const changing = await setup();
+  const request = {
+    action: "message",
+    id: changing.c.id,
+    key: randomUUID(),
+    text: "Please connect me to a human agent.",
+  };
+  await runSupportJob(
+    p,
+    {
+      name: "in-flight handoff",
+      run: async (input) => {
+        await visitorAction(p, changing.visitor, request);
+        await visitorAction(p, changing.visitor, request);
+        return {
+          reply: "STALE BEFORE HUMAN REQUEST",
+          sourceIds: [input.sources[0].id],
+          usage: { inputTokens: 1, outputTokens: 1 },
+        };
+      },
+    },
+    { dailyTokens: 10000000 },
+  );
+  const handed = await visitorRead(p, changing.visitor, changing.c.id);
+  assert.equal(handed.conversation.mode, "waiting");
+  assert.equal(handed.conversation.aiConsent, false);
+  assert.equal(handed.messages.filter((m) => m.text === request.text).length, 1);
+  assert.equal(
+    handed.messages.filter((m) => m.author === "system" && m.text?.includes("asked for a reply"))
+      .length,
+    1,
+  );
+  assert.ok(!handed.messages.some((m) => m.text?.includes("STALE BEFORE HUMAN REQUEST")));
+  assert.ok(!("summary" in handed.conversation));
+  assert.equal(await runSupportJob(p, undefined), false);
+
+  // A queued record written by the previous release must pass the worker guard as well.
+  const legacy = await setup();
+  const legacyMessage = (
+    await p.find({
+      collection: "support-messages",
+      where: {
+        and: [{ conversation: { equals: legacy.c.id } }, { author: { equals: "customer" } }],
+      },
+      limit: 1,
+    })
+  ).docs[0];
+  await p.update({
+    collection: "support-messages",
+    id: legacyMessage.id,
+    data: { text: "Attached is my driving licence scan. Fictional example XR." },
+  });
+  let legacyCalled = false;
+  await runSupportJob(
+    p,
+    {
+      name: "queued private material",
+      run: async () => {
+        legacyCalled = true;
+        throw Error("unexpected call for private material");
+      },
+    },
+    { dailyTokens: 10000000 },
+  );
+  assert.equal(legacyCalled, false);
+  const legacyView = await staffRead(p, admin, legacy.c.id);
+  assert.equal(legacyView.conversation.mode, "waiting");
+  assert.match(legacyView.conversation.summary ?? "", /驾驶资格材料/);
+  assert.doesNotMatch(legacyView.conversation.summary ?? "", /scan|Fictional|XR/);
+  const historicalRequest = await setup();
+  const oldText = (
+    await p.find({
+      collection: "support-messages",
+      where: {
+        and: [
+          { conversation: { equals: historicalRequest.c.id } },
+          { author: { equals: "customer" } },
+        ],
+      },
+      limit: 1,
+    })
+  ).docs[0];
+  await p.update({
+    collection: "support-messages",
+    id: oldText.id,
+    data: { text: "请人工核查。我刚贴了［虚构驾照影像占位符］。" },
+  });
+  await runSupportJob(
+    p,
+    {
+      name: "historical request",
+      run: async () => {
+        legacyCalled = true;
+        throw Error("unexpected historical handover call");
+      },
+    },
+    { dailyTokens: 10000000 },
+  );
+  assert.equal(legacyCalled, false);
+  const historicalView = await visitorRead(p, historicalRequest.visitor, historicalRequest.c.id);
+  assert.equal(historicalView.conversation.aiConsent, false);
+  assert.ok(
+    historicalView.messages.some(
+      (m) => m.author === "system" && m.text?.includes("stop sending private material"),
+    ),
+  );
   const h = await setup();
   const v = await staffRead(p, admin, h.c.id);
   await staffAction(p, admin, {
@@ -270,6 +377,46 @@ try {
       m.text.includes("日常清洁咨询"),
     ),
   );
+  // Previous releases stored free-text withdrawals without revoking AI consent.
+  await p.create({
+    collection: "support-messages",
+    data: {
+      conversation: h.c.id,
+      author: "customer",
+      visibility: "public",
+      dedupe: randomUUID(),
+      text: "I do not consent to AI processing.",
+    },
+  });
+  const oldConversation = await p.update({
+    collection: "support-conversations",
+    id: h.c.id,
+    data: { aiRevision: (current.aiRevision ?? 1) + 1 },
+  });
+  await p.create({
+    collection: "support-runs",
+    data: {
+      conversation: h.c.id,
+      dedupe: randomUUID(),
+      revision: oldConversation.aiRevision ?? 1,
+      status: "queued",
+      task: { kind: "translate", message: msg.id, locale: "zh", actor: admin.id },
+    },
+  });
+  let translatedAfterWithdrawal = false;
+  await runSupportJob(
+    p,
+    {
+      name: "historical consent",
+      run: async () => {
+        translatedAfterWithdrawal = true;
+        throw Error("unexpected translation after withdrawal");
+      },
+    },
+    { dailyTokens: 10000000 },
+  );
+  assert.equal(translatedAfterWithdrawal, false);
+  assert.equal((await visitorRead(p, h.visitor, h.c.id)).conversation.aiConsent, false);
   console.log(
     "PASS support AI configuration fallback, takeover fencing, invalid citations, quota and expired lease recovery",
   );
