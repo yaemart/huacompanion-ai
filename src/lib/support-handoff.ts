@@ -1,4 +1,5 @@
 import { requiresPrivateHandling } from "./support-privacy.ts";
+import { receptionQuery } from "./support-enquiry.ts";
 
 const humanRole =
   "(?:a |an |the |your )?(?:human(?! resources?\\b)(?: agent)?|person|agent|representative|staff member|real person|live agent)";
@@ -50,6 +51,7 @@ const serviceTopics: Topic[] = [
   [/展会|exhibition/iu, "展会服务"],
 ];
 const reviewTopics: Topic[] = [
+  [/初次咨询落地服务|initial arrival enquiry/iu, "初询所需资料"],
   [/接待|能否都接|人员|meet me|staffing|teams\b|arrivals?|arrive\b/iu, "接待人员与时段"],
   [/地点|meeting point|locations?/iu, "会合地点"],
   [/报价|总价|quote|total\b|final price/iu, "正式报价"],
@@ -156,9 +158,9 @@ export type HandoffContext = { evidence?: keyof typeof evidenceNotes; previous?:
 
 export function handoffSummary(messages: Message[], context: HandoffContext = {}) {
   const publicMessages = messages.filter((m) => m.visibility === "public");
-  const visible = publicMessages.slice(
-    publicMessages.findLastIndex((m) => m.author === "staff") + 1,
-  );
+  const visible = publicMessages
+    .slice(publicMessages.findLastIndex((m) => m.author === "staff") + 1)
+    .map((m) => (m.author === "customer" ? { ...m, text: receptionQuery(m.text) } : m));
   const last = visible.findLast((m) => m.author === "customer");
   if (last && requiresPrivateHandling(last.text)) return "待核：" + privateTopic(last.text) + "。";
   const answered = visible.findLastIndex(

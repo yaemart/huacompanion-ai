@@ -6,6 +6,7 @@ import {
   type HandoffContext,
 } from "../../lib/support-handoff";
 import { requiresPrivateHandling } from "../../lib/support-privacy";
+import { receptionQuery } from "../../lib/support-enquiry";
 import { supportAssignmentToken } from "../../cms/support/trusted";
 import { createHash } from "node:crypto";
 import type { Payload, PayloadRequest, RequiredDataFromCollectionSlug } from "payload";
@@ -350,7 +351,7 @@ export async function visitorAction(p: Payload, hash: string, input: VisitorActi
       await cap(p, c, req);
       await append(p, c, { dedupe, author: "customer", visibility: "public", text }, req);
       const humanRequest = requestsHumanSupport(text);
-      const sensitive = requiresPrivateHandling(text);
+      const sensitive = requiresPrivateHandling(receptionQuery(text));
       if (c.mode === "waiting" || humanRequest || sensitive) {
         const mode = c.mode === "human" ? "human" : "waiting";
         await updateConversation(
