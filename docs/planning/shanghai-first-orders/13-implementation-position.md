@@ -1,6 +1,48 @@
 # 首批订单总计划实施位置
 
-2026-12-18，[#262](https://github.com/yaemart/huacompanion-ai/pull/262) 已合入 `fae0667`，[main CI #1346](https://github.com/yaemart/huacompanion-ai/actions/runs/50306381080) 七项通过。[P3a 资金依据分批计划](../../superpowers/plans/2026-12-18-shanghai-p3a-funds.md)已接受。[F01](../../handoffs/shanghai-p3a-f01-amounts.md) 已合并，[F02 命令、摘要与回执](../../handoffs/shanghai-p3a-f02-protocol.md) 待合并。F03–F20、P3b、P3c 和真实经营放行另列。
+## 2026-12-20 · 方案 C 当前进展
+
+[总计划与企业验收](../../superpowers/plans/2026-12-01-shanghai-first-orders.md) · [P3a 逐批计划](../../superpowers/plans/2026-12-18-shanghai-p3a-funds.md) · [本轮交接](../../handoffs/shanghai-first-orders-plan-integration.md) · [一页小结](../../shanghai-first-orders-plan-integration-summary.md)
+
+**开发位置。** F01、F02 已合入。资金仍处在纯契约阶段。本次文档整合 PR 由用户决定合并。合并后核对该合并提交自己的 main push CI，全部成功再从最新 `origin/main` 单独开 F03 分支。客户与 AI、经营规则可以并行准备，尚无真实资金或营业放行。
+
+### 合并证据
+
+按 main 第一父提交顺序列出 #262 之后的七次合并。每一行核对合并提交自身触发的 push CI，最后一行是本次整合基线。
+
+| PR                                                          | 合并提交  | main CI                                                                            | 独立交接                                                                            |
+| ----------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [#266](https://github.com/yaemart/huacompanion-ai/pull/266) | `2552657` | [#1359 · 7/7](https://github.com/yaemart/huacompanion-ai/actions/runs/50405007282) | [虚构备份落盘与本机隔离恢复](../../handoffs/offline-backup-restore.md)              |
+| [#264](https://github.com/yaemart/huacompanion-ai/pull/264) | `0d1c30c` | [#1362 · 7/7](https://github.com/yaemart/huacompanion-ai/actions/runs/50412750731) | [F02 命令、摘要与回执](../../handoffs/shanghai-p3a-f02-protocol.md)                 |
+| [#263](https://github.com/yaemart/huacompanion-ai/pull/263) | `a641ab3` | [#1365 · 7/7](https://github.com/yaemart/huacompanion-ai/actions/runs/50419926597) | [中英文售前 50 题](../../handoffs/shanghai-presales-dialogues.md)                   |
+| [#265](https://github.com/yaemart/huacompanion-ai/pull/265) | `15e6f65` | [#1368 · 7/7](https://github.com/yaemart/huacompanion-ai/actions/runs/50477458381) | [客户分类、会员与 AI 售前方案](../../handoffs/shanghai-customer-ai-design.md)       |
+| [#267](https://github.com/yaemart/huacompanion-ai/pull/267) | `90200bc` | [#1371 · 7/7](https://github.com/yaemart/huacompanion-ai/actions/runs/50485451164) | [双语资料与首次离线验收](../../handoffs/shanghai-presales-offline.md)               |
+| [#268](https://github.com/yaemart/huacompanion-ai/pull/268) | `55fe502` | [#1374 · 7/7](https://github.com/yaemart/huacompanion-ai/actions/runs/50492806961) | [私密材料拦截、真人接手与摘要](../../handoffs/shanghai-presales-private-handoff.md) |
+| [#269](https://github.com/yaemart/huacompanion-ai/pull/269) | `f74935e` | [#1377 · 7/7](https://github.com/yaemart/huacompanion-ai/actions/runs/50535588343) | [引用段落与意图澄清](../../handoffs/shanghai-presales-citations-clarification.md)   |
+
+### 阶段与剩余条件
+
+| 阶段         | 已有证据                                                                                                                                                                                                                      | 下一步或尚未开放                                                                                                                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0 经营准备  | 上海、落地协助、驾驶资格办理协助、租车协调的范围已明确                                                                                                                                                                        | [B01–B08 工作稿](12-operating-manual-working.md)逐项补证。B01–02 法定签约主体、商户、币种与开票，B03–04 交付责任与异常退款，B05–06 独立人员、替补、容量、价格和成本，B07–08 材料访问保留规则及内容审核人 |
+| P1 客户权限  | [D4c](../../handoffs/crm-d4c-local-acceptance.md)有本地虚构数据的权限、确认及恢复证据                                                                                                                                         | F05 后核对双企业、共享联系人、个人自费与撤权。保留独立负控和目标环境验收，grant 同进程恢复不推至跨进程                                                                                                   |
+| P2a 目录     | [受控版本维护](../../handoffs/shanghai-p2a-closeout.md)已实现。[B15](../../handoffs/shanghai-p2b-quote-acceptance.md)已补 S01 实际库标记不符时原生 HTTP 拒绝与恢复                                                            | S02 仍须独立验证退出、换号、撤权后三种迟到响应。真实资格、价格和容量未批准                                                                                                                               |
+| P2b 报价     | [B15 组合验收](../../handoffs/shanghai-p2b-quote-acceptance.md)覆盖格式 3 责任、成本隔离、审批、发送和客户确认                                                                                                                | [B11b-M01](../../handoffs/shanghai-p2b-confirm-command.md)旧轨确认后门户读取时间，[B12-M01/M02](../../handoffs/shanghai-p2b-quote-http.md)提交未知的 503 响应、OPTIONS 和 405 响应头仍待补测             |
+| P2c 分项交付 | [C01–C11](../../handoffs/shanghai-p2c-closeout-p3-design.md)已完成建项、资源、执行、争议、改约及结案的隔离验收                                                                                                                | 交付演练证明不能作实收依据。实体设备、独立人员和实际履约承诺仍需验收                                                                                                                                     |
+| P3 经营账    | [F01](../../handoffs/shanghai-p3a-f01-amounts.md)与 [F02](../../handoffs/shanghai-p3a-f02-protocol.md)完成金额、分期、覆盖及协议。[P3 设计](../../superpowers/specs/2026-12-18-shanghai-p3-finance-design.md)与四项规则已接受 | F03–F20 未实施。F05 后、F06 前核对企业场景，F20 验资金与交付。再做 P3b 退款与结算、P3c 工时成本与归因，整单复验后再评估营业                                                                              |
+| 客户与 AI    | [客户经营方案](../../superpowers/specs/2026-12-18-shanghai-customer-ai-design.md)纳入总计划。受控原题离线回归通过                                                                                                             | 33、42 题人工意见、陌生问法、需求草稿与企业复订待验。未验证真实模型解决率或外部渠道                                                                                                                      |
+| P4 目标环境  | [#266 恢复演练](../../handoffs/offline-backup-restore.md)仅验证虚构包及隔离恢复                                                                                                                                               | P1–P3 和适用经营规则就绪后，在另批批准窗口核对实际 SHA、开关、邮件、真实模型、人员、资金和恢复。本轮不部署，线上版本未核实                                                                               |
+| P5 扩展      | 保留活动、服务商门户、推广伙伴、订阅权益顺序                                                                                                                                                                                  | P5d 再评估 VIP 年卡和企业额度。客户分类不授予他单访问权，示例折扣与门槛不用于销售                                                                                                                        |
+
+### 售前回归口径
+
+沿用[原 50 题](../../demos/shanghai-presales-50-dialogues.md)及虚构资料。#267 首轮严格通过 25/50，#268 修复私密材料和接手后 46/50，#269 修复 02、03、07、13 后 50/50。对应分流正确数依次为 48、48、50。[首轮来源映射](../../demos/shanghai-presales-source-map.md)保留初次偏差，[最终小结](../../shanghai-presales-citations-clarification-summary.md)记录修复结果。
+
+中文、英文各 25/25，28 个可答题匹配依据，22 个必转会话进入等待。有具体事项的 20 个接手摘要通过，20、48 题零适配器调用。人工等待不代表已分派或已回复。题库和适配器在开发时可见，线上独立解决率须用实际有效会话另算。
+
+## 历史记录
+
+以下按原日期保留。旧文中的“下一阶段”和当时未完成的验收，以本页上方的新证据更新，未列为通过的延期项仍按各批交接跟踪。
 
 [P3 资金依据、退款与结算详细设计评审稿](../../superpowers/specs/2026-12-18-shanghai-p3-finance-design.md) 覆盖 P3a、P3b 和 P3c 的数据衔接。财务能力与真实渠道待实施及批准。
 
