@@ -1,0 +1,37 @@
+import { sql } from "@payloadcms/db-postgres";
+import type { Payload } from "payload";
+import { financeRunID } from "../../../scripts/lib/finance-target.mjs";
+import { CrmError } from "../../lib/crm";
+import { quoteSnapshotReleased } from "../business/quote-v3-release";
+import { quoteV3Session } from "../business/quote-v3-transaction";
+import { deliveryContext, type DeliveryContext } from "../delivery/resource-transaction";
+import { deliveryWrite, readDeliveryTransaction } from "../delivery/transaction";
+
+export async function assertFinanceOwner(ctx: DeliveryContext) {
+  const run = financeRunID();
+  await quoteV3Session(ctx.p, ctx.req, !ctx.readOnly);
+  if (!(await quoteSnapshotReleased(ctx.p, ctx.req)))
+    throw new CrmError("资金存储归属无法核实", 503);
+  const result = await ctx.query(sql`SELECT public.finance_storage_owner(${run}) AS owned`);
+  if (result.rows[0]?.owned !== true || financeRunID() !== run)
+    throw new CrmError("资金存储归属无法核实", 503);
+}
+
+// Internal transaction boundary only. No command or HTTP entry point is enabled here.
+export async function financeStorage<T>(
+  p: Payload,
+  readOnly: boolean,
+  work: (ctx: DeliveryContext) => Promise<T>,
+) {
+  const run = financeRunID();
+  const transaction = readOnly ? readDeliveryTransaction : deliveryWrite;
+  return transaction(p, async (req) => {
+    const ctx = await deliveryContext(p, req, readOnly);
+    await assertFinanceOwner(ctx);
+    if (!readOnly) await ctx.query(sql`SELECT set_config('hua.finance_run',${run},true)`);
+    const result = await work(ctx);
+    await assertFinanceOwner(ctx);
+    if (financeRunID() !== run) throw new CrmError("资金存储归属已变更", 503);
+    return result;
+  });
+}

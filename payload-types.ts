@@ -123,6 +123,8 @@ export interface Config {
     'delivery-bindings': DeliveryBinding;
     'delivery-events': DeliveryEvent;
     'delivery-receipts': DeliveryReceipt;
+    'finance-events': FinanceEvent;
+    'finance-receipts': FinanceReceipt;
     'workflow-events': WorkflowEvent;
     'workflow-notifications': WorkflowNotification;
     'workflow-tasks': WorkflowTask;
@@ -222,6 +224,8 @@ export interface Config {
     'delivery-bindings': DeliveryBindingsSelect<false> | DeliveryBindingsSelect<true>;
     'delivery-events': DeliveryEventsSelect<false> | DeliveryEventsSelect<true>;
     'delivery-receipts': DeliveryReceiptsSelect<false> | DeliveryReceiptsSelect<true>;
+    'finance-events': FinanceEventsSelect<false> | FinanceEventsSelect<true>;
+    'finance-receipts': FinanceReceiptsSelect<false> | FinanceReceiptsSelect<true>;
     'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
     'workflow-notifications': WorkflowNotificationsSelect<false> | WorkflowNotificationsSelect<true>;
     'workflow-tasks': WorkflowTasksSelect<false> | WorkflowTasksSelect<true>;
@@ -1878,6 +1882,40 @@ export interface DeliveryReceipt {
   customer?: (number | null) | CustomerAccount;
   operationKey: string;
   inputDigest: string;
+  signature: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "finance-events".
+ */
+export interface FinanceEvent {
+  id: number;
+  actorKind: string;
+  actorID: number;
+  operationKey: string;
+  action: string;
+  inputDigest: string;
+  factDigest: string;
+  staff?: (number | null) | Staff;
+  customer?: (number | null) | CustomerAccount;
+  occurredAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "finance-receipts".
+ */
+export interface FinanceReceipt {
+  id: number;
+  actorKind: string;
+  actorID: number;
+  operationKey: string;
+  action: string;
+  inputDigest: string;
+  factDigest: string;
+  event: number | FinanceEvent;
+  objectID: number;
+  revision: number;
+  resultCode: string;
   signature: string;
 }
 /**
@@ -3892,6 +3930,38 @@ export interface DeliveryReceiptsSelect<T extends boolean = true> {
   customer?: T;
   operationKey?: T;
   inputDigest?: T;
+  signature?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "finance-events_select".
+ */
+export interface FinanceEventsSelect<T extends boolean = true> {
+  actorKind?: T;
+  actorID?: T;
+  operationKey?: T;
+  action?: T;
+  inputDigest?: T;
+  factDigest?: T;
+  staff?: T;
+  customer?: T;
+  occurredAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "finance-receipts_select".
+ */
+export interface FinanceReceiptsSelect<T extends boolean = true> {
+  actorKind?: T;
+  actorID?: T;
+  operationKey?: T;
+  action?: T;
+  inputDigest?: T;
+  factDigest?: T;
+  event?: T;
+  objectID?: T;
+  revision?: T;
+  resultCode?: T;
   signature?: T;
 }
 /**

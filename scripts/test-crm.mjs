@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import pg from "pg";
+import { financeModes } from "./lib/finance-target.mjs";
 import { assertCrmTarget } from "./lib/crm-test-target.mjs";
 import { crmCancellation, runCRMChild } from "./lib/crm-run-child.mjs";
 
@@ -21,11 +22,14 @@ const deliveryModes = [
   "delivery-http",
   "delivery-acceptance",
 ];
-const deliverySuite = deliveryModes.includes(mode);
+const financeSuite = financeModes.includes(mode);
+const deliverySuite = deliveryModes.includes(mode) || financeSuite;
 if (
   ![
     "test",
     "types",
+    "finance",
+    ...financeModes,
     "delivery",
     ...deliveryModes,
     "quote-snapshot",
@@ -89,6 +93,13 @@ if (
   ].includes(mode)
 )
   throw Error("Unknown CRM test mode");
+if (mode === "finance") {
+  // Allow the owner to stop its worker and verify cleanup before escalating.
+  const options = { stdio: "inherit", timeout: 1500000, killGrace: 60000 };
+  await runCRMChild(["tests/integration/finance-cancel.mjs"], options);
+  for (const child of financeModes) await runCRMChild(["scripts/test-crm.mjs", child], options);
+  process.exit(0);
+}
 if (mode === "delivery") {
   for (const child of deliveryModes)
     execFileSync(process.execPath, ["scripts/test-crm.mjs", child], {
@@ -211,7 +222,7 @@ if (mode === "test") {
       });
   }
 }
-const cancellation = mode === "trial-readiness" ? crmCancellation() : undefined;
+const cancellation = mode === "trial-readiness" || financeSuite ? crmCancellation() : undefined;
 const ci = process.env.GITHUB_ACTIONS === "true";
 const name = "hua_crm_test_" + randomUUID().replaceAll("-", "");
 const target = new URL("postgresql://crm_owner@127.0.0.1:55443/" + name);
@@ -221,7 +232,51 @@ const maintenance = new URL(target);
 maintenance.pathname = "/postgres";
 const admin = new pg.Client({ connectionString: maintenance.toString() });
 let created = false;
+const financeDatabases = new Map();
+const restoreName = "hua_crm_test_" + randomUUID().replaceAll("-", "");
+let before;
+const financeRun = financeSuite ? randomBytes(16).toString("hex") : "";
+async function inventory() {
+  return (
+    await admin.query(
+      `SELECT d.oid,d.datname,
+      coalesce(shobj_description(d.oid,'pg_database')='hua-crm-restore:'||$1::text,false) AS tagged,
+      coalesce(('hua.finance_owner='||$1::text)=ANY(s.setconfig),false) AS owned
+       FROM pg_database d LEFT JOIN pg_db_role_setting s ON s.setdatabase=d.oid AND s.setrole=0`,
+      [financeRun],
+    )
+  ).rows;
+}
 let acceptanceRoot;
+async function createFinanceDatabase(database) {
+  await admin.query(`CREATE DATABASE "${database}"`);
+  const oid = (await inventory()).find((r) => r.datname === database)?.oid;
+  if (!oid || before.some((r) => r.oid === oid)) throw Error("Finance creation rejected");
+  financeDatabases.set(database, oid);
+  await admin.query(`COMMENT ON DATABASE "${database}" IS 'hua-crm-restore:${financeRun}'`);
+}
+async function cleanupFinance() {
+  for (const [database, oid] of financeDatabases) {
+    const current = (await inventory()).find((r) => r.datname === database);
+    if (current?.oid !== oid || !current.tagged)
+      throw Error("Refusing cleanup after finance ownership change");
+    await admin.query(`DROP DATABASE "${database}" WITH (FORCE)`);
+  }
+  const after = await inventory();
+  const remaining = after.filter(
+    (r) =>
+      r.owned ||
+      r.tagged ||
+      financeDatabases.has(r.datname) ||
+      [...financeDatabases.values()].includes(r.oid),
+  );
+  if (
+    remaining.length ||
+    before.some((old) => !after.some((r) => r.oid === old.oid && r.datname === old.datname))
+  )
+    throw Error("Finance cleanup inventory mismatch");
+  console.log("Finance run-owned databases remaining:", remaining.length);
+}
 try {
   await admin.connect();
   const identity = await admin.query(
@@ -237,33 +292,45 @@ try {
       : realpathSync(row.directory) !== realpathSync(".local/crm/pgdata"))
   )
     throw Error("Wrong CRM cluster identity");
-  await admin.query(`CREATE DATABASE "${name}"`);
-  created = true;
-  const restoreRunID = [
-    ...deliveryModes,
-    "customer-access-restore",
-    "customer-access-upgrade",
-    "customer-access-acceptance",
-    "quote-snapshot-storage",
-    "quote-snapshot-private",
-    "quote-snapshot-private-upgrade",
-    "quote-snapshot-evidence",
-    "quote-snapshot-core",
-    "quote-snapshot-options",
-    "quote-snapshot-commands",
-    "quote-snapshot-review",
-    "quote-snapshot-lifecycle",
-    "quote-snapshot-projection",
-    "quote-snapshot-confirm-foundation",
-    "quote-snapshot-confirm",
-    "quote-snapshot-http",
-    "quote-snapshot-acceptance",
-  ].includes(mode)
-    ? randomBytes(16).toString("hex")
-    : "";
+  if (financeSuite) {
+    before = await inventory();
+    if (before.some((r) => [name, restoreName].includes(r.datname) || r.owned || r.tagged))
+      throw Error("Finance run already exists");
+    await createFinanceDatabase(name);
+    await admin.query(`ALTER DATABASE "${name}" SET hua.finance_owner TO '${financeRun}'`);
+    // A restore must preserve facts without inheriting the runner's write authority.
+    await createFinanceDatabase(restoreName);
+  } else {
+    await admin.query(`CREATE DATABASE "${name}"`);
+    created = true;
+  }
+  const restoreRunID =
+    financeRun ||
+    ([
+      ...deliveryModes,
+      "customer-access-restore",
+      "customer-access-upgrade",
+      "customer-access-acceptance",
+      "quote-snapshot-storage",
+      "quote-snapshot-private",
+      "quote-snapshot-private-upgrade",
+      "quote-snapshot-evidence",
+      "quote-snapshot-core",
+      "quote-snapshot-options",
+      "quote-snapshot-commands",
+      "quote-snapshot-review",
+      "quote-snapshot-lifecycle",
+      "quote-snapshot-projection",
+      "quote-snapshot-confirm-foundation",
+      "quote-snapshot-confirm",
+      "quote-snapshot-http",
+      "quote-snapshot-acceptance",
+    ].includes(mode)
+      ? randomBytes(16).toString("hex")
+      : "");
   const catalogMaintenanceRunID =
     mode === "catalog-version-http" ? randomBytes(16).toString("hex") : "";
-  if (restoreRunID)
+  if (restoreRunID && !financeSuite)
     await admin.query(`COMMENT ON DATABASE "${name}" IS 'hua-crm-restore:${restoreRunID}'`);
   if (deliverySuite)
     await admin.query(`ALTER DATABASE "${name}" SET hua.delivery_owner TO '${restoreRunID}'`);
@@ -291,6 +358,14 @@ try {
     HUA_CRM_ACCEPTANCE:
       deliverySuite || quoteSnapshot || mode === "customer-access-acceptance" ? "true" : "false",
     HUA_QUOTE_SNAPSHOT_ACCEPTANCE: deliverySuite || quoteSnapshot ? "true" : "false",
+    ...(financeSuite
+      ? {
+          HUA_FINANCE_RESTORE_DB: restoreName,
+          HUA_FINANCE_PURPOSE: mode,
+          HUA_FINANCE_SOURCE: "ledger",
+          HUA_FINANCE_STORAGE_RUN_ID: financeRun,
+        }
+      : {}),
     HUA_DELIVERY_STORAGE_RUN_ID: deliverySuite ? restoreRunID : "",
     HUA_QUOTE_SNAPSHOT_RUN_ID: deliverySuite || quoteSnapshot ? restoreRunID : "",
     HUA_CRM_RESTORE_RUN_ID: restoreRunID,
@@ -328,11 +403,25 @@ try {
       ["--import", resolve(cwd, "tests/helpers/customer-acceptance-transport.mjs"), ...args],
       { cwd, env: { ...env, ...overrides }, stdio: "inherit", signal: cancellation.signal },
     );
+  if (financeSuite)
+    await controlled([
+      "--input-type=module",
+      "-e",
+      "await (await import('./tests/helpers/finance-preflight.mjs')).financePreflight()",
+    ]);
+  if (mode === "finance-storage" && process.argv[3] === "--cancel-probe") {
+    // Never signal an unprotected owner, even if the cancellation handler regresses.
+    if (!process.send || !process.listenerCount("SIGTERM"))
+      throw Error("Unprotected finance owner");
+    process.send({ project: cwd });
+    await controlled(["-e", "setTimeout(() => process.exit(2), 15000)"]);
+    throw Error("Finance cancellation probe did not interrupt the worker");
+  }
   if (mode === "types") {
     run(["node_modules/payload/bin.js", "generate:types"]);
     run(["node_modules/payload/bin.js", "generate:importmap"]);
   } else {
-    if (mode === "trial-readiness")
+    if (mode === "trial-readiness" || financeSuite)
       await controlled(["node_modules/payload/bin.js", "migrate"], { APP_ENV: "migration-test" });
     else if (mode !== "customer-access-upgrade")
       run(["node_modules/payload/bin.js", "migrate"], { APP_ENV: "migration-test" });
@@ -348,7 +437,8 @@ try {
     }
     if (mode === "followup-overview")
       run(["--import", "tsx", "tests/integration/crm-followup-ui-render.tsx"]);
-    if (deliverySuite) run(["--import", "tsx", `tests/integration/${mode}.ts`]);
+    if (financeSuite) await controlled(["--import", "tsx", `tests/integration/${mode}.ts`]);
+    else if (deliverySuite) run(["--import", "tsx", `tests/integration/${mode}.ts`]);
     else if (quoteSnapshot) {
       if (mode === "quote-snapshot-acceptance")
         run(["--import", "tsx", "tests/integration/quote-snapshot-acceptance.ts"]);
@@ -512,7 +602,8 @@ try {
   }
 } finally {
   try {
-    if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+    if (financeSuite && before) await cleanupFinance();
+    else if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
   } finally {
     try {
       await admin.end();

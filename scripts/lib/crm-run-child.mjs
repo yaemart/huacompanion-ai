@@ -13,7 +13,7 @@ export function crmCancellation() {
 }
 
 export async function runCRMChild(args, options = {}) {
-  const { timeout = 600000, signal: supplied, ...spawnOptions } = options;
+  const { timeout = 600000, killGrace = 20000, signal: supplied, ...spawnOptions } = options;
   const owner = supplied ? undefined : crmCancellation();
   const signal = supplied ?? owner.signal;
   try {
@@ -37,7 +37,7 @@ export async function runCRMChild(args, options = {}) {
       const stop = () => {
         stopped = true;
         child.kill("SIGTERM");
-        force ??= setTimeout(killGroup, 20000);
+        force ??= setTimeout(killGroup, killGrace);
       };
       const timer = setTimeout(stop, timeout);
       signal.addEventListener("abort", stop, { once: true });

@@ -1,0 +1,138 @@
+import { createHmac, randomUUID } from "node:crypto";
+import type { Payload } from "payload";
+import { readDeliveryTransaction } from "../../src/server/delivery/transaction";
+import { deliveryContext } from "../../src/server/delivery/resource-transaction";
+import { paymentGate } from "../../src/server/delivery/payment-gate";
+import { financeStorage } from "../../src/server/finance/storage";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdir } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import type { MigrateDownArgs } from "@payloadcms/db-postgres";
+import pg from "pg";
+import {
+  assertRestoreRunner,
+  captureCrmAccessRestore,
+  restoreCrmAccess,
+} from "../../scripts/lib/customer-access-restore.mjs";
+import { down } from "../../src/migrations/20261220_080000_finance_core";
+import { databaseFingerprints } from "./database-fingerprints";
+
+export async function downgrade(db: pg.Client) {
+  await down({
+    db: { execute: (statement: string) => db.query(statement) },
+  } as unknown as MigrateDownArgs);
+}
+
+export async function upgrade(db: pg.Client) {
+  await db.query("BEGIN");
+  try {
+    await downgrade(db);
+    assert.equal(
+      (
+        await db.query("DELETE FROM payload_migrations WHERE name=$1", [
+          "20261220_080000_finance_core",
+        ])
+      ).rowCount,
+      1,
+    );
+    await db.query("COMMIT");
+  } catch (error) {
+    await db.query("ROLLBACK");
+    throw error;
+  }
+  const old = (await databaseFingerprints(db)).filter((r) => r.table !== "payload_migrations");
+  assert.ok(old.some((r) => r.table === "service_quote_v3_receipts" && Number(r.count) > 0));
+  assert.ok(!old.some((r) => r.table.startsWith("finance_")));
+  const migrate = () =>
+    execFileSync(
+      process.execPath,
+      [
+        "--import",
+        "./tests/helpers/customer-acceptance-transport.mjs",
+        "node_modules/payload/bin.js",
+        "migrate",
+      ],
+      { env: { ...process.env, APP_ENV: "migration-test" }, stdio: "inherit", timeout: 120000 },
+    );
+  migrate();
+  assert.deepEqual(await databaseFingerprints(db, old), old);
+  const first = await databaseFingerprints(db);
+  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 2);
+  migrate();
+  assert.deepEqual(await databaseFingerprints(db), first);
+}
+
+export async function restore(db: pg.Client) {
+  const { sourceURL, runID } = await assertRestoreRunner();
+  const target = new URL(sourceURL);
+  target.pathname = "/" + process.env.HUA_FINANCE_RESTORE_DB;
+  const root = resolve(".local/crm-access-restore-" + runID);
+  await mkdir(root, { mode: 0o700 });
+  await mkdir(join(root, "source-media"), { mode: 0o700 });
+  const input = { sourceURL, targetURL: target.toString(), runID, root };
+  const proof = await captureCrmAccessRestore(input);
+  await restoreCrmAccess(input, proof);
+  const copy = new pg.Client({ connectionString: input.targetURL });
+  try {
+    await copy.connect();
+    assert.deepEqual(await databaseFingerprints(copy), await databaseFingerprints(db));
+    assert.equal(
+      (await copy.query("SELECT finance_storage_owner($1) AS owned", [runID])).rows[0].owned,
+      false,
+    );
+    await assert.rejects(copy.query("DELETE FROM finance_events"), /owned transaction/);
+  } finally {
+    await copy.end();
+  }
+}
+
+export async function verifyFixtureExclusion(p: Payload, db: pg.Client) {
+  const keys = ["HUA_FINANCE_SOURCE", "HUA_FINANCE_PURPOSE", "HUA_FINANCE_STORAGE_RUN_ID"];
+  const saved = keys.map((key) => [key, process.env[key]!] as const);
+  const name = process.env.HUA_CRM_RESTORE_SOURCE_DB!;
+  const token = process.env.HUA_FINANCE_STORAGE_RUN_ID!;
+  assert.match(name, /^hua_crm_test_[a-f0-9]{32}$/);
+  assert.match(token, /^[a-f0-9]{32}$/);
+  const target = {
+    caseID: 1,
+    itemID: 1,
+    quoteID: 1,
+    quoteRevision: 1,
+    lineId: randomUUID(),
+    contractFingerprint: "a".repeat(64),
+  };
+  const proof = { ...target, state: "verified", validUntil: "2030-01-01T00:00:00.000Z" };
+  const signature = createHmac("sha256", p.secret)
+    .update(JSON.stringify(["delivery-fixture-v1", token, proof]))
+    .digest("hex");
+  const read = () =>
+    readDeliveryTransaction(p, async (req) =>
+      paymentGate(await deliveryContext(p, req, true), target, "2026-12-20T00:00:00.000Z"),
+    );
+  await db.query(
+    "CREATE TABLE fixture_delivery_clearance(id serial PRIMARY KEY,item_id integer,body text,signature text)",
+  );
+  try {
+    await db.query(
+      "INSERT INTO fixture_delivery_clearance(item_id,body,signature) VALUES (1,$1,$2)",
+      [JSON.stringify(proof), signature],
+    );
+    await assert.rejects(
+      financeStorage(p, true, async () => true),
+      /资金存储归属/,
+    );
+    assert.equal((await read()).payment, "pending");
+    for (const key of keys) delete process.env[key];
+    assert.equal((await read()).payment, "pending");
+    // Positive control: the exact same valid proof works only in the original delivery-only mode.
+    await db.query(`ALTER DATABASE "${name}" RESET hua.finance_owner`);
+    assert.equal((await read()).payment, "verified");
+    Object.assign(process.env, Object.fromEntries(saved));
+    assert.equal((await read()).payment, "pending");
+  } finally {
+    Object.assign(process.env, Object.fromEntries(saved));
+    await db.query(`ALTER DATABASE "${name}" SET hua.finance_owner TO '${token}'`);
+    await db.query("DROP TABLE fixture_delivery_clearance");
+  }
+}
