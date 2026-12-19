@@ -8,7 +8,7 @@
 
 **Tech Stack**　Node 24.22.1、TypeScript、Next.js App Router、Payload、PostgreSQL 15、node:test、真实 HTTP 和 Chromium。
 
-**Spec**　[已接受的 P3 详细设计](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [C11 证据](../../handoffs/shanghai-p2c-delivery-acceptance.md)。[#262](https://github.com/yaemart/huacompanion-ai/pull/262) 已合入 `fae0667`，[main CI #1346](https://github.com/yaemart/huacompanion-ai/actions/runs/50306381080) 七项通过。[F01](../../handoffs/shanghai-p3a-f01-amounts.md) 已合并，[F02](../../handoffs/shanghai-p3a-f02-protocol.md) 待合并，F03–F20 尚未实施。
+**Spec**　[已接受的 P3 详细设计](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [C11 证据](../../handoffs/shanghai-p2c-delivery-acceptance.md)。[#262](https://github.com/yaemart/huacompanion-ai/pull/262) 已合入 `fae0667`，[main CI #1346](https://github.com/yaemart/huacompanion-ai/actions/runs/50306381080) 七项通过。[F01](../../handoffs/shanghai-p3a-f01-amounts.md) 已合并，[F02](../../handoffs/shanghai-p3a-f02-protocol.md) 随 [#264](https://github.com/yaemart/huacompanion-ai/pull/264) 合入 `0d1c30c`，[main CI #1362](https://github.com/yaemart/huacompanion-ai/actions/runs/50412750731) 七项通过。F03–F20 尚未实施。
 
 ## Global Constraints
 
@@ -17,7 +17,15 @@
 - 首期仅 CNY、USD、EUR、GBP、AED，金额为整数最小单位，单笔 1 至 1,000,000,000。零价行不造零元流水。明细 bigint，聚合 numeric 和 BigInt，大额汇总传十进制整数字符串。不同币种、收款主体分开。
 - P3a 不写退款、应付、结算、佣金或工时。P3b 前只在纯函数和隔离测试输入退款占额、已退及划付事实。运行时只接受已知账本版本；未知版本、缺表或签名损坏一律拒绝放行，严禁将读取失败当零。P3b 写入前必须替换读源并复跑 F09、F11–F13、F20。
 - 所有写入默认关闭，只在专属随机 PG15 虚构库验证。无真实渠道、支付指令、附件上传、外发、生产数据或人员任命。P0 的主体、人员、规则和 P4 放行另审。设计通过不授权执行业务。
-- 每批从已合并且核实 main CI 的最新 `origin/main` 单独开 `codex/shanghai-p3a-fNN-主题`，用户决定合并，不叠加 PR。计划合并并核实 main 后仅启动 F01。下列顺序为依赖顺序，必要时拆分，保留各验收边界。
+- 每批从已合并且核实 main CI 的最新 `origin/main` 单独开 `codex/shanghai-p3a-fNN-主题`，用户决定合并，不叠加 PR。下列顺序为依赖顺序，必要时拆分，保留各验收边界。
+
+## 2026-12-20 接续顺序
+
+按[方案 C](2026-12-01-shanghai-first-orders.md)及[阶段证据](../../planning/shanghai-first-orders/13-implementation-position.md)接续，沿用以下 20 批的顺序和验收范围。本次文档整合 PR 由用户决定合并。合并后核对该合并提交自己的 main push CI，全部成功再从最新 `origin/main` 单独开 F03 分支。
+
+- F03 以包含 #266、#268、#269 的主线为准。增加财务专项时保留七项 CI、离线虚构备份恢复、`support-handoff` 入口和全新库 `modules`。资金命令仍限隔离验证。
+- F05 后、F06 前按总计划记录企业与个人的授权、分单、改期及复订差异。后续按批复验，F20 汇总组合证据。这个检查点不改变 F01–F20 编号。
+- F06 补独立的 `finance-terms-v1` 固定摘要回归，见 [F02 PR](https://github.com/yaemart/huacompanion-ai/pull/264)。F06–F07 明确存量单服务已完成后补签的时间处理，沿用当前禁止自动倒推到期的限制。
 
 ## Review Focus
 
