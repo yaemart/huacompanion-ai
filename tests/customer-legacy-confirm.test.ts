@@ -218,32 +218,42 @@ test("legacy shared controller SSR cannot read storage, pre-agree or write", asy
   const m = loadPortalModule("src/components/customer/LegacyConfirmation.tsx", (id) =>
     id === "./QuoteConfirm" ? confirm : dependency(id),
   );
-  const html = renderToStaticMarkup(
-    createElement(
-      m.LegacyConfirmation,
-      { customerID: 4, locale: "en", onExpired() {}, reload() {} },
-      createElement(m.LegacyQuoteConfirm, {
-        customerID: 4,
-        locale: "en",
-        serviceCase: { id: 8, stage: "awaiting-confirmation", latestQuote: 12 },
-        quote: {
-          id: 12,
-          revision: 1,
-          status: "sent",
-          title: "Help",
-          scope: "Help",
-          included: "Help",
-          excluded: "Result",
-          terms: "Rules",
-          currency: "CNY",
-          lines: [{ label: "Help", quantity: 1, unitMinor: 100 }],
-          totalMinor: 100,
-          expiresAt: new Date(Date.now() + 86400000).toISOString(),
-          updatedAt: base.expectedQuoteUpdatedAt,
-        },
-      }),
-    ),
-  );
+  const render = (confirmationBlocked?: boolean) =>
+    renderToStaticMarkup(
+      createElement(
+        m.LegacyConfirmation,
+        { customerID: 4, locale: "en", onExpired() {}, reload() {} },
+        createElement(m.LegacyQuoteConfirm, {
+          customerID: 4,
+          locale: "en",
+          serviceCase: {
+            id: 8,
+            stage: "awaiting-confirmation",
+            latestQuote: 12,
+            confirmationBlocked,
+          },
+          quote: {
+            id: 12,
+            revision: 1,
+            status: "sent",
+            title: "Help",
+            scope: "Help",
+            included: "Help",
+            excluded: "Result",
+            terms: "Rules",
+            currency: "CNY",
+            lines: [{ label: "Help", quantity: 1, unitMinor: 100 }],
+            totalMinor: 100,
+            expiresAt: new Date(Date.now() + 86400000).toISOString(),
+            updatedAt: base.expectedQuoteUpdatedAt,
+          },
+        }),
+      ),
+    );
+  const html = render();
+  const blocked = render(true);
+  assert.doesNotMatch(blocked, /type="checkbox"|<fieldset/);
+  assert.match(blocked, /Quote confirmation recovery/);
   assert.match(html, /type="checkbox"/);
   assert.match(html, /disabled=""/);
   assert.doesNotMatch(html, /checked=""|confirmationTrack|expectedCustomerID|sessionStorage/);

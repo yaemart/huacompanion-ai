@@ -22,6 +22,13 @@
 - `npm run check` 通过，ESLint 0 错误、439 条警告，格式、行宽、类型与 1,583 项单测通过。含独立生成的 finance-terms-v1 固定摘要。按顺序运行 `node scripts/test-crm.mjs` 的 finance 聚合、quote-snapshot-commands、quote-snapshot-review、quote-snapshot-lifecycle、quote-snapshot-confirm、customer-access-business，均退出 0。
 - 追加检查先复现未生成格式 3 前旧写未拦截、已发送报价仍展示确认入口。补上服务单范围校验后复跑 finance-terms 通过。验证并发同键只批准一次、作废前版、撤权后禁止发送及回查。运行器确认本次专属数据库剩余 0。开发环境须先应用迁移，不能仅靠 CMS schema push 创建私有表。
 
+## 独立复核补验
+
+- 模拟应用时钟停在批准后，等数据库时钟越过约定到期点，复现发送未拒绝。改为送审、审批和发送前核对库时，写入 sent 前再核实有效性。发送失败回滚同事务的旧报价状态变动。
+- 已登记的服务单若仍有已发出的旧格式报价，原权限列表和旧关联入口会显示不可用的确认控件。改为保留可读历史并隐藏确认。新增两套投影和服务端渲染断言。另测客户先按原协议完成确认，再启用付款计划，仍可原键回查。
+
+- 修订后 `npm run check` 再次通过，1,583 项单测，ESLint 0 错误、439 条警告。finance-terms、customer-access-business、customer-access-confirm、customer-access-projections、quote-snapshot-lifecycle 顺序复跑均退出 0。
+
 ## 接续
 
 由用户决定合并，核实该次 main push 全绿后从最新主线开 F07。未执行线上升级、真实支付、业务放行或跨电脑同步。原始日志保留在本机忽略目录，未上传截图。

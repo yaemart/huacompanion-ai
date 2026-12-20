@@ -42,6 +42,7 @@ export async function lifecycleQuoteV3(
       return fail(409);
     if (!Number.isSafeInteger(c.revision + 1)) return fail(409);
     let q: QuoteV3Stored | null = null;
+    let payment: Awaited<ReturnType<typeof checkJointIntent>> = null;
     let meta: ServiceQuote | null = null;
     if (intent.action !== "stage") {
       meta = await p.db.findOne<ServiceQuote>({
@@ -73,8 +74,8 @@ export async function lifecycleQuoteV3(
       )
         return fail(409);
       await verifyQuoteV3ReviewProof(p, user, req, scope, q.id);
-      const payment = await checkJointIntent(p, req, q, intent.jointDigest);
-      if (payment) await requireApprovedTerms(payment.ctx, c.id, q.contractFingerprint);
+      payment = await checkJointIntent(p, req, q, intent.jointDigest);
+
       const used = (
         await executeSQL(
           p,
@@ -164,6 +165,8 @@ export async function lifecycleQuoteV3(
         (await req.transactionID)!,
         sql`SELECT set_config('hua.quote_v3_write','on',true)`,
       );
+      if (status === "sent" && payment)
+        await requireApprovedTerms(payment.ctx, c.id, payment.q.contractFingerprint);
       await p.db.updateOne({
         collection: "service-quotes",
         id,

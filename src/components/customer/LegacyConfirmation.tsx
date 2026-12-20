@@ -23,11 +23,11 @@ export function LegacyConfirmation(
 }
 export function LegacyQuoteConfirm(
   props: Omit<Row, "control" | "serviceCase"> & {
-    serviceCase: Omit<Row["serviceCase"], "capabilities">;
+    serviceCase: Omit<Row["serviceCase"], "capabilities"> & { confirmationBlocked?: boolean };
   },
 ) {
   const control = useContext(LegacyQuoteControl);
-  return control ? (
+  return control && props.serviceCase.confirmationBlocked !== true ? (
     <QuoteConfirm
       {...props}
       serviceCase={{ ...props.serviceCase, capabilities: { view: true, confirmQuote: true } }}

@@ -848,6 +848,7 @@ export async function customerBusinessRead(
       const modern = await hasQuoteV3(p, c.id, req);
       cases.push({
         ...(modern && offer ? await offer(c.id) : undefined),
+        ...((await requiresTerms(p, req, c.id)) ? { confirmationBlocked: true } : {}),
         id: c.id,
         inquiry: q.id,
         reference: q.reference,

@@ -15,7 +15,7 @@ import { financePersonID } from "./identity";
 import { fail, signFinanceReceipt } from "./receipts";
 import { financeStorage } from "./storage";
 import { FinanceCommitUnknown } from "./transaction";
-import { frozenTerms, reviewedTerms } from "./terms-facts";
+import { frozenTerms, reviewedTerms, requireLiveTerms } from "./terms-facts";
 
 export { freezeTerms, attachPaymentPlan, checkJointIntent, recordTermsReview } from "./terms-facts";
 type Approval = Extract<FinanceCommand, { action: "approve-terms" }>;
@@ -116,9 +116,9 @@ export async function requireApprovedTerms(
   fingerprint: string,
 ): Promise<ApprovedTerms> {
   const t = await reviewedTerms(await frozenTerms(ctx, caseID));
-  if (t.q.contractFingerprint !== fingerprint || Date.parse(t.q.expiresAt) <= Date.now())
-    return fail(409);
+  if (t.q.contractFingerprint !== fingerprint) return fail(409);
   const checked = await proof(t);
+  await requireLiveTerms(ctx, t.q.expiresAt);
   return {
     terms: t.plan,
     version: t.version,

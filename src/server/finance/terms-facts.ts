@@ -183,6 +183,11 @@ export async function frozenTerms(ctx: DeliveryContext, caseID: number, id?: num
 }
 export type Frozen = Awaited<ReturnType<typeof frozenTerms>>;
 
+export async function requireLiveTerms(ctx: DeliveryContext, expiresAt: string) {
+  const { rows } = await ctx.query(sql`SELECT clock_timestamp()<${expiresAt}::timestamptz AS live`);
+  if (rows[0]?.live !== true || Date.parse(expiresAt) <= Date.now()) return fail(409);
+}
+
 export async function checkJointIntent(
   p: Payload,
   req: PayloadRequest,
@@ -195,8 +200,8 @@ export async function checkJointIntent(
   }
   if (!binding) return fail(409);
   const t = await frozenTerms(await deliveryContext(p, req), q.serviceCase);
-  if (q.id !== t.q.id || t.binding !== binding || Date.parse(q.expiresAt) <= Date.now())
-    return fail(409);
+  await requireLiveTerms(t.ctx, q.expiresAt);
+  if (q.id !== t.q.id || t.binding !== binding) return fail(409);
   return t;
 }
 
