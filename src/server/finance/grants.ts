@@ -1,5 +1,5 @@
 import { sql } from "@payloadcms/db-postgres";
-import { isAdmin, isFinance, relationID } from "../../cms/access";
+import { isAdmin, isFinance, isOperator, relationID } from "../../cms/access";
 import { recheckNativeStaff, type CrmActor } from "../crm/access";
 import { currentQuoteV3Customer, type QuoteV3CustomerPrincipal } from "../customer/quote-v3-auth";
 import { currentCaseViewSources } from "../customer/access-auth";
@@ -235,7 +235,8 @@ export async function appendGrant(
         depth: 0,
         req: ctx.req,
       });
-      if (!isFinance(target)) return fail(403);
+      if (cmd.capability === "register-payment" ? !isOperator(target) : !isFinance(target))
+        return fail(403);
     }
   }
   const { rows } =
