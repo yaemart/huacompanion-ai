@@ -4,6 +4,8 @@
 
 [2026–2036 项目总纲](docs/tasks/2026-12-20-hua-strategy.md) · [整体开发计划](docs/superpowers/plans/2026-12-01-shanghai-first-orders.md) · [智能体接入与架构评估](docs/planning/shanghai-first-orders/15-agent-access.md) · [一页小结](docs/ai-agent-strategy-summary.md)
 
+**手机端独立设计专项**　先做手机网页与真机验收，再推进可添加到主屏幕的渐进式网页应用（PWA），最后分平台开发 iOS 和 Android App。[一页路线图](docs/mobile-design-program-summary.md) · [第 17 章设计和验收](docs/planning/shanghai-first-orders/17-mobile-design.md)
+
 具体开发进度按[独立交接索引](docs/handoff.md)及已合入的阶段证据核对。下文早期验收和托管说明保留作历史参考。
 
 ## 本地亲测入口
@@ -42,7 +44,7 @@
 
 - 客户中心、七语客户能力、语音消息／转写／播放、实时通话、AI 文字客服、AI 报价及内容 AI：**已实现、未启用**，本阶段保留原开关，不接真实账户或扩展能力。
 - 其他五语的实际内容翻译、知识检索改进、客服锁粒度优化：后续单独评估和补并发测试。
-- 支付、App、自动抓取、自动预订／派单、视觉改版：本阶段不做。
+- 支付、App、自动抓取、自动预订／派单、视觉改版在早期收敛阶段暂缓。手机端已单列规划，App 实施和上架仍待后续阶段。
 
 ## 本地继续开发
 
