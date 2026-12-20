@@ -1,3 +1,4 @@
+import { authorizeTransfer, existingMovement } from "../finance/transfer";
 import { prepareAmendment } from "../finance/amendment";
 import { signAmendment } from "../finance/sign";
 import { sql } from "@payloadcms/db-postgres";
@@ -347,7 +348,21 @@ export async function confirmAmendment(
   return decisionWrite(
     p,
     authorize,
-    (ctx) => actionReceipt(ctx, cmd),
+    async (ctx) => {
+      const receipt = await actionReceipt(ctx, cmd);
+      const consent = cmd.transferConsent;
+      if (consent) {
+        const signed = await existingMovement(
+          ctx,
+          { kind: "customer", customer: principal },
+          consent.operationKey,
+          consent,
+        );
+        if (receipt && !signed) return fail(503);
+        if (!receipt && signed) return fail();
+      }
+      return receipt;
+    },
     async (ctx) => {
       const stored = await lifecycle(ctx, cmd.caseID, cmd.amendmentID);
       requirePublished(stored);
@@ -394,6 +409,7 @@ export async function confirmAmendment(
         accepting ? grantID : null,
       );
       if (approval) await signAmendment(ctx, principal, actionID, approval);
+      if (cmd.transferConsent) await authorizeTransfer({ ...ctx, principal }, cmd.transferConsent);
     },
   );
 }

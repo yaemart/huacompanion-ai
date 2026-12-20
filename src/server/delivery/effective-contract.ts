@@ -27,6 +27,7 @@ type Effective = {
   >;
   lines: Map<number, QuoteV3FrozenLine>;
   references: Map<string, QuoteV3PrivateBundle["lines"][number]["reference"]>;
+  replacements: Map<string, string>;
   archived: Map<number, Archived>;
   paused: Set<number>;
   retained: Retained[];
@@ -59,6 +60,7 @@ export async function effectiveContract(
     terms: base,
     lines,
     references: new Map(),
+    replacements: new Map(),
     archived: new Map(),
     paused: new Set(),
     retained: [],
@@ -96,6 +98,7 @@ export async function effectiveContract(
         state.paused.add(m.itemID);
         continue;
       }
+      if (m.next) state.replacements.set(m.original.lineId, m.next.lineId);
       state.archived.set(m.itemID, {
         kind: "cancel",
         revision: m.itemRevision,

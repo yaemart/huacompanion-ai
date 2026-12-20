@@ -142,8 +142,30 @@ export async function amendmentFixture(
     })),
   });
   const draft = (cmd: unknown) => draftAmendment(p, actor, cmd);
-  const prepare = async (remove = false) => {
+  const prepare = async (
+    remove = false,
+    previous?: { itemID: number; lineId: string; fingerprint: string; version: number },
+  ) => {
     const cmd = input();
+    if (previous) {
+      cmd.previousFingerprint = previous.fingerprint;
+      cmd.paymentPlan.previousVersion = previous.version;
+      const clientLineKey = randomUUID();
+      cmd.paymentPlan.lines[0].clientLineKey = clientLineKey;
+      cmd.quote.lines = [
+        { ...next, clientLineKey, serviceWindow: { ...next.serviceWindow, startsAt: at(4) } },
+      ];
+      cmd.mapping = [
+        {
+          itemID: previous.itemID,
+          lineId: previous.lineId,
+          expectedItemRevision: 1,
+          expectedDecisionRevision: 0,
+          action: "replace",
+          clientLineKey,
+        },
+      ];
+    }
     const d = await draft(
       remove
         ? {
@@ -163,7 +185,12 @@ export async function amendmentFixture(
         : cmd,
     );
     const { amendmentID, fingerprint } = d;
-    const key = { ...common, amendmentID, fingerprint };
+    const key = {
+      ...common,
+      previousFingerprint: cmd.previousFingerprint,
+      amendmentID,
+      fingerprint,
+    };
     await submitAmendment(p, actor, {
       ...key,
       action: "submit",
