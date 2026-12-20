@@ -16,6 +16,8 @@
 
 [服务商入驻与外包交付路线](../../planning/shanghai-first-orders/14-provider-platform.md)贯穿本计划。P0 即准备资源和试做，P2 复用责任报价与分项交付，P3 证明每段能结算并算清贡献，P4 在批准范围内验证员工调度。P5b 再把已验证的操作逐步交给服务商。
 
+[第 16 章 · 服务商招募、运营、质量治理与交易保障](../../planning/shanghai-first-orders/16-provider-governance.md)接续第 14 章。运营可并行准备招募、试做与防绕单案例。[T21–T32](../../planning/shanghai-first-orders/10-migration-acceptance.md)随对应能力分批验证，不新增当前资金开发或首单前置条件。
+
 ## AI 智能体能力如何分期
 
 [第 15 章](../../planning/shanghai-first-orders/15-agent-access.md)逐项列出现有实现、差距、权限边界及 A01–A05 验收。先复用只读公开目录。现有站内客服、内容助手和报价助手继续独立运作，均不代表客户作决定。以下分期保留 F01–F20、T01–T20 和 P5 原顺序。
