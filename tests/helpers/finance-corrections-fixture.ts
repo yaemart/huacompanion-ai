@@ -22,7 +22,12 @@ export function correctionFixture(p: Payload, db: pg.Client, a: Case, b: Case) {
   const send = (cmd: unknown, user = applicant) => financeCommand(p, user, cmd);
   const balances = (c: Case) =>
     financeStorage(p, true, (ctx) => readBalances(ctx, c.f.caseID, c.termsID));
-  const grant = async (user: CrmActor, c: Case, capability: string) => {
+  const grant = async (
+    user: CrmActor,
+    c: Case,
+    capability: string,
+    period?: { startsAt: string; expiresAt: string },
+  ) => {
     const { rows } = await db.query(
       "SELECT person_id,id FROM finance_staff_bindings WHERE staff_id=$1",
       [user.id],
@@ -54,6 +59,7 @@ export function correctionFixture(p: Payload, db: pg.Client, a: Case, b: Case) {
         payee: { kind: "company" },
         startsAt: f.x.f.at(-1),
         expiresAt: f.x.f.at(3),
+        ...period,
       },
       f.boss,
     );

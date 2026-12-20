@@ -48,7 +48,7 @@ export async function existingCorrection(
   if (input) {
     const req =
       input.action === "request-correction" ? input : (await requested(ctx, user, input)).cmd;
-    await scope(ctx, user, input, req);
+    await scope({ ...ctx, readOnly: true }, user, input, req);
   }
   const { rows } = await ctx.query(
     sql`SELECT id,action FROM finance_events WHERE actor_kind='staff' AND actor_id=${actor.id} AND operation_key=${key}`,
@@ -70,7 +70,8 @@ async function submit(ctx: DeliveryContext, user: CrmActor, cmd: Request) {
   const { impact } = await impactState(ctx, cmd, access, null);
   if (impact.digest !== cmd.impactDigest) return fail(409);
   await verifyEvidence(ctx, cmd, impact);
-  await scope(ctx, user, cmd, cmd);
+  const final = await scope(ctx, user, cmd, cmd);
+  if (!same(final.grants, impact.grants)) return fail(409);
   return recordAdjustment(ctx, cmd, cmd, impact, null);
 }
 
@@ -91,7 +92,8 @@ async function review(ctx: DeliveryContext, user: CrmActor, cmd: Review) {
     await ensureReversible(ctx, request, state);
   }
   // A separate authorized reviewer can dismiss a stale request without moving money.
-  await scope(ctx, user, cmd, request, approval);
+  const final = await scope(ctx, user, cmd, request, approval);
+  if (approval && !same(final.grants, snapshot.grants)) return fail(409);
   return recordAdjustment(ctx, cmd, request, snapshot, event);
 }
 

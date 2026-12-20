@@ -61,7 +61,9 @@ try {
     await upgrade(db, "corrections");
     assert.equal((await balances(a)).installments[0].gap, 60n);
     await grant(applicant, a, "request-correction");
-    await f.denied(() => send(cmd), 403);
+    for (const targetCaseID of [f.x.f.foreignCase.c.id, 2147483647, b.f.caseID]) {
+      await f.denied(() => send({ ...cmd, change: { ...cmd.change, targetCaseID } }), 404);
+    }
     const revokeApplicant = await grant(applicant, b, "request-correction");
     await grant(reviewer, a, "review-correction");
     await grant(applicant, a, "review-correction");
@@ -91,7 +93,7 @@ try {
     assert.equal(frozen.installments[0].gap, 100n);
     assert.equal(frozen.installments[0].topUp, 60n);
     await f.denied(async () => a.send(await a.command(freeze, a.part(0, 0, 10, 2, 2))));
-    await f.denied(() => review(initial), 403);
+    await f.denied(() => review(initial), 404);
     let revokeReviewer = await grant(reviewer, b, "review-correction");
     await f.denied(() => send(decision(initial, "approve", applicant)), 403);
     const person = (
@@ -105,8 +107,8 @@ try {
     await f.denied(() => send(decision(initial, "approve", alias), alias), 403);
     await revokeApplicant();
     await f.denied(() => review(initial), 403);
-    await f.denied(() => send(initial), 403);
-    await grant(applicant, b, "request-correction");
+    await f.denied(() => send(initial), 404);
+    const replaceApplicant = await grant(applicant, b, "request-correction");
     await f.denied(() => review(initial));
     const rejected = await review(initial, "reject");
     assert.equal(rejected.resultCode, "rejected");
@@ -117,7 +119,7 @@ try {
     const move = await request(a, rejected, b);
     await send(move);
     await revokeReviewer();
-    await f.denied(() => review(move), 403);
+    await f.denied(() => review(move), 404);
     revokeReviewer = await grant(reviewer, b, "review-correction");
     const yes = decision(move);
     const before = await counts();
@@ -279,7 +281,37 @@ try {
     console.log(
       "PASS FIN08 two PG sessions moving in opposite directions in both orders, ownership chain returns to origin",
     );
-    const pending = await request(a, { ...leftPayment, revision: 6 }, b);
+    // The request grant can change during the lock wait without an intervening grant write.
+    await replaceApplicant();
+    const cutoff = new Date(Date.now() + 7000).toISOString();
+    await grant(applicant, b, "request-correction", { startsAt: f.x.f.at(-1), expiresAt: cutoff });
+    await grant(applicant, b, "request-correction", { startsAt: cutoff, expiresAt: f.x.f.at(2) });
+    const stale = await request(a, { ...leftPayment, revision: 6 }, b);
+    await send(stale);
+    const find = p.findByID.bind(p);
+    let crossed = false;
+    p.findByID = (async (opts: Parameters<typeof find>[0]) => {
+      const result = await find(opts);
+      if (!crossed && opts.collection === "service-cases") {
+        crossed = true;
+        await db.query(
+          "SELECT pg_sleep(greatest(0,extract(epoch FROM $1::timestamptz-clock_timestamp()))+0.05)",
+          [cutoff],
+        );
+      }
+      return result;
+    }) as typeof find;
+    try {
+      await f.denied(() => review(stale));
+      assert.equal(crossed, true);
+    } finally {
+      p.findByID = find;
+    }
+    const cleared = await review(stale, "reject");
+    console.log(
+      "PASS FIN08 authorization changes during approval cannot validate an earlier request",
+    );
+    const pending = await request(a, cleared, b);
     await send(pending);
     const rootID = (
       await db.query("SELECT id FROM finance_payment_roots WHERE payment_id=$1", [
@@ -304,7 +336,7 @@ try {
     await revokeReviewer();
     await f.denied(
       () => readFinanceReceipt(p, { kind: "staff", user: reviewer }, yes.operationKey),
-      403,
+      404,
     );
     await db.query("ALTER TABLE finance_adjustment_audits DISABLE TRIGGER finance_append");
     try {

@@ -36,7 +36,13 @@ export async function scope(
   )
     return fail(404);
   const ids = cases(request);
-  const allowed = await reviewPayees(ctx, user, teamID, cmd.caseID, cmd.action);
+  // Intersect both grants before looking up the payment or taking either case lock.
+  let allowed = await reviewPayees(ctx, user, teamID, cmd.caseID, cmd.action);
+  if (request.change.kind === "reassign") {
+    const target = await reviewPayees(ctx, user, teamID, request.change.targetCaseID, cmd.action);
+    allowed = allowed.filter((id) => target.includes(id));
+    if (!allowed.length) return fail(404);
+  }
   const { rows } =
     await ctx.query(sql`SELECT p.command FROM finance_payments p JOIN finance_payment_assignments a ON a.payment_id=p.id
  WHERE p.id=${cmd.objectID} AND p.team_id=${teamID}
