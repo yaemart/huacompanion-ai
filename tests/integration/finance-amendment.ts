@@ -59,6 +59,17 @@ try {
     console.log(
       "PASS FIN06 missing terms, duplicate installment, decline and withdrawal preserve original coverage",
     );
+    const { correctionFixture } = await import("../helpers/finance-corrections-fixture");
+    const { allocationFixture } = await import("../helpers/finance-allocate-fixture");
+    const origin = await allocationFixture(p, db, false, x.a.f.x.f.team);
+    const move = correctionFixture(p, db, origin, x.a);
+    for (const target of [origin, x.a]) {
+      await move.grant(move.applicant, target, "request-correction");
+      await move.grant(move.reviewer, target, "review-correction");
+    }
+    const incoming = await origin.pay(120);
+    const request = await move.request(origin, incoming, x.a);
+    await move.send(request);
     const offer = await x.prepare();
     await assert.rejects(offer.send(), { status: 409 });
     await assert.rejects(x.a.send({ ...offer.approval, jointDigest: "0".repeat(64) }), {
@@ -170,6 +181,63 @@ try {
     );
     console.log(
       "PASS FIN06 300 retained, 700 held, new 840 due and zero inherited, atomic rollback, replay, upgrade and PG15 restore",
+    );
+    const partial = await amendmentFixture(p, db, 180, false, 10000);
+    const removal = await partial.prepare(true);
+    await removal.approve();
+    await removal.send();
+    await removal.confirm(await removal.command());
+    const remaining = await partial.balances();
+    const retained = remaining.installments[0];
+    const reviewed = await Promise.allSettled([move.review(request)]);
+    assert.deepEqual(
+      [retained.amount, retained.gap, retained.topUp, reviewed[0].status],
+      [30000n, 20000n, 20000n, "rejected"],
+    );
+    assert.ok(reviewed[0].status === "rejected" && reviewed[0].reason.status === 409);
+    await move.review(request, "reject");
+    const freshRequest = await move.request(
+      origin,
+      { ...incoming, revision: incoming.revision + 2 },
+      x.a,
+    );
+    await move.send(freshRequest);
+    await move.review(freshRequest);
+    assert.equal(
+      (await x.balances()).payments.find((i) => i.id === incoming.objectID)?.unallocated,
+      120n,
+    );
+    const topUp = await partial.a.pay(20001);
+    const supplement = async (n: number) => ({
+      ...(await partial.a.command(
+        topUp,
+        partial.a.part(0, 0, n, retained.lineRevision, retained.installmentRevision),
+      )),
+      termsDigest: remaining.source.digest,
+      termsVersion: remaining.source.version,
+      effectiveFingerprint: remaining.source.plan.effectiveFingerprint,
+    });
+    await assert.rejects(partial.a.send(await supplement(20001)), { status: 409 });
+    const exact = await supplement(20000);
+    const filled = await partial.a.send(exact);
+    assert.deepEqual(await partial.a.send(exact), filled);
+    const settled = await partial.balances();
+    const completed = settled.installments[0];
+    assert.deepEqual(
+      [
+        completed.assigned,
+        completed.retained,
+        completed.pendingReview,
+        completed.gap,
+        completed.topUp,
+        completed.transferable,
+        settled.groups[0].unallocated,
+      ],
+      [30000n, 30000n, 0n, 0n, 0n, 0n, 1n],
+    );
+    await assert.rejects(partial.a.pay(1), { status: 409 });
+    console.log(
+      "PASS FIN06 retained shortfall can be paid exactly, superseded target approval rejected until reviewed anew",
     );
     const odd = await amendmentFixture(p, db, 37);
     for (const hours of [9, 10]) {

@@ -102,7 +102,7 @@ export function applyBatch(
       part.purpose !== e.purpose ||
       !same(part.payee, e.payee) ||
       !same(part.beneficiary, e.beneficiary) ||
-      (!historical && (part.blocked || source.closed.has(part.installmentID))) ||
+      (!historical && part.blocked) ||
       !source.plan.lines.some(
         (l) =>
           l.lineId === part.lineId &&
@@ -199,33 +199,36 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
     }
     const pos = source.closed.get(part.installmentID);
     if (!pos) continue;
+    // Seal only the cancelled remainder. Later allocations may still satisfy
+    // the signed retained obligation, including deferred or partial payments.
+    part.amount = BigInt(pos.amount);
+    part.pendingReview = BigInt(pos.pendingReview);
+    part.retained = part.assigned - part.pendingReview;
     if (
-      part.assigned !== BigInt(pos.retained) + BigInt(pos.pendingReview) ||
       part.itemID !== pos.itemID ||
-      part.lineId !== pos.lineId
+      part.lineId !== pos.lineId ||
+      part.retained < BigInt(pos.retained) ||
+      part.retained > part.amount
     )
       return fail(503);
-    part.blocked = true;
-    part.amount = BigInt(pos.amount);
-    part.retained = BigInt(pos.retained);
-    part.pendingReview = BigInt(pos.pendingReview);
-    part.frozen =
-      part.pendingReview +
-      pos.sources.reduce((sum, entry) => {
-        const payment = payments.find((p) => p.id === entry.paymentID);
-        if (
-          !payment ||
-          payment.rootID !== entry.rootID ||
-          payment.amounts.get(part.installmentID) !== BigInt(entry.assigned)
-        )
-          return fail(503);
-        return sum + (payment.pending ? BigInt(entry.retained) : 0n);
-      }, 0n);
-    Object.assign(part, covered(part.amount, part.assigned - part.frozen), {
-      topUp: 0n,
-      free: 0n,
-      transferable: 0n,
-    });
+    let pendingFrozen = 0n;
+    for (const entry of pos.sources) {
+      const payment = payments.find((p) => p.id === entry.paymentID);
+      if (
+        !payment ||
+        payment.rootID !== entry.rootID ||
+        (payment.amounts.get(part.installmentID) ?? 0n) < BigInt(entry.assigned)
+      )
+        return fail(503);
+      if (payment.pending) pendingFrozen += BigInt(entry.assigned) - BigInt(entry.retained);
+    }
+    // replay() already froze the whole of each payment under correction.
+    part.frozen += part.pendingReview - pendingFrozen;
+    part.topUp = part.amount - part.retained;
+    part.blocked ||= part.topUp === 0n;
+    part.gap = part.amount - (part.assigned - part.frozen);
+    part.free = 0n;
+    part.transferable = 0n;
   }
   const state = { source, payments, installments };
   return {
@@ -368,4 +371,23 @@ async function replay(
       );
     }
   }
+}
+
+// Verified cash and corrected ownership share the same destination checks.
+// A retired installment accepts only the outstanding retained consideration.
+export function acceptsPayment(
+  state: Extract<Awaited<ReturnType<typeof readBalances>>, { status: "known" }>,
+  payment: Pick<Schedule[number], "payee" | "currency">,
+) {
+  return (
+    !state.source.cancelled &&
+    state.installments.some(
+      (part) =>
+        !part.blocked &&
+        part.amount > 0n &&
+        part.currency === payment.currency &&
+        same(part.payee, payment.payee) &&
+        (!state.source.closed.has(part.installmentID) || part.topUp > 0n),
+    )
+  );
 }

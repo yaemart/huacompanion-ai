@@ -1,7 +1,7 @@
 import { sql } from "@payloadcms/db-postgres";
 import { isOperator, relationID } from "../../cms/access";
 import { digestCommand } from "../../lib/finance/digest";
-import { allocationSource } from "./allocation-source";
+import { acceptsPayment, readBalances } from "./balances";
 import { recheckNativeStaff } from "../crm/access";
 import { currentQuoteV3Customer } from "../customer/quote-v3-auth";
 import type { DeliveryContext } from "../delivery/resource-transaction";
@@ -108,22 +108,7 @@ export async function paymentContract(
   const source = evidence.sources.get(caseID);
   if (!source || source.quote.id !== quoteID) return fail(409);
   if (!registration) return;
-  const current = await allocationSource(ctx, caseID);
-  if (!current) return fail(409);
-  const { plan, items, blocked } = current;
-  const payee = registration.payee;
-  if (
-    plan.currency !== registration.currency ||
-    !plan.lines.some(
-      (line) =>
-        line.amountMinor > 0 &&
-        !blocked.has(items.get(line.lineId) ?? 0) &&
-        !line.installments.some((i) => current.closed.has(i.installmentID)) &&
-        (payee.kind === "company"
-          ? line.payee.kind === "company"
-          : line.payee.kind === "provider" && line.payee.id === payee.id),
-    )
-  )
-    return fail(409);
-  return current.termsID;
+  const current = await readBalances(ctx, caseID);
+  if (current.status !== "known" || !acceptsPayment(current, registration)) return fail(409);
+  return current.source.termsID;
 }

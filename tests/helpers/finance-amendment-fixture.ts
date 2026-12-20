@@ -17,15 +17,21 @@ import {
 import { financeStorage } from "../../src/server/finance/storage";
 import { readBalances } from "../../src/server/finance/balances";
 
-export async function amendmentFixture(p: Payload, db: pg.Client, amount = 180, siblings = false) {
+export async function amendmentFixture(
+  p: Payload,
+  db: pg.Client,
+  amount = 180,
+  siblings = false,
+  paid = 100000,
+) {
   const a = await allocationFixture(p, db, false, undefined, siblings ? "siblings" : "single");
   const { plan, f } = a;
   const { caseID, actor, principal, x } = f;
   const { manager } = x;
   const { at } = x.f;
   await a.itemize();
-  const payment = await a.pay(100000);
-  const original = await a.command(payment, a.part(0, 0, 100000));
+  const payment = await a.pay(paid);
+  const original = await a.command(payment, a.part(0, 0, paid));
   await a.send(original);
   const balances = async () => {
     const b = await financeStorage(p, true, (ctx) => readBalances(ctx, caseID));
@@ -136,8 +142,26 @@ export async function amendmentFixture(p: Payload, db: pg.Client, amount = 180, 
     })),
   });
   const draft = (cmd: unknown) => draftAmendment(p, actor, cmd);
-  const prepare = async () => {
-    const d = await draft(input());
+  const prepare = async (remove = false) => {
+    const cmd = input();
+    const d = await draft(
+      remove
+        ? {
+            ...cmd,
+            paymentPlan: { previousVersion: 1, lines: [] },
+            quote: { expiresAt: cmd.quote.expiresAt },
+            mapping: [
+              {
+                itemID,
+                lineId: plan.lines[0].lineId,
+                expectedItemRevision: 2,
+                expectedDecisionRevision: 0,
+                action: "remove",
+              },
+            ],
+          }
+        : cmd,
+    );
     const { amendmentID, fingerprint } = d;
     const key = { ...common, amendmentID, fingerprint };
     await submitAmendment(p, actor, {

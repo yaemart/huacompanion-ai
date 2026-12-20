@@ -9,7 +9,7 @@ import { currentFinanceActor } from "./identity";
 import { requireBoundGrant, reviewPayees } from "./grants";
 import { parsePayment } from "./payment-receipts";
 import { fail } from "./receipts";
-import { readBalances } from "./balances";
+import { acceptsPayment, readBalances } from "./balances";
 import type { Request, Impact } from "./adjustment-receipts";
 
 function cases(request: Request) {
@@ -128,19 +128,26 @@ export async function impactState(
   )
     return fail(409);
   let targetTermsID: number | null = null;
+  const targetRevision: (number | string)[] = [];
   if (change.kind === "reassign") {
     const target = await readBalances(read, change.targetCaseID);
     if (
       target.status !== "known" ||
       target.source.caseRevision !== change.expectedTargetCaseRevision ||
-      target.source.cancelled ||
       target.source.blocked.size ||
-      !target.source.plan.lines.some(
-        (l) => l.amountMinor > 0 && l.currency === p.currency && same(l.payee, p.payee),
-      )
+      !acceptsPayment(target, p)
     )
       return fail(409);
     targetTermsID = target.source.termsID;
+    // F10 digests for unamended targets already pin a unique immutable root.
+    // A signed successor shares that root and must invalidate earlier requests.
+    if (target.source.versions.length > 1) {
+      targetRevision.push(
+        target.source.version,
+        target.source.plan.effectiveFingerprint,
+        target.source.digest,
+      );
+    }
   }
   if (
     change.kind === "reverse" &&
@@ -163,6 +170,7 @@ export async function impactState(
         p.unallocated.toString(),
         [...p.amounts].map(([id, n]) => [id, n.toString()]),
         targetTermsID,
+        ...targetRevision,
         change,
       ]),
     )
