@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { quoteV3Digest, quoteV3Record } from "../quote-v3-contract.ts";
 import { parseCustomerFunds, parseFinance, parseSafeReceipt } from "./protocol.ts";
 import { parseTerms } from "./terms.ts";
-import type { FinanceCommand, CustomerFundsCommand, SafeReceipt } from "./types.ts";
+import type { FinanceCommand, CustomerFundsCommand, ReceiptFields } from "./types.ts";
 
 type Command = FinanceCommand | CustomerFundsCommand;
 
@@ -32,7 +32,7 @@ export function digestCommand(cmd: Command): string {
 }
 
 // Input for server-side signing only. A digest alone is not an authenticated receipt.
-export function digestReceipt(cmd: Command, receipt: SafeReceipt, factDigest: string): string {
+export function digestReceipt(cmd: Command, receipt: ReceiptFields, factDigest: string): string {
   const input = canonical(cmd);
   const result = parseSafeReceipt(receipt);
   if (result.action !== input.action || result.operationKey !== input.operationKey) {

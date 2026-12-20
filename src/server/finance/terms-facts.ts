@@ -1,8 +1,10 @@
+import { parseFinance } from "../../lib/finance/protocol";
+import { recordTermEvent, verifyTermEvent, type Proposal } from "./term-receipts";
 import { createHash, createHmac } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload, PayloadRequest } from "payload";
-import { digestTerms } from "../../lib/finance/digest";
+import { digestTerms, digestCommand } from "../../lib/finance/digest";
 import { parseTerms, type Terms, type DraftPlan } from "../../lib/finance/terms";
 import { quoteV3Record, quoteV3Digest } from "../../lib/quote-v3-contract";
 import { validateQuoteV3PrivateBundle } from "../../lib/quote-v3-protocol";
@@ -20,7 +22,13 @@ function seal(ctx: DeliveryContext, ...parts: unknown[]) {
     .digest("hex");
 }
 
-function joint(q: QuoteV3Stored, digest: string, version: number, previous: string | null) {
+function joint(
+  q: QuoteV3Stored,
+  digest: string,
+  version: number,
+  previous: string | null,
+  proposal?: Proposal,
+) {
   return createHash("sha256")
     .update(
       JSON.stringify([
@@ -36,6 +44,7 @@ function joint(q: QuoteV3Stored, digest: string, version: number, previous: stri
         version,
         version - 1,
         previous,
+        ...(proposal ? ["supplement", digestCommand(proposal)] : []),
       ]),
     )
     .digest("hex");
@@ -115,6 +124,7 @@ export async function freezeTerms(
     await ctx.query(sql`INSERT INTO finance_terms(case_id,quote_id,version,previous_id,plan,terms_digest,joint_digest,seal)
     SELECT ${q.serviceCase},${q.id},${version},${prior?.id ?? null},${JSON.stringify(plan)}::jsonb,${digest},${binding},${signature}
     FROM service_quotes WHERE id=${q.id} AND status='draft' AND (review_status IS NULL OR review_status::text='unsubmitted')
+    AND NOT EXISTS(SELECT 1 FROM finance_terms WHERE quote_id=${q.id})
     AND NOT EXISTS(SELECT 1 FROM service_quotes WHERE service_case_id=${q.serviceCase} AND revision>${q.revision}) RETURNING id`);
   if (!rows.length) return fail(409);
   await assertFinanceOwner(ctx);
@@ -154,9 +164,32 @@ export async function attachPaymentPlan(
   });
 }
 
+export async function freezeSupplement(ctx: DeliveryContext, q: QuoteV3Stored, cmd: Proposal) {
+  await prepareFinanceWrite(ctx);
+  const plan = checkedPlan(cmd.terms);
+  const { creator, teamID } = await match(ctx, q, plan);
+  const prior = await latest(ctx, q.serviceCase);
+  if (Number(prior?.version ?? 0) !== cmd.previousVersion) return fail(409);
+  const version = cmd.previousVersion + 1;
+  const digest = digestTerms(plan);
+  const binding = joint(q, digest, version, prior ? quoteV3Digest(prior.joint_digest) : null, cmd);
+  await requireLiveTerms(ctx, cmd.expiresAt);
+  const { rows } =
+    await ctx.query(sql`INSERT INTO finance_terms(case_id,quote_id,version,previous_id,plan,terms_digest,joint_digest,seal)
+    VALUES(${q.serviceCase},${q.id},${version},${prior?.id ?? null},${JSON.stringify(plan)}::jsonb,${digest},${binding},${seal(ctx, "freeze", binding, creator, teamID)}) RETURNING id`);
+  const id = Number(rows[0].id);
+  const event = await recordTermEvent(ctx, cmd, id, version, binding);
+  await ctx.query(
+    sql`INSERT INTO finance_supplements(terms_id,event_id,command) VALUES(${id},${event},${JSON.stringify(cmd)}::jsonb)`,
+  );
+  return frozenTerms(ctx, q.serviceCase, id);
+}
+
 export async function frozenTerms(ctx: DeliveryContext, caseID: number, id?: number) {
   await assertFinanceOwner(ctx);
-  const { rows } = await ctx.query(sql`SELECT t.*,prev.joint_digest previous FROM finance_terms t
+  const { rows } =
+    await ctx.query(sql`SELECT t.*,prev.joint_digest previous,s.command,s.event_id FROM finance_terms t
+    LEFT JOIN finance_supplements s ON s.terms_id=t.id
     LEFT JOIN finance_terms prev ON prev.id=t.previous_id WHERE t.case_id=${caseID}
     ${id === undefined ? sql`` : sql`AND t.id=${id}`} ORDER BY t.version DESC LIMIT 1`);
   const row = rows[0];
@@ -166,11 +199,20 @@ export async function frozenTerms(ctx: DeliveryContext, caseID: number, id?: num
   const { creator, teamID } = await match(ctx, q, plan);
   const version = Number(row.version);
   const digest = digestTerms(plan);
+  const proposal = row.command === null ? undefined : parseFinance(row.command);
+  if (
+    proposal &&
+    (proposal.action !== "submit-terms" ||
+      digestTerms(proposal.terms) !== digest ||
+      proposal.previousVersion !== version - 1)
+  )
+    return fail(503);
   const binding = joint(
     q,
     digest,
     version,
     row.previous === null ? null : quoteV3Digest(row.previous),
+    proposal,
   );
   if (
     caseID !== q.serviceCase ||
@@ -179,7 +221,9 @@ export async function frozenTerms(ctx: DeliveryContext, caseID: number, id?: num
     row.seal !== seal(ctx, "freeze", binding, creator, teamID)
   )
     return fail(503);
-  return { ctx, id: Number(row.id), q, plan, version, digest, binding, creator, teamID };
+  if (proposal)
+    await verifyTermEvent(ctx, proposal, Number(row.id), version, binding, Number(row.event_id));
+  return { ctx, id: Number(row.id), q, plan, version, digest, binding, creator, teamID, proposal };
 }
 export type Frozen = Awaited<ReturnType<typeof frozenTerms>>;
 

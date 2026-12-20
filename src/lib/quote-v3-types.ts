@@ -200,9 +200,16 @@ export type QuoteV3ConfirmIntent = {
   expectedCustomerID: number;
   expectedQuoteUpdatedAt: string;
   expectedQuoteFingerprint: string;
-  confirmationVersion: 2;
-  confirmationTrack?: "legacy";
-};
+} & (
+  | { confirmationVersion: 2; confirmationTrack?: "legacy" }
+  | {
+      confirmationVersion: 3;
+      jointDigest: string;
+      envelopeDigest: string;
+      agree: true;
+      confirmationTrack?: never;
+    }
+);
 export type QuoteV3StaffResult = { case: number; eventID: number; duplicate?: true } & (
   { quote: number; quoteRevision: number } | { quote: null; quoteRevision: null }
 );

@@ -1,3 +1,5 @@
+import { existingConsent, signSupplement } from "./sign";
+import { existingProposal, submitSupplement } from "./supplement";
 import { existingApproval, submitApproval } from "./terms";
 import type { Payload } from "payload";
 import { CrmError } from "../../lib/crm";
@@ -28,6 +30,7 @@ export async function financeCommand(
 ): Promise<FinanceReceipt> {
   const cmd = parse(parseFinance, raw);
   return protectedFinance(async () => {
+    if (cmd.action === "submit-terms") return submitSupplement(p, user, cmd);
     if (cmd.action === "approve-terms") return submitApproval(p, user, cmd);
     if ("grantRevision" in cmd) return submitGrant(p, user, cmd);
     return financeStorage(p, true, async (ctx) => {
@@ -44,6 +47,7 @@ export async function customerFundsCommand(
   raw: unknown,
 ): Promise<CustomerReceipt> {
   const cmd = parse(parseCustomerFunds, raw);
+  if (cmd.action === "sign-supplement") return protectedFinance(() => signSupplement(p, c, cmd));
   return protectedFinance(() =>
     financeStorage(p, true, async (ctx) => {
       const customer = await currentQuoteV3Customer(p, c, ctx.req);
@@ -56,6 +60,21 @@ export async function customerFundsCommand(
   );
 }
 
+export function readFinanceReceipt(
+  p: Payload,
+  actor: Extract<FinancePrincipal, { kind: "staff" }>,
+  key: string,
+): Promise<FinanceReceipt>;
+export function readFinanceReceipt(
+  p: Payload,
+  actor: Extract<FinancePrincipal, { kind: "customer" }>,
+  key: string,
+): Promise<CustomerReceipt>;
+export function readFinanceReceipt(
+  p: Payload,
+  actor: FinancePrincipal,
+  key: string,
+): Promise<SafeReceipt>;
 export async function readFinanceReceipt(
   p: Payload,
   actor: FinancePrincipal,
@@ -65,11 +84,11 @@ export async function readFinanceReceipt(
   return protectedFinance(() =>
     financeStorage(p, true, async (ctx) => {
       if (actor.kind === "customer") {
-        await currentQuoteV3Customer(p, actor.customer, ctx.req);
-        return fail(404);
+        return (await existingConsent(ctx, actor.customer, operationKey)) ?? fail(404);
       }
       return (
         (await existingApproval(ctx, actor.user, operationKey)) ??
+        (await existingProposal(ctx, actor.user, operationKey)) ??
         (await existingGrant(ctx, actor.user, operationKey)) ??
         fail(404)
       );

@@ -1,3 +1,4 @@
+import { down as downConfirm } from "../../src/migrations/20261220_160000_finance_confirm";
 import { down as downTerms } from "../../src/migrations/20261220_140000_finance_terms";
 import { createHmac, randomUUID } from "node:crypto";
 import type { Payload } from "payload";
@@ -43,18 +44,37 @@ export async function downgradeTerms(db: pg.Client) {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateDownArgs);
 }
-export async function upgrade(db: pg.Client, identityOnly: boolean | "grants" | "terms" = false) {
-  const names = ["20261220_140000_finance_terms"];
-  if (identityOnly !== "terms") names.push("20261220_120000_finance_grants");
-  if (identityOnly !== "grants" && identityOnly !== "terms")
-    names.push("20261220_100000_finance_identity");
-  if (!identityOnly) names.push("20261220_080000_finance_core");
+export async function downgradeConfirm(db: pg.Client) {
+  await downConfirm({
+    db: { execute: (statement: string) => db.query(statement) },
+  } as unknown as MigrateDownArgs);
+}
+export async function upgrade(
+  db: pg.Client,
+  identityOnly: boolean | "grants" | "terms" | "confirm" = false,
+) {
+  const steps = [
+    ["20261220_160000_finance_confirm", downgradeConfirm],
+    ["20261220_140000_finance_terms", downgradeTerms],
+    ["20261220_120000_finance_grants", downgradeGrants],
+    ["20261220_100000_finance_identity", downgradeIdentity],
+    ["20261220_080000_finance_core", downgrade],
+  ] as const;
+  const count =
+    identityOnly === "confirm"
+      ? 1
+      : identityOnly === "terms"
+        ? 2
+        : identityOnly === "grants"
+          ? 3
+          : identityOnly
+            ? 4
+            : 5;
+  const selected = steps.slice(0, count);
+  const names = selected.map(([name]) => name);
   await db.query("BEGIN");
   try {
-    await downgradeTerms(db);
-    if (identityOnly !== "terms") await downgradeGrants(db);
-    if (identityOnly !== "grants" && identityOnly !== "terms") await downgradeIdentity(db);
-    if (!identityOnly) await downgrade(db);
+    for (const [, step] of selected) await step(db);
     assert.equal(
       (await db.query("DELETE FROM payload_migrations WHERE name=ANY($1)", [names])).rowCount,
       names.length,
@@ -65,7 +85,10 @@ export async function upgrade(db: pg.Client, identityOnly: boolean | "grants" | 
     throw error;
   }
   const old = (await databaseFingerprints(db)).filter((r) => r.table !== "payload_migrations");
-  if (identityOnly === "terms") {
+  if (identityOnly === "confirm") {
+    assert.ok(old.some((r) => r.table === "finance_terms" && Number(r.count) > 0));
+    assert.ok(!old.some((r) => r.table === "finance_term_bindings"));
+  } else if (identityOnly === "terms") {
     assert.ok(old.some((r) => r.table === "service_quotes" && Number(r.count) > 0));
     assert.ok(!old.some((r) => r.table === "finance_terms"));
   } else if (identityOnly === "grants") {
@@ -94,7 +117,7 @@ export async function upgrade(db: pg.Client, identityOnly: boolean | "grants" | 
   migrate();
   assert.deepEqual(await databaseFingerprints(db, old), old);
   const first = await databaseFingerprints(db);
-  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 10);
+  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 12);
   migrate();
   assert.deepEqual(await databaseFingerprints(db), first);
 }

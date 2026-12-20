@@ -102,16 +102,27 @@ export function parseQuoteV3StaffCommand(value: unknown, now: string): QuoteV3St
   return shape({ ...identity, action: literal(action), ...binding })(value);
 }
 export function parseQuoteV3Confirm(value: unknown): QuoteV3ConfirmIntent {
-  const legacy = Object.hasOwn(record(value), "confirmationTrack");
-  return shape({
+  const row = record(value);
+  const common = {
     action: literal("confirm"),
     quote: id,
     key: uuid,
     expectedCustomerID: id,
     expectedQuoteUpdatedAt: instant,
     expectedQuoteFingerprint: digest,
+  };
+  if (row.confirmationVersion === 3)
+    return shape({
+      ...common,
+      confirmationVersion: literal(3),
+      jointDigest: digest,
+      envelopeDigest: digest,
+      agree: (v): true => (v === true ? true : invalid()),
+    })(value);
+  return shape({
+    ...common,
     confirmationVersion: literal(2),
-    ...(legacy ? { confirmationTrack: literal("legacy") } : {}),
+    ...(Object.hasOwn(row, "confirmationTrack") ? { confirmationTrack: literal("legacy") } : {}),
   })(value);
 }
 export function confirmsQuoteV3ReviewSets(

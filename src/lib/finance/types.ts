@@ -9,7 +9,8 @@ import type {
 // Derive each discriminated union from the same closed schemas used at the boundary.
 export type FinanceCommand = ReturnType<typeof parseFinance>;
 export type CustomerFundsCommand = ReturnType<typeof parseCustomerFunds>;
-export type SafeReceipt = ReturnType<typeof parseSafeReceipt>;
+export type ReceiptFields = ReturnType<typeof parseSafeReceipt>;
+export type SafeReceipt = FinanceReceipt | CustomerReceipt;
 export type FinanceReceipt = ReturnType<typeof financeReceipt>;
 export type CustomerReceipt = ReturnType<typeof customerReceipt>;
 

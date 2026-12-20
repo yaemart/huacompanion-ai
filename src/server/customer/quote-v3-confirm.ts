@@ -1,3 +1,5 @@
+import { signJoint } from "../finance/sign";
+import { deliveryContext } from "../delivery/resource-transaction";
 import { requiresTerms } from "../finance/terms-scope";
 import { APIError, type Payload } from "payload";
 import type { ServiceQuote } from "../../../payload-types";
@@ -62,8 +64,10 @@ export async function confirmQuoteV3(
         !Number.isSafeInteger(c.revision + 1)
       )
         return fail(409);
-      // F07 must atomically capture both consents. Historical receipts replay above.
-      if (await requiresTerms(p, req, caseID)) return fail(409);
+      // The server scope selects the protocol. Already signed history replayed above.
+      const joint = await requiresTerms(p, req, caseID);
+      if (joint !== (intent.confirmationVersion === 3)) return fail(409);
+      const payment = joint ? await deliveryContext(p, req) : null;
       const inquiry = await p.findByID({
         collection: "inquiries",
         id: relationID(c.inquiry)!,
@@ -130,7 +134,8 @@ export async function confirmQuoteV3(
         eventID: event.id,
         fingerprint: quote.contractFingerprint,
       };
-      await writeQuoteV3Receipt(p, principal, canonical, result, req);
+      const receipt = await writeQuoteV3Receipt(p, principal, canonical, result, req);
+      if (payment) await signJoint(payment, receipt);
       return { case: c.id, quote: quote.id };
     } catch (error) {
       const code =
