@@ -8,7 +8,7 @@ import { accessTrack, hasBusinessCapability } from "../customer/access-read";
 import { currentQuoteV3Customer, type QuoteV3CustomerPrincipal } from "../customer/quote-v3-auth";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import { nativeConfirmation } from "../business/quote-v3-receipts";
-import { historicalContract } from "./historical";
+import { firstFixedDeadline, historicalContract } from "./historical";
 import { fail } from "./receipts";
 import { prepareFinanceWrite } from "./transaction";
 import { requireApprovedTerms, type ApprovedTerms } from "./terms";
@@ -117,11 +117,14 @@ export async function signTermsInTransaction(
     command: intent,
   };
   const signature = await bindingSignature(ctx, binding);
+  const signedAt = new Date(binding.signedAt).toISOString();
+  const cutoff = approval.supplement ? firstFixedDeadline(approval.terms) : null;
   const stored = await ctx.query(sql`INSERT INTO finance_term_bindings
     (terms_id,quote_id,confirmation_event,customer_id,operation_key,finance_event,command,envelope,signed_at,signature)
     SELECT ${approval.id},${binding.quoteID},${confirmation},${customerID},${key},${financeEvent},
-      ${JSON.stringify(intent)}::jsonb,${approval.envelope},${new Date(binding.signedAt).toISOString()}::timestamptz,${signature}
-    WHERE clock_timestamp()<${approval.expiresAt}::timestamptz
+      ${JSON.stringify(intent)}::jsonb,${approval.envelope},${signedAt}::timestamptz,${signature}
+    WHERE greatest(clock_timestamp(),${signedAt}::timestamptz)
+      < least(${approval.expiresAt}::timestamptz,${cutoff ?? approval.expiresAt}::timestamptz)
     ON CONFLICT DO NOTHING RETURNING terms_id`);
   if (!stored.rows.length) return fail(409);
   return verifiedBinding(ctx, binding.quoteID, confirmation);

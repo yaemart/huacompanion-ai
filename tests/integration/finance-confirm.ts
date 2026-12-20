@@ -202,8 +202,8 @@ try {
     changed.lines[0].installments[0].amountMinor++;
     await g.denied(() => propose({ ...proposal, terms: changed }));
     await g.denied(() => propose({ ...proposal, expiresAt: x.f.at(-1) }));
-    const approve = async (previousVersion: number) => {
-      const cmd = { ...proposal, operationKey: randomUUID(), previousVersion };
+    const approve = async (previousVersion: number, plan: unknown = terms) => {
+      const cmd = { ...proposal, terms: plan, operationKey: randomUUID(), previousVersion };
       const saved = await propose(cmd);
       assert.deepEqual(await propose(cmd), saved);
       assert.deepEqual(
@@ -240,8 +240,40 @@ try {
       };
     };
     const sign = (cmd: unknown) => customerFundsCommand(p, principal, cmd);
-    const stale = await approve(0);
-    const current = await approve(1);
+    // Delay the customer event after the historical read, before binding the consent.
+    // A sequence is observable after rollback, so early rejection cannot pass this test.
+    await db.query(`CREATE SEQUENCE fixture_crossed;
+      CREATE FUNCTION fixture_delay() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        PERFORM pg_sleep_until((SELECT (plan->'lines'->0->'installments'->0->'deadline'->>'at')::timestamptz
+          FROM finance_terms WHERE id=NEW.object_id));
+        PERFORM nextval('fixture_crossed');
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER fixture_delay BEFORE INSERT ON finance_receipts
+      FOR EACH ROW WHEN (NEW.action='sign-supplement') EXECUTE FUNCTION fixture_delay()`);
+    const at = (
+      await db.query("SELECT clock_timestamp()+interval '8 seconds' deadline")
+    ).rows[0].deadline.toISOString();
+    const timed = structuredClone(terms);
+    Object.assign(timed.lines[0].installments[0], { deadline: { at } });
+    const delayed = await approve(0, timed);
+    const snapshot = await counts();
+    try {
+      await g.denied(() => sign(delayed));
+      assert.equal(
+        (await db.query("SELECT is_called FROM fixture_crossed")).rows[0].is_called,
+        true,
+      );
+      assert.deepEqual(await counts(), snapshot);
+    } finally {
+      await db.query(
+        "DROP TRIGGER fixture_delay ON finance_receipts; DROP FUNCTION fixture_delay(); DROP SEQUENCE fixture_crossed",
+      );
+    }
+    console.log("PASS FIN03 crossing the fixed deadline rolls back both receipts and consent");
+    const stale = await approve(1);
+    const current = await approve(2);
     await g.denied(() => sign(stale));
     await g.denied(() => sign({ ...current, agree: false }), 400);
     await g.denied(() => sign({ ...current, approvalID: stale.approvalID }));
@@ -278,6 +310,25 @@ try {
     } finally {
       mock.timers.reset();
     }
+    // Materialize an ordinary pause and its resume as two revisions of the same item.
+    const { sql } = await import("@payloadcms/db-postgres");
+    const phase = async (revision: number, value: string, reservation?: number) =>
+      financeStorage(p, false, async ({ query }) => {
+        const { rows } =
+          await query(sql`WITH row AS (SELECT nextval('delivery_arrangements_id_seq') AS id)
+        INSERT INTO delivery_arrangements
+          (id,item_id,revision,reservation_id,phase,starts_at,ends_at,expires_at,recorded_at,capability_id,details)
+        SELECT row.id,i.id,${revision},coalesce(${reservation ?? null}::integer,row.id),${value},
+          now(),now()+interval '1 hour',now()+interval '1 hour',now(),(SELECT min(id) FROM provider_capabilities),'{}'::jsonb
+          FROM row CROSS JOIN delivery_items i WHERE i.service_case_id=${caseID} ORDER BY i.id LIMIT 1 RETURNING id`);
+        return Number(rows[0].id);
+      });
+    const reservation = await phase(2, "reserved");
+    await phase(3, "confirmed", reservation);
+    await phase(4, "paused", reservation);
+    await g.denied(() => sign(current));
+    await phase(5, "pending", reservation);
+    console.log("PASS FIN03 ordinary delivery pause blocks signing until resumed");
     await fault(() => sign(current));
     const result = await sign(current);
     assert.deepEqual(result, {
@@ -291,7 +342,7 @@ try {
       result,
     );
     await g.denied(() => sign({ ...current, operationKey: randomUUID() }));
-    await g.denied(() => propose({ ...proposal, operationKey: randomUUID(), previousVersion: 2 }));
+    await g.denied(() => propose({ ...proposal, operationKey: randomUUID(), previousVersion: 3 }));
     assert.deepEqual(await metrics(), before);
     assert.equal((await confirmQuoteV3(p, principal, body)).duplicate, true);
     assert.equal(Number((await counts()).bindings), 2);

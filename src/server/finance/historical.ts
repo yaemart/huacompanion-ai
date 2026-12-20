@@ -7,6 +7,17 @@ import type { DeliveryContext } from "../delivery/resource-transaction";
 import { fail } from "./receipts";
 import { requiresTerms } from "./terms-scope";
 
+// parseTerms normalizes fixed deadlines to UTC ISO instants with millisecond precision.
+export function firstFixedDeadline(plan: Terms) {
+  let first: string | null = null;
+  for (const row of plan.lines) {
+    for (const { deadline } of row.installments) {
+      if ("at" in deadline && (first === null || deadline.at < first)) first = deadline.at;
+    }
+  }
+  return first;
+}
+
 // This path can add timing only. A changed contract needs the amendment workflow.
 export async function historicalContract(ctx: DeliveryContext, plan: Terms, revision: number) {
   const { p, req } = ctx;
@@ -42,19 +53,16 @@ export async function historicalContract(ctx: DeliveryContext, plan: Terms, revi
     UNION ALL SELECT 1 FROM delivery_closures WHERE service_case_id=${caseID}
     UNION ALL SELECT 1 FROM delivery_decisions WHERE service_case_id=${caseID} AND choice IN ('accept','cancel','dispute')
     UNION ALL SELECT 1 FROM delivery_arrangements a JOIN delivery_items i ON i.id=a.item_id
-      WHERE i.service_case_id=${caseID} AND a.phase='delivered' LIMIT 1`);
+      WHERE i.service_case_id=${caseID} AND (a.phase='delivered' OR
+        (a.phase='paused' AND NOT EXISTS (SELECT 1 FROM delivery_arrangements newer
+          WHERE newer.item_id=a.item_id AND newer.revision>a.revision))) LIMIT 1`);
   if (unavailable.rows.length) return fail(409);
   // There is no structured original deposit classification. Never infer one from prose.
-  for (const row of plan.lines) {
-    if (row.purpose === "deposit") return fail(409);
-    for (const part of row.installments) {
-      if ("at" in part.deadline) {
-        const { rows } = await ctx.query(
-          sql`SELECT clock_timestamp()<${part.deadline.at}::timestamptz live`,
-        );
-        if (rows[0].live !== true) return fail(409);
-      }
-    }
+  if (plan.lines.some((row) => row.purpose === "deposit")) return fail(409);
+  const at = firstFixedDeadline(plan);
+  if (at) {
+    const { rows } = await ctx.query(sql`SELECT clock_timestamp()<${at}::timestamptz live`);
+    if (rows[0].live !== true) return fail(409);
   }
   return { q, confirmation: source.confirmationEventID };
 }
