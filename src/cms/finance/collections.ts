@@ -3,18 +3,20 @@ import { APIError, type CollectionConfig, type CollectionSlug, type Field } from
 const deny = () => false;
 const text = (name: string): Field => ({ name, type: "text", required: true });
 const number = (name: string): Field => ({ name, type: "number", required: true });
+function recordFields(): Field[] {
+  return [
+    text("actorKind"),
+    number("actorID"),
+    text("operationKey"),
+    text("action"),
+    text("inputDigest"),
+    text("factDigest"),
+  ];
+}
 function hidden(slug: CollectionSlug, fields: Field[]): CollectionConfig {
   return {
     slug,
-    fields: [
-      text("actorKind"),
-      number("actorID"),
-      text("operationKey"),
-      text("action"),
-      text("inputDigest"),
-      text("factDigest"),
-      ...fields,
-    ],
+    fields,
     admin: { hidden: true },
     graphQL: false,
     endpoints: false,
@@ -31,12 +33,21 @@ function hidden(slug: CollectionSlug, fields: Field[]): CollectionConfig {
   };
 }
 export const financeCollections = [
+  hidden("finance-staff-bindings", [
+    { name: "staff", type: "relationship", relationTo: "staff", required: true, unique: true },
+    text("personID"),
+    text("rosterRef"),
+    { name: "boundBy", type: "relationship", relationTo: "staff", required: true },
+    { name: "occurredAt", type: "date", required: true },
+  ]),
   hidden("finance-events", [
+    ...recordFields(),
     { name: "staff", type: "relationship", relationTo: "staff" },
     { name: "customer", type: "relationship", relationTo: "customer-accounts" },
     { name: "occurredAt", type: "date", required: true },
   ]),
   hidden("finance-receipts", [
+    ...recordFields(),
     {
       name: "event",
       type: "relationship",

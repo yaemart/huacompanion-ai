@@ -123,6 +123,7 @@ export interface Config {
     'delivery-bindings': DeliveryBinding;
     'delivery-events': DeliveryEvent;
     'delivery-receipts': DeliveryReceipt;
+    'finance-staff-bindings': FinanceStaffBinding;
     'finance-events': FinanceEvent;
     'finance-receipts': FinanceReceipt;
     'workflow-events': WorkflowEvent;
@@ -224,6 +225,7 @@ export interface Config {
     'delivery-bindings': DeliveryBindingsSelect<false> | DeliveryBindingsSelect<true>;
     'delivery-events': DeliveryEventsSelect<false> | DeliveryEventsSelect<true>;
     'delivery-receipts': DeliveryReceiptsSelect<false> | DeliveryReceiptsSelect<true>;
+    'finance-staff-bindings': FinanceStaffBindingsSelect<false> | FinanceStaffBindingsSelect<true>;
     'finance-events': FinanceEventsSelect<false> | FinanceEventsSelect<true>;
     'finance-receipts': FinanceReceiptsSelect<false> | FinanceReceiptsSelect<true>;
     'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
@@ -354,8 +356,8 @@ export interface Staff {
         | 'immigration-policy'
       )[]
     | null;
-  additionalRoles?: ('admin' | 'manager' | 'operations' | 'editor' | 'reviewer')[] | null;
-  role: 'admin' | 'manager' | 'reviewer' | 'operations' | 'editor';
+  additionalRoles?: ('admin' | 'manager' | 'operations' | 'editor' | 'reviewer' | 'finance')[] | null;
+  role: 'admin' | 'manager' | 'reviewer' | 'operations' | 'editor' | 'finance';
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -1883,6 +1885,18 @@ export interface DeliveryReceipt {
   operationKey: string;
   inputDigest: string;
   signature: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "finance-staff-bindings".
+ */
+export interface FinanceStaffBinding {
+  id: number;
+  staff: number | Staff;
+  personID: string;
+  rosterRef: string;
+  boundBy: number | Staff;
+  occurredAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3931,6 +3945,17 @@ export interface DeliveryReceiptsSelect<T extends boolean = true> {
   operationKey?: T;
   inputDigest?: T;
   signature?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "finance-staff-bindings_select".
+ */
+export interface FinanceStaffBindingsSelect<T extends boolean = true> {
+  staff?: T;
+  personID?: T;
+  rosterRef?: T;
+  boundBy?: T;
+  occurredAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

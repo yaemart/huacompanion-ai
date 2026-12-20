@@ -12,7 +12,14 @@ export type Staff =
     })
   | null
   | undefined;
-export const staffRoles = ["admin", "manager", "operations", "editor", "reviewer"] as const;
+export const staffRoles = [
+  "admin",
+  "manager",
+  "operations",
+  "editor",
+  "reviewer",
+  "finance",
+] as const;
 export const contentKinds = [
   "service",
   "guide",
@@ -43,6 +50,7 @@ export function isActiveStaff(user: Staff): boolean {
 export function hasRole(user: Staff, role: string): boolean {
   return isActiveStaff(user) && (user!.role === role || !!user!.additionalRoles?.includes(role));
 }
+export const isFinance = (user: Staff): boolean => hasRole(user, "finance");
 export const isAdmin = (user: Staff): boolean => hasRole(user, "admin");
 export const isManager = (user: Staff): boolean => isAdmin(user) || hasRole(user, "manager");
 export const isOperator = (user: Staff): boolean => isManager(user) || hasRole(user, "operations");
