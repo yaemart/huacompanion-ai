@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual as same } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
 import { coverage } from "../../lib/finance/coverage";
@@ -31,6 +32,7 @@ export async function move(
   ctx: DeliveryContext,
   state: LedgerState,
   cmd: TransferConsent | Transfer,
+  signed?: Pair[],
   historical = false,
 ) {
   const { source, payments, installments } = state;
@@ -104,6 +106,8 @@ export async function move(
       amount > available(payment, e.allocationKey, origin.revision, BigInt(origin.retained))
     )
       return fail(conflict);
+    const creditKey = signed ? signed[pairs.length]?.creditKey : randomUUID();
+    if (!creditKey || payment.details.has(creditKey)) return fail(conflict);
     const debit = old.installmentID;
     const credit = target.installmentID;
     const moved = (payment.moved.get(debit) ?? 0n) + amount;
@@ -116,6 +120,13 @@ export async function move(
     detail.moved += amount;
     payment.amounts.set(debit, (payment.amounts.get(debit) ?? 0n) - amount);
     payment.amounts.set(credit, (payment.amounts.get(credit) ?? 0n) + amount);
+    payment.details.set(creditKey, {
+      installmentID: credit,
+      amount,
+      moved: 0n,
+      revision: payment.revision + 1,
+      transferred: true,
+    });
     old.assigned -= amount;
     target.assigned += amount;
     for (const part of [old, target]) {
@@ -129,6 +140,8 @@ export async function move(
     pairs.push({
       paymentKey: e.paymentKey,
       detail: e.allocationKey,
+      creditKey,
+      transferred: !!detail.transferred,
       debit,
       credit,
       amount: e.amountMinor,

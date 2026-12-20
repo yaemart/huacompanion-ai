@@ -11,12 +11,21 @@ try {
   try {
     const { amendmentFixture } = await import("../helpers/finance-amendment-fixture");
     const x = await amendmentFixture(p, db, 180, false, 60000);
-    const second = await x.a.pay(40000);
+    const { correctionFixture } = await import("../helpers/finance-corrections-fixture");
+    const { allocationFixture } = await import("../helpers/finance-allocate-fixture");
+    const origin = await allocationFixture(p, db, false, x.a.f.x.f.team);
+    const cross = correctionFixture(p, db, origin, x.a);
+    for (const c of [origin, x.a]) {
+      await cross.grant(cross.applicant, c, "request-correction");
+      await cross.grant(cross.reviewer, c, "review-correction");
+    }
+    const reassignment = await cross.request(origin, await origin.pay(40000), x.a);
+    await cross.send(reassignment);
+    const second = await cross.review(reassignment);
     const other = await x.a.command(second, x.a.part(0, 0, 40000, 2, 2));
     await x.a.send(other);
     const { customerFundsCommand, financeCommand, readFinanceReceipt } =
       await import("../../src/server/finance/commands");
-    const { correctionFixture } = await import("../helpers/finance-corrections-fixture");
     const { digestCommand } = await import("../../src/lib/finance/digest");
     const { parseCustomerFunds } = await import("../../src/lib/finance/protocol");
     const { a } = x;
@@ -45,7 +54,7 @@ try {
         startsAt: at(-1),
         expiresAt: at(3),
       });
-    await correctionFixture(p, db, a, a).grant(independent, a, "transfer");
+    const revokeStaff = await correctionFixture(p, db, a, a).grant(independent, a, "transfer");
     const paymentKey = randomUUID();
     const group = {
       ...base,
@@ -79,6 +88,8 @@ try {
     group.entries.push({
       ...first,
       paymentKey: secondKey,
+      allocationRevision: second.revision + 1,
+      balanceRevision: second.revision + 1,
       allocationKey: other.entries[0].sourceDetailID,
       amountMinor: 40000,
     });
@@ -108,7 +119,7 @@ try {
     await prove(paymentKey, x.payment.objectID);
     await assert.rejects(sign(consent), { status: 403 });
     await prove(secondKey, second.objectID);
-    const execute = async (c: typeof consent) => {
+    const execute = async (c: { operationKey: string; expiresAt: string }) => {
       const objectID = Number(
         (await db.query("SELECT id FROM finance_events WHERE operation_key=$1", [c.operationKey]))
           .rows[0].id,
@@ -256,6 +267,24 @@ try {
     }
     assert.equal(await pairs(), 0);
     assert.equal((await x.balances()).installments[0].pendingReview, 70000n);
+    await revokeStaff();
+    const until = (
+      await db.query("SELECT clock_timestamp()+interval '3 seconds' AS t")
+    ).rows[0].t.toISOString();
+    await cross.grant(independent, a, "transfer", { startsAt: at(-1), expiresAt: until });
+    await db.query(`CREATE FUNCTION delay_pair() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN IF NEW.ordinal=2 THEN PERFORM pg_sleep(greatest(0,extract(epoch FROM '${until}'::timestamptz-clock_timestamp()))); END IF;
+    RETURN NEW; END $$;
+    CREATE TRIGGER delay_pair BEFORE INSERT ON finance_transfer_pairs FOR EACH ROW EXECUTE FUNCTION delay_pair()`);
+    try {
+      await assert.rejects(a.send(cmd));
+      assert.equal(await pairs(), 0, "expired staff grant must roll back both entries");
+    } finally {
+      await db.query(
+        "DROP TRIGGER delay_pair ON finance_transfer_pairs; DROP FUNCTION delay_pair()",
+      );
+    }
+    await cross.grant(independent, a, "transfer", { startsAt: until, expiresAt: at(3) });
     const saved = await race(
       () => a.send(cmd),
       () =>
@@ -407,6 +436,76 @@ try {
     const full = await x.balances();
     assert.deepEqual([full.installments[1].gap, full.groups[0].assigned], [0n, 114000n]);
     assert.deepEqual(await a.send(cmd), saved);
+    const update = await cross.request(
+      a,
+      { objectID: second.objectID, revision: second.revision + 2 },
+      "amend",
+    );
+    await cross.send(update);
+    const checkOrigin = async () => {
+      const original = await cross.balances(origin);
+      assert.equal(original.status, "known");
+      assert.equal(original.payments.length, 0);
+      assert.equal(original.groups[0].verified, 0n);
+      assert.ok(original.installments.every((i) => i.assigned === 0n));
+    };
+    await checkOrigin();
+    await cross.review(update);
+    await checkOrigin();
+    assert.equal((await x.balances()).groups[0].assigned, 114000n);
+    const credits = after.payments.flatMap((p) =>
+      [...p.details.values()].filter((d) => d.installmentID === next.installmentID),
+    );
+    assert.deepEqual(
+      credits.map((d) => d.amount),
+      [30000n, 40000n],
+    );
+    console.log(
+      "PASS FIN06 foreign transfer revision with subsequent evidence change, no foreign installments",
+    );
+    const again = await x.prepare(false, {
+      itemID: next.itemID!,
+      lineId: next.lineId,
+      fingerprint: source.plan.effectiveFingerprint,
+      version: source.version,
+    });
+    await again.approve();
+    await again.send();
+    await again.confirm(await again.command());
+    const replacement = await x.balances();
+    const last = replacement.installments.at(-1)!;
+    assert.equal(last.assigned, 0n);
+    const [creditKey, credit] = [
+      ...replacement.payments.find((p) => p.id === x.payment.objectID)!.details,
+    ].find(([, d]) => d.installmentID === next.installmentID)!;
+    const updated = {
+      ...group,
+      termsVersion: replacement.source.version,
+      termsDigest: replacement.source.digest,
+      effectiveFingerprint: replacement.source.plan.effectiveFingerprint,
+      entries: [
+        {
+          ...first,
+          allocationKey: creditKey,
+          allocationRevision: credit.revision,
+          balanceRevision: credit.revision,
+          sourceVersion: last.sourceVersion,
+          lineId: last.lineId,
+          installmentID: last.installmentID,
+        },
+      ],
+    };
+    const reconsent = { ...consent, ...updated, operationKey: randomUUID() };
+    await sign(reconsent);
+    const applyAgain = { ...(await execute(reconsent)), ...updated };
+    await a.send(applyAgain);
+    const movedAgain = await x.balances();
+    assert.deepEqual(
+      movedAgain.installments.map((i) => i.assigned),
+      [30000n, 54000n, 30000n],
+    );
+    assert.equal(movedAgain.installments[1].pendingReview, 54000n);
+    await checkOrigin();
     await db.query("ALTER TABLE finance_transfer_pairs DISABLE TRIGGER finance_append");
     try {
       await db.query(

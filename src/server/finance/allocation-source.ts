@@ -135,7 +135,13 @@ export async function verifiedPayments(ctx: DeliveryContext, caseID: number) {
       payerRef: registration.payerRef,
       details: new Map<
         string,
-        { installmentID: string; revision: number; amount: bigint; moved: bigint }
+        {
+          installmentID: string;
+          revision: number;
+          amount: bigint;
+          moved: bigint;
+          transferred?: boolean;
+        }
       >(),
       moved: new Map<string, bigint>(),
       amounts: new Map<string, bigint>(),

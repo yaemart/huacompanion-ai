@@ -12,6 +12,8 @@ export type Movement = Transfer | TransferConsent | Revocation;
 export type Pair = {
   paymentKey: string;
   detail: string;
+  creditKey: string;
+  transferred: boolean;
   debit: string;
   credit: string;
   amount: number;
@@ -43,6 +45,8 @@ export async function appendMovement(
   cmd: Movement,
   terms: number,
   snapshot: Snapshot,
+  staffGrant?: number,
+  currentRights = snapshot.rights,
 ) {
   if (ctx.readOnly) return fail(503);
   const staff = cmd.action === "transfer" ? cmd.expectedActorID : null;
@@ -62,14 +66,25 @@ export async function appendMovement(
  VALUES(${event},${cmd.objectID},${cmd.caseID},${terms},${JSON.stringify(cmd)}::jsonb,${record})`);
   if (cmd.action === "transfer") {
     for (const [i, p] of snapshot.pairs.entries()) {
-      await ctx.query(sql`INSERT INTO finance_transfer_pairs(event_id,ordinal,payment_key,detail_id,debit,credit,amount_minor)
-   VALUES(${event},${i + 1},${p.paymentKey},${p.detail},${p.debit},${p.credit},${p.amount})`);
+      await ctx.query(sql`INSERT INTO finance_transfer_pairs(event_id,ordinal,payment_key,detail_id,previous_credit,credit_key,debit,credit,amount_minor)
+   VALUES(${event},${i + 1},${p.paymentKey},${p.transferred ? null : p.detail},${p.transferred ? p.detail : null},
+   ${p.creditKey},${p.debit},${p.credit},${p.amount})`);
     }
   }
+  // A slow pair insert can cross any of the grants' exclusive deadlines.
+  const grants = currentRights.slice(0, 2);
+  if (cmd.action === "transfer") {
+    if (!staffGrant) return fail(403);
+    grants.push(staffGrant);
+  }
+  const ids = "{" + grants.join(",") + "}";
   const saved =
     await ctx.query(sql`INSERT INTO finance_receipts(actor_kind,actor_id,operation_key,action,input_digest,fact_digest,event_id,object_id,revision,result_code,signature)
  SELECT ${kind},${actor},${cmd.operationKey},${cmd.action},${input},${fact},${event},${receipt.objectID},${receipt.revision},${receipt.resultCode},${signature}
- WHERE ${cmd.action === "revoke-transfer" ? sql`true` : sql`clock_timestamp()<${cmd.expiresAt}::timestamptz`} RETURNING id`);
+ WHERE ${cmd.action === "revoke-transfer" ? sql`true` : sql`clock_timestamp()<${cmd.expiresAt}::timestamptz`}
+ AND clock_timestamp()<(SELECT min((g.command->>'expiresAt')::timestamptz) FROM finance_grants g
+ WHERE g.id=ANY(${ids}::integer[]) AND NOT EXISTS(SELECT 1 FROM finance_grants r WHERE r.revokes=g.id)
+ HAVING count(g.command->>'expiresAt')=${grants.length}) RETURNING id`);
   if (!saved.rows.length) return fail(409);
   return receipt;
 }
@@ -137,7 +152,9 @@ async function load(ctx: DeliveryContext, event: number) {
     if (
       r.ordinal !== i + 1 ||
       r.payment_key !== p.paymentKey ||
-      r.detail_id !== p.detail ||
+      r.detail_id !== (p.transferred ? null : p.detail) ||
+      r.previous_credit !== (p.transferred ? p.detail : null) ||
+      r.credit_key !== p.creditKey ||
       r.debit !== p.debit ||
       r.credit !== p.credit ||
       BigInt(String(r.amount_minor)) !== BigInt(p.amount)

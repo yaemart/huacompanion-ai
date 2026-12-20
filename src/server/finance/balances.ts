@@ -111,6 +111,7 @@ export function applyBatch(state: LedgerState, cmd: Allocate, historical = false
       amount > part.topUp
     )
       return fail(conflict);
+    if (payment.details.has(e.sourceDetailID)) return fail(conflict);
     payment.details.set(e.sourceDetailID, {
       installmentID: e.installmentID,
       revision: payment.revision + 1,
@@ -287,12 +288,15 @@ async function replay(
   payments: Payments,
   installments: Schedule,
 ) {
+  const ids = "{" + payments.map((p) => p.id).join(",") + "}";
   const transfers = await ctx.query(sql`SELECT e.id,t.event_id FROM finance_events e
  FULL JOIN finance_transfer_events t ON t.event_id=e.id
- WHERE (t.case_id=${source.plan.caseID} OR (t.event_id IS NULL AND e.action IN ('transfer','authorize-transfer','revoke-transfer')))
+ WHERE (t.case_id=${source.plan.caseID} OR EXISTS(
+ SELECT 1 FROM finance_transfer_pairs x JOIN finance_payer_proofs p ON x.payment_key=p.payment_key
+ WHERE x.event_id=t.event_id AND p.payment_id=ANY(${ids}::integer[]))
+ OR (t.event_id IS NULL AND e.action IN ('transfer','authorize-transfer','revoke-transfer')))
  ORDER BY e.id`);
   if (!payments.length && !transfers.rows.length) return;
-  const ids = "{" + payments.map((p) => p.id).join(",") + "}";
   // Both directions are needed: missing receipts must never free principal, and
   // a missing fact must never turn a completed correction into a pending one.
   const { rows } = await ctx.query(sql`WITH receipts AS (
@@ -312,6 +316,27 @@ async function replay(
   for (const row of rows) {
     if (row.action === "movement") {
       const { cmd, terms, snapshot } = await movementEvent(ctx, Number(row.event_id));
+      if (cmd.action === "transfer" && cmd.caseID !== source.plan.caseID) {
+        // Reassignment leaves a shared payment history, not a shared installment schedule.
+        const affected = new Set<Payments[number]>();
+        for (const [i, pair] of snapshot.pairs.entries()) {
+          const payment = payments.find((p) => p.id === pair.paymentID);
+          if (!payment) continue;
+          if (
+            payment.owner !== cmd.caseID ||
+            payment.termsID !== terms ||
+            payment.pending ||
+            payment.rootID !== pair.rootID ||
+            payment.evidenceEventID !== pair.evidence ||
+            payment.revision !== cmd.entries[i]?.balanceRevision
+          )
+            return fail(503);
+          affected.add(payment);
+        }
+        if (!affected.size) return fail(503);
+        for (const p of affected) p.revision++;
+        continue;
+      }
       if (terms !== source.termsID || cmd.caseID !== source.plan.caseID) return fail(503);
       if (cmd.action === "transfer") {
         const revision = source.versions.find((v) => v.version === cmd.termsVersion);
@@ -320,6 +345,7 @@ async function replay(
           ctx,
           { source: { ...source, ...revision }, payments, installments },
           cmd,
+          snapshot.pairs,
           true,
         );
         if (!same(pairs, snapshot.pairs)) return fail(503);

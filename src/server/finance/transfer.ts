@@ -15,7 +15,8 @@ import { currentQuoteV3Customer, type QuoteV3CustomerPrincipal } from "../custom
 import { hasBusinessCapability } from "../customer/access-read";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import type { FinancePrincipal } from "./commands";
-import { customerGrant, requireStaffGrant } from "./grants";
+import { currentFinanceActor } from "./identity";
+import { customerGrant, requireBoundGrant } from "./grants";
 import { readBalances } from "./balances";
 import { fail } from "./receipts";
 import { withTermReceipt } from "./term-receipts";
@@ -58,16 +59,17 @@ async function customer(ctx: CustomerContext, cmd: TransferConsent | Revocation)
   return rights(ctx, actor.id, cmd.caseID);
 }
 async function staff(ctx: StaffContext, cmd: Transfer) {
-  const actor = await recheckNativeStaff(ctx.p, ctx.user, ctx.req);
+  const actor = await currentFinanceActor(ctx, ctx.user);
   if (actor.id !== cmd.expectedActorID) return fail(403);
   const teamID = relationID(actor.team);
   if (!teamID) return fail(404);
-  await requireStaffGrant(ctx, ctx.user, {
+  const grant = await requireBoundGrant(ctx, Number(actor.id), {
     caseID: cmd.caseID,
     capability: "transfer",
     payee: cmd.entries[0].payee,
-    teamID,
+    teamID: Number(teamID),
   });
+  return grant.result.objectID;
 }
 
 export async function existingMovement(
@@ -126,28 +128,30 @@ export async function authorizeTransfer(
 }
 
 export async function applyTransfer(ctx: StaffContext, cmd: Transfer): Promise<FinanceReceipt> {
-  await staff(ctx, cmd);
+  const grantID = await staff(ctx, cmd);
   const { terms, snapshot } = await openConsent(ctx, cmd);
   const state = await readBalances(ctx, cmd.caseID, terms);
   if (state.status !== "known") return fail(409);
-  const pairs = await move(ctx, state, cmd);
+  const pairs = await move(ctx, state, cmd, snapshot.pairs);
   if (
     !same(pairs, snapshot.pairs) ||
     !same(snapshot.rights, await rights(ctx, cmd.payerCustomerID, cmd.caseID))
   )
     return fail(409);
-  await staff(ctx, cmd);
-  return financeReceipt(await appendMovement(ctx, cmd, terms, snapshot));
+  if ((await staff(ctx, cmd)) !== grantID) return fail(409);
+  return financeReceipt(await appendMovement(ctx, cmd, terms, snapshot, grantID));
 }
 
 async function revoke(ctx: CustomerContext, cmd: Revocation) {
-  await customer(ctx, cmd);
+  const current = await customer(ctx, cmd);
   const original = await openConsent(ctx, cmd);
   const { rows } = await ctx.query(
     sql`SELECT revision FROM service_cases WHERE id=${cmd.caseID} FOR UPDATE`,
   );
   if (Number(rows[0]?.revision) !== cmd.expectedCaseRevision) return fail(409);
-  return customerReceipt(await appendMovement(ctx, cmd, original.terms, original.snapshot));
+  return customerReceipt(
+    await appendMovement(ctx, cmd, original.terms, original.snapshot, undefined, current),
+  );
 }
 
 export function submitTransfer(p: Payload, user: CrmActor, cmd: Transfer) {

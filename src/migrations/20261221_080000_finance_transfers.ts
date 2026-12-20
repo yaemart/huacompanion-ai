@@ -23,7 +23,9 @@ export async function up({ db }: MigrateUpArgs) {
       event_id integer NOT NULL REFERENCES finance_transfer_events(event_id),
       ordinal integer NOT NULL CHECK(ordinal>0), PRIMARY KEY(event_id,ordinal),
       payment_key uuid NOT NULL REFERENCES finance_payer_proofs(payment_key),
-      detail_id uuid NOT NULL REFERENCES finance_allocations(source_detail_id), UNIQUE(event_id,detail_id),
+      detail_id uuid REFERENCES finance_allocations(source_detail_id), UNIQUE(event_id,detail_id),
+      credit_key uuid UNIQUE NOT NULL, previous_credit uuid REFERENCES finance_transfer_pairs(credit_key),
+      CHECK(num_nonnulls(detail_id,previous_credit)=1), UNIQUE(event_id,previous_credit),
       debit uuid NOT NULL,credit uuid NOT NULL CHECK(credit<>debit),
       amount_minor bigint NOT NULL CHECK(amount_minor BETWEEN 1 AND 1000000000)
     );
