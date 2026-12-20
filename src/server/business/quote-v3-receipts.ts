@@ -1,3 +1,5 @@
+import { verifiedBinding } from "../finance/binding";
+import { deliveryContext } from "../delivery/resource-transaction";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Payload, PayloadRequest } from "payload";
 import { sql } from "@payloadcms/db-postgres";
@@ -148,7 +150,12 @@ async function context(p: Payload, principal: Principal, canonical: string, req:
     body[staff ? "expectedActorID" : "expectedCustomerID"] !== actor.id
   )
     fail(403);
-  if (staff ? body.protocol !== "quote-v3" : body.confirmationVersion !== 2) fail(400);
+  if (
+    staff
+      ? body.protocol !== "quote-v3"
+      : body.confirmationVersion !== 2 && body.confirmationVersion !== 3
+  )
+    fail(400);
   const key = uuid(body[staff ? "operationKey" : "key"]);
   const quote = operation === "quote" ? undefined : operation === "stage" ? null : id(body.quote);
   const caseID = staff ? id(body.caseID) : await quoteCase(p, req, quote!);
@@ -376,6 +383,21 @@ export async function readQuoteV3Receipt(
   if (!equal(r.inputDigest, hash(p, "quote-v3-receipt-input", c.kind, c.id, c.key, canonical)))
     fail(409);
   const output = result(r.result, r.action);
+  if (c.kind === "customer" && c.body.confirmationVersion === 3) {
+    const session = await quoteV3Session(p, req);
+    const binding = await verifiedBinding(
+      await deliveryContext(p, req, session.readOnly),
+      id(output.quote),
+      output.eventID,
+    );
+    if (
+      binding.customerID !== c.id ||
+      binding.key !== c.key ||
+      binding.financeEvent !== null ||
+      binding.envelope !== c.body.envelopeDigest
+    )
+      return fail();
+  }
   if (c.operation === "review" || c.operation === "send") {
     if ("kind" in principal) return fail();
     const current = await p.findByID({
@@ -499,4 +521,11 @@ export async function writeQuoteV3Receipt(
   const evidence = Object.freeze({});
   proofs.set(evidence, { p, req, principal, canonical, output });
   await registerQuoteV3CommitVerification(p, req, evidence);
+  return evidence;
+}
+
+export function nativeConfirmation(p: Payload, req: PayloadRequest, evidence: object) {
+  const proof = proofs.get(requireQuoteV3CommitEvidence(p, req, evidence));
+  if (!proof || !("kind" in proof.principal) || !proof.output.fingerprint) return fail(403);
+  return { principal: proof.principal, canonical: proof.canonical, output: proof.output };
 }

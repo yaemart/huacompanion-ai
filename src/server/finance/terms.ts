@@ -1,3 +1,4 @@
+import { historicalContract } from "./historical";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Payload } from "payload";
 import { sql } from "@payloadcms/db-postgres";
@@ -21,6 +22,9 @@ export { freezeTerms, attachPaymentPlan, checkJointIntent, recordTermsReview } f
 type Approval = Extract<FinanceCommand, { action: "approve-terms" }>;
 type Reviewed = Awaited<ReturnType<typeof reviewedTerms>>;
 export type ApprovedTerms = {
+  id: number;
+  supplement: boolean;
+  expiresAt: string;
   terms: Reviewed["plan"];
   version: number;
   jointDigest: string;
@@ -47,6 +51,12 @@ async function authorize(t: Reviewed, staffID: number) {
   const actor = await ctx.p.findByID({ collection: "staff", id: staffID, req: ctx.req, depth: 0 });
   if (!actor.active || !isManager(actor) || !isFinance(actor)) return fail(403);
   if ((await financePersonID(ctx, staffID)) === (await financePersonID(ctx, creator)))
+    return fail(403);
+  if (
+    t.proposal &&
+    (await financePersonID(ctx, staffID)) ===
+      (await financePersonID(ctx, t.proposal.expectedActorID))
+  )
     return fail(403);
   const parties = new Map(
     plan.lines.map(({ payee }) => [payee.kind === "company" ? 0 : payee.id, payee]),
@@ -118,8 +128,12 @@ export async function requireApprovedTerms(
   const t = await reviewedTerms(await frozenTerms(ctx, caseID));
   if (t.q.contractFingerprint !== fingerprint) return fail(409);
   const checked = await proof(t);
-  await requireLiveTerms(ctx, t.q.expiresAt);
+  const expiresAt = t.proposal?.expiresAt ?? t.q.expiresAt;
+  await requireLiveTerms(ctx, expiresAt);
   return {
+    id: t.id,
+    supplement: !!t.proposal,
+    expiresAt,
     terms: t.plan,
     version: t.version,
     jointDigest: t.binding,
@@ -161,9 +175,10 @@ async function approve(ctx: DeliveryContext, user: CrmActor, cmd: Approval) {
   const actor = cmd.expectedActorID;
   await authorize(t, actor);
   await verifyQuoteV3ReviewProof(p, user, req, scope, t.q.id, t.event);
+  if (t.proposal) await historicalContract(ctx, t.plan, cmd.expectedCaseRevision);
   const current =
-    await ctx.query(sql`SELECT id FROM service_quotes WHERE id=${t.q.id} AND status='draft'
-    AND clock_timestamp()<${t.q.expiresAt}::timestamptz AND NOT EXISTS(SELECT 1 FROM finance_term_approvals WHERE terms_id=${t.id})`);
+    await ctx.query(sql`SELECT id FROM service_quotes WHERE id=${t.q.id} AND status=${t.proposal ? "accepted" : "draft"}
+    AND clock_timestamp()<${t.proposal?.expiresAt ?? t.q.expiresAt}::timestamptz AND NOT EXISTS(SELECT 1 FROM finance_term_approvals WHERE terms_id=${t.id})`);
   if (!current.rows.length) return fail(409);
   const input = digestCommand(cmd);
   const result = receipt(cmd);

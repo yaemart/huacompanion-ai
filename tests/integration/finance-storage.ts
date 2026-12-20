@@ -169,7 +169,7 @@ try {
     }
     await assert.rejects(
       db.query(
-        "TRUNCATE finance_events,finance_receipts,finance_grant_audits,finance_term_approvals",
+        "TRUNCATE finance_events,finance_receipts,finance_grant_audits,finance_term_approvals,finance_supplements,finance_term_bindings",
       ),
       pgError("42501"),
     );

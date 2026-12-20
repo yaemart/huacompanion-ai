@@ -1,3 +1,5 @@
+import { verifyItemizationBinding } from "../finance/binding";
+import { deliveryContext } from "./resource-transaction";
 import { createHash } from "node:crypto";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload, PayloadRequest } from "payload";
@@ -100,6 +102,11 @@ export async function itemizeConfirmedQuote(p: Payload, user: CrmActor, raw: unk
       throw new CrmError("请重新核对确认依据和建项记录", 409);
     // Verify the signed original bundle (including line references), without repricing retired contracts.
     await verifyQuoteV3ReviewProof(p, user, req, scope, cmd.quoteID);
+    await verifyItemizationBinding(
+      await deliveryContext(p, req),
+      cmd.quoteID,
+      source.confirmationEventID,
+    );
     if (source.existing) return { alternate: source.existing };
     return insertBatch(
       p,
