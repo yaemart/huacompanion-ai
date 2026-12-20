@@ -167,7 +167,10 @@ try {
       await assert.rejects(db.query(`DELETE FROM ${table}`), pgError("42501"));
       await assert.rejects(db.query(`UPDATE ${table} SET action='tamper'`), pgError("42501"));
     }
-    await assert.rejects(db.query("TRUNCATE finance_events,finance_receipts"), pgError("42501"));
+    await assert.rejects(
+      db.query("TRUNCATE finance_events,finance_receipts,finance_grant_audits"),
+      pgError("42501"),
+    );
     await assert.rejects(financeStorage(p, false, append), pgError("23505"));
     await financeStorage(p, true, async ({ query }) => {
       const row = (
