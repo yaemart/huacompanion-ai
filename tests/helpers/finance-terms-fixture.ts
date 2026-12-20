@@ -256,6 +256,8 @@ export async function financeTermsFixture(p: Payload, db: pg.Client, checkUpgrad
   return {
     x,
     principal,
+    enroll,
+    make,
     body,
     caseID,
     actor,
