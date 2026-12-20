@@ -1,3 +1,4 @@
+import { checkJointIntent, recordTermsReview } from "../finance/terms";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload, PayloadRequest } from "payload";
 import type { QuoteV3StaffCommand } from "../../lib/quote-v3-types";
@@ -41,6 +42,7 @@ export async function reviewQuoteV3(
             intent.operationKey,
           );
     const { quote: q, updatedAt } = material;
+    const payment = await checkJointIntent(p, req, q, intent.jointDigest);
     const at = new Date(
       Math.max(Date.now(), Date.parse(updatedAt) + 1, Date.parse(c.updatedAt) + 1),
     ).toISOString();
@@ -95,6 +97,8 @@ export async function reviewQuoteV3(
     };
     if ("handle" in material)
       await writeQuoteV3ReviewProof(p, req, material.handle, result.eventID);
+    if (payment && intent.action === "review" && intent.decision === "approved")
+      await recordTermsReview(payment, scope.actorID, result.eventID);
     await writeQuoteV3Receipt(p, user, JSON.stringify(intent), result, req);
     return result;
   } catch (error) {

@@ -1,3 +1,4 @@
+import { requiresTerms } from "../finance/terms-scope";
 import type { CollectionSlug, Payload, Where } from "payload";
 import { sql } from "@payloadcms/db-postgres";
 import { executeSQL } from "../db-types";
@@ -159,7 +160,11 @@ export async function accessBusinessPage(
           scheduledAt: c.resourceConfirmed ? c.scheduledAt || null : null,
           publicArrangement: c.resourceConfirmed ? c.publicArrangement || "" : "",
           latestQuote: latest,
-          capabilities: { view: true, confirmQuote: await can(c.id, "confirm-quote") },
+          capabilities: {
+            view: true,
+            confirmQuote:
+              (await can(c.id, "confirm-quote")) && !(await requiresTerms(p, req, c.id)),
+          },
         });
       }
     }

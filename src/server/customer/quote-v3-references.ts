@@ -1,3 +1,4 @@
+import { requiresTerms } from "../finance/terms-scope";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { Payload, PayloadRequest } from "payload";
@@ -32,7 +33,8 @@ export function requireConfirmationTime(q: QuoteV3Stored, at: string) {
 export async function canOfferCustomerQuote(p: Payload, req: PayloadRequest, caseID: number) {
   const c = await p.findByID({ collection: "service-cases", id: caseID, depth: 0, req });
   const id = relationID(c.latestQuote);
-  if (!id || c.stage !== "awaiting-confirmation") return false;
+  if (!id || c.stage !== "awaiting-confirmation" || (await requiresTerms(p, req, caseID)))
+    return false;
   const meta = await p.db.findOne<ServiceQuote>({
     collection: "service-quotes",
     where: { id: { equals: id } },

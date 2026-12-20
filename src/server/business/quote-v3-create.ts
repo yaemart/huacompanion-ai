@@ -1,3 +1,4 @@
+import { attachPaymentPlan } from "../finance/terms";
 import type { Payload, PayloadRequest } from "payload";
 import { sql } from "@payloadcms/db-postgres";
 import type { ServiceQuote } from "../../../payload-types";
@@ -23,7 +24,8 @@ export async function createQuoteV3(
   req: PayloadRequest,
   expandedLimitStatus: 409 | 413 = 413,
 ) {
-  const resolved = await resolveQuoteCatalogInTransaction(p, user, intent, req);
+  const { paymentPlan, ...base } = intent;
+  const resolved = await resolveQuoteCatalogInTransaction(p, user, base, req);
   // Templates, per-line public snapshots and private references are now fully materialized.
   if (Buffer.byteLength(JSON.stringify(resolved), "utf8") > quoteV3StaffBodyLimit)
     return fail(expandedLimitStatus);
@@ -73,6 +75,7 @@ export async function createQuoteV3(
   const bundle = { quote, teamID: resolved.teamID, lines: resolved.lines };
   await insertQuoteV3CatalogLinks(p, req, bundle);
   await insertQuoteV3Costs(p, req, bundle);
+  await attachPaymentPlan(p, req, quote, base.quote.lines, paymentPlan);
   await p.db.updateOne({
     collection: "service-cases",
     id: c.id,

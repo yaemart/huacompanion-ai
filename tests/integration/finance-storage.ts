@@ -168,7 +168,9 @@ try {
       await assert.rejects(db.query(`UPDATE ${table} SET action='tamper'`), pgError("42501"));
     }
     await assert.rejects(
-      db.query("TRUNCATE finance_events,finance_receipts,finance_grant_audits"),
+      db.query(
+        "TRUNCATE finance_events,finance_receipts,finance_grant_audits,finance_term_approvals",
+      ),
       pgError("42501"),
     );
     await assert.rejects(financeStorage(p, false, append), pgError("23505"));

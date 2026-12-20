@@ -1,3 +1,4 @@
+import { requiresTerms } from "../finance/terms-scope";
 import { APIError, type Payload } from "payload";
 import type { ServiceQuote } from "../../../payload-types";
 import { sql } from "@payloadcms/db-postgres";
@@ -61,6 +62,8 @@ export async function confirmQuoteV3(
         !Number.isSafeInteger(c.revision + 1)
       )
         return fail(409);
+      // F07 must atomically capture both consents. Historical receipts replay above.
+      if (await requiresTerms(p, req, caseID)) return fail(409);
       const inquiry = await p.findByID({
         collection: "inquiries",
         id: relationID(c.inquiry)!,

@@ -1,6 +1,7 @@
 ## 当前进度索引
 
-- 2026-12-20 [P3a F05 资金授权与回执](handoffs/shanghai-p3a-f05-grants.md) · [一页小结](shanghai-p3a-f05-grants-summary.md)。#272、#273 的 main CI 各 8/8。F05 待合并，限隔离库。
+- 2026-12-20 [P3a F06 付款计划与双审](handoffs/shanghai-p3a-f06-terms.md) · [四类场景](planning/shanghai-first-orders/06-mixed-order-check.md) · [一页小结](shanghai-p3a-f06-terms-summary.md)。#274 合并后 main 8/8。F06 待合并，联合签认未开放。
+- 2026-12-20 [P3a F05 资金授权与回执](handoffs/shanghai-p3a-f05-grants.md) · [一页小结](shanghai-p3a-f05-grants-summary.md)。#272、#273 的 main CI 各 8/8。F05 已合并，限隔离库。
 - 2026-12-20 [十年 AI 战略与智能体接入](handoffs/ai-agent-strategy.md) · [一页小结](ai-agent-strategy-summary.md)。#273 已合并，未开放外部调用。
 
 - 2026-12-20 [P3a F04 财务岗位与原生会话](handoffs/shanghai-p3a-f04-identity.md) · [一页小结](shanghai-p3a-f04-identity-summary.md)。#271 合并后 main CI 8/8。F04 待合并，未开放资金命令或部署。

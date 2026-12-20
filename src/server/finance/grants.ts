@@ -130,7 +130,19 @@ export async function requireStaffGrant(
   sourceStaffID?: number,
 ) {
   const actor = await currentFinanceActor(ctx, user);
-  const member = await roster(ctx, Number(actor.id));
+  await requireBoundGrant(ctx, Number(actor.id), scope, sourceStaffID);
+  return actor;
+}
+
+// Recheck a previously signed approval without impersonating the approver or opening a session.
+export async function requireBoundGrant(
+  ctx: Context,
+  staffID: number,
+  scope: StaffScope,
+  sourceStaffID?: number,
+) {
+  await assertFinanceOwner(ctx);
+  const member = await roster(ctx, staffID);
   if (!member?.binding || member.team_id !== scope.teamID) return fail(404);
   const review = ["verify-payment", "review-correction", "approve-terms"].includes(
     scope.capability,
@@ -149,7 +161,6 @@ export async function requireStaffGrant(
     AND g.provider_id IS NOT DISTINCT FROM ${provider} AND g.command->>'action'='grant-staff'
     AND g.command->>'capability'=${scope.capability}`,
   );
-  return actor;
 }
 
 export async function requireCustomerGrant(

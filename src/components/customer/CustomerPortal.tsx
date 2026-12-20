@@ -408,7 +408,13 @@ export default function CustomerPortal({
                       caseID={c.id}
                       context={{
                         customerID: data.customerID,
-                        serviceCase: { ...c, capabilities: { view: true, confirmQuote: true } },
+                        serviceCase: {
+                          ...c,
+                          capabilities: {
+                            view: true,
+                            confirmQuote: c.confirmationBlocked !== true,
+                          },
+                        },
                         sessionBinding: c.confirmationSession,
                       }}
                     />
