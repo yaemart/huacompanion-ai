@@ -1,3 +1,5 @@
+import { financeRunID } from "../../../scripts/lib/finance-target.mjs";
+import { deliveryEnvironmentMatches } from "../delivery/transaction";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 import { CrmError } from "../../lib/crm";
@@ -6,7 +8,7 @@ import type { FinanceCommand, FinanceReceipt } from "../../lib/finance/types";
 import { QuoteV3CommitUnknown } from "../business/quote-v3-transaction";
 import type { CrmActor } from "../crm/access";
 import type { DeliveryContext } from "../delivery/resource-transaction";
-import { financeStorage } from "./storage";
+import { financeStorage, assertFinanceOwner } from "./storage";
 import { authorizeGrant, appendGrant, grantAdministrator } from "./grants";
 import { fail, grantCommand, recordGrant, verifyGrant, type GrantCommand } from "./receipts";
 
@@ -55,12 +57,21 @@ export async function grantInTransaction(
   input: FinanceCommand,
 ) {
   if (ctx.readOnly) return fail(503);
+  // A quote caller already owns the global locks. Reuse its session and validate the isolated
+  // database before enabling the same transaction-local guards as the standalone writer.
+  await assertFinanceOwner(ctx);
+  const run = financeRunID();
+  if (!deliveryEnvironmentMatches()) return fail(503);
+  await ctx.query(
+    sql`SELECT set_config('hua.delivery_run',${run},true),set_config('hua.finance_run',${run},true)`,
+  );
   const cmd = grantCommand(input);
   const scope = await authorizeGrant(ctx, user, cmd);
   const prior = await existingGrant(ctx, user, cmd.operationKey, cmd);
-  if (prior) return prior;
-  const id = await appendGrant(ctx, cmd, scope);
-  return recordGrant(ctx, cmd, id);
+  const result = prior ?? (await recordGrant(ctx, cmd, await appendGrant(ctx, cmd, scope)));
+  await assertFinanceOwner(ctx);
+  if (financeRunID() !== run) return fail(503);
+  return result;
 }
 
 export async function submitGrant(p: Payload, user: CrmActor, cmd: GrantCommand) {

@@ -23,9 +23,9 @@ async function service(ctx: Context, id: number, team?: number) {
   return { team: Number(rows[0].team_id), revision: Number(rows[0].revision) };
 }
 
-async function roster(ctx: Context, id: number) {
+async function roster(ctx: Context, id: number, revoking = false) {
   const { rows } = await ctx.query(sql`SELECT r.*,b.id AS binding FROM finance_roster r
-   JOIN staff s ON s.id=r.staff_id AND s.team_id=r.team_id AND s.active
+   JOIN staff s ON s.id=r.staff_id AND s.team_id=r.team_id AND (s.active OR ${revoking})
    LEFT JOIN finance_staff_bindings b ON b.staff_id=r.staff_id AND b.person_id=r.person_id AND b.roster_ref=r.roster_ref
    WHERE r.staff_id=${id}`);
   return rows[0];
@@ -68,7 +68,7 @@ export async function authorizeGrant(
       );
     else await ctx.query(sql`SELECT id FROM customer_accounts WHERE id=${target} FOR UPDATE`);
   }
-  const member = staff ? await roster(ctx, target) : null;
+  const member = staff ? await roster(ctx, target, cmd.action === "revoke-staff") : null;
   if (staff) {
     if (actor.id === target || actor.person === cmd.personID) return fail(403);
     if (!member || member.team_id !== actor.team) return fail(404);
@@ -82,7 +82,8 @@ export async function authorizeGrant(
   let sources: number[] = [];
   let revision = 0;
   if (cmd.action === "grant-staff") {
-    if (cmd.scopeCaseID === null) return fail(403);
+    // Management authority is independently provisioned, never delegated by a grant.
+    if (cmd.scopeCaseID === null || cmd.capability === "manage-grants") return fail(403);
     if (
       cmd.teamID !== actor.team ||
       (cmd.payee.kind === "company" ? null : cmd.payee.id) !== actor.provider
@@ -223,8 +224,7 @@ export async function appendGrant(
         depth: 0,
         req: ctx.req,
       });
-      if (!isFinance(target) || (cmd.capability === "manage-grants" && !isAdmin(target)))
-        return fail(403);
+      if (!isFinance(target)) return fail(403);
     }
   }
   const { rows } =

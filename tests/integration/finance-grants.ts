@@ -266,12 +266,72 @@ try {
       await wait();
     });
     await late;
+    const { quoteV3Transaction } = await import("../../src/server/business/quote-v3-transaction");
+    const { deliveryContext } = await import("../../src/server/delivery/resource-transaction");
+    const rolledBack = { ...grant, operationKey: randomUUID(), grantRevision: 4 };
+    const unchanged = await snapshot();
+    await assert.rejects(
+      quoteV3Transaction(p, async (req) => {
+        const ctx = await deliveryContext(p, req);
+        const receipt = await grantInTransaction(ctx, boss, parseFinance(rolledBack));
+        assert.equal(receipt.operationKey, rolledBack.operationKey);
+        throw Error("abort enclosing quote");
+      }),
+      /abort enclosing quote/,
+    );
+    assert.deepEqual(await snapshot(), unchanged);
+    await denied(() => read(rolledBack.operationKey), 404);
     const scheduled = { ...grant, operationKey: randomUUID(), grantRevision: 4, startsAt: at(2) };
     const future = await send(scheduled);
     assert.deepEqual(await read(scheduled.operationKey), future);
     await denied(() => check(), 403);
     console.log(
       "PASS FIN01/08 roster, self/alias, scope, conflicting replay, real commit loss, audit rollback and both PG lock orders",
+    );
+    // A suspended target cannot exercise or receive a grant, but the administrator can still revoke it.
+    const suspend = (active: boolean) =>
+      p.update({ collection: "staff", id: employee.id, user: admin, data: { active } });
+    const issued = await send({
+      ...grant,
+      operationKey: randomUUID(),
+      grantRevision: 5,
+      expiresAt: at(1),
+    });
+    await suspend(false);
+    await denied(
+      () =>
+        send({ ...grant, capability: "allocate", operationKey: randomUUID(), grantRevision: 6 }),
+      404,
+    );
+    const suspendedRevoke = {
+      ...revoke,
+      operationKey: randomUUID(),
+      grantID: issued.objectID,
+      grantRevision: 6,
+    };
+    assert.equal((await send(suspendedRevoke)).resultCode, "revoked");
+    await suspend(true);
+    const resumed = await login(employee.email);
+    await denied(() => check(scope, resumed), 403);
+    await denied(() => read(issued.operationKey), 404);
+    await p.update({
+      collection: "staff",
+      id: alias.id,
+      user: admin,
+      data: { additionalRoles: ["admin"] },
+    });
+    await denied(
+      () =>
+        send({
+          ...grant,
+          targetStaffID: alias.id,
+          operationKey: randomUUID(),
+          capability: "manage-grants",
+        }),
+      403,
+    );
+    console.log(
+      "PASS original quote rollback, revoke during suspension, no revival on return, no delegated administrator",
     );
     const customer = {
       ...base,
