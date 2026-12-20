@@ -8,6 +8,7 @@ export async function financeTermsFixture(
   db: pg.Client,
   checkUpgrade = false,
   sharedTeam?: Team,
+  hourly = false,
 ) {
   const { quoteConfirmFixture } = await import("../helpers/quote-confirm-fixture");
   const { upgrade } = await import("../helpers/finance-storage-fixture");
@@ -23,7 +24,7 @@ export async function financeTermsFixture(
   const { x, principal, body } = await quoteConfirmFixture(
     p,
     false,
-    true,
+    hourly ? "delivery" : true,
     false,
     undefined,
     sharedTeam,
@@ -228,9 +229,9 @@ export async function financeTermsFixture(
       expectedActorID: manager.id,
       confirmations: {
         responsibility: [...ids].sort(),
-        priceAdjustment: [ids[2]],
-        collection: [ids[2]],
-        unknownCost: [ids[0], ids[2]].sort(),
+        priceAdjustment: ids.slice(2),
+        collection: ids.slice(2),
+        unknownCost: [ids[0], ...ids.slice(2)].sort(),
       },
     };
     await denied(() => quoteV3Action(p, x.manager, { ...decision, jointDigest: "a".repeat(64) }));

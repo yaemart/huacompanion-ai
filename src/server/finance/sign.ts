@@ -1,3 +1,4 @@
+import { bindAmendment, persistAmendment } from "./amendment";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 import { digestCommand, digestTerms } from "../../lib/finance/digest";
@@ -18,6 +19,20 @@ import { recordTermEvent, verifyTermEvent, withTermReceipt, type Consent } from 
 type Joint = Extract<QuoteV3ConfirmIntent, { confirmationVersion: 3 }>;
 type Intent = Joint | Consent;
 export type NativeDecision = Readonly<{ kind: "native-confirmation" }>;
+const amendments = new WeakMap<
+  NativeDecision,
+  { ctx: DeliveryContext; principal: QuoteV3CustomerPrincipal; actionID: number }
+>();
+export function signAmendment(
+  ctx: DeliveryContext,
+  principal: QuoteV3CustomerPrincipal,
+  actionID: number,
+  approval: ApprovedTerms,
+) {
+  const token = Object.freeze({ kind: "native-confirmation" as const });
+  amendments.set(token, { ctx, principal, actionID });
+  return bindAmendment(ctx, token, approval);
+}
 const decisions = new WeakMap<
   NativeDecision,
   {
@@ -89,6 +104,15 @@ export async function signTermsInTransaction(
   approval: ApprovedTerms,
   decision: NativeDecision,
 ): Promise<TermsBinding> {
+  const amended = amendments.get(decision);
+  if (amended) {
+    amendments.delete(decision);
+    if (amended.ctx !== ctx) return fail(403);
+    await prepareFinanceWrite(ctx);
+    const customer = await currentQuoteV3Customer(ctx.p, amended.principal, ctx.req);
+    await authority(ctx, amended.principal, approval.terms.caseID, customer.id);
+    return persistAmendment(ctx, approval, amended.principal, amended.actionID);
+  }
   const source = decisions.get(decision);
   if (!source || source.ctx !== ctx) return fail(403);
   decisions.delete(decision);

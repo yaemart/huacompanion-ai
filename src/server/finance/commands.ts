@@ -73,7 +73,7 @@ export async function customerFundsCommand(
       if (customer.id !== cmd.expectedCustomerID) return fail(403);
       if (cmd.action === "authorize-transfer")
         await requireCustomerGrant(ctx, c, cmd.caseID, cmd.action);
-      // Transfer consents have no write path until F11.
+      // Transfer consents have no write path until F12.
       return fail(503);
     }),
   );

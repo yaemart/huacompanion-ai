@@ -175,7 +175,8 @@ export async function impactState(
     termsID: p.termsID,
     targetTermsID,
   };
-  return { impact, p, blocked: state.source.cancelled || state.source.blocked.size > 0 };
+  const sealed = [...p.amounts.keys()].some((id) => state.source.closed.has(id));
+  return { impact, p, blocked: sealed || state.source.cancelled || state.source.blocked.size > 0 };
 }
 
 // Private preparation for the authorized finance workflow. Never return the other case's facts.

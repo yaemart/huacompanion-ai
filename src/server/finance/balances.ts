@@ -20,35 +20,42 @@ function covered(amount: bigint, assigned: bigint) {
 }
 
 function schedule(source: Source) {
-  const { plan, items, blocked, signedAt, now } = source;
-  return plan.lines.flatMap((line) => {
-    const { lineId, sourceVersion, payee, beneficiary, currency, purpose } = line;
-    const itemID = items.get(lineId) ?? null;
-    const due = new Set(dueInstallments(line, { signedAt, now, node: "schedule" }));
-    return line.installments.map((part) => {
-      const amount = BigInt(part.amountMinor);
-      return {
-        lineId,
-        sourceVersion,
-        payee,
-        beneficiary,
-        currency,
-        purpose,
-        itemID,
-        installmentID: part.installmentID,
-        lineRevision: 1,
-        installmentRevision: 1,
-        amount,
-        assigned: 0n,
-        frozen: 0n,
-        blocked: itemID !== null && blocked.has(itemID),
-        dueAtSchedule: due.has(part),
-        node: part.node,
-        deadline: part.deadline,
-        ...covered(amount, 0n),
-      };
-    });
-  });
+  const { items, blocked, now } = source;
+  const seen = new Set<string>();
+  return source.versions.flatMap(({ plan, signedAt }) =>
+    plan.lines.flatMap((line) => {
+      if (seen.has(line.lineId)) return [];
+      seen.add(line.lineId);
+      const { lineId, sourceVersion, payee, beneficiary, currency, purpose } = line;
+      const itemID = items.get(lineId) ?? null;
+      const due = new Set(dueInstallments(line, { signedAt, now, node: "schedule" }));
+      return line.installments.map((part) => {
+        const amount = BigInt(part.amountMinor);
+        return {
+          lineId,
+          sourceVersion,
+          payee,
+          beneficiary,
+          currency,
+          purpose,
+          itemID,
+          installmentID: part.installmentID,
+          lineRevision: 1,
+          installmentRevision: 1,
+          amount,
+          assigned: 0n,
+          frozen: 0n,
+          pendingReview: 0n,
+          retained: 0n,
+          blocked: itemID !== null && blocked.has(itemID),
+          dueAtSchedule: due.has(part),
+          node: part.node,
+          deadline: part.deadline,
+          ...covered(amount, 0n),
+        };
+      });
+    }),
+  );
 }
 type Schedule = ReturnType<typeof schedule>;
 
@@ -95,7 +102,12 @@ export function applyBatch(
       part.purpose !== e.purpose ||
       !same(part.payee, e.payee) ||
       !same(part.beneficiary, e.beneficiary) ||
-      (!historical && part.blocked) ||
+      (!historical && (part.blocked || source.closed.has(part.installmentID))) ||
+      !source.plan.lines.some(
+        (l) =>
+          l.lineId === part.lineId &&
+          l.installments.some((i) => i.installmentID === part.installmentID),
+      ) ||
       amount > payment.unallocated ||
       amount > part.topUp
     )
@@ -118,7 +130,7 @@ export function applyBatch(
 }
 
 function summarize(plan: Terms, payments: Payments, parts: Schedule) {
-  const payees = new Map(plan.lines.map((l) => [JSON.stringify(l.payee), l.payee]));
+  const payees = new Map([...plan.lines, ...parts].map((l) => [JSON.stringify(l.payee), l.payee]));
   return Array.from(payees.values(), (payee) => {
     const currency = plan.currency;
     const matches = (p: { payee: typeof payee; currency: string }) =>
@@ -165,11 +177,13 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
          AND to_regclass('public.finance_adjustments') IS NOT NULL
          AND to_regclass('public.finance_adjustment_audits') IS NOT NULL
          AND to_regclass('public.finance_adjustment_blocks') IS NOT NULL
+         AND to_regclass('public.finance_amendments') IS NOT NULL
+         AND to_regclass('public.finance_amendment_approvals') IS NOT NULL
          AND to_regclass('public.finance_payment_evidence') IS NOT NULL AS ready
        FROM payload_migrations WHERE name LIKE '%\\_finance\\_%' ORDER BY name DESC LIMIT 1`,
   );
   if (
-    version.rows[0]?.name !== "20261220_220000_finance_adjustments" ||
+    version.rows[0]?.name !== "20261220_230000_finance_amendments" ||
     version.rows[0].ready !== true
   )
     return fail(503);
@@ -177,6 +191,42 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
   const installments = schedule(source);
   await replay(ctx, source, history, installments);
   const payments = history.filter((p) => p.owner === caseID && p.termsID === source.termsID);
+  for (const part of installments) {
+    // A pending disposition suspends use without changing the accounting entries.
+    if (part.blocked) {
+      part.free = 0n;
+      part.transferable = 0n;
+    }
+    const pos = source.closed.get(part.installmentID);
+    if (!pos) continue;
+    if (
+      part.assigned !== BigInt(pos.retained) + BigInt(pos.pendingReview) ||
+      part.itemID !== pos.itemID ||
+      part.lineId !== pos.lineId
+    )
+      return fail(503);
+    part.blocked = true;
+    part.amount = BigInt(pos.amount);
+    part.retained = BigInt(pos.retained);
+    part.pendingReview = BigInt(pos.pendingReview);
+    part.frozen =
+      part.pendingReview +
+      pos.sources.reduce((sum, entry) => {
+        const payment = payments.find((p) => p.id === entry.paymentID);
+        if (
+          !payment ||
+          payment.rootID !== entry.rootID ||
+          payment.amounts.get(part.installmentID) !== BigInt(entry.assigned)
+        )
+          return fail(503);
+        return sum + (payment.pending ? BigInt(entry.retained) : 0n);
+      }, 0n);
+    Object.assign(part, covered(part.amount, part.assigned - part.frozen), {
+      topUp: 0n,
+      free: 0n,
+      transferable: 0n,
+    });
+  }
   const state = { source, payments, installments };
   return {
     status: "known" as const,
@@ -242,8 +292,11 @@ async function replay(
         payment.revision !== cmd.expectedRevision
       )
         return fail(503);
-      if (local) applyBatch({ source, payments, installments }, cmd, true);
-      else {
+      if (local) {
+        const revision = source.versions.find((v) => v.version === cmd.termsVersion);
+        if (!revision) return fail(503);
+        applyBatch({ source: { ...source, ...revision }, payments, installments }, cmd, true);
+      } else {
         // Another case's installments never enter this projection.
         for (const entry of cmd.entries) {
           payment.assigned += BigInt(entry.amountMinor);

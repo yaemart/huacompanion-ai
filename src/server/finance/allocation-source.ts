@@ -1,3 +1,4 @@
+import { amendmentHistory } from "./amendment-history";
 import { sql } from "@payloadcms/db-postgres";
 import { digestTerms } from "../../lib/finance/digest";
 import { parseTerms } from "../../lib/finance/terms";
@@ -52,26 +53,34 @@ export async function allocationSource(ctx: DeliveryContext, caseID: number) {
     plan.contractFingerprint !== q.contractFingerprint
   )
     return fail(503);
+  const { versions, closed } = await amendmentHistory(ctx, binding.termsID, {
+    plan,
+    digest,
+    version: Number(rows[0].version),
+    signedAt: new Date(binding.signedAt).toISOString(),
+  });
+  const current = versions.at(-1)!;
   if (
-    effective.fingerprint !== plan.effectiveFingerprint ||
-    effective.totalMinor !== plan.totalMinor
+    effective.fingerprint !== current.plan.effectiveFingerprint ||
+    effective.totalMinor !== current.plan.totalMinor
   )
     return fail(409);
   const items = new Map<string, number>();
   for (const [id, line] of effective.lines) items.set(line.lineId, id);
-  if (source.existing && plan.lines.some((line) => !items.has(line.lineId))) return fail(503);
+  if (source.existing && current.plan.lines.some((line) => !items.has(line.lineId)))
+    return fail(503);
   const blocked = new Set(effective.paused);
   for (const [id, d] of decisions) if (d.kind === "dispute" || d.kind === "cancel") blocked.add(id);
   return {
-    plan,
+    ...current,
+    versions,
+    closed,
     termsID: binding.termsID,
-    version: Number(rows[0].version),
-    digest,
     caseRevision: c.revision,
     cancelled: c.stage === "cancelled",
     items,
     blocked,
-    signedAt: new Date(binding.signedAt).toISOString(),
+
     now: new Date(Number(rows[0].ms)).toISOString(),
   };
 }

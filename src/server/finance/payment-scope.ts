@@ -1,14 +1,11 @@
 import { sql } from "@payloadcms/db-postgres";
 import { isOperator, relationID } from "../../cms/access";
 import { digestCommand } from "../../lib/finance/digest";
-import { parseTerms } from "../../lib/finance/terms";
-import { validateQuoteV3Stored } from "../../lib/quote-v3-contract";
+import { allocationSource } from "./allocation-source";
 import { recheckNativeStaff } from "../crm/access";
 import { currentQuoteV3Customer } from "../customer/quote-v3-auth";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import { deliveryEvidence } from "../delivery/pending-evidence";
-import { effectiveContract } from "../delivery/effective-contract";
-import { verifiedBinding } from "./binding";
 import type { FinancePrincipal } from "./commands";
 import { requireBoundGrant, requireCustomerGrant, requireStaffGrant, reviewPayees } from "./grants";
 import { fail } from "./receipts";
@@ -111,27 +108,22 @@ export async function paymentContract(
   const source = evidence.sources.get(caseID);
   if (!source || source.quote.id !== quoteID) return fail(409);
   if (!registration) return;
-  const q = validateQuoteV3Stored(source.quote);
-  const current = await effectiveContract(ctx, q);
-  const { rows } =
-    await ctx.query(sql`SELECT t.plan FROM finance_term_bindings b JOIN finance_terms t ON t.id=b.terms_id
-    WHERE b.quote_id=${quoteID} AND t.case_id=${caseID}`);
-  if (!rows.length) return fail(409);
-  const binding = await verifiedBinding(ctx, quoteID, source.confirmationEventID);
-  const plan = parseTerms(rows[0].plan);
+  const current = await allocationSource(ctx, caseID);
+  if (!current) return fail(409);
+  const { plan, items, blocked } = current;
   const payee = registration.payee;
   if (
-    current.fingerprint !== plan.effectiveFingerprint ||
-    current.paused.size ||
     plan.currency !== registration.currency ||
     !plan.lines.some(
       (line) =>
         line.amountMinor > 0 &&
+        !blocked.has(items.get(line.lineId) ?? 0) &&
+        !line.installments.some((i) => current.closed.has(i.installmentID)) &&
         (payee.kind === "company"
           ? line.payee.kind === "company"
           : line.payee.kind === "provider" && line.payee.id === payee.id),
     )
   )
     return fail(409);
-  return binding.termsID;
+  return current.termsID;
 }

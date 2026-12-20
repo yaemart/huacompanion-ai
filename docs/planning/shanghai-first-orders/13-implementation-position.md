@@ -2,15 +2,15 @@
 
 ## 2026-12-20 · 方案 C 当前进展
 
-[总计划与企业验收](../../superpowers/plans/2026-12-01-shanghai-first-orders.md) · [P3a 逐批计划](../../superpowers/plans/2026-12-18-shanghai-p3a-funds.md) · [本轮交接](../../handoffs/shanghai-p3a-f10-corrections.md) · [一页小结](../../shanghai-p3a-f10-corrections-summary.md)
+[总计划与企业验收](../../superpowers/plans/2026-12-01-shanghai-first-orders.md) · [P3a 逐批计划](../../superpowers/plans/2026-12-18-shanghai-p3a-funds.md) · [本轮交接](../../handoffs/shanghai-p3a-f11-amendments.md) · [一页小结](../../shanghai-p3a-f11-amendments-summary.md)
 
-**开发位置。** F01、F02 已合入。#270 已整合平台与外包规划。[F03 隔离存储](../../handoffs/shanghai-p3a-f03-storage.md) 已合并。[F04 原生财务身份](../../handoffs/shanghai-p3a-f04-identity.md) 与 [AI 战略](../../handoffs/ai-agent-strategy.md) 已顺序合并。[F05 授权与回执](../../handoffs/shanghai-p3a-f05-grants.md) 已合并。F06 付款计划、双审和发送已合并。F07 联合签认与存量补签已合并。F08 待核入款与独立核实已合并。F09 分配守恒与分期缺口已合并。F10 在任务分支验证入款更正、撤销与错单归属。客户与 AI、经营规则可以并行准备，尚无真实资金或营业放行。
+**开发位置。** F01、F02 已合入。#270 已整合平台与外包规划。[F03 隔离存储](../../handoffs/shanghai-p3a-f03-storage.md) 已合并。[F04 原生财务身份](../../handoffs/shanghai-p3a-f04-identity.md) 与 [AI 战略](../../handoffs/ai-agent-strategy.md) 已顺序合并。[F05 授权与回执](../../handoffs/shanghai-p3a-f05-grants.md) 已合并。F06 付款计划、双审和发送已合并。F07 联合签认与存量补签已合并。F08 待核入款与独立核实已合并。F09 分配守恒与分期缺口已合并。F10 入款更正与错单归属已合并。F11 在任务分支验证改约重审和待核余款。客户与 AI、经营规则可以并行准备，尚无真实资金或营业放行。
 
 **平台化增补。** [第 14 章](14-provider-platform.md)将服务商准备放到当前经营线，与资金主线并行。[混合订单差异](06-mixed-order-check.md)已记录，F20 核对交付与结算依据，P3b、P3c 验退款、应付及贡献，P4 验人工调度，P5b 再做入驻和任务门户。T16–T20 是新增计划，未执行。P5 顺序调整、扩城与开放交易均待另审。
 
 ### 合并证据
 
-按 main 第一父提交顺序列出 #262 之后的十七次合并。每一行核对合并提交自身触发的 push CI，最后一行是 F10 开发基线。
+按 main 第一父提交顺序列出 #262 之后的二十次合并。每一行核对合并提交自身触发的 push CI，最后一行是 F11 开发基线。
 
 | PR                                                          | 合并提交  | main CI                                                                            | 独立交接                                                                                                                     |
 | ----------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -31,6 +31,9 @@
 | [#277](https://github.com/yaemart/huacompanion-ai/pull/277) | `76f67ea` | [#1419 · 8/8](https://github.com/yaemart/huacompanion-ai/actions/runs/50604125725) | [F07 联合签认与存量补签](../../handoffs/shanghai-p3a-f07-confirm.md)                                                         |
 | [#278](https://github.com/yaemart/huacompanion-ai/pull/278) | `6808a9e` | [#1424 · 8/8](https://github.com/yaemart/huacompanion-ai/actions/runs/50611759857) | [F08 待核入款与独立核实](../../handoffs/shanghai-p3a-f08-payments.md)                                                        |
 | [#279](https://github.com/yaemart/huacompanion-ai/pull/279) | `8417210` | [#1431 · 8/8](https://github.com/yaemart/huacompanion-ai/actions/runs/50619277704) | [F09 分配守恒与分期缺口](../../handoffs/shanghai-p3a-f09-allocations.md)                                                     |
+| [#280](https://github.com/yaemart/huacompanion-ai/pull/280) | `feb0394` | [#1440 · 8/8](https://github.com/yaemart/huacompanion-ai/actions/runs/50628815899) | [手机端设计规划](../../handoffs/mobile-design-program.md)                                                                    |
+| [#281](https://github.com/yaemart/huacompanion-ai/pull/281) | `0440be7` | [#1445 · 8/8](https://github.com/yaemart/huacompanion-ai/actions/runs/50632738045) | [M01 双语原型](../../handoffs/mobile-m01-prototype.md)                                                                       |
+| [#282](https://github.com/yaemart/huacompanion-ai/pull/282) | `feb1430` | [#1450 · 8/8](https://github.com/yaemart/huacompanion-ai/actions/runs/50636695833) | [F10 入款更正与错单归属](../../handoffs/shanghai-p3a-f10-corrections.md)                                                     |
 
 ### 阶段与剩余条件
 
@@ -41,7 +44,7 @@
 | P2a 目录     | [受控版本维护](../../handoffs/shanghai-p2a-closeout.md)已实现。[B15](../../handoffs/shanghai-p2b-quote-acceptance.md)已补 S01 实际库标记不符时原生 HTTP 拒绝与恢复                                                            | S02 仍须独立验证退出、换号、撤权后三种迟到响应。真实资格、价格和容量未批准                                                                                                                               |
 | P2b 报价     | [B15 组合验收](../../handoffs/shanghai-p2b-quote-acceptance.md)覆盖格式 3 责任、成本隔离、审批、发送和客户确认                                                                                                                | [B11b-M01](../../handoffs/shanghai-p2b-confirm-command.md)旧轨确认后门户读取时间，[B12-M01/M02](../../handoffs/shanghai-p2b-quote-http.md)提交未知的 503 响应、OPTIONS 和 405 响应头仍待补测             |
 | P2c 分项交付 | [C01–C11](../../handoffs/shanghai-p2c-closeout-p3-design.md)已完成建项、资源、执行、争议、改约及结案的隔离验收                                                                                                                | 交付演练证明不能作实收依据。实体设备、独立人员和实际履约承诺仍需验收                                                                                                                                     |
-| P3 经营账    | [F01](../../handoffs/shanghai-p3a-f01-amounts.md)与 [F02](../../handoffs/shanghai-p3a-f02-protocol.md)完成金额、分期、覆盖及协议。[P3 设计](../../superpowers/specs/2026-12-18-shanghai-p3-finance-design.md)与四项规则已接受 | F03–F09 已合并，F10 待合并，F11–F20 未实施。已核对企业场景，F20 验资金与交付。再做 P3b 退款与结算、P3c 工时成本与归因，整单复验后再评估营业                                                              |
+| P3 经营账    | [F01](../../handoffs/shanghai-p3a-f01-amounts.md)与 [F02](../../handoffs/shanghai-p3a-f02-protocol.md)完成金额、分期、覆盖及协议。[P3 设计](../../superpowers/specs/2026-12-18-shanghai-p3-finance-design.md)与四项规则已接受 | F03–F10 已合并，F11 待合并，F12–F20 未实施。已核对企业场景，F20 验资金与交付。再做 P3b 退款与结算、P3c 工时成本与归因，整单复验后再评估营业                                                              |
 | 客户与 AI    | [客户经营方案](../../superpowers/specs/2026-12-18-shanghai-customer-ai-design.md)纳入总计划。受控原题离线回归通过                                                                                                             | 33、42 题人工意见、陌生问法、需求草稿与企业复订待验。未验证真实模型解决率或外部渠道                                                                                                                      |
 | P4 目标环境  | [#266 恢复演练](../../handoffs/offline-backup-restore.md)仅验证虚构包及隔离恢复                                                                                                                                               | P1–P3 和适用经营规则就绪后，在另批批准窗口核对实际 SHA、开关、邮件、真实模型、人员、资金和恢复。本轮不部署，线上版本未核实                                                                               |
 | P5 扩展      | 保留活动、服务商门户、推广伙伴、订阅权益顺序                                                                                                                                                                                  | P5d 再评估 VIP 年卡和企业额度。客户分类不授予他单访问权，示例折扣与门槛不用于销售                                                                                                                        |
