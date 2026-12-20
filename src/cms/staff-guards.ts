@@ -1,7 +1,7 @@
 import { supportAssignmentToken } from "./support/trusted.ts";
 import { Forbidden } from "payload";
 import type { CollectionBeforeChangeHook } from "payload";
-import { hasRole, isAdmin, isManager, relationID } from "./access.ts";
+import { hasRole, isAdmin, isFinance, isManager, relationID } from "./access.ts";
 
 export const authorityFields = [
   "role",
@@ -44,6 +44,13 @@ export const guardStaffChange: CollectionBeforeChangeHook = async ({
   if (operation === "update" && authorityChanged(data, originalDoc)) {
     await staffLock(req);
     if (!isAdmin(req.user)) throw new Forbidden();
+    // Existing staff administration never doubles as self-assignment of finance.
+    if (
+      String(req.user?.id) === String(originalDoc.id) &&
+      !isFinance(originalDoc) &&
+      isFinance({ ...originalDoc, ...data })
+    )
+      throw new Forbidden();
     if (isAdmin(originalDoc) && !isAdmin({ ...originalDoc, ...data })) {
       const others = await req.payload.find({
         collection: "staff",

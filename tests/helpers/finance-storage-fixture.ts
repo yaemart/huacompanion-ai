@@ -15,6 +15,7 @@ import {
   captureCrmAccessRestore,
   restoreCrmAccess,
 } from "../../scripts/lib/customer-access-restore.mjs";
+import { down as downIdentity } from "../../src/migrations/20261220_100000_finance_identity";
 import { down } from "../../src/migrations/20261220_080000_finance_core";
 import { databaseFingerprints } from "./database-fingerprints";
 
@@ -24,17 +25,22 @@ export async function downgrade(db: pg.Client) {
   } as unknown as MigrateDownArgs);
 }
 
-export async function upgrade(db: pg.Client) {
+export async function downgradeIdentity(db: pg.Client) {
+  await downIdentity({
+    db: { execute: (statement: string) => db.query(statement) },
+  } as unknown as MigrateDownArgs);
+}
+
+export async function upgrade(db: pg.Client, identityOnly = false) {
+  const names = ["20261220_100000_finance_identity"];
+  if (!identityOnly) names.push("20261220_080000_finance_core");
   await db.query("BEGIN");
   try {
-    await downgrade(db);
+    await downgradeIdentity(db);
+    if (!identityOnly) await downgrade(db);
     assert.equal(
-      (
-        await db.query("DELETE FROM payload_migrations WHERE name=$1", [
-          "20261220_080000_finance_core",
-        ])
-      ).rowCount,
-      1,
+      (await db.query("DELETE FROM payload_migrations WHERE name=ANY($1)", [names])).rowCount,
+      names.length,
     );
     await db.query("COMMIT");
   } catch (error) {
@@ -42,8 +48,14 @@ export async function upgrade(db: pg.Client) {
     throw error;
   }
   const old = (await databaseFingerprints(db)).filter((r) => r.table !== "payload_migrations");
-  assert.ok(old.some((r) => r.table === "service_quote_v3_receipts" && Number(r.count) > 0));
-  assert.ok(!old.some((r) => r.table.startsWith("finance_")));
+  if (identityOnly) {
+    assert.ok(old.some((r) => r.table === "staff" && Number(r.count) > 0));
+    assert.ok(!old.some((r) => r.table === "finance_staff_bindings"));
+    assert.ok(old.some((r) => r.table === "finance_receipts"));
+  } else {
+    assert.ok(old.some((r) => r.table === "service_quote_v3_receipts" && Number(r.count) > 0));
+    assert.ok(!old.some((r) => r.table.startsWith("finance_")));
+  }
   const migrate = () =>
     execFileSync(
       process.execPath,
@@ -58,7 +70,7 @@ export async function upgrade(db: pg.Client) {
   migrate();
   assert.deepEqual(await databaseFingerprints(db, old), old);
   const first = await databaseFingerprints(db);
-  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 2);
+  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 3);
   migrate();
   assert.deepEqual(await databaseFingerprints(db), first);
 }

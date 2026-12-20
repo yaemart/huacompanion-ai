@@ -1,5 +1,5 @@
 // Keep the runner allowlist and server purpose check in sync.
-export const financeModes = Object.freeze(["finance-storage"]);
+export const financeModes = Object.freeze(["finance-storage", "finance-identity"]);
 
 export function financeRunID() {
   const env = process.env;
