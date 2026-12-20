@@ -1,3 +1,4 @@
+import { verifyAmendmentBinding } from "../finance/amendment-history";
 import { sql } from "@payloadcms/db-postgres";
 import type {
   QuoteV3FrozenLine,
@@ -112,6 +113,7 @@ export async function effectiveContract(
         });
     }
     if (status === "sent") continue;
+    if (material.finance) await verifyAmendmentBinding(ctx, id(row.id));
     for (const { itemID, lineId } of last.assigned) {
       const item = added.get(itemID);
       const line = material.bundle?.quote.lines.find((l) => l.lineId === lineId);

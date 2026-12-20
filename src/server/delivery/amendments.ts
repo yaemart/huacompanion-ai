@@ -39,6 +39,7 @@ export async function readAmendment(
     });
     const review = isManager(ctx.actor)
       ? {
+          ...(material.finance ? { finance: material.finance } : {}),
           required: material.required,
           lines: material.bundle ? quoteReviewLines(material.bundle) : [],
           costs: material.bundle?.lines.map((l) => ({ lineId: l.lineId, cost: l.cost })) ?? [],

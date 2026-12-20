@@ -18,8 +18,9 @@ export async function allocationFixture(
   db: pg.Client,
   direct = false,
   sharedTeam?: Team,
+  hourly?: "single" | "siblings",
 ) {
-  const f = await financeTermsFixture(p, db, false, sharedTeam);
+  const f = await financeTermsFixture(p, db, false, sharedTeam, !!hourly);
   const { actor, independent, caseID, admin, boss, x, lines } = f;
   const { at, team } = x.f;
   const company = { kind: "company" as const };
@@ -115,6 +116,13 @@ export async function allocationFixture(
     installmentID: randomUUID(),
     amountMinor: lines[0].amountMinor - 100,
   });
+  if (hourly) {
+    const count = hourly === "single" ? 1 : 2;
+    lines.splice(count);
+    x.body.quote.lines.splice(count);
+    assert.equal(lines[0].amountMinor, 100000);
+    lines[0].installments = [{ ...first, amountMinor: 100000 }];
+  }
   const draft = await f.prepare(0);
   await draft.send();
   const sent = await draft.row();

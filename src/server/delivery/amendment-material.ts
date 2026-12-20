@@ -1,3 +1,4 @@
+import { amendmentPlan } from "../finance/amendment-plan";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
@@ -177,6 +178,7 @@ export async function assembleAmendment(
     signedDraft,
   );
   const allAffected = !isDeepStrictEqual(shared(currentBase), terms);
+  const newKeys = [...byKey.keys()];
   const lines = [];
   let count = effective.retained.length;
   for (const m of cmd.mapping) {
@@ -281,7 +283,19 @@ export async function assembleAmendment(
   const fingerprint = createHash("sha256")
     .update(JSON.stringify(["delivery-amendment-v1", proposal]))
     .digest("hex");
+  const finance = await amendmentPlan(
+    ctx,
+    c.id,
+    cmd.previousFingerprint,
+    fingerprint,
+    totalMinor,
+    lines,
+    bundle,
+    newKeys,
+    "paymentPlan" in cmd ? cmd.paymentPlan : undefined,
+  );
   return {
+    ...(finance ? { finance } : {}),
     batchID: origin.existing.batchID,
     teamID: scope.teamID,
     proposal,

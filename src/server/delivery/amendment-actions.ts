@@ -1,3 +1,4 @@
+import { verifyAmendmentBinding } from "../finance/amendment-history";
 import { sql } from "@payloadcms/db-postgres";
 import { isDeepStrictEqual } from "node:util";
 import { decisionSeal } from "./decision-transaction";
@@ -95,7 +96,9 @@ export async function actionReceipt(ctx: ActionContext, cmd: LifecycleCommand) {
   ).rows[0];
   if (!row) return null;
   if (!isDeepStrictEqual(verified(ctx, row).cmd, cmd)) return fail();
-  await lifecycle(ctx, cmd.caseID, cmd.amendmentID);
+  const stored = await lifecycle(ctx, cmd.caseID, cmd.amendmentID);
+  if (stored.material.finance && cmd.action === "confirm")
+    await verifyAmendmentBinding(ctx, id(row.id));
   return {
     caseID: cmd.caseID,
     amendmentID: cmd.amendmentID,
@@ -154,4 +157,5 @@ export async function appendAction(
   await ctx.query(sql`INSERT INTO delivery_amendment_actions
  (id,service_case_id,amendment_id,revision,status,staff_id,customer_id,operation_key,fingerprint,previous_fingerprint,record,signature)
  VALUES(${eventID},${cmd.caseID},${cmd.amendmentID},${revision},${status},${staff},${customer},${cmd.operationKey},${cmd.fingerprint},${cmd.previousFingerprint},${record},${mac})`);
+  return eventID;
 }
