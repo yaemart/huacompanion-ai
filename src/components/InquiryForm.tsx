@@ -1,9 +1,10 @@
 "use client";
+import { ClosedEnquiry, usePublicNavigation } from "./PublicNavigation";
 import { InquiryReceipt } from "./InquiryReceipt";
 import { HousekeepingIntakeFields } from "./HousekeepingIntakeFields";
 import { homeText } from "@/lib/housekeeping-copy";
 import { homeRequestFields, homeProviderFields } from "@/lib/housekeeping";
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { services } from "@/lib/content";
 import { catalogCities } from "@/lib/catalog-options";
@@ -40,6 +41,7 @@ export function InquiryForm({
   initialValues?: Record<string, string>;
   catalogSelection?: CatalogSelection;
 }) {
+  const navigation = usePublicNavigation();
   const testMode = ["local", "trial"].includes(process.env.NEXT_PUBLIC_FORM_MODE || "");
   const trialMode = process.env.NEXT_PUBLIC_FORM_MODE === "trial";
   const [contactFax, setContactFax] = useState("");
@@ -66,6 +68,27 @@ export function InquiryForm({
     [errors, setErrors] = useState<Record<string, string>>({}),
     [checked, setChecked] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const focusError = useRef(false);
+  useEffect(() => {
+    if (!focusError.current || saving || attempted) return;
+    focusError.current = false;
+    const invalid = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    (invalid ?? heading.current)?.focus();
+  }, [errors, saving, attempted, step]);
+  if (
+    !partner &&
+    !supportConversation &&
+    navigation?.intakeOpen === false &&
+    (locale === "zh" || locale === "en") &&
+    !attempted
+  )
+    return (
+      <section className="section">
+        <h1>{c("Tell us about your plans.")}</h1>
+        <ClosedEnquiry locale={locale} />
+      </section>
+    );
   const labels: Record<string, string> = {
     ...Object.fromEntries(
       [...homeRequestFields, ...homeProviderFields].map((k) => [k, homeText(locale, k)]),
@@ -198,7 +221,7 @@ export function InquiryForm({
     const found = validateStep(kind, step, values, locale);
     setErrors(found);
     if (Object.keys(found).length) {
-      setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0);
+      focusError.current = true;
       return;
     }
     if (step < 3) move(step + 1);
@@ -254,7 +277,7 @@ export function InquiryForm({
             setAttempted(false);
             setErrors(result.fields || {});
             setStep(errorStep(kind, result.fields || {}));
-            setTimeout(() => heading.current?.focus(), 0);
+            focusError.current = true;
             setSaveError(
               result.fields?.source || c("Please check the highlighted fields before continuing."),
             );
@@ -368,7 +391,7 @@ export function InquiryForm({
             </Link>
           </div>
         )}
-        <form onSubmit={submit} noValidate>
+        <form ref={form} onSubmit={submit} noValidate>
           {!supportConversation && (
             <div hidden aria-hidden="true">
               <label htmlFor="contactFax">Leave this field empty</label>
@@ -404,10 +427,14 @@ export function InquiryForm({
                     {c("How can we help? Select all that apply.", "服务类别（可多选）")} *
                   </legend>
                   <div className="category-grid">
-                    {services.map((s) => (
+                    {services.map((s, index) => (
                       <label key={s.slug} className={categories.includes(s.slug) ? "chosen" : ""}>
                         <input
                           type="checkbox"
+                          aria-invalid={index === 0 && errors.categories ? true : undefined}
+                          aria-describedby={
+                            index === 0 && errors.categories ? "category-error" : undefined
+                          }
                           checked={categories.includes(s.slug)}
                           onChange={() =>
                             set(
@@ -424,7 +451,7 @@ export function InquiryForm({
                     ))}
                   </div>
                   {errors.categories && (
-                    <p role="alert" className="field-error">
+                    <p id="category-error" role="alert" className="field-error">
                       {errors.categories}
                     </p>
                   )}

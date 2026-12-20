@@ -130,3 +130,83 @@ assert.doesNotMatch(subnavigation, /href="\/en\/providers"/);
 console.log("PASS catalog subnavigation hides empty directories");
 const home = render(<PublishedSite locale="en" slug={[]} contents={[]} />);
 assert.doesNotMatch(home, /HUA COMPANION · SHANGHAI/);
+
+const mobileItems: ContentBody[] = [
+  ...docs,
+  ...["sh-car-rental-coordination", "sh-arrival-assistance", "sh-driving-assistance"].map(
+    (contentKey) => ({
+      ...project,
+      contentKey,
+      slug: "published-" + contentKey,
+      title: contentKey,
+    }),
+  ),
+  { ...project, locale: "zh", slug: "other-language" },
+  {
+    ...docs[0],
+    kind: "service",
+    slug: "transport",
+    contentKey: "service-transport",
+    title: "Transport",
+  },
+];
+function mobile(child: React.ReactNode, intakeOpen = true) {
+  return render(
+    <PublicNavigationProvider
+      value={{ ...buildPublicNavigation(mobileItems, data.origin), intakeOpen }}
+    >
+      {child}
+    </PublicNavigationProvider>,
+  );
+}
+const landing = mobile(<PublishedSite locale="en" slug={[]} contents={mobileItems} />);
+assert.match(landing, /Welcome to/);
+assert.match(landing, /href="\/en\/services\/projects\/published-sh-driving-assistance"/);
+assert.doesNotMatch(landing, /other-language|Cedar Studio|SHA-0316/);
+assert.match(landing, /aria-label="Mobile navigation"/);
+const phoneNav = landing.match(/<nav[^>]+aria-label="Mobile navigation"[\s\S]*?<\/nav>/)?.[0] || "";
+assert.match(phoneNav, /href="\/en\/services"/);
+assert.doesNotMatch(phoneNav, /\/account|\/support/);
+const closed = mobile(<PublishedSite locale="en" slug={[]} contents={mobileItems} />, false);
+assert.match(closed, /Enquiries are closed/);
+assert.doesNotMatch(
+  closed.split('class="mobile-home"')[1].split('<section class="section">')[0],
+  /href="\/en\/request"/,
+);
+const serviceDetail = mobile(
+  <PublishedSite locale="en" slug={["services", "transport"]} contents={mobileItems} />,
+);
+assert.match(serviceDetail, /href="\/en\/request\?service=transport"/);
+assert.doesNotMatch(home, /published-sh-driving|\/services\/projects|Cedar Studio/);
+console.log("PASS mobile published services, locale, navigation and closed intake");
+
+const enabledNav =
+  mobile(
+    <SiteProvider
+      value={{ activeLocales: ["en", "zh"], features: { textChat: true, customerCenter: true } }}
+    >
+      <Header locale="zh" />
+    </SiteProvider>,
+  ).match(/<nav[^>]+aria-label="手机导航"[\s\S]*?<\/nav>/)?.[0] || "";
+for (const path of ["services", "support", "account#orders", "account"])
+  assert.ok(enabledNav.includes('href="/zh/' + path + '"'));
+assert.doesNotMatch(enabledNav, /\/en\//);
+
+import { InquiryForm } from "../../src/components/InquiryForm";
+const paused = mobile(<InquiryForm locale="zh" kind="request" />, false);
+assert.match(paused, /在线咨询暂未开放/);
+assert.doesNotMatch(paused, /<form|\/zh\/contact/);
+const closedService = mobile(
+  <PublishedSite locale="en" slug={["services", "transport"]} contents={mobileItems} />,
+  false,
+);
+assert.match(closedService, /Enquiries are closed/);
+assert.doesNotMatch(closedService, /href="\/en\/request\?service=transport"/);
+const contact = render(
+  <PublicNavigationProvider value={{ ...data, paths: ["/en/contact"], intakeOpen: false }}>
+    <InquiryForm locale="en" kind="request" />
+  </PublicNavigationProvider>,
+);
+assert.match(contact, /href="\/en\/contact"/);
+assert.doesNotMatch(contact, /<form/);
+console.log("PASS gated account, help, paused service and published contact fallback");

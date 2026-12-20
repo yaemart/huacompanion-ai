@@ -2,7 +2,7 @@ import type { ContentBody } from "./content-model.ts";
 import type { Locale } from "./locales.ts";
 import { contentSections, sectionFor } from "./content-sections.ts";
 
-export type PublicNavigationData = { paths: string[]; origin: string };
+export type PublicNavigationData = { paths: string[]; origin: string; intakeOpen?: boolean };
 const sections: Partial<Record<ContentBody["kind"], string>> = {
   service: "services",
   "service-project": "services/projects",

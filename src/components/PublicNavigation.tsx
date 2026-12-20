@@ -46,3 +46,41 @@ export function VisaCheckerLink({ locale }: { locale: Locale }) {
     </Link>
   );
 }
+export function ClosedEnquiry({ locale }: { locale: Locale }) {
+  const data = usePublicNavigation();
+  const zh = locale === "zh";
+  const href = "/" + locale + "/contact";
+  return (
+    <p role="status" className="notice">
+      {zh ? "在线咨询暂未开放。" : "Enquiries are closed. "}
+      {data?.paths.includes(href) && (
+        <Link className="text-link" href={href}>
+          {zh ? "查看联系方式" : "Contact details"}
+        </Link>
+      )}
+    </p>
+  );
+}
+
+export function EnquiryLink({
+  locale,
+  href,
+  children,
+  className,
+  secondary,
+}: {
+  locale: Locale;
+  href: string;
+  children: ReactNode;
+  className?: string;
+  secondary?: boolean;
+}) {
+  const data = usePublicNavigation();
+  if (data?.intakeOpen === false && (locale === "en" || locale === "zh"))
+    return secondary ? null : <ClosedEnquiry locale={locale} />;
+  return (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  );
+}

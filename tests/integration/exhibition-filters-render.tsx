@@ -85,7 +85,18 @@ const past = render(
   <ExhibitionPage locale="en" items={items} query={{ period: "past", month: "2020-01" }} />,
 );
 assert.match(past, /<option value="2020-01" selected="">/);
-assert.match(past, /href="\/en\/exhibitions\/past-fixture"/);
+assert.ok(past.includes('href="/en/exhibitions/past-fixture?month=2020-01&amp;period=past"'));
+const detailWithFilters = render(
+  <ExhibitionPage
+    locale="en"
+    items={items}
+    detail={items[1]}
+    query={{ q: "a & b", period: "past", page: "2" }}
+  />,
+);
+assert.ok(
+  detailWithFilters.includes('href="/en/exhibitions?q=a+%26+b&amp;period=past&amp;page=2"'),
+);
 assert.doesNotMatch(past, /href="\/en\/exhibitions\/future-fixture"/);
 const empty = render(<ExhibitionPage locale="en" items={items} query={{ month: "2080-01" }} />);
 assert.match(empty, /<option value="2080-01" selected="">/);
@@ -95,8 +106,8 @@ console.log(
   "PASS native collapsed GET filters, month options, default upcoming, archive and empty result recovery",
 );
 const all = render(<ExhibitionPage locale="en" items={items} query={{ period: "all" }} />);
-assert.match(all, /href="\/en\/exhibitions\/past-fixture"/);
-assert.match(all, /href="\/en\/exhibitions\/future-fixture"/);
+assert.ok(all.includes('href="/en/exhibitions/past-fixture?period=all"'));
+assert.ok(all.includes('href="/en/exhibitions/future-fixture?period=all"'));
 const many = Array.from({ length: 13 }, (_, i) => event(`fair-${i}`, "2099-12-29", "2100-01-02"));
 const paged = render(
   <ExhibitionPage

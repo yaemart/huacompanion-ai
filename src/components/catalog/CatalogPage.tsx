@@ -1,3 +1,4 @@
+import { EnquiryLink } from "../PublicNavigation";
 import { HousekeepingDetails } from "./HousekeepingDetails";
 import { homeText } from "@/lib/housekeeping-copy";
 import { homeServices } from "@/lib/housekeeping";
@@ -98,7 +99,8 @@ export function CatalogPage({
               {publicText(locale, "Updated")}: {detail.publishedAt?.slice(0, 10)}
             </p>
             {detail.acceptingInquiries ? (
-              <Link
+              <EnquiryLink
+                locale={locale}
                 className="button"
                 href={
                   `/${locale}/request?` +
@@ -117,7 +119,7 @@ export function CatalogPage({
                 }
               >
                 {publicText(locale, "Enquire through Hua")} ↗
-              </Link>
+              </EnquiryLink>
             ) : (
               <p role="status">
                 {publicText(
@@ -293,7 +295,9 @@ export function CatalogPage({
                   locale,
                   "No published matches. Clear the filters or send Hua your requirements.",
                 )}{" "}
-                <Link href={`/${locale}/request`}>{publicText(locale, "Send an enquiry")}</Link>
+                <EnquiryLink locale={locale} href={`/${locale}/request`}>
+                  {publicText(locale, "Send an enquiry")}
+                </EnquiryLink>
               </p>
             )}
             {count > 1 && (

@@ -1,3 +1,4 @@
+import { EnquiryLink } from "../PublicNavigation";
 import Link from "next/link";
 import { ExhibitionVisitorDetails } from "./ExhibitionVisitorDetails";
 import { ExhibitionNextEdition } from "./ExhibitionNextEdition";
@@ -48,6 +49,14 @@ export function ExhibitionPage({
     detail?.locale === locale && detail.kind === "exhibition" && detail.exhibition
       ? detail
       : undefined;
+  const filters = new URLSearchParams();
+  for (const key of ["city", "industry", "month", "q", "period", "page"] as const) {
+    const raw = query[key];
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    if (typeof value === "string" && value) filters.set(key, value);
+  }
+  query = Object.fromEntries(filters);
+  const suffix = filters.size ? "?" + filters.toString() : "";
   const period = query.period === "past" || query.period === "all" ? query.period : "upcoming";
   const filtered = filterExhibitions(localItems, { ...query, period });
   const months = exhibitionMonths(localItems, query.month);
@@ -64,9 +73,7 @@ export function ExhibitionPage({
     Math.max(1, Number.isSafeInteger(Number(query.page)) ? Number(query.page) : 1),
   );
   function pageHref(p: number) {
-    const params = new URLSearchParams();
-    for (const key of ["city", "industry", "month", "q", "period"] as const)
-      if (query[key]) params.set(key, query[key]!);
+    const params = new URLSearchParams(filters);
     params.set("page", String(p));
     return `${base}?${params}`;
   }
@@ -141,7 +148,7 @@ export function ExhibitionPage({
       <main id="main" className="section exhibition-page" dir={locale === "ar" ? "rtl" : "ltr"}>
         {selected && e && status ? (
           <>
-            <Link href={base}>← {t("title")}</Link>
+            <Link href={base + suffix}>← {t("title")}</Link>
             <div className="exhibition-heading">
               <span className={`exhibition-status exhibition-status-${status}`}>{t(status)}</span>
               <span>{cityLabel(e.city, locale)}</span>
@@ -214,14 +221,16 @@ export function ExhibitionPage({
             />
             <section className="exhibition-inquiry">
               {canEnquire ? (
-                <Link className="button" href={enquiry(selected.contentKey)}>
+                <EnquiryLink locale={locale} className="button" href={enquiry(selected.contentKey)}>
                   {t("enquire")} ↗
-                </Link>
+                </EnquiryLink>
               ) : (
                 <p role="status">{t(closed ? "unavailable" : "paused")}</p>
               )}
               <p>{t("disclaimer")}</p>
-              <Link href={`/${locale}/request`}>{t("general")}</Link>
+              <EnquiryLink locale={locale} secondary href={`/${locale}/request`}>
+                {t("general")}
+              </EnquiryLink>
             </section>
             {related.length > 0 && (
               <section>
@@ -240,9 +249,13 @@ export function ExhibitionPage({
                       </Link>
                       {canEnquire && project.acceptingInquiries && (
                         <p>
-                          <Link href={enquiry(selected.contentKey, project.contentKey)}>
+                          <EnquiryLink
+                            locale={locale}
+                            secondary
+                            href={enquiry(selected.contentKey, project.contentKey)}
+                          >
                             {t("projectEnquire")} ↗
-                          </Link>
+                          </EnquiryLink>
                         </p>
                       )}
                     </article>
@@ -349,7 +362,7 @@ export function ExhibitionPage({
                       </span>
                     </div>
                     <h2>
-                      <Link href={exhibitionPath(d)}>{d.title}</Link>
+                      <Link href={exhibitionPath(d) + suffix}>{d.title}</Link>
                     </h2>
                     <p>{d.summary}</p>
                     <p className="exhibition-date">
@@ -366,7 +379,7 @@ export function ExhibitionPage({
                     <p>
                       {event.industries.map((i) => exhibitionIndustryLabel(i, locale)).join(" · ")}
                     </p>
-                    <Link href={exhibitionPath(d)}>{t("details")} →</Link>
+                    <Link href={exhibitionPath(d) + suffix}>{t("details")} →</Link>
                   </article>
                 );
               })}
@@ -376,7 +389,9 @@ export function ExhibitionPage({
                 <h2>{t("empty")}</h2>
                 <div className="exhibition-actions">
                   <Link href={base}>{t("reset")}</Link>
-                  <Link href={`/${locale}/request`}>{t("general")}</Link>
+                  <EnquiryLink locale={locale} href={`/${locale}/request`}>
+                    {t("general")}
+                  </EnquiryLink>
                 </div>
               </div>
             )}
