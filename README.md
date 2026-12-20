@@ -1,12 +1,18 @@
 # 华伴 · Hua Companion
 
+**长期定位**　面向全球个人、企业及其授权 AI 智能体的中国本地服务平台。上海先验证落地协助、驾驶资格办理协助和租车协调。现有目录提供机器可读的公开信息，服务安排、合同与资金仍按原业务权限处理。
+
+[2026–2036 项目总纲](docs/tasks/2026-12-20-hua-strategy.md) · [整体开发计划](docs/superpowers/plans/2026-12-01-shanghai-first-orders.md) · [智能体接入与架构评估](docs/planning/shanghai-first-orders/15-agent-access.md) · [一页小结](docs/ai-agent-strategy-summary.md)
+
+具体开发进度按[独立交接索引](docs/handoff.md)及已合入的阶段证据核对。下文早期验收和托管说明保留作历史参考。
+
 ## 本地亲测入口
 
 先以本地“客户友好、编辑友好”验收推进，11月30日不再是上线日期。运行`npm run local:start`或双击根目录[start.command](start.command)，首次自动准备独立演示库、已发布的虚构内容、业务数据及五个账号。启动、关闭、重置与账号说明见[一页本地测试指南](docs/local-testing-guide.md)。演示使用3100/55442，不覆盖原3000/55438环境；每次拉取新代码后关闭并重开演示。
 
 面向来华客户的服务信息、咨询和员工协作平台。当前已完成收敛代码与本机部署准备，**尚未在真实托管环境试运行或正式发布**。公开语言默认为英文、中文，根路径进入英文首页；其余五语与高级模块保留代码并关闭入口。先看[一页中文小结](docs/project-status-2026-11-07.md)，完整状态见[功能清单](docs/feature-inventory.md)。
 
-当前开发以[2026-11-08总指令](docs/tasks/2026-11-08-master-plan.md)为准，按[本地清单](docs/tasks/local-test-checklist.md)亲测；原[流量入口分阶段任务书](docs/traffic-entry-task.md)作历史参考；停止点A已确认[Render托管](docs/hosting-options.md)与[Cloudflare加站内汇总](docs/analytics-options.md)，当前仅继续本地开发测试。此前的收敛工作作为基础复用，新功能按步骤独立 PR。[阶段1完整开发任务书与实施顺序](docs/traffic-entry-phase1-plan.md)已整理，1.1政策数据/审核/正式投影、1.2纯查询及1.3a/b/c中英文SSR、浏览器查询及正式FAQ已本地验证；1.4横幅、1.5站内提醒及1.6搜索基础也已本地验证。[PR19](https://github.com/yaemart/huacompanion-ai/pull/19)及PR20已合并。最新顺序为本地演示→政策P0第2–6条→共用事实→客户端修复→其他录入界面P0＋P1→报价分项与二审→员工工作台→录入P2；[订阅](docs/subscription-phase2-design.md)暂缓。每步合并后再从最新main继续，不叠加PR；真实部署/恢复及公开B仍待用户完成本地亲测后决定。
+早期开发以[2026-11-08总指令](docs/tasks/2026-11-08-master-plan.md)为准，按[本地清单](docs/tasks/local-test-checklist.md)亲测；原[流量入口分阶段任务书](docs/traffic-entry-task.md)作历史参考；停止点A已确认[Render托管](docs/hosting-options.md)与[Cloudflare加站内汇总](docs/analytics-options.md)，当时仅继续本地开发测试。此前的收敛工作作为基础复用，新功能按步骤独立 PR。[阶段1完整开发任务书与实施顺序](docs/traffic-entry-phase1-plan.md)已整理，1.1政策数据/审核/正式投影、1.2纯查询及1.3a/b/c中英文SSR、浏览器查询及正式FAQ已本地验证；1.4横幅、1.5站内提醒及1.6搜索基础也已本地验证。[PR19](https://github.com/yaemart/huacompanion-ai/pull/19)及PR20已合并。当时顺序为本地演示→政策P0第2–6条→共用事实→客户端修复→其他录入界面P0＋P1→报价分项与二审→员工工作台→录入P2；[订阅](docs/subscription-phase2-design.md)暂缓。每步合并后再从最新main继续，不叠加PR；真实部署/恢复及公开B仍待用户完成本地亲测后决定。
 
 ## 已完成
 
