@@ -14,3 +14,7 @@ Chrome 使用独立临时浏览器和离线页面。测试依赖来自本机既�
 - 使用 `node --import tsx` 分别执行 tests/integration 下 public-navigation-render、exhibition-filters-render、staff-mobile-editor-render、customer-inquiry-entry-render、quote-v3-customer-render 五组 TSX 渲染集成，全部通过。
 - 原型检查先复现文件缺失、首页按钮占满插画及免签入口缺失。完成修改后，`node docs/prototypes/m01/check.mjs` 在 320、390、430、1440 四种宽度通过，浏览器未报页面错误或发出外部请求。包括中英切换、三类服务、咨询回执、订单报价与改期、个人企业切换、登录提示、关闭功能及重置。核对 10 个本地链接，HTML 与检查脚本单独检查每行不超过 200 字符。
 - 基线与资金 F09 合并后主线一致。新增文件与 #280 规划分支无路径重叠，保留独立走查和验收边界。云端 CI 以本批最新提交为准。
+
+## #280 合并后的组合复验
+
+用户指定先核实并顺序合并 #280、#281，再开 M02。#280 的最新分支及 PR CI 各 8/8，合入 `feb0394`，合并树与通过检查的提交一致。#281 原分支及 PR CI 各 8/8。同步 #280 后相对主线仍仅五个文件。Node 24.22.1 重新通过 npm run check（1,583/1,583、零跳过、零错误、439 条既有警告）、五组渲染集成、四种宽度的中英浏览器走查和 10 个本地链接检查。未操作财务分支。
