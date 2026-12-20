@@ -1,3 +1,4 @@
+import { existingCorrection, submitCorrection } from "./corrections";
 import { existingAllocation, submitAllocation } from "./allocations";
 import { existingPayment, customerPayment, staffPayment } from "./payments";
 import { existingConsent, signSupplement } from "./sign";
@@ -43,6 +44,8 @@ export async function financeCommand(
       cmd.action === "reject-payment"
     )
       return staffPayment(p, { kind: "staff", user }, cmd);
+    if (cmd.action === "request-correction" || cmd.action === "review-correction")
+      return submitCorrection(p, user, cmd);
     if (cmd.action === "allocate") return submitAllocation(p, user, cmd);
     if (cmd.action === "submit-terms") return submitSupplement(p, user, cmd);
     if (cmd.action === "approve-terms") return submitApproval(p, user, cmd);
@@ -106,6 +109,7 @@ export async function readFinanceReceipt(
         return (await existingConsent(ctx, actor.customer, operationKey)) ?? fail(404);
       }
       return (
+        (await existingCorrection(ctx, actor.user, operationKey)) ??
         (await existingAllocation(ctx, actor.user, operationKey)) ??
         (await existingApproval(ctx, actor.user, operationKey)) ??
         (await existingProposal(ctx, actor.user, operationKey)) ??

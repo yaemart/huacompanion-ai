@@ -1,3 +1,4 @@
+import type { Team } from "../../payload-types";
 import { randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import type { ServiceQuote } from "../../payload-types";
@@ -12,8 +13,9 @@ export async function quoteSubmissionFixture(
   complex: boolean | "delivery" = false,
   expiresAt?: string,
   templated = false,
+  sharedTeam?: Team,
 ) {
-  const f = await quoteCommandFixture(p);
+  const f = await quoteCommandFixture(p, sharedTeam);
   const body = structuredClone(f.intent);
   let cost: Awaited<ReturnType<typeof assemblyCost>> | undefined;
   if (complex) {

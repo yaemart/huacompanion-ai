@@ -1,6 +1,7 @@
 ## 当前进度索引
 
-- 2026-12-20 [P3a F09 分配守恒与分期缺口](handoffs/shanghai-p3a-f09-allocations.md) · [一页小结](shanghai-p3a-f09-allocations-summary.md)。基于 #278，待合并，仅验证隔离库。
+- 2026-12-20 [P3a F10 入款更正与错单归属](handoffs/shanghai-p3a-f10-corrections.md) · [一页小结](shanghai-p3a-f10-corrections-summary.md)。基于 #279，待合并，限隔离库。
+- 2026-12-20 [P3a F09 分配守恒与分期缺口](handoffs/shanghai-p3a-f09-allocations.md) · [一页小结](shanghai-p3a-f09-allocations-summary.md)。随 #279 合并，main 8/8，限隔离库。
 - 2026-12-20 [P3a F08 待核入款与独立核实](handoffs/shanghai-p3a-f08-payments.md) · [一页小结](shanghai-p3a-f08-payments-summary.md)。随 #278 合并，main 8/8，限虚构渠道。
 - 2026-12-20 [P3a F07 联合签认与存量补签](handoffs/shanghai-p3a-f07-confirm.md) · [一页小结](shanghai-p3a-f07-confirm-summary.md)。随 #277 合并，main 8/8，限隔离库。
 - 2026-12-20 [第 16 章服务商运营与交易保障](handoffs/shanghai-provider-governance.md) · [一页小结](shanghai-provider-governance-summary.md)。#275 已合并，main 8/8，T21–T32 待执行。
