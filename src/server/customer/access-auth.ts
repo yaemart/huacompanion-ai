@@ -1,3 +1,6 @@
+import { sql } from "@payloadcms/db-postgres";
+import { executeSQL } from "../db-types";
+import { hasBusinessCapability } from "./access-read";
 import { createLocalReq, type Payload } from "payload";
 import { isOperator, relationID, type Staff } from "../../cms/access";
 import { usableCustomerSession } from "../../lib/customer";
@@ -91,4 +94,33 @@ export async function requireAccessTarget(
     teamID: Number(relationID(q.team) ?? 0),
     reference: q.reference,
   };
+}
+
+// Financial capabilities remain attached to the view sources present at authorization time.
+export async function currentCaseViewSources(
+  p: Payload,
+  customerID: number,
+  caseID: number,
+  req: TxReq,
+) {
+  const target = { kind: "service-case" as const, id: caseID };
+  if (!(await hasBusinessCapability(p, customerID, target, "view", req)))
+    throw new CrmError("服务单不可用", 404);
+  const account = await p.findByID({
+    collection: "customer-accounts",
+    id: customerID,
+    depth: 0,
+    req,
+    disableErrors: true,
+  });
+  if (!account?.active || !account.verifiedAt) throw new CrmError("服务单不可用", 404);
+  const { rows } = await executeSQL(
+    p,
+    await req.transactionID!,
+    sql`SELECT s.id FROM customer_grant_sources s
+   JOIN customer_business_grants g ON g.id=s.grant_id WHERE g.customer_id=${customerID} AND g.target_kind='service-case'
+   AND g.service_case_id=${caseID} AND g.capability='view' AND s.revoked_at IS NULL ORDER BY s.id`,
+  );
+  if (!rows.length) throw new CrmError("服务单不可用", 404);
+  return rows.map((r) => Number(r.id));
 }

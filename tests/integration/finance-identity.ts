@@ -170,7 +170,7 @@ try {
       "INSERT INTO finance_staff_bindings DEFAULT VALUES",
       "UPDATE finance_staff_bindings SET person_id='x'",
       "DELETE FROM finance_staff_bindings",
-      "TRUNCATE finance_staff_bindings",
+      "TRUNCATE finance_staff_bindings,finance_grants,finance_grant_audits",
     ])
       await assert.rejects(db.query(statement), /owned transaction/);
     await assert.rejects(
