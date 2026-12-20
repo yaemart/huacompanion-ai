@@ -145,9 +145,18 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
   if (!source) return { status: "unknown" as const, groups: [], payments: [], installments: [] };
   if (termsID !== undefined && source.termsID !== termsID) return fail(409);
   const version = await ctx.query(
-    sql`SELECT name FROM payload_migrations WHERE name LIKE '%\\_finance\\_%' ORDER BY name DESC LIMIT 1`,
+    sql`SELECT name,
+         to_regclass('public.finance_allocations') IS NOT NULL
+         AND to_regclass('public.finance_allocation_batches') IS NOT NULL
+         AND to_regclass('public.finance_payment_roots') IS NOT NULL
+         AND to_regclass('public.finance_payment_evidence') IS NOT NULL AS ready
+       FROM payload_migrations WHERE name LIKE '%\\_finance\\_%' ORDER BY name DESC LIMIT 1`,
   );
-  if (version.rows[0]?.name !== "20261220_200000_finance_allocations") return fail(503);
+  if (
+    version.rows[0]?.name !== "20261220_200000_finance_allocations" ||
+    version.rows[0].ready !== true
+  )
+    return fail(503);
   const payments = await verifiedPayments(ctx, caseID, source.termsID);
   const installments = schedule(source);
   const state = { source, payments, installments };

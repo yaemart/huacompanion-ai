@@ -49,6 +49,12 @@ try {
       financeStorage(p, true, (ctx) => readCoverage(ctx, f.caseID, termsID + 1)),
       { status: 409 },
     );
+    await db.query("ALTER TABLE finance_allocations RENAME TO unavailable_allocations");
+    try {
+      await assert.rejects(cover(), { status: 503 });
+    } finally {
+      await db.query("ALTER TABLE unavailable_allocations RENAME TO finance_allocations");
+    }
     const initial = await current();
     assert.equal(initial.groups[0].status, "unpaid");
     assert.equal(initial.groups[0].unallocated, 100n);
@@ -234,6 +240,31 @@ try {
       [provider.status, provider.huaCash, provider.direct, provider.collections],
       ["paid", 0n, BigInt(directAmount), 0n],
     );
+    // Reverse the two valid destinations on a fresh contract with the same remaining 60.
+    const other = await allocationFixture(p, db);
+    const principal = await other.pay(100);
+    const partial = await other.send(await other.command(principal, other.part(0, 0, 40)));
+    const later = await other.command(partial, other.part(0, 1, 60, 2, 1));
+    const earlier = await other.command(partial, other.part(0, 0, 60, 2, 2));
+    const [won, lost] = await race(
+      () => other.send(later),
+      () => other.send(earlier),
+    );
+    if ("error" in won) throw won.error;
+    assert.ok(
+      "error" in lost && lost.error instanceof Error && Reflect.get(lost.error, "status") === 409,
+    );
+    const reversed = await current(other);
+    assert.deepEqual(
+      [
+        reversed.payments[0].assigned,
+        reversed.payments[0].unallocated,
+        reversed.installments[0].gap,
+        reversed.installments[1].assigned,
+      ],
+      [100n, 0n, 60n, 60n],
+    );
+    console.log("PASS FIN02 reversed valid contenders leave first installment short by 60");
     await db.query("BEGIN");
     try {
       await assert.rejects(downgradeAllocations(db), /Preserve finance allocations/);
@@ -242,7 +273,9 @@ try {
     }
     await restore(db);
     await a.revoke();
-    await f.denied(() => send(first), 403);
+    for (const operationKey of [first.operationKey, randomUUID(), payment.operationKey]) {
+      await f.denied(() => send({ ...first, operationKey }), 403);
+    }
     await db.query("ALTER TABLE finance_receipts DISABLE TRIGGER finance_append");
     try {
       await db.query("DELETE FROM finance_receipts WHERE operation_key=$1", [finish.operationKey]);

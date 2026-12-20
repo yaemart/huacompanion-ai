@@ -20,3 +20,10 @@
 - `node scripts/test-crm.mjs finance-allocate` 退出 0。两连接实际观察阻塞，100 已分 40，再争 60 仅一次成功。反向验证先失败后成功。覆盖同批拆分、过期版本、跨单、换键重复、错币、用途及受益人、建项前后、超付、撤权与损坏。注入第二条明细、回执写失败后无半批或多余事件。空库、含已核实入款的前版升级、重复迁移、非空降级拒绝和备份恢复通过，本次测试库剩余 0。
 - `npm run check` 退出 0。ESLint 0 错误、439 条警告，格式、1,693 个源码文件行宽、类型和 1,583/1,583 项单测通过，无跳过。
 - `node scripts/test-crm.mjs finance` 聚合退出 0。取消清理及 storage、identity、grants、terms、confirm、payments、allocate 七个专项通过，每个专项结束后本次测试库剩余 0。
+
+## 首轮 CI 与独立复核
+
+- 首版 `2f58168` 的 [push #1425](https://github.com/yaemart/huacompanion-ai/actions/runs/50615392585) 与 [PR #1426](https://github.com/yaemart/huacompanion-ai/actions/runs/50615421411) 在交付回归失败。交付、报价两套前版升级夹具均在本地复现分配外键阻止删除履约绑定。保留外键，先回退空的 F09 表并随原迁移重建。修正后 `node scripts/test-crm.mjs delivery-storage` 和 `node scripts/test-crm.mjs quote-snapshot-acceptance` 均退出 0。
+- 无分配历史时临时移走明细表，旧版仍返回分期。现即使没有批次也检查账本版本和关键表，缺表返回 503。撤权后携核实键提交曾返回 409，现先核对分配授权，原分配键、随机键和同人核实键统一返回 403。
+- 在新合同上交换两个有效请求的竞争顺序。后一期先占用剩余 60 时，第一期缺口仍为 60，原付款累计分配 100、未分配 0。更新后的 `finance-allocate` 退出 0，测试库剩余 0。
+- 修正后重新执行 `npm run check` 与 `node scripts/test-crm.mjs finance`，均退出 0，单测 1,583/1,583，ESLint 0 错误、439 条警告，七个资金专项无测试库遗留。

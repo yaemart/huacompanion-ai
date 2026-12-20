@@ -1,3 +1,4 @@
+import * as allocations from "../../src/migrations/20261220_200000_finance_allocations";
 import * as amendmentConfirm from "../../src/migrations/20261217_160000_delivery_amendment_confirm";
 import * as amendments from "../../src/migrations/20261217_120000_delivery_amendments";
 import * as decisions from "../../src/migrations/20261217_080000_delivery_decisions";
@@ -35,6 +36,8 @@ export async function downgradeDelivery(db: pg.Client) {
   const adapter = {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateDownArgs;
+  // The allocation detail now references the original item binding.
+  await allocations.down(adapter);
   await amendmentConfirm.down(adapter);
   await amendments.down(adapter);
   await decisions.down(adapter);
@@ -53,6 +56,7 @@ export async function verifyDeliveryUpgrade(db: pg.Client) {
     "20261217_080000_delivery_decisions",
     "20261217_120000_delivery_amendments",
     "20261217_160000_delivery_amendment_confirm",
+    "20261220_200000_finance_allocations",
   ];
   await db.query("BEGIN");
   try {
@@ -86,6 +90,7 @@ export async function verifyDeliveryUpgrade(db: pg.Client) {
   migrate();
   assert.deepEqual(await databaseFingerprints(db, before), before);
   const first = await databaseFingerprints(db);
+  assert.ok(first.some((r) => r.table === "finance_allocations"));
   migrate();
   assert.deepEqual(await databaseFingerprints(db), first);
   console.log(

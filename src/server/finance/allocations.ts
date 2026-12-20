@@ -16,7 +16,7 @@ async function authorize(ctx: DeliveryContext, user: CrmActor, cmd: Allocate) {
   if (actor.id !== cmd.expectedActorID) return fail(403);
   const teamID = relationID(actor.team);
   if (!teamID) return fail(404);
-  await requireStaffGrant(ctx, user, {
+  return requireStaffGrant(ctx, user, {
     teamID,
     caseID: cmd.caseID,
     payee: cmd.entries[0].payee,
@@ -30,8 +30,10 @@ export async function existingAllocation(
   key: string,
   input?: Allocate,
 ) {
-  const actor = await recheckNativeStaff(ctx.p, user, ctx.req);
-  if (input && actor.id !== input.expectedActorID) return fail(403);
+  // Check the requested scope before disclosing a collision with another action.
+  const actor = input
+    ? await authorize(ctx, user, input)
+    : await recheckNativeStaff(ctx.p, user, ctx.req);
   const { rows } = await ctx.query(sql`SELECT e.id,e.action,b.command FROM finance_events e
  LEFT JOIN finance_allocation_batches b ON b.event_id=e.id
  WHERE e.actor_kind='staff' AND e.actor_id=${actor.id} AND e.operation_key=${key}`);
