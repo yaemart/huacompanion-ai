@@ -1,0 +1,245 @@
+import assert from "node:assert/strict";
+import { randomUUID, createHash } from "node:crypto";
+import type pg from "pg";
+import type { Payload } from "payload";
+import { sql } from "@payloadcms/db-postgres";
+import { financeTermsFixture } from "./finance-terms-fixture";
+import { financeCommand } from "../../src/server/finance/commands";
+import { financeStorage } from "../../src/server/finance/storage";
+import { confirmQuoteV3 } from "../../src/server/customer/quote-v3-confirm";
+import { parseFinance } from "../../src/lib/finance/protocol";
+import { digestCommand } from "../../src/lib/finance/digest";
+import { parseTerms } from "../../src/lib/finance/terms";
+import { itemizeConfirmedQuote } from "../../src/server/delivery/itemize";
+
+export async function allocationFixture(p: Payload, db: pg.Client, direct = false) {
+  const f = await financeTermsFixture(p, db);
+  const { actor, independent, caseID, admin, boss, x, lines } = f;
+  const { at, team } = x.f;
+  const company = { kind: "company" as const };
+  const provider = { kind: "provider" as const, id: lines[2].beneficiary!.id };
+  await f.enroll(Number(actor.id), randomUUID());
+  let authority = boss;
+  if (direct) {
+    const a = await p.create({
+      collection: "staff",
+      user: admin,
+      data: {
+        name: "Fictional provider authority",
+        role: "admin",
+        password: x.f.password,
+        team: team.id,
+        email: randomUUID() + "@example.invalid",
+        active: true,
+      },
+    });
+    authority = await x.f.refresh(a);
+    const person = randomUUID(),
+      roster = randomUUID();
+    await financeStorage(p, false, async ({ query }) => {
+      await query(sql`INSERT INTO finance_roster(staff_id,person_id,roster_ref,team_id,authority,provider_id)
+        VALUES(${a.id},${person},${roster},${team.id},true,${provider.id})`);
+      await query(sql`INSERT INTO finance_staff_bindings(staff_id,person_id,roster_ref,bound_by_id)
+        VALUES(${a.id},${person},${roster},${boss.id})`);
+    });
+  }
+  const grant = async (id: number, capability: string, grantRevision: number) => {
+    const personID = (
+      await db.query("SELECT person_id FROM finance_staff_bindings WHERE staff_id=$1", [id])
+    ).rows[0].person_id;
+    const result = await financeCommand(p, authority, {
+      protocol: "finance-v1",
+      action: "grant-staff",
+      operationKey: randomUUID(),
+      expectedActorID: authority.id,
+      teamID: team.id,
+      targetStaffID: id,
+      personID,
+      scopeCaseID: caseID,
+      capability,
+      payee: direct ? provider : company,
+      grantRevision,
+      startsAt: at(-1),
+      expiresAt: at(3),
+    });
+    return () =>
+      financeCommand(p, authority, {
+        protocol: "finance-v1",
+        action: "revoke-staff",
+        operationKey: randomUUID(),
+        expectedActorID: authority.id,
+        targetStaffID: id,
+        personID,
+        grantRevision: grantRevision + 1,
+        grantID: result.objectID,
+        reason: "Fictional withdrawal",
+      });
+  };
+  if (direct) {
+    await grant(Number(independent.id), "approve-terms", 1);
+    const second = x.body.quote.lines[1];
+    second.responsibility.payee = {
+      ...provider,
+      basisRef: "DIRECT",
+      duty: "Provider receives own fee",
+    };
+    second.paymentArrangement.kind = "pay-third-party";
+    Object.assign(lines[1], { direction: "pay-third-party", purpose: "direct", payee: provider });
+  } else {
+    x.body.quote.lines[1].paymentArrangement.depositNote = "Separately agreed deposit";
+    lines[1].purpose = "deposit";
+  }
+  const last = x.body.quote.lines[2];
+  last.adjustment = {
+    unitMinor: 500,
+    reason: "Fictional collection",
+    customerNote: "Third party collection",
+  };
+  const amountMinor = 500 * last.quantity;
+  Object.assign(lines[2], {
+    amountMinor,
+    prepayment: "required",
+    installments: [{ ...lines[0].installments[0], installmentID: randomUUID(), amountMinor }],
+  });
+  assert.ok(lines[0].amountMinor > 100);
+  const first = lines[0].installments[0];
+  first.amountMinor = 100;
+  lines[0].installments.push({
+    ...first,
+    installmentID: randomUUID(),
+    amountMinor: lines[0].amountMinor - 100,
+  });
+  const draft = await f.prepare(0);
+  await draft.send();
+  const sent = await draft.row();
+  const t = (
+    await db.query(
+      `SELECT t.*,a.envelope FROM finance_terms t JOIN finance_term_approvals a ON t.id=a.terms_id WHERE t.id=$1`,
+      [draft.approval.objectID],
+    )
+  ).rows[0];
+  await confirmQuoteV3(p, f.principal, {
+    ...f.body,
+    quote: draft.quote,
+    key: randomUUID(),
+    confirmationVersion: 3,
+    agree: true,
+    expectedQuoteUpdatedAt: sent.updated_at.toISOString(),
+    expectedQuoteFingerprint: sent.contract_fingerprint,
+    jointDigest: draft.approval.jointDigest,
+    envelopeDigest: t.envelope,
+  });
+  const plan = parseTerms(t.plan);
+  const itemize = async () =>
+    itemizeConfirmedQuote(p, actor, {
+      protocol: "delivery-itemize-v1",
+      caseID,
+      quoteID: draft.quote,
+      quoteRevision: plan.quoteRevision,
+      contractFingerprint: plan.contractFingerprint,
+      expectedActorID: actor.id,
+      expectedCaseRevision: await f.revision(),
+      operationKey: randomUUID(),
+    });
+  await grant(Number(actor.id), "register-payment", 0);
+  await grant(Number(independent.id), "verify-payment", direct ? 2 : 1);
+  const revoke = await grant(Number(independent.id), "allocate", direct ? 3 : 2);
+  const pay = async (amountMinor: number) => {
+    const base = { protocol: "finance-v1", caseID, expectedCaseRevision: await f.revision() };
+    const facts = {
+      channel: "fixture-bank",
+      merchantAccountID: direct ? 12 : 7,
+      direction: "inbound",
+      reference: randomUUID().replaceAll("-", ""),
+      amountMinor,
+      payerRef: randomUUID(),
+      occurredAt: at(-1),
+      currency: plan.currency,
+      payee: direct ? provider : company,
+    };
+    const evidence = async (settled: boolean) => {
+      const reference = randomUUID(),
+        source = direct ? "provider" : "bank";
+      const contentDigest = createHash("sha256")
+        .update(JSON.stringify([reference, settled ? facts : null]))
+        .digest("hex");
+      await financeStorage(p, false, async ({ query }) => {
+        await query(sql`INSERT INTO finance_payment_evidence(reference,case_id,source,content_digest,settlement)
+          VALUES(${reference},${caseID},${source},${contentDigest},${settled ? JSON.stringify(facts) : null}::jsonb)`);
+      });
+      return { source, reference, contentDigest };
+    };
+    const record = {
+      ...base,
+      ...facts,
+      expectedActorID: actor.id,
+      operationKey: randomUUID(),
+      objectID: null,
+      expectedRevision: 0,
+      action: "register-payment",
+      evidence: await evidence(false),
+    };
+    const saved = await financeCommand(p, actor, record);
+    return financeCommand(p, independent, {
+      ...base,
+      action: "verify-payment",
+      operationKey: randomUUID(),
+      expectedActorID: independent.id,
+      objectID: saved.objectID,
+      expectedRevision: saved.revision,
+      paymentDigest: digestCommand(parseFinance(record)),
+      evidence: await evidence(true),
+    });
+  };
+  const part = (
+    i: number,
+    n: number,
+    amountMinor: number,
+    lineRevision = 1,
+    installmentRevision = 1,
+  ) => {
+    const line = plan.lines[i];
+    return {
+      lineId: line.lineId,
+      sourceVersion: line.sourceVersion,
+      installmentID: line.installments[n].installmentID,
+      lineRevision,
+      installmentRevision,
+      amountMinor,
+      purpose: line.purpose,
+      payee: line.payee,
+      beneficiary: line.beneficiary,
+      currency: line.currency,
+      sourceDetailID: randomUUID(),
+    };
+  };
+  const command = async (
+    payment: { objectID: number; revision: number },
+    ...entries: ReturnType<typeof part>[]
+  ) => ({
+    protocol: "finance-v1",
+    action: "allocate",
+    operationKey: randomUUID(),
+    caseID,
+    expectedCaseRevision: await f.revision(),
+    expectedActorID: independent.id,
+    objectID: payment.objectID,
+    expectedRevision: payment.revision,
+    termsVersion: t.version,
+    termsDigest: t.terms_digest,
+    effectiveFingerprint: plan.effectiveFingerprint,
+    batchKey: randomUUID(),
+    entries,
+  });
+  return {
+    f,
+    plan,
+    termsID: Number(t.id),
+    part,
+    pay,
+    command,
+    itemize,
+    revoke,
+    send: (cmd: unknown) => financeCommand(p, independent, cmd),
+  };
+}
