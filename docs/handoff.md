@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- 2026-12-20 [P3a F04 财务岗位与原生会话](handoffs/shanghai-p3a-f04-identity.md) · [一页小结](shanghai-p3a-f04-identity-summary.md)。#271 合并后 main CI 8/8。F04 待合并，未开放资金命令或部署。
+
 - 2026-12-20 [P3a F03 隔离运行器与追加存储](handoffs/shanghai-p3a-f03-storage.md) · [一页小结](shanghai-p3a-f03-storage-summary.md)。#270 合并后 main CI 7/7。F03 待合并，资金写入仅限专用虚构库，未部署。
 
 - 2026-12-20 [平台化与服务商外包小结](shanghai-provider-platform-summary.md) · [第 14 章](planning/shanghai-first-orders/14-provider-platform.md) · [交接](handoffs/shanghai-provider-platform.md)。增补首单外包验证及后续门户计划，F03 顺序不变。

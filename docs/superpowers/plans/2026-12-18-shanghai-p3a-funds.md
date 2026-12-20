@@ -8,7 +8,7 @@
 
 **Tech Stack**　Node 24.22.1、TypeScript、Next.js App Router、Payload、PostgreSQL 15、node:test、真实 HTTP 和 Chromium。
 
-**Spec**　[已接受的 P3 详细设计](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [C11 证据](../../handoffs/shanghai-p2c-delivery-acceptance.md)。[#262](https://github.com/yaemart/huacompanion-ai/pull/262) 已合入 `fae0667`，[main CI #1346](https://github.com/yaemart/huacompanion-ai/actions/runs/50306381080) 七项通过。[F01](../../handoffs/shanghai-p3a-f01-amounts.md) 已合并，[F02](../../handoffs/shanghai-p3a-f02-protocol.md) 随 [#264](https://github.com/yaemart/huacompanion-ai/pull/264) 合入 `0d1c30c`，[main CI #1362](https://github.com/yaemart/huacompanion-ai/actions/runs/50412750731) 七项通过。[#270](https://github.com/yaemart/huacompanion-ai/pull/270) 合入 `318a08d`，[main CI #1382](https://github.com/yaemart/huacompanion-ai/actions/runs/50545059028) 七项成功。[F03](../../handoffs/shanghai-p3a-f03-storage.md) 已在独立分支实施，待合并。F04–F20 尚未实施。
+**Spec**　[已接受的 P3 详细设计](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [C11 证据](../../handoffs/shanghai-p2c-delivery-acceptance.md)。[#262](https://github.com/yaemart/huacompanion-ai/pull/262) 已合入 `fae0667`，[main CI #1346](https://github.com/yaemart/huacompanion-ai/actions/runs/50306381080) 七项通过。[F01](../../handoffs/shanghai-p3a-f01-amounts.md) 已合并，[F02](../../handoffs/shanghai-p3a-f02-protocol.md) 随 [#264](https://github.com/yaemart/huacompanion-ai/pull/264) 合入 `0d1c30c`，[main CI #1362](https://github.com/yaemart/huacompanion-ai/actions/runs/50412750731) 七项通过。[#270](https://github.com/yaemart/huacompanion-ai/pull/270) 合入 `318a08d`，[main CI #1382](https://github.com/yaemart/huacompanion-ai/actions/runs/50545059028) 七项成功。[F03](../../handoffs/shanghai-p3a-f03-storage.md) 随 [#271](https://github.com/yaemart/huacompanion-ai/pull/271) 合入 `7ec67c3`，[main CI #1387](https://github.com/yaemart/huacompanion-ai/actions/runs/50554866803) 八项成功。[F04](../../handoffs/shanghai-p3a-f04-identity.md) 已在独立分支实施，待合并。F05–F20 尚未实施。
 
 ## Global Constraints
 
@@ -21,7 +21,7 @@
 
 ## 2026-12-20 接续顺序
 
-按[方案 C](2026-12-01-shanghai-first-orders.md)及[阶段证据](../../planning/shanghai-first-orders/13-implementation-position.md)接续，沿用以下 20 批的顺序和验收范围。F03 基于 #270 的合并提交。每批由用户决定合并，核对该合并提交自己的 main push CI 全部成功后，再从最新 `origin/main` 单独开下一批。
+按[方案 C](2026-12-01-shanghai-first-orders.md)及[阶段证据](../../planning/shanghai-first-orders/13-implementation-position.md)接续，沿用以下 20 批的顺序和验收范围。F03 基于 #270，F04 基于 #271。每批由用户决定合并，核对该合并提交自己的 main push CI 全部成功后，再从最新 `origin/main` 单独开下一批。
 
 - F03 以包含 #266、#268、#269 的主线为准。增加财务专项时保留七项 CI、离线虚构备份恢复、`support-handoff` 入口和全新库 `modules`。资金命令仍限隔离验证。
 - F05 后、F06 前按总计划记录企业与个人的授权、分单、改期及复订差异。后续按批复验，F20 汇总组合证据。这个检查点不改变 F01–F20 编号。
@@ -127,7 +127,7 @@
 
 **接口**　F03。`authenticateFinance(p, headers: Headers): Promise<CrmActor>`、`currentFinanceActor(ctx, u): Promise<CrmActor>`。
 
-- [ ] 写失败用例。FIN01「财务独立登录」覆盖主角色、附加角色、仅财务访问 CRM、伪造 actor、停职、登出和换号。
+- [x] 写失败用例。FIN01「财务独立登录」覆盖主角色、附加角色、仅财务访问 CRM、伪造 actor、停职、登出和换号。
 
   ```ts
   assert.equal(financeLogin, 200);
@@ -135,10 +135,10 @@
   assert.equal(staleSession, 401);
   ```
 
-- [ ] 运行 `node scripts/test-crm.mjs finance-identity`，确认上述断言失败，记录实际差异。
-- [ ] 实现。两种 staff 枚举均增 finance，复用 p.auth 和事务内原生会话重验，提取公共会话校验，保留 currentNativeActor 原运营限制。不得将 finance 加入 isOperator 或透传管理员权限。建立私有人事绑定表，未绑定人员不得核实。F05 前只测隔离预置绑定。
-- [ ] 复跑同一命令，要求退出码 0、全部断言通过且只清理本次独占库。
-- [ ] 按统一检查和交接要求提交 `git commit -m "F04 isolate native finance identity from CRM"`。
+- [x] 运行 `node scripts/test-crm.mjs finance-identity`，确认上述断言失败，记录实际差异。
+- [x] 实现。两种 staff 枚举均增 finance，复用 p.auth 和事务内原生会话重验，提取公共会话校验，保留 currentNativeActor 原运营限制。不得将 finance 加入 isOperator 或透传管理员权限。建立私有人事绑定表，未绑定人员不得核实。F05 前只测隔离预置绑定。
+- [x] 复跑同一命令，要求退出码 0、全部断言通过且只清理本次独占库。
+- [x] 按统一检查和交接要求提交 `git commit -m "F04 isolate native finance identity from CRM"`。
 
 ### Task 5: F05 授权、锁序与提交回执
 
