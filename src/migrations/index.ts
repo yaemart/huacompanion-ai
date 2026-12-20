@@ -1,3 +1,4 @@
+import * as migration_20261220_140000_finance_terms from "./20261220_140000_finance_terms";
 import * as migration_20261220_120000_finance_grants from "./20261220_120000_finance_grants";
 import * as migration_20261220_100000_finance_identity from "./20261220_100000_finance_identity";
 import * as migration_20261220_080000_finance_core from "./20261220_080000_finance_core";
@@ -507,6 +508,11 @@ export const migrations = [
     up: migration_20261220_120000_finance_grants.up,
     down: migration_20261220_120000_finance_grants.down,
     name: "20261220_120000_finance_grants",
+  },
+  {
+    up: migration_20261220_140000_finance_terms.up,
+    down: migration_20261220_140000_finance_terms.down,
+    name: "20261220_140000_finance_terms",
   },
 ];
 import * as migration_20261120_110000_subscription_campaign_drafts from "./20261120_110000_subscription_campaign_drafts";

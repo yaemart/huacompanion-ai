@@ -103,6 +103,9 @@ try {
     () => confirmQuote(p, other.identity, { quote: f.quote.id, key: randomUUID() }),
     { status: 400 },
   );
+  const { mixedOrders, draftHandoff } = await import("../helpers/shanghai-mixed-orders");
+  await mixedOrders(p, admin);
+  await draftHandoff(p);
   await (await import("../helpers/customer-business-review")).businessReviewCases(p, admin);
   await (await import("../helpers/customer-business-reads")).businessReadCases(p, admin);
   await (await import("../helpers/customer-business-races")).businessReadRaces(p, admin);

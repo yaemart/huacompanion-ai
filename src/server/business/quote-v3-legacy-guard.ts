@@ -1,3 +1,4 @@
+import { requiresTerms } from "../finance/terms-scope";
 import type { Payload, PayloadRequest } from "payload";
 import { sql } from "@payloadcms/db-postgres";
 import { ContentError } from "../content/service";
@@ -30,5 +31,6 @@ export async function assertLegacyCaseWritable(
     select: { id: true },
     req,
   });
-  if (quote) throw new ContentError("此服务单已进入格式3，请使用新报价协议", 409);
+  if (quote || (await requiresTerms(p, req, caseID)))
+    throw new ContentError("此服务单已进入格式3，请使用新报价协议", 409);
 }

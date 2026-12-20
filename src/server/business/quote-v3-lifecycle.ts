@@ -1,3 +1,4 @@
+import { checkJointIntent, requireApprovedTerms } from "../finance/terms";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload, PayloadRequest } from "payload";
 import type { ServiceCase, ServiceQuote } from "../../../payload-types";
@@ -72,6 +73,8 @@ export async function lifecycleQuoteV3(
       )
         return fail(409);
       await verifyQuoteV3ReviewProof(p, user, req, scope, q.id);
+      const payment = await checkJointIntent(p, req, q, intent.jointDigest);
+      if (payment) await requireApprovedTerms(payment.ctx, c.id, q.contractFingerprint);
       const used = (
         await executeSQL(
           p,

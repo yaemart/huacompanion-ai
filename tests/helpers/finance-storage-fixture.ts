@@ -1,3 +1,4 @@
+import { down as downTerms } from "../../src/migrations/20261220_140000_finance_terms";
 import { createHmac, randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import { readDeliveryTransaction } from "../../src/server/delivery/transaction";
@@ -37,14 +38,22 @@ export async function downgradeGrants(db: pg.Client) {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateDownArgs);
 }
-export async function upgrade(db: pg.Client, identityOnly: boolean | "grants" = false) {
-  const names = ["20261220_120000_finance_grants"];
-  if (identityOnly !== "grants") names.push("20261220_100000_finance_identity");
+export async function downgradeTerms(db: pg.Client) {
+  await downTerms({
+    db: { execute: (statement: string) => db.query(statement) },
+  } as unknown as MigrateDownArgs);
+}
+export async function upgrade(db: pg.Client, identityOnly: boolean | "grants" | "terms" = false) {
+  const names = ["20261220_140000_finance_terms"];
+  if (identityOnly !== "terms") names.push("20261220_120000_finance_grants");
+  if (identityOnly !== "grants" && identityOnly !== "terms")
+    names.push("20261220_100000_finance_identity");
   if (!identityOnly) names.push("20261220_080000_finance_core");
   await db.query("BEGIN");
   try {
-    await downgradeGrants(db);
-    if (identityOnly !== "grants") await downgradeIdentity(db);
+    await downgradeTerms(db);
+    if (identityOnly !== "terms") await downgradeGrants(db);
+    if (identityOnly !== "grants" && identityOnly !== "terms") await downgradeIdentity(db);
     if (!identityOnly) await downgrade(db);
     assert.equal(
       (await db.query("DELETE FROM payload_migrations WHERE name=ANY($1)", [names])).rowCount,
@@ -56,7 +65,10 @@ export async function upgrade(db: pg.Client, identityOnly: boolean | "grants" = 
     throw error;
   }
   const old = (await databaseFingerprints(db)).filter((r) => r.table !== "payload_migrations");
-  if (identityOnly === "grants") {
+  if (identityOnly === "terms") {
+    assert.ok(old.some((r) => r.table === "service_quotes" && Number(r.count) > 0));
+    assert.ok(!old.some((r) => r.table === "finance_terms"));
+  } else if (identityOnly === "grants") {
     assert.ok(old.some((r) => r.table === "finance_staff_bindings"));
     assert.ok(old.some((r) => r.table === "staff" && Number(r.count) > 0));
     assert.ok(!old.some((r) => r.table === "finance_roster"));
@@ -82,7 +94,7 @@ export async function upgrade(db: pg.Client, identityOnly: boolean | "grants" = 
   migrate();
   assert.deepEqual(await databaseFingerprints(db, old), old);
   const first = await databaseFingerprints(db);
-  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 6);
+  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 10);
   migrate();
   assert.deepEqual(await databaseFingerprints(db), first);
 }

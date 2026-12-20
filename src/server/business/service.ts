@@ -1,3 +1,4 @@
+import { requiresTerms } from "../finance/terms-scope";
 import { createHash } from "node:crypto";
 import type { Payload, PayloadRequest, CollectionSlug, Where } from "payload";
 import type {
@@ -951,6 +952,7 @@ export async function recordCustomerQuoteConfirmation(
 ) {
   const db = p;
   assertLegacyQuoteProtocol(quote);
+  if (await requiresTerms(p, req, c.id)) throw new ContentError("此单需联合签认", 409);
   await db.update({
     collection: "service-quotes",
     id: quote.id,

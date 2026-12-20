@@ -50,12 +50,7 @@ export async function existingGrant(
   return stored.result;
 }
 
-// In-transaction subcommands never open another connection or commit the caller's transaction.
-export async function grantInTransaction(
-  ctx: DeliveryContext,
-  user: CrmActor,
-  input: FinanceCommand,
-) {
+export async function prepareFinanceWrite(ctx: DeliveryContext) {
   if (ctx.readOnly) return fail(503);
   // A quote caller already owns the global locks. Reuse its session and validate the isolated
   // database before enabling the same transaction-local guards as the standalone writer.
@@ -65,6 +60,16 @@ export async function grantInTransaction(
   await ctx.query(
     sql`SELECT set_config('hua.delivery_run',${run},true),set_config('hua.finance_run',${run},true)`,
   );
+  return run;
+}
+
+// In-transaction subcommands never open another connection or commit the caller's transaction.
+export async function grantInTransaction(
+  ctx: DeliveryContext,
+  user: CrmActor,
+  input: FinanceCommand,
+) {
+  const run = await prepareFinanceWrite(ctx);
   const cmd = grantCommand(input);
   const scope = await authorizeGrant(ctx, user, cmd);
   const prior = await existingGrant(ctx, user, cmd.operationKey, cmd);

@@ -92,6 +92,7 @@ export type QuoteV3Quote<T> = {
   lines: T[];
 };
 export type QuoteV3CreateIntent = QuoteV3CommandIdentity & {
+  paymentPlan?: import("./finance/terms.ts").DraftPlan;
   action: "quote";
   quote: QuoteV3Quote<QuoteV3LineIntent>;
   source?: { baseQuoteID: number; sourceUpdatedAt: string };
@@ -167,7 +168,11 @@ export type QuoteV3ReviewSets = Record<
   "responsibility" | "priceAdjustment" | "collection" | "unknownCost",
   string[]
 >;
-type QuoteV3Target = QuoteV3CommandIdentity & { quote: number; expectedQuoteUpdatedAt: string };
+type QuoteV3Target = QuoteV3CommandIdentity & {
+  jointDigest?: string;
+  quote: number;
+  expectedQuoteUpdatedAt: string;
+};
 export type QuoteV3StaffCommand =
   | QuoteV3CreateIntent
   | (QuoteV3Target &

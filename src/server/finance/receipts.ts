@@ -34,9 +34,9 @@ async function facts(ctx: DeliveryContext, id: number) {
   return createHash("sha256").update("finance-grant-v1\0").update(rows[0].body).digest("hex");
 }
 
-function sign(
+export function signFinanceReceipt(
   ctx: DeliveryContext,
-  cmd: GrantCommand,
+  cmd: FinanceCommand,
   result: FinanceReceipt,
   fact: string,
   eventID: number,
@@ -73,7 +73,7 @@ export async function recordGrant(ctx: DeliveryContext, cmd: GrantCommand, id: n
   );
   await ctx.query(sql`INSERT INTO finance_receipts(actor_kind,actor_id,operation_key,action,input_digest,fact_digest,event_id,object_id,revision,result_code,signature)
  VALUES('staff',${actor},${cmd.operationKey},${cmd.action},${input},${fact},${eventID},${result.objectID},
- ${result.revision},${result.resultCode},${sign(ctx, cmd, result, fact, eventID)})`);
+ ${result.revision},${result.resultCode},${signFinanceReceipt(ctx, cmd, result, fact, eventID)})`);
   return result;
 }
 
@@ -103,7 +103,7 @@ export async function verifyGrant(ctx: DeliveryContext, id: number) {
     typeof row.signature !== "string" ||
     !timingSafeEqual(
       Buffer.from(row.signature),
-      Buffer.from(sign(ctx, cmd, result, fact, Number(row.event_id))),
+      Buffer.from(signFinanceReceipt(ctx, cmd, result, fact, Number(row.event_id))),
     )
   )
     return fail(503);

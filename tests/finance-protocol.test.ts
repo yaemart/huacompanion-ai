@@ -356,6 +356,7 @@ test("FIN03 terms use their own domain, do not rewrite old quote bytes or finger
   assert.equal(parsed.action, "submit-terms");
   if (parsed.action !== "submit-terms") assert.fail();
   const hash = digestTerms(parsed.terms);
+  assert.equal(hash, "ff7e72ae2213a54009f36f8b88e73e53efb16c7cc447d35567ea05a07bcea9ac");
   assert.equal(hash, digestTerms(reverse(plan)));
   assert.equal(
     hash,

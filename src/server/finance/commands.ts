@@ -1,3 +1,4 @@
+import { existingApproval, submitApproval } from "./terms";
 import type { Payload } from "payload";
 import { CrmError } from "../../lib/crm";
 import { quoteV3UUID } from "../../lib/quote-v3-contract";
@@ -27,6 +28,7 @@ export async function financeCommand(
 ): Promise<FinanceReceipt> {
   const cmd = parse(parseFinance, raw);
   return protectedFinance(async () => {
+    if (cmd.action === "approve-terms") return submitApproval(p, user, cmd);
     if ("grantRevision" in cmd) return submitGrant(p, user, cmd);
     return financeStorage(p, true, async (ctx) => {
       const actor = await recheckNativeStaff(p, user, ctx.req);
@@ -66,7 +68,11 @@ export async function readFinanceReceipt(
         await currentQuoteV3Customer(p, actor.customer, ctx.req);
         return fail(404);
       }
-      return (await existingGrant(ctx, actor.user, operationKey)) ?? fail(404);
+      return (
+        (await existingApproval(ctx, actor.user, operationKey)) ??
+        (await existingGrant(ctx, actor.user, operationKey)) ??
+        fail(404)
+      );
     }),
   );
 }

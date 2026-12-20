@@ -47,20 +47,24 @@ const installment = shape({
   node: choice(["schedule", "start", "completion"] as const),
   deadline: (value) => (Object.hasOwn(record(value), "at") ? fixed(value) : relative(value)),
 });
-const line = shape({
-  sourceVersion: integer(),
-  lineId: uuid,
+const paymentFields = {
   currency,
   amountMinor: priceMinor,
   direction: choice(["pay-hua", "hua-collects-for-third-party", "pay-third-party"] as const),
   purpose: choice(["service", "deposit", "collection", "direct"] as const),
-  payee: (value) => (record(value).kind === "company" ? company(value) : provider(value)),
-  beneficiary: (value) => (value === null ? null : provider(value)),
+  payee: (value: unknown) => (record(value).kind === "company" ? company(value) : provider(value)),
+  beneficiary: (value: unknown) => (value === null ? null : provider(value)),
   refundTermsVersion: integer(),
   publicNote: text(),
   prepayment: choice(["required", "waived", "zero-price"] as const),
   installments: list(installment),
+};
+const line = shape({ sourceVersion: integer(), lineId: uuid, ...paymentFields });
+export const parseDraftPlan = shape({
+  previousVersion: integer(Number.MAX_SAFE_INTEGER, 0),
+  lines: list(shape({ clientLineKey: uuid, ...paymentFields })),
 });
+export type DraftPlan = ReturnType<typeof parseDraftPlan>;
 const terms = shape({
   protocol: literal("finance-terms-v1"),
   caseID: id,

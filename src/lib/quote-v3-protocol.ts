@@ -1,3 +1,4 @@
+import { parseDraftPlan } from "./finance/terms.ts";
 import { createHash } from "node:crypto";
 import { quoteCurrencies } from "./business.ts";
 import { parseQuoteV3Create } from "./quote-v3-input.ts";
@@ -66,12 +67,19 @@ const identity = {
   expectedCaseRevision: integer(),
   operationKey: uuid,
 };
-const target = { quote: id, expectedQuoteUpdatedAt: instant };
+
 export function parseQuoteV3StaffCommand(value: unknown, now: string): QuoteV3StaffCommand {
   const action = choice(["quote", "submit-review", "review", "send", "withdraw", "stage"] as const)(
     record(value).action,
   );
-  if (action === "quote") return parseQuoteV3Create(value, now);
+  const row = record(value);
+  if (action === "quote") {
+    if (!Object.hasOwn(row, "paymentPlan")) return parseQuoteV3Create(value, now);
+    const { paymentPlan, ...base } = row;
+    return { ...parseQuoteV3Create(base, now), paymentPlan: parseDraftPlan(paymentPlan) };
+  }
+  const target = { quote: id, expectedQuoteUpdatedAt: instant };
+  const binding = Object.hasOwn(row, "jointDigest") ? { ...target, jointDigest: digest } : target;
   if (action === "stage")
     return shape({
       ...identity,
@@ -83,7 +91,7 @@ export function parseQuoteV3StaffCommand(value: unknown, now: string): QuoteV3St
     return shape({
       ...identity,
       action: literal(action),
-      ...target,
+      ...binding,
       decision: choice(["approved", "rejected"] as const),
       reason: text(2000),
       selfReview: (v) => (typeof v === "boolean" ? v : invalid()),
@@ -91,7 +99,7 @@ export function parseQuoteV3StaffCommand(value: unknown, now: string): QuoteV3St
     })(value);
   if (action === "withdraw")
     return shape({ ...identity, action: literal(action), ...target, reason: text(2000) })(value);
-  return shape({ ...identity, action: literal(action), ...target })(value);
+  return shape({ ...identity, action: literal(action), ...binding })(value);
 }
 export function parseQuoteV3Confirm(value: unknown): QuoteV3ConfirmIntent {
   const legacy = Object.hasOwn(record(value), "confirmationTrack");
