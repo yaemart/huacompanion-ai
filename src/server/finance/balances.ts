@@ -6,6 +6,8 @@ import type { Allocate } from "../../lib/finance/types";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import { allocationSource, verifiedPayments } from "./allocation-source";
 import { allocationCommand, verifyAllocation } from "./allocation-receipts";
+import { checkedAdjustment, type Request } from "./adjustment-receipts";
+import { digestCommand } from "../../lib/finance/digest";
 import { fail } from "./receipts";
 
 type Source = NonNullable<Awaited<ReturnType<typeof allocationSource>>>;
@@ -38,6 +40,7 @@ function schedule(source: Source) {
         installmentRevision: 1,
         amount,
         assigned: 0n,
+        frozen: 0n,
         blocked: itemID !== null && blocked.has(itemID),
         dueAtSchedule: due.has(part),
         node: part.node,
@@ -59,8 +62,15 @@ export function applyBatch(
   const { source, payments, installments } = state;
   const conflict = historical ? 503 : 409;
   const payment = payments.find((p) => p.id === cmd.objectID);
-  if (!payment || !same(payment.payee, cmd.entries[0].payee)) return fail(historical ? 503 : 404);
   if (
+    !payment ||
+    payment.owner !== cmd.caseID ||
+    payment.termsID !== source.termsID ||
+    !same(payment.payee, cmd.entries[0].payee)
+  )
+    return fail(historical ? 503 : 404);
+  if (
+    payment.pending !== null ||
     cmd.caseID !== source.plan.caseID ||
     cmd.termsVersion !== source.version ||
     cmd.termsDigest !== source.digest ||
@@ -93,6 +103,7 @@ export function applyBatch(
     payment.unallocated -= amount;
     payment.assigned += amount;
     part.assigned += amount;
+    payment.amounts.set(e.installmentID, (payment.amounts.get(e.installmentID) ?? 0n) + amount);
     Object.assign(part, covered(part.amount, part.assigned));
     touched.add(part);
     lines.add(part.lineId);
@@ -117,16 +128,18 @@ function summarize(plan: Terms, payments: Payments, parts: Schedule) {
     const unallocated = incoming.reduce((s, p) => s + p.unallocated, 0n);
     const verified = incoming.reduce((s, p) => s + p.principal, 0n);
     const gap = rows.reduce((s, r) => s + r.gap, 0n);
-    const assigned = verified - unallocated;
-    const excess = unallocated > gap ? unallocated - gap : 0n;
+    const frozen = rows.reduce((s, r) => s + r.frozen, 0n);
+    const assigned = verified - unallocated - frozen;
+    const excess = unallocated + frozen > gap ? unallocated + frozen - gap : 0n;
     const status = gap > 0n ? (assigned ? "partial" : "unpaid") : excess ? "overpaid" : "paid";
     const total = (purpose: Schedule[number]["purpose"]) =>
-      rows.filter((r) => r.purpose === purpose).reduce((s, r) => s + r.assigned, 0n);
+      rows.filter((r) => r.purpose === purpose).reduce((s, r) => s + r.assigned - r.frozen, 0n);
     return {
       payee,
       currency,
       status,
       verified,
+      frozen,
       assigned,
       unallocated,
       excess,
@@ -149,31 +162,22 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
          to_regclass('public.finance_allocations') IS NOT NULL
          AND to_regclass('public.finance_allocation_batches') IS NOT NULL
          AND to_regclass('public.finance_payment_roots') IS NOT NULL
+         AND to_regclass('public.finance_adjustments') IS NOT NULL
+         AND to_regclass('public.finance_adjustment_audits') IS NOT NULL
+         AND to_regclass('public.finance_adjustment_blocks') IS NOT NULL
          AND to_regclass('public.finance_payment_evidence') IS NOT NULL AS ready
        FROM payload_migrations WHERE name LIKE '%\\_finance\\_%' ORDER BY name DESC LIMIT 1`,
   );
   if (
-    version.rows[0]?.name !== "20261220_200000_finance_allocations" ||
+    version.rows[0]?.name !== "20261220_220000_finance_adjustments" ||
     version.rows[0].ready !== true
   )
     return fail(503);
-  const payments = await verifiedPayments(ctx, caseID, source.termsID);
+  const history = await verifiedPayments(ctx, caseID);
   const installments = schedule(source);
+  await replay(ctx, source, history, installments);
+  const payments = history.filter((p) => p.owner === caseID && p.termsID === source.termsID);
   const state = { source, payments, installments };
-  // Check both sides. Starting from receipts alone would silently free principal
-  // if the final batch lost its receipt. Starting from batches alone hides a lost batch.
-  const { rows } = await ctx.query(sql`WITH receipts AS (
-    SELECT r.event_id FROM finance_receipts r JOIN finance_payment_assignments a ON a.payment_id=r.object_id
-    WHERE a.case_id=${caseID} AND a.terms_id=${source.termsID} AND r.action='allocate'
-  ), batches AS (
-    SELECT id,event_id,command FROM finance_allocation_batches WHERE case_id=${caseID} AND terms_id=${source.termsID}
-  ) SELECT r.event_id,b.command FROM receipts r FULL JOIN batches b USING(event_id) ORDER BY b.id`);
-  for (const row of rows) {
-    if (!row.event_id || !row.command) return fail(503);
-    const cmd = allocationCommand(row.command);
-    await verifyAllocation(ctx, cmd, Number(row.event_id));
-    applyBatch(state, cmd, true);
-  }
   return {
     status: "known" as const,
     ...state,
@@ -185,4 +189,130 @@ export async function readCoverage(ctx: DeliveryContext, caseID: number, termsID
   const state = await readBalances(ctx, caseID, termsID);
   if (state.status === "unknown") return fail(503);
   return state.installments;
+}
+
+// Releases invalidate old line versions. Freezing affects coverage immediately but
+// keeps the original amounts reserved until a signed decision resolves the request.
+function release(payment: Payments[number], parts: Schedule) {
+  const touched = new Set<string>();
+  for (const part of parts) {
+    const amount = payment.amounts.get(part.installmentID);
+    if (!amount) continue;
+    part.assigned -= amount;
+    part.installmentRevision++;
+    touched.add(part.lineId);
+    Object.assign(part, covered(part.amount, part.assigned));
+  }
+  for (const part of parts) if (touched.has(part.lineId)) part.lineRevision++;
+  payment.amounts.clear();
+  payment.assigned = 0n;
+  payment.unallocated = payment.principal;
+}
+
+async function replay(
+  ctx: DeliveryContext,
+  source: Source,
+  payments: Payments,
+  installments: Schedule,
+) {
+  if (!payments.length) return;
+  const ids = "{" + payments.map((p) => p.id).join(",") + "}";
+  // Both directions are needed: missing receipts must never free principal, and
+  // a missing fact must never turn a completed correction into a pending one.
+  const { rows } = await ctx.query(sql`WITH receipts AS (
+ SELECT event_id,object_id,action FROM finance_receipts WHERE object_id=ANY(${ids}::integer[])
+ AND action IN ('allocate','request-correction','review-correction')
+ ), history AS (
+ SELECT event_id,payment_id,command FROM finance_allocation_batches WHERE payment_id=ANY(${ids}::integer[])
+ UNION ALL SELECT event_id,payment_id,command FROM finance_adjustments WHERE payment_id=ANY(${ids}::integer[])
+ ) SELECT r.event_id,r.action,h.payment_id,h.command FROM receipts r FULL JOIN history h USING(event_id)
+ ORDER BY r.event_id`);
+  const requests = new Map<number, Request>();
+  for (const row of rows) {
+    const payment = payments.find((p) => p.id === row.payment_id);
+    if (!payment || !row.event_id || !row.command) return fail(503);
+    const event = Number(row.event_id);
+    const local = payment.owner === source.plan.caseID && payment.termsID === source.termsID;
+    if (row.action === "allocate") {
+      const cmd = allocationCommand(row.command);
+      await verifyAllocation(ctx, cmd, event);
+      if (
+        payment.pending ||
+        payment.owner !== cmd.caseID ||
+        payment.revision !== cmd.expectedRevision
+      )
+        return fail(503);
+      if (local) applyBatch({ source, payments, installments }, cmd, true);
+      else {
+        // Another case's installments never enter this projection.
+        for (const entry of cmd.entries) {
+          payment.assigned += BigInt(entry.amountMinor);
+          payment.unallocated -= BigInt(entry.amountMinor);
+        }
+        if (payment.unallocated < 0n) return fail(503);
+        payment.revision++;
+      }
+      continue;
+    }
+    const { cmd, snapshot, requestEvent } = await checkedAdjustment(ctx, event);
+    if (
+      cmd.objectID !== payment.id ||
+      payment.revision !== cmd.expectedRevision ||
+      cmd.caseID !== payment.owner ||
+      snapshot.rootID !== payment.rootID ||
+      snapshot.termsID !== payment.termsID ||
+      snapshot.previousMove !== payment.previousMove
+    )
+      return fail(503);
+    payment.revision++;
+    if (cmd.action === "request-correction") {
+      if (payment.pending || cmd.originalEventID !== payment.originalEventID) return fail(503);
+      payment.pending = event;
+      requests.set(event, cmd);
+      continue;
+    }
+    const request = requestEvent && requests.get(requestEvent);
+    if (
+      !request ||
+      payment.pending !== requestEvent ||
+      cmd.requestDigest !== digestCommand(request)
+    )
+      return fail(503);
+    payment.pending = null;
+    if (cmd.decision === "reject") continue;
+    const change = request.change;
+    if (change.kind === "amend-evidence") {
+      payment.evidenceEventID = event;
+      continue;
+    }
+    if (change.kind === "reassign" || BigInt(change.amountMinor) === payment.principal)
+      release(payment, local ? installments : []);
+    if (change.kind === "reassign") {
+      if (!snapshot.targetTermsID) return fail(503);
+      payment.previousMove = event;
+      payment.owner = change.targetCaseID;
+      payment.termsID = snapshot.targetTermsID;
+    } else {
+      const amount = BigInt(change.amountMinor);
+      if (amount > payment.unallocated || change.currency !== payment.currency) return fail(503);
+      payment.principal -= amount;
+      payment.unallocated -= amount;
+    }
+  }
+  for (const p of payments) {
+    if (
+      p.owner !== p.current.caseID ||
+      p.termsID !== p.current.termsID ||
+      p.previousMove !== p.current.event
+    )
+      return fail(503);
+    if (!p.pending || p.owner !== source.plan.caseID || p.termsID !== source.termsID) continue;
+    for (const part of installments) {
+      part.frozen += p.amounts.get(part.installmentID) ?? 0n;
+      Object.assign(
+        part,
+        coverage(part.amount, [{ A: part.assigned, H: part.frozen, R: 0n, S: 0n, J: 0n }]),
+      );
+    }
+  }
 }

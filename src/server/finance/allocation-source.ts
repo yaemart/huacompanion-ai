@@ -76,22 +76,25 @@ export async function allocationSource(ctx: DeliveryContext, caseID: number) {
   };
 }
 
-export async function verifiedPayments(ctx: DeliveryContext, caseID: number, termsID: number) {
+export async function verifiedPayments(ctx: DeliveryContext, caseID: number) {
   const { query } = ctx;
   if (!ctx.readOnly) {
-    await query(sql`SELECT t.id FROM finance_payment_roots t JOIN finance_payment_assignments a ON a.root_id=t.id
+    await query(sql`SELECT t.id FROM finance_payment_roots t JOIN finance_current_owners a ON a.root_id=t.id
  WHERE a.case_id=${caseID} ORDER BY t.id FOR UPDATE OF t`);
     await query(
-      sql`SELECT id FROM finance_payments WHERE case_id=${caseID} ORDER BY id FOR UPDATE`,
+      sql`SELECT p.id FROM finance_payments p JOIN finance_current_owners a ON a.payment_id=p.id WHERE a.case_id=${caseID} ORDER BY p.id FOR UPDATE OF p`,
     );
     await query(
       sql`SELECT id FROM finance_allocation_batches WHERE case_id=${caseID} ORDER BY id FOR UPDATE`,
     );
   }
   const { rows } =
-    await query(sql`SELECT p.id,p.command,p.event_id,v.command AS review,v.event_id AS review_event,a.root_id,a.terms_id
+    await query(sql`SELECT p.id,p.command,p.event_id,v.command AS review,v.event_id AS review_event,a.root_id,a.terms_id,
+ o.case_id AS current_case,o.terms_id AS current_terms,o.move_event
  FROM finance_payments p JOIN finance_payment_reviews v ON v.payment_id=p.id AND v.verified
- LEFT JOIN finance_payment_assignments a ON a.payment_id=p.id WHERE p.case_id=${caseID} ORDER BY p.id`);
+ LEFT JOIN finance_payment_assignments a ON a.payment_id=p.id LEFT JOIN finance_current_owners o ON o.payment_id=p.id
+ WHERE p.case_id=${caseID} OR EXISTS(SELECT 1 FROM finance_adjustments d
+ WHERE d.payment_id=p.id AND d.moved AND d.target_case_id=${caseID}) ORDER BY p.id`);
   const payments = [];
   for (const row of rows) {
     const registration = parsePayment(row.command, false);
@@ -106,13 +109,25 @@ export async function verifiedPayments(ctx: DeliveryContext, caseID: number, ter
       return fail(503);
     await checkPayment(ctx, registration, id, Number(row.event_id));
     await checkPayment(ctx, review, id, Number(row.review_event));
-    if (row.terms_id !== termsID) continue;
+
     const { payee, currency, amountMinor } = registration;
     const principal = BigInt(amountMinor);
     payments.push({
       id,
       rootID: Number(row.root_id),
       revision: 2,
+      originalEventID: Number(row.review_event),
+      evidenceEventID: Number(row.review_event),
+      owner: registration.caseID,
+      termsID: Number(row.terms_id),
+      previousMove: null as number | null,
+      pending: null as number | null,
+      amounts: new Map<string, bigint>(),
+      current: {
+        caseID: Number(row.current_case),
+        termsID: Number(row.current_terms),
+        event: row.move_event,
+      },
       payee,
       currency,
       principal,

@@ -8,7 +8,7 @@
 
 **Tech Stack**　Node 24.22.1、TypeScript、Next.js App Router、Payload、PostgreSQL 15、node:test、真实 HTTP 和 Chromium。
 
-**Spec**　[已接受的 P3 详细设计](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [C11 证据](../../handoffs/shanghai-p2c-delivery-acceptance.md)。[#262](https://github.com/yaemart/huacompanion-ai/pull/262) 已合入 `fae0667`，[main CI #1346](https://github.com/yaemart/huacompanion-ai/actions/runs/50306381080) 七项通过。[F01](../../handoffs/shanghai-p3a-f01-amounts.md) 已合并，[F02](../../handoffs/shanghai-p3a-f02-protocol.md) 随 [#264](https://github.com/yaemart/huacompanion-ai/pull/264) 合入 `0d1c30c`，[main CI #1362](https://github.com/yaemart/huacompanion-ai/actions/runs/50412750731) 七项通过。[#270](https://github.com/yaemart/huacompanion-ai/pull/270) 合入 `318a08d`，[main CI #1382](https://github.com/yaemart/huacompanion-ai/actions/runs/50545059028) 七项成功。[F03](../../handoffs/shanghai-p3a-f03-storage.md) 随 [#271](https://github.com/yaemart/huacompanion-ai/pull/271) 合入 `7ec67c3`，[main CI #1387](https://github.com/yaemart/huacompanion-ai/actions/runs/50554866803) 八项成功。[F04](../../handoffs/shanghai-p3a-f04-identity.md) 已合并。[#272](https://github.com/yaemart/huacompanion-ai/pull/272) 合入 `82d4257`，[main CI #1396](https://github.com/yaemart/huacompanion-ai/actions/runs/50567512127) 八项成功。[#273](https://github.com/yaemart/huacompanion-ai/pull/273) 随后合入 `33090ba`，[main CI #1399](https://github.com/yaemart/huacompanion-ai/actions/runs/50570151222) 八项成功。[F05](../../handoffs/shanghai-p3a-f05-grants.md) 随 #274 合入 `0aa2a3d`，[main #1404](https://github.com/yaemart/huacompanion-ai/actions/runs/50577176693) 八项通过。[#275](https://github.com/yaemart/huacompanion-ai/pull/275) 合入 `0812f59`，[main #1411](https://github.com/yaemart/huacompanion-ai/actions/runs/50585369936) 八项通过。[F06](../../handoffs/shanghai-p3a-f06-terms.md) 复核兼容后随 [#276](https://github.com/yaemart/huacompanion-ai/pull/276) 合入 `acba379`，[main #1414](https://github.com/yaemart/huacompanion-ai/actions/runs/50591173486) 八项通过。[F07](../../handoffs/shanghai-p3a-f07-confirm.md) 随 [#277](https://github.com/yaemart/huacompanion-ai/pull/277) 合入 `76f67ea`，[main #1419](https://github.com/yaemart/huacompanion-ai/actions/runs/50604125725) 八项通过。[F08](../../handoffs/shanghai-p3a-f08-payments.md) 随 [#278](https://github.com/yaemart/huacompanion-ai/pull/278) 合入 `6808a9e`，[main #1424](https://github.com/yaemart/huacompanion-ai/actions/runs/50611759857) 八项通过。[F09](../../handoffs/shanghai-p3a-f09-allocations.md) 在任务分支验证分配守恒与分期缺口，限虚构库。F10–F20 尚未实施。
+**Spec**　[已接受的 P3 详细设计](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [C11 证据](../../handoffs/shanghai-p2c-delivery-acceptance.md)。[#262](https://github.com/yaemart/huacompanion-ai/pull/262) 已合入 `fae0667`，[main CI #1346](https://github.com/yaemart/huacompanion-ai/actions/runs/50306381080) 七项通过。[F01](../../handoffs/shanghai-p3a-f01-amounts.md) 已合并，[F02](../../handoffs/shanghai-p3a-f02-protocol.md) 随 [#264](https://github.com/yaemart/huacompanion-ai/pull/264) 合入 `0d1c30c`，[main CI #1362](https://github.com/yaemart/huacompanion-ai/actions/runs/50412750731) 七项通过。[#270](https://github.com/yaemart/huacompanion-ai/pull/270) 合入 `318a08d`，[main CI #1382](https://github.com/yaemart/huacompanion-ai/actions/runs/50545059028) 七项成功。[F03](../../handoffs/shanghai-p3a-f03-storage.md) 随 [#271](https://github.com/yaemart/huacompanion-ai/pull/271) 合入 `7ec67c3`，[main CI #1387](https://github.com/yaemart/huacompanion-ai/actions/runs/50554866803) 八项成功。[F04](../../handoffs/shanghai-p3a-f04-identity.md) 已合并。[#272](https://github.com/yaemart/huacompanion-ai/pull/272) 合入 `82d4257`，[main CI #1396](https://github.com/yaemart/huacompanion-ai/actions/runs/50567512127) 八项成功。[#273](https://github.com/yaemart/huacompanion-ai/pull/273) 随后合入 `33090ba`，[main CI #1399](https://github.com/yaemart/huacompanion-ai/actions/runs/50570151222) 八项成功。[F05](../../handoffs/shanghai-p3a-f05-grants.md) 随 #274 合入 `0aa2a3d`，[main #1404](https://github.com/yaemart/huacompanion-ai/actions/runs/50577176693) 八项通过。[#275](https://github.com/yaemart/huacompanion-ai/pull/275) 合入 `0812f59`，[main #1411](https://github.com/yaemart/huacompanion-ai/actions/runs/50585369936) 八项通过。[F06](../../handoffs/shanghai-p3a-f06-terms.md) 复核兼容后随 [#276](https://github.com/yaemart/huacompanion-ai/pull/276) 合入 `acba379`，[main #1414](https://github.com/yaemart/huacompanion-ai/actions/runs/50591173486) 八项通过。[F07](../../handoffs/shanghai-p3a-f07-confirm.md) 随 [#277](https://github.com/yaemart/huacompanion-ai/pull/277) 合入 `76f67ea`，[main #1419](https://github.com/yaemart/huacompanion-ai/actions/runs/50604125725) 八项通过。[F08](../../handoffs/shanghai-p3a-f08-payments.md) 随 [#278](https://github.com/yaemart/huacompanion-ai/pull/278) 合入 `6808a9e`，[main #1424](https://github.com/yaemart/huacompanion-ai/actions/runs/50611759857) 八项通过。[F09](../../handoffs/shanghai-p3a-f09-allocations.md) 随 [#279](https://github.com/yaemart/huacompanion-ai/pull/279) 合入 `8417210`，[main #1431](https://github.com/yaemart/huacompanion-ai/actions/runs/50619277704) 八项通过。[F10](../../handoffs/shanghai-p3a-f10-corrections.md) 在任务分支验证入款更正与错单归属，限虚构库。F11–F20 尚未实施。
 
 ## Global Constraints
 
@@ -21,7 +21,7 @@
 
 ## 2026-12-20 接续顺序
 
-按[方案 C](2026-12-01-shanghai-first-orders.md)及[阶段证据](../../planning/shanghai-first-orders/13-implementation-position.md)接续，沿用以下 20 批的顺序和验收范围。F03 基于 #270，F04 基于 #271，F05 基于 #273，F06 基于 #274 并整合 #275，F07 基于 #276，F08 基于 #277，F09 基于 #278。每批由用户决定合并，核对该合并提交自己的 main push CI 全部成功后，再从最新 `origin/main` 单独开下一批。
+按[方案 C](2026-12-01-shanghai-first-orders.md)及[阶段证据](../../planning/shanghai-first-orders/13-implementation-position.md)接续，沿用以下 20 批的顺序和验收范围。F03 基于 #270，F04 基于 #271，F05 基于 #273，F06 基于 #274 并整合 #275，F07 基于 #276，F08 基于 #277，F09 基于 #278，F10 基于 #279。每批由用户决定合并，核对该合并提交自己的 main push CI 全部成功后，再从最新 `origin/main` 单独开下一批。
 
 - F03 以包含 #266、#268、#269 的主线为准。增加财务专项时保留七项 CI、离线虚构备份恢复、`support-handoff` 入口和全新库 `modules`。资金命令仍限隔离验证。
 - F05 后、F06 前已[核对企业与个人的授权、分单、改期及复订差异](../../planning/shanghai-first-orders/06-mixed-order-check.md)。后续按批复验，F20 汇总组合证据。这个检查点不改变 F01–F20 编号。
@@ -243,7 +243,7 @@
 
 **接口**　F08–09。`correctPayment(ctx, cmd: Correction): Promise<FinanceReceipt>`，区分申请、独立批准、凭证修订、归属更正与事实冲正。
 
-- [ ] 写失败用例。FIN02／08「错单两侧权限」覆盖双单反向锁序、撤一侧权限、下游已消耗、旧参考复用、先验审批失效和中间写故障。
+- [x] 写失败用例。FIN02／08「错单两侧权限」覆盖双单反向锁序、撤一侧权限、下游已消耗、旧参考复用、先验审批失效和中间写故障。
 
   ```ts
   assert.equal(transactionRoots, 1);
@@ -252,10 +252,10 @@
   assert.equal(newAssigned, 0n);
   ```
 
-- [ ] 运行 `node scripts/test-crm.mjs finance-corrections`，确认上述断言失败，记录实际差异。
-- [ ] 实现。先冻结差异。仅两侧均有权且账户、主体、币种与凭证相符才可锁两单，撤错分、闭旧归属、开新归属、记双侧脱敏审计同事务。新单重分。真实事实错误才追加反向事件，限制累计冲正不超本金。既有消耗、争议、退款、划付、未知或结算阻止直接改归属。
-- [ ] 复跑同一命令，要求退出码 0、全部断言通过且只清理本次独占库。
-- [ ] 按统一检查和交接要求提交 `git commit -m "F10 correct payment ownership without duplicating cash"`。
+- [x] 运行 `node scripts/test-crm.mjs finance-corrections`，确认上述断言失败，记录实际差异。
+- [x] 实现。先冻结差异。仅两侧均有权且账户、主体、币种与凭证相符才可锁两单，撤错分、闭旧归属、开新归属、记双侧脱敏审计同事务。新单重分。真实事实错误才追加反向事件，限制累计冲正不超本金。既有消耗、争议、退款、划付、未知或结算阻止直接改归属。
+- [x] 复跑同一命令，要求退出码 0、全部断言通过且只清理本次独占库。
+- [x] 按统一检查和交接要求提交 `git commit -m "F10 correct payment ownership without duplicating cash"`。
 
 ### Task 11: F11 改约重审与保留部分
 

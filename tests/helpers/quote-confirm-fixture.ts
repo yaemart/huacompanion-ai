@@ -1,3 +1,4 @@
+import type { Team } from "../../payload-types";
 import { randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import type { ServiceQuote } from "../../payload-types";
@@ -25,8 +26,9 @@ export async function quoteConfirmFixture(
   complex: boolean | "delivery" = false,
   viewOnly = false,
   expiresAt?: string,
+  sharedTeam?: Team,
 ) {
-  const x = await quoteLifecycleFixture(p, complex, expiresAt);
+  const x = await quoteLifecycleFixture(p, complex, expiresAt, sharedTeam);
   await quoteV3Action(p, x.f.actor, await x.send());
   await p.updateGlobal({ slug: "customer-settings", data: { enabled: true } });
   const customer = await businessCustomer(p, !legacy);

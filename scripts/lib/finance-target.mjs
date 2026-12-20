@@ -7,6 +7,7 @@ export const financeModes = Object.freeze([
   "finance-confirm",
   "finance-payments",
   "finance-allocate",
+  "finance-corrections",
 ]);
 
 export function financeRunID() {

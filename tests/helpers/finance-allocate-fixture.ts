@@ -1,3 +1,4 @@
+import type { Team } from "../../payload-types";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import type pg from "pg";
@@ -12,8 +13,13 @@ import { digestCommand } from "../../src/lib/finance/digest";
 import { parseTerms } from "../../src/lib/finance/terms";
 import { itemizeConfirmedQuote } from "../../src/server/delivery/itemize";
 
-export async function allocationFixture(p: Payload, db: pg.Client, direct = false) {
-  const f = await financeTermsFixture(p, db);
+export async function allocationFixture(
+  p: Payload,
+  db: pg.Client,
+  direct = false,
+  sharedTeam?: Team,
+) {
+  const f = await financeTermsFixture(p, db, false, sharedTeam);
   const { actor, independent, caseID, admin, boss, x, lines } = f;
   const { at, team } = x.f;
   const company = { kind: "company" as const };

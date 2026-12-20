@@ -1,3 +1,4 @@
+import type { Team } from "../../payload-types";
 import { randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import type { Staff } from "../../payload-types";
@@ -11,14 +12,16 @@ import { capabilityFixture } from "./capability-fixtures";
 import { versionDraft, versionRecord } from "./version-storage-fixtures";
 import { relationID } from "../../src/cms/access";
 
-export async function quoteOptionsFixture(p: Payload) {
+export async function quoteOptionsFixture(p: Payload, sharedTeam?: Team) {
   const password = randomUUID();
   const clock = Date.now();
   const at = (hours: number) => new Date(clock + hours * 3600000).toISOString();
-  const team = await p.create({
-    collection: "teams",
-    data: { name: `Fictional options ${randomUUID()}` },
-  });
+  const team =
+    sharedTeam ??
+    (await p.create({
+      collection: "teams",
+      data: { name: `Fictional options ${randomUUID()}` },
+    }));
   const foreign = await p.create({
     collection: "teams",
     data: { name: `Fictional foreign ${randomUUID()}` },
@@ -147,7 +150,17 @@ export async function quoteOptionsFixture(p: Payload) {
         ...changes,
       },
     });
-  const price = await createPrice();
+  const price = sharedTeam
+    ? (
+        await p.find({
+          collection: "catalog-price-versions",
+          where: { team: { equals: team.id } },
+          depth: 0,
+          sort: "id",
+          limit: 1,
+        })
+      ).docs[0]
+    : await createPrice();
   const foreignPrice = await createPrice({}, foreign.id);
   const capability = await createCapability(operator);
   const alternative = await createCapability(other);

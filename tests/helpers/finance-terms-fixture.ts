@@ -1,8 +1,14 @@
+import type { Team } from "../../payload-types";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { handleEndpoints, type Payload } from "payload";
-export async function financeTermsFixture(p: Payload, db: pg.Client, checkUpgrade = false) {
+export async function financeTermsFixture(
+  p: Payload,
+  db: pg.Client,
+  checkUpgrade = false,
+  sharedTeam?: Team,
+) {
   const { quoteConfirmFixture } = await import("../helpers/quote-confirm-fixture");
   const { upgrade } = await import("../helpers/finance-storage-fixture");
   const { financeStorage } = await import("../../src/server/finance/storage");
@@ -14,7 +20,14 @@ export async function financeTermsFixture(p: Payload, db: pg.Client, checkUpgrad
   const { assertLegacyCaseWritable } =
     await import("../../src/server/business/quote-v3-legacy-guard");
   const { sql } = await import("@payloadcms/db-postgres");
-  const { x, principal, body } = await quoteConfirmFixture(p, false, true);
+  const { x, principal, body } = await quoteConfirmFixture(
+    p,
+    false,
+    true,
+    false,
+    undefined,
+    sharedTeam,
+  );
   const { admin, team, manager, at, password, actor } = x.f;
   const caseID = x.saved.case;
   const revision = async () =>

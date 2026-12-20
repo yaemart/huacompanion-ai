@@ -1,3 +1,4 @@
+import { down as downAdjustments } from "../../src/migrations/20261220_220000_finance_adjustments";
 import { down as downAllocations } from "../../src/migrations/20261220_200000_finance_allocations";
 import { down as downPayments } from "../../src/migrations/20261220_180000_finance_payments";
 import { down as downConfirm } from "../../src/migrations/20261220_160000_finance_confirm";
@@ -61,11 +62,18 @@ export async function downgradeAllocations(db: pg.Client) {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateDownArgs);
 }
+export async function downgradeAdjustments(db: pg.Client) {
+  await downAdjustments({
+    db: { execute: (statement: string) => db.query(statement) },
+  } as unknown as MigrateDownArgs);
+}
 export async function upgrade(
   db: pg.Client,
-  identityOnly: boolean | "grants" | "terms" | "confirm" | "payments" | "allocate" = false,
+  identityOnly:
+    boolean | "grants" | "terms" | "confirm" | "payments" | "allocate" | "corrections" = false,
 ) {
   const steps = [
+    ["20261220_220000_finance_adjustments", downgradeAdjustments],
     ["20261220_200000_finance_allocations", downgradeAllocations],
     ["20261220_180000_finance_payments", downgradePayments],
     ["20261220_160000_finance_confirm", downgradeConfirm],
@@ -76,10 +84,10 @@ export async function upgrade(
   ] as const;
   const count =
     typeof identityOnly === "string"
-      ? { allocate: 1, payments: 2, confirm: 3, terms: 4, grants: 5 }[identityOnly]
+      ? { corrections: 1, allocate: 2, payments: 3, confirm: 4, terms: 5, grants: 6 }[identityOnly]
       : identityOnly
-        ? 6
-        : 7;
+        ? 7
+        : 8;
   const selected = steps.slice(0, count);
   const names = selected.map(([name]) => name);
   await db.query("BEGIN");
@@ -95,7 +103,10 @@ export async function upgrade(
     throw error;
   }
   const old = (await databaseFingerprints(db)).filter((r) => r.table !== "payload_migrations");
-  if (identityOnly === "allocate") {
+  if (identityOnly === "corrections") {
+    assert.ok(old.some((r) => r.table === "finance_allocations" && Number(r.count) > 0));
+    assert.ok(!old.some((r) => r.table.startsWith("finance_adjustment")));
+  } else if (identityOnly === "allocate") {
     assert.ok(old.some((r) => r.table === "finance_payment_roots" && Number(r.count) > 0));
     assert.ok(!old.some((r) => r.table.startsWith("finance_allocation")));
   } else if (identityOnly === "payments") {
@@ -133,7 +144,7 @@ export async function upgrade(
   migrate();
   assert.deepEqual(await databaseFingerprints(db, old), old);
   const first = await databaseFingerprints(db);
-  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 19);
+  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 22);
   migrate();
   assert.deepEqual(await databaseFingerprints(db), first);
 }
