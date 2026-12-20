@@ -1,0 +1,1610 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Hua Companion · 上海 · M01</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --paper: #fcfbf6;
+        --forest: #123f35;
+        --leaf: #35725f;
+        --copper: #98532c;
+        --sage: #e7efe7;
+        --muted: #586b62;
+        --line: #e2e6dc;
+        --serif: Georgia, "Times New Roman", "Songti SC", serif;
+        font:
+          15px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          "PingFang SC",
+          sans-serif;
+        color: var(--forest);
+        background: var(--paper);
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      p,
+      figure {
+        margin: 0;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        border: 0;
+        background: none;
+        padding: 0;
+        min-height: 44px;
+        -webkit-tap-highlight-color: transparent;
+        transition:
+          background 0.16s,
+          transform 0.16s;
+      }
+      button:active {
+        transform: scale(0.98);
+      }
+      button:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #c78346;
+        outline-offset: -3px;
+      }
+      button:disabled {
+        opacity: 0.52;
+        cursor: default;
+      }
+      svg {
+        display: block;
+        flex: none;
+      }
+      b,
+      strong {
+        font-weight: 600;
+      }
+      small,
+      .muted {
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      aside {
+        display: none;
+      }
+      #phone {
+        height: 100vh;
+        height: 100dvh;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        background: var(--paper);
+        overflow: hidden;
+        position: relative;
+        isolation: isolate;
+      }
+      header,
+      nav,
+      .row,
+      .between,
+      .line,
+      .who,
+      .brand,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      header,
+      nav {
+        flex-shrink: 0;
+        z-index: 2;
+      }
+      header {
+        padding: calc(8px + env(safe-area-inset-top)) 19px 8px;
+        gap: 8px;
+      }
+      .brand {
+        font: bold 19px var(--serif);
+        letter-spacing: -0.6px;
+        gap: 8px;
+        margin-right: auto;
+        white-space: nowrap;
+      }
+      .seal {
+        display: grid;
+        place-items: center;
+        color: #fff9e9;
+        background: var(--forest);
+        border-radius: 10px 10px 10px 2px;
+        font: 21px var(--serif);
+        width: 34px;
+        height: 34px;
+      }
+      :lang(zh-CN) .brand {
+        font:
+          600 19px "Songti SC",
+          serif;
+        letter-spacing: 1px;
+      }
+      .lang {
+        font-size: 13px;
+        font-weight: 600;
+        gap: 5px;
+        padding: 0 5px;
+      }
+      .demo {
+        font-size: 11px;
+        letter-spacing: 0.6px;
+        color: var(--copper);
+        font-weight: 600;
+        gap: 4px;
+      }
+      .demo:before {
+        content: "";
+        background: #c77542;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+      }
+      main {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+        outline: none;
+        padding: 0 19px 24px;
+      }
+      main::-webkit-scrollbar {
+        display: none;
+      }
+      nav {
+        background: #fffefa;
+        box-shadow: 0 -3px 20px #364d3910;
+        border-top: 1px solid var(--line);
+        padding: 7px 6px calc(6px + env(safe-area-inset-bottom));
+        gap: 0;
+      }
+      nav button {
+        position: relative;
+        flex: 1 1 0;
+        min-width: 0;
+        flex-direction: column;
+        gap: 4px;
+        min-height: 54px;
+        font-size: 11px;
+        color: #627269;
+      }
+      nav button[aria-current] {
+        color: var(--forest);
+        font-weight: 650;
+      }
+      nav button[aria-current]:after {
+        content: "";
+        height: 3px;
+        width: 25px;
+        background: var(--leaf);
+        border-radius: 4px;
+        position: absolute;
+        top: -8px;
+      }
+      nav .star svg {
+        background: var(--forest);
+        color: #ffe3ac;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        padding: 8px;
+        margin-top: -12px;
+        box-shadow: 0 2px 6px #18483825;
+      }
+      .hero {
+        margin: 0 -19px;
+        position: relative;
+        height: clamp(211px, 60vw, 264px);
+        overflow: hidden;
+        background: #f6edda;
+      }
+      .hero > svg {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .heroText {
+        position: relative;
+        padding: 25px 0 0 21px;
+      }
+      .hero h1 {
+        font-size: clamp(33px, 9.3vw, 37px);
+        line-height: 1.04;
+        letter-spacing: -1.6px;
+      }
+      .hero h1 em {
+        font-weight: 400;
+        color: #22614d;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: var(--serif);
+        font-weight: 400;
+        line-height: 1.14;
+        letter-spacing: -0.6px;
+      }
+      h1 {
+        font-size: 31px;
+        margin-bottom: 12px;
+      }
+      h2 {
+        font-size: 23px;
+      }
+      h3 {
+        font-size: 20px;
+      }
+      :lang(zh-CN) :is(h1, h2, h3) {
+        font-family: "Songti SC", STSong, serif;
+        font-weight: 600;
+        letter-spacing: 0;
+      }
+      :lang(zh-CN) .hero h1 {
+        line-height: 1.15;
+        letter-spacing: 1px;
+        font-size: 34px;
+      }
+      .hero button,
+      .primary {
+        background: var(--forest);
+        color: white;
+        font-weight: 550;
+        border-radius: 14px;
+        padding: 0 17px;
+      }
+      .hero button {
+        width: auto;
+        font-size: 13px;
+        min-height: 42px;
+        margin-top: 6px;
+        border-radius: 24px;
+        gap: 13px;
+      }
+      .between {
+        justify-content: space-between;
+        margin: 17px 0 10px;
+      }
+      .between button {
+        font-size: 13px;
+        min-height: 36px;
+        gap: 3px;
+        color: #356854;
+        font-weight: 600;
+      }
+      .shortcuts {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 9px;
+      }
+      .shortcuts button {
+        flex-direction: column;
+        gap: 7px;
+        line-height: 1.2;
+        font-size: 13px;
+        font-weight: 550;
+        padding: 12px 1px;
+        border: 1px solid #e1e5da;
+        border-radius: 17px;
+        background: #fffefa;
+      }
+      .shortcuts svg,
+      .tile {
+        width: 43px;
+        height: 43px;
+        border-radius: 14px;
+        background: #e2eee4;
+        color: #23614d;
+        padding: 9px;
+      }
+      .shortcuts button:nth-child(2) svg,
+      .clay {
+        background: #faecdb;
+        color: #99552c;
+      }
+      .shortcuts button:nth-child(3) svg,
+      .blue {
+        background: #e2edf1;
+        color: #3c6579;
+      }
+      .ticket {
+        display: block;
+        position: relative;
+        overflow: hidden;
+        text-align: left;
+        width: 100%;
+        margin-top: 18px;
+        border-radius: 19px;
+        background: linear-gradient(116deg, #123e34, #225d4e);
+        color: #fffefa;
+        padding: 16px 17px;
+      }
+      .ticket:before {
+        content: "";
+        width: 215px;
+        height: 215px;
+        position: absolute;
+        right: -107px;
+        top: -43px;
+        background: repeating-radial-gradient(
+          ellipse at center,
+          transparent 0 7px,
+          #eae5b118 7.3px 8px
+        );
+        transform: skew(-17deg);
+      }
+      .ticket .row {
+        justify-content: space-between;
+        position: relative;
+      }
+      .kicker {
+        font-size: 11px;
+        font-weight: 650;
+        letter-spacing: 1.45px;
+        color: var(--copper);
+        text-transform: uppercase;
+      }
+      .ticket .kicker {
+        color: #f3d2a2;
+      }
+      .ticket h2 {
+        margin: 9px 0 4px;
+        font-size: 24px;
+      }
+      .ticket small {
+        color: #e0ece4;
+      }
+      .ticket .round {
+        position: absolute;
+        bottom: 21px;
+        right: 17px;
+        border: 1px solid #ffffff6b;
+        border-radius: 50%;
+        padding: 7px;
+      }
+      .pill {
+        font-size: 11px;
+        line-height: 1.35;
+        border-radius: 12px;
+        background: var(--sage);
+        color: #305c48;
+        padding: 4px 9px;
+        font-weight: 600;
+      }
+      .ticket .pill {
+        background: #ffffff1c;
+        color: #fff1d5;
+      }
+      .linkrow {
+        display: flex;
+        align-items: center;
+        text-align: left;
+        justify-content: flex-start;
+        width: 100%;
+        padding: 13px 0;
+        gap: 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .linkrow span {
+        flex: 1;
+      }
+      .linkrow small,
+      .linkrow b {
+        display: block;
+      }
+      .linkrow small {
+        margin-top: 3px;
+      }
+      .linkrow > svg:last-child {
+        color: #57756b;
+      }
+      .back {
+        font-size: 14px;
+        gap: 5px;
+        margin: 0 0 7px;
+      }
+      .head {
+        padding: 14px 0 6px;
+      }
+      .head p {
+        margin: 6px 0 12px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .head .kicker {
+        display: block;
+        margin-bottom: 10px;
+      }
+      .block {
+        background: #fffefa;
+        border: 1px solid var(--line);
+        padding: 17px;
+        border-radius: 17px;
+        margin: 14px 0;
+      }
+      .block h3 {
+        margin: 0 0 11px;
+      }
+      .block p + p,
+      .block h3 + p {
+        margin-top: 8px;
+      }
+      .note {
+        padding: 13px 15px;
+        background: #f5ecdc;
+        color: #754424;
+        border-radius: 13px;
+        font-size: 14px;
+        margin: 14px 0;
+      }
+      .primary,
+      .secondary {
+        width: 100%;
+        font-size: 15px;
+        min-height: 50px;
+        margin: 6px 0;
+      }
+      .secondary {
+        border: 1px solid #c4d3c8;
+        border-radius: 14px;
+        background: #fffefa;
+        font-weight: 550;
+      }
+      .line {
+        align-items: baseline;
+        justify-content: space-between;
+        font-size: 14px;
+        padding: 10px 0;
+      }
+      .line + .line {
+        border-top: 1px solid var(--line);
+      }
+      .line b {
+        text-align: right;
+      }
+      label {
+        display: block;
+        font-size: 14px;
+        font-weight: 600;
+        margin: 13px 0;
+      }
+      select {
+        display: block;
+        margin-top: 6px;
+        width: 100%;
+        background: #fffefa;
+        font-size: 16px;
+        font-weight: 400;
+        border: 1px solid #bccdc1;
+        border-radius: 12px;
+        padding: 13px;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        background: #e5ebe2;
+        padding: 4px;
+        border-radius: 14px;
+        margin: 12px 0;
+      }
+      .split button {
+        border-radius: 11px;
+        font-size: 14px;
+      }
+      .split [aria-pressed="true"] {
+        background: white;
+        box-shadow: 0 2px 6px #234a3712;
+        font-weight: 600;
+      }
+      .who {
+        font-size: 14px;
+        margin-bottom: 12px;
+        color: #366952;
+      }
+      .toggle {
+        justify-content: space-between;
+        width: 100%;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .toggle i {
+        display: block;
+        width: 44px;
+        flex: none;
+        background: #85918b;
+        border-radius: 20px;
+        padding: 3px;
+      }
+      .toggle i:before {
+        display: block;
+        content: "";
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: white;
+      }
+      .toggle[aria-pressed="true"] i {
+        background: var(--leaf);
+      }
+      .toggle[aria-pressed="true"] i:before {
+        margin-left: auto;
+      }
+      .chat {
+        background: var(--sage);
+        border-radius: 4px 17px 17px;
+        padding: 15px;
+        margin: 12px 24px 12px 0;
+      }
+      .chat.mine {
+        margin: 15px 0 15px 35px;
+        background: var(--forest);
+        color: white;
+        border-radius: 17px 4px 17px 17px;
+      }
+      @media (max-width: 359px) {
+        header,
+        main {
+          padding-inline: 14px;
+        }
+        .heroText {
+          padding: 18px 0 0 17px;
+        }
+        .hero h1 {
+          font-size: 31px;
+        }
+        .brand {
+          font-size: 16px;
+        }
+        .shortcuts {
+          gap: 5px;
+        }
+        .shortcuts button {
+          font-size: 12px;
+        }
+        .ticket {
+          padding: 14px;
+        }
+        .ticket h2 {
+          font-size: 20px;
+        }
+        .ticket .kicker {
+          font-size: 10px;
+          letter-spacing: 0.6px;
+        }
+        .ticket .pill {
+          flex-shrink: 0;
+          font-size: 10px;
+        }
+        .ticket small {
+          font-size: 11px;
+        }
+        .hero button {
+          font-size: 12px;
+          padding-inline: 12px;
+        }
+        .hero {
+          margin-inline: -14px;
+        }
+        nav button {
+          font-size: 10px;
+        }
+      }
+      @media (min-width: 601px) {
+        body {
+          min-height: 100vh;
+          display: grid;
+          place-content: center;
+          background: #e7eee7;
+        }
+        #phone {
+          width: 414px;
+          height: min(860px, 100dvh);
+        }
+        .hero {
+          height: 245px;
+        }
+      }
+      @media (min-width: 850px) {
+        body {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          gap: clamp(64px, 9vw, 164px);
+          background:
+            radial-gradient(ellipse at 80% 50%, #d3e2d7, transparent 56%),
+            linear-gradient(119deg, #f7f5ee, #e8ede5);
+        }
+        aside {
+          display: block;
+          width: 338px;
+          max-height: 100vh;
+          overflow: auto;
+          padding: 22px 0;
+        }
+        aside h1 {
+          font-size: 42px;
+          line-height: 1.1;
+          letter-spacing: -1.6px;
+          margin: 21px 0 14px;
+        }
+        aside p {
+          font-size: 15px;
+          color: #50655b;
+          margin-bottom: 23px;
+          max-width: 32ch;
+        }
+        aside .kicker {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+        }
+        aside .kicker:before {
+          content: "";
+          width: 30px;
+          height: 1px;
+          background: #ad7247;
+        }
+        aside button {
+          display: flex;
+          width: 100%;
+          justify-content: flex-start;
+          border-bottom: 1px solid #335e492d;
+          min-height: 59px;
+          gap: 16px;
+        }
+        aside button span {
+          font: italic 17px var(--serif);
+          color: #805734;
+        }
+        aside button svg {
+          margin-left: auto;
+        }
+        aside button[aria-current] {
+          font-weight: 650;
+          color: #174e3b;
+        }
+        aside button[aria-current] span {
+          background: var(--forest);
+          color: white;
+          border-radius: 50%;
+          width: 32px;
+          line-height: 32px;
+          margin-left: -1px;
+        }
+        aside button:not([aria-current]) span {
+          width: 31px;
+          text-align: center;
+        }
+        aside button:hover,
+        .linkrow:hover {
+          background: #2f6f4a0a;
+        }
+        aside .actions {
+          margin: 22px 0 12px;
+          gap: 24px;
+        }
+        .actions button {
+          width: auto;
+          min-height: 40px;
+          border: 0;
+          font-size: 14px;
+          gap: 7px;
+        }
+        #phone {
+          height: min(870px, calc(100dvh - 48px));
+          width: 408px;
+          border: 8px solid #16392f;
+          border-radius: 44px;
+          box-shadow:
+            0 34px 74px -18px #153e3540,
+            0 4px 10px #163b2926,
+            0 0 0 1px #9fafa6;
+        }
+        header {
+          padding-top: 13px;
+        }
+        nav {
+          padding-bottom: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside></aside>
+    <div id="phone">
+      <header></header>
+      <main tabindex="-1"></main>
+      <nav></nav>
+    </div>
+    <template id="skyline">
+      <svg viewBox="0 0 400 245" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x2="0.3" y2="1">
+            <stop stop-color="#faf6e9" />
+            <stop offset=".62" stop-color="#f9e8cb" />
+            <stop offset="1" stop-color="#edbc8a" />
+          </linearGradient>
+          <linearGradient id="water" x2="0" y2="1">
+            <stop stop-color="#97bdb0" />
+            <stop offset="1" stop-color="#59968a" />
+          </linearGradient>
+          <linearGradient id="tower" x2="1" y2=".1">
+            <stop stop-color="#26665b" />
+            <stop offset=".55" stop-color="#508d7f" />
+            <stop offset="1" stop-color="#96b2a1" />
+          </linearGradient>
+          <pattern id="windows" width="5" height="6" patternUnits="userSpaceOnUse">
+            <path stroke="#faeac7" stroke-width="1.4" opacity=".65" d="M1 0v3" />
+          </pattern>
+          <pattern id="slats" width="10" height="4" patternUnits="userSpaceOnUse">
+            <path stroke="#f4d7a2" opacity=".48" d="M0 2h10" />
+          </pattern>
+        </defs>
+        <rect width="400" height="245" fill="url(#sky)" />
+        <circle cx="294" cy="94" r="51" fill="#f1a16a" />
+        <path
+          fill="#fff9eb"
+          opacity=".76"
+          d="M176 88q14-6 24-6 15-13 26-2l52 4-62 4zM300 63h100V42q-8-3-13 5-26-5-35 8l-22 2zM154 142h246v-32l-60 3-45 12-78 4z"
+        />
+        <g stroke="#577864" fill="none" stroke-width="1.6" stroke-linecap="round">
+          <path
+            transform="translate(30,-30)"
+            d="M185 45q6-3 10 2 1-6 8-7M202 57q4-2 8 2 1-5 6-6M175 63q4-1 6 2 2-4 6-5"
+          />
+        </g>
+        <path
+          fill="#d4d6bb"
+          d="M0 164q45-13 95-8 42-3 72-13l19-1q27-17 54-11 29-24 66-12l94-21v101H0"
+        />
+        <path
+          fill="#a1baaa"
+          d="M0 195h74v-15h69v-21h16v9h9v-32h15v12h14v-28h15v19h17v-29h11v23h31v-17h14v12h20v-26h16v28h29V97h17v25h17V98h16v104H0"
+        />
+        <g fill="#769f92">
+          <path
+            d="M151 192v-18h21v-21h17v-12l9-7 9 7v22h9v-38h14v24h26v-15h12v-34h14v55h15v-23h31v-10h28v-19h26V80h18v118z"
+          />
+          <path fill="url(#windows)" d="M193 144h12v26h-12zM219 128h8v35h-8zM269 106h12v45h-12z" />
+        </g>
+        <g>
+          <path fill="url(#tower)" d="M330 181c13-37 12-75 10-127q7-8 22-10 5 75-1 137z" />
+          <path fill="#32675e" d="M330 181q15-35 10-127l7 2q1 82 14 125z" />
+          <path
+            fill="none"
+            stroke="#d5ddbe"
+            stroke-width="1.5"
+            d="M361 45q0 78-31 134M340 54q11 5 22-1"
+          />
+          <path fill="#366c65" d="M365 185l5-116h20l5 116zm9-109 6 15 6-15z" fill-rule="evenodd" />
+          <path stroke="#9cb29b" fill="none" d="M370 70l22 100m-6-91-18 94" />
+          <path
+            fill="#31685c"
+            d="M296 192v-61h4v-23h4V96h3v-9h3v-7h2V67h2v13h2v7h3v9h3v12h4v23h4v61z"
+          />
+          <path fill="url(#slats)" d="M299 134h26v46h-26zm5-24h18v24h-18zm4-18h10v18h-10z" />
+          <path fill="#659789" d="M313 83v104h13v-53h-4v-25h-4V93z" />
+        </g>
+        <g stroke="#24594f" fill="#b96045">
+          <path d="M247 26v86m-3-46h6m-5-13h4" stroke-width="2" />
+          <path fill="#e4b993" stroke-width="3" d="M244 74h6l2 65h-10z" />
+          <path d="M240 121l-8 65m15-62v62m7-64 8 64m-21-44-24 44m36-44 24 44" stroke-width="4.4" />
+          <circle cx="247" cy="74" r="7" />
+          <circle cx="247" cy="126" r="15" />
+          <circle cx="247" cy="49" r="3" />
+          <path d="M233 122h28m-28 7h28m-20-55h12" stroke-width="3" />
+          <path
+            d="M244 112q-12 14 0 28m6-28q8 15 0 28"
+            fill="none"
+            stroke="#f4c28c"
+            stroke-width="1.2"
+          />
+        </g>
+        <path
+          fill="#326b5c"
+          d="M155 189v-12h23v-13h32v6h20v12h36v-29h28v14h23v-14h13v-11h18v27h9v-16h16v-18h27v57z"
+        />
+        <path
+          fill="url(#windows)"
+          d="M182 167h26v16h-26zm87-11h23v27h-23zm68-10h9v22h-9zm39-7h23v34h-23z"
+        />
+        <path fill="#1b534a" d="M0 193q77-13 120-6l55-3q34-8 78-1 30-9 82-1 42-7 65-8v23H0z" />
+        <path fill="url(#water)" d="M0 195l400-6v56H0z" />
+        <path
+          d="M129 205h70m7-7h54m21 1h69m19-4h31m-75 23h64m-187-7h76m-95 10h60m12 9h34m22 3h78m-202 2h23"
+          fill="none"
+          stroke="#f5e3ba"
+          stroke-width="1.3"
+        />
+        <g transform="translate(274,201)">
+          <path fill="#fcf3d7" d="M-9 14h76l-7 4h-84zm15-5 4-7h9V0h15v3h8l8 6z" />
+          <path stroke="#20584d" d="M11 6h31m-17-6v-5" stroke-width="2" />
+          <path fill="#163e36" d="M0 9h56l-9 7H10z" />
+        </g>
+        <path fill="#f5ddb4" d="M0 193q125-2 201 11-62 12-94 41H0z" />
+        <path fill="#25574a" d="M0 175q147 1 197 28Q96 217 78 245H0z" />
+        <path stroke="#eab982" d="M0 189q110-11 189 14" fill="none" stroke-width="3" />
+        <g fill="#608370">
+          <path
+            d="M0 174v-32h21v32h13v-21h22v23h11v-17h25v20h9v-21h18v24h8v-16h17v18h8v-12h21v19H0z"
+          />
+          <path
+            fill="#dbb48a"
+            d="M0 146h19v23H0zm36 10h17v15H36zm34 6h19v12H70zm34 0h12v15h-12zm25 7h12v13h-12z"
+          />
+        </g>
+        <path
+          d="M0 183q14-15 22-7 8-12 18-2 18-12 25 0 10-7 20 3 13-9 22 1 11-5 17 4 8-8 16 2 13-6 18 3 14-4 20 5l-85-6-93 6z"
+          fill="#1f5344"
+        />
+        <path fill="#174338" d="M0 201q21-15 39-6 20-6 37 7 14-6 29 2 13-8 26 2l-58 39H0z" />
+        <g fill="none" stroke="#f0c999" stroke-width="2">
+          <path d="M95 245q23-26 100-40M37 244q30-34 114-41" />
+        </g>
+      </svg>
+    </template>
+    <script>
+      const icons = {
+        home: "M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z",
+        services:
+          "M4 8h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM8 8V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3M7 12v5m10-5v5",
+        star: "M10 3Q10 11 2 12q8 1 8 9 1-8 9-9-8-1-9-9Zm9-2v6m-3-3h6m-3 13v5m-2.5-2.5h5",
+        orders: "M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2ZM9 10h6m-6 4h4",
+        account: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0",
+        globe: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM2 12h20M12 2Q3 12 12 22 21 12 12 2Z",
+        arrow: "M3 12h17m-7-7 7 7-7 7",
+        back: "M21 12H4m7-7-7 7 7 7",
+        next: "M9 5l7 7-7 7",
+        arrival: "m3 6 2-1 5 6 11 3q2 1 0 3l-16-4Zm8 5 1-9 2 1 2 9M3 21h18",
+        license:
+          "M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2Zm6 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm-5 6q3-4 6 0m3-6h5m-5 4h4",
+        rental: "M3 11h18l-3-6H6Zm0 0-1 3v5h20v-5l-1-3M5 19v2m14-2v2M6 15h2m8 0h2",
+        guide: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v14",
+        events: "M3 5h18v16H3zM7 3v5m10-5v5M3 11h18m-13 4h2m4 0h2",
+        staff: "M3 14v-3a9 9 0 1 1 18 0v6q0 4-5 4h-3M3 12h4v6H3zm14 0h4v6h-4Z",
+        company: "M4 21V3h11v18M8 7h3m-3 4h3m-3 4h3m4-6h5v12M2 21h20",
+        settings:
+          "M3 7h6m4 0h8M3 17h10m4 0h4M13 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm4 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z",
+        reset: "M3 4v6h6m-6 0a9 9 0 1 1 1 7",
+        check: "M4 12l5 5L20 6",
+      };
+      function icon(name, size = 21, cls = "") {
+        return `<svg class="${cls}" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24"
+ fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`;
+      }
+      const $ = (s) => document.querySelector(s);
+      let zh = location.hash === "#zh";
+      const t = (en, cn) => (zh ? cn : en);
+      const flags = () => ({
+        ai: true,
+        staff: true,
+        portal: true,
+        intake: true,
+        signed: true,
+        visa: true,
+      });
+      let f = flags();
+      let page = "home",
+        service = "arrival",
+        personal = false,
+        changed = false,
+        asked = false;
+      let historyStack = [],
+        requests = {},
+        draft = {},
+        reason = "general";
+      const types = ["arrival", "license", "rental"];
+      function serviceName(key) {
+        return {
+          arrival: t("Airport welcome", "抵达接待"),
+          license: t("Driving permit assistance", "驾驶资格协助"),
+          rental: t("Car rental coordination", "租车协调"),
+        }[key];
+      }
+      function btn(key, html, cls = "", attrs = "") {
+        return `<button type="button" class="${cls}" data-do="${key}" ${attrs}>${html}</button>`;
+      }
+      function row(id, image, title, sub = "", color = "") {
+        return btn(
+          id,
+          icon(image, 24, "tile " + color) +
+            `<span><b>${title}</b><small>${sub}</small></span>` +
+            icon("next", 17),
+          "linkrow",
+        );
+      }
+      function heading(title, description = "", label = "") {
+        return `<div class="head">${label ? `<span class="kicker">${label}</span>` : ""}<h1>${title}</h1>${description ? `<p>${description}</p>` : ""}</div>`;
+      }
+      const box = (html) => `<section class="block">${html}</section>`;
+      const note = (html) => `<p class="note">${html}</p>`;
+      const primary = (id, title) => btn(id, title + icon("arrow", 18), "primary");
+      const secondary = (id, title) => btn(id, title, "secondary");
+      const line = (a, b) => `<div class="line"><span>${a}</span><b>${b}</b></div>`;
+      const owner = () => (personal ? t("Personal", "个人") : t("Cedar Studio", "青杉设计公司"));
+      const who = () =>
+        `<div class="who">${icon(personal ? "account" : "company", 17)}${owner()}</div>`;
+      const role = () => {
+        if (!f.portal || !f.signed) return "guest";
+        return personal ? "person" : "company";
+      };
+      const requestKey = () => role() + service;
+      function ticket() {
+        const title = personal
+          ? t("Private car rental", "自费租车")
+          : t("Airport welcome", "抵达接待");
+        const details = personal
+          ? t("18 Mar · Pudong · 1 driver", "3 月 18 日 · 浦东 · 1 名驾驶人")
+          : t("16–17 Mar · PVG T2 · 3 guests", "3 月 16–17 日 · 浦东 T2 · 3 人");
+        const status = personal
+          ? t("Enquiry", "咨询中")
+          : changed
+            ? t("Change requested", "改期待核实")
+            : t("Quote ready", "报价待查看");
+        return btn(
+          "trip",
+          `<span class="row"><span class="kicker">${t("Your trip", "我的行程")} · ${owner()}</span>
+ <span class="pill">${status}</span></span><h2>${title}</h2><small>${details}</small>${icon("arrow", 34, "round")}`,
+          "ticket",
+        );
+      }
+      function home() {
+        return `<div class="hero">${$("#skyline").innerHTML}<div class="heroText"><h1>${t("Welcome to<br><em>Shanghai</em>", "你好，<br>上海")}</h1>
+ ${primary("arrival", t("Plan my arrival", "安排抵达接待"))}</div></div>
+ <div class="between"><h2>${t("Local services", "来华服务")}</h2>${btn("services", t("View all", "查看全部") + icon("next", 15))}</div>
+ <div class="shortcuts">${types.map((id, i) => btn(id, icon(id) + [t("Arrival", "抵达接待"), t("Driving permit", "驾驶资格"), t("Car rental", "租车协调")][i])).join("")}</div>
+ ${f.portal && f.signed ? ticket() : ""}<div class="between"><h2>${t("Explore Shanghai", "探索上海")}</h2></div>
+ ${row("guide", "guide", t("Before you arrive", "来华指南"), t("Arrival checklist & transport", "行前清单与市内交通"), "clay")}
+ ${row("events", "events", t("Trade fairs & events", "展会与活动"), t("Plan a business visit", "规划商务行程"), "blue")}
+ ${contact()}`;
+      }
+      function contact() {
+        return f.staff
+          ? row(
+              "human",
+              "staff",
+              t("Talk to a person", "联系人工"),
+              t("Help with your plans", "咨询或调整安排"),
+            )
+          : note(
+              t(
+                "Live help is closed. For an existing booking, use the contact on your confirmation.",
+                "人工服务已关闭。已有预约请按确认单上的联系方式联系负责人。",
+              ),
+            );
+      }
+      function services() {
+        return (
+          heading(
+            t("Local services", "来华服务"),
+            t("Choose the help you need in Shanghai.", "选择您在上海需要的协助。"),
+            t("Shanghai", "上海"),
+          ) +
+          types
+            .map((id, i) =>
+              row(
+                id,
+                id,
+                serviceName(id),
+                [
+                  t("Meet at the airport and find your ride", "接机、会合与交通衔接"),
+                  t("Documents and appointment guidance", "材料准备及预约指引"),
+                  t("Rental terms, vehicle and pickup options", "核对租赁条件、车型和取车地点"),
+                ][i],
+                ["", "clay", "blue"][i],
+              ),
+            )
+            .join("") +
+          contact()
+        );
+      }
+      function detail() {
+        const info = {
+          arrival: [
+            t(
+              "Meet your host at Pudong Airport and get help finding onward transport.",
+              "在浦东机场与接待人员会合，协助衔接后续交通。",
+            ),
+            t(
+              "Share arrival times for each group. Vehicle hire and fares are separate.",
+              "分批抵达请分别说明时间。车辆租用与车费另计。",
+            ),
+          ],
+          license: [
+            t(
+              "Check which documents to prepare and how to book a visit.",
+              "梳理需准备的材料及预约办理步骤。",
+            ),
+            t(
+              "The issuing authority decides eligibility. No permit is guaranteed.",
+              "办理资格由主管机构认定，无法承诺获批。",
+            ),
+          ],
+          rental: [
+            t(
+              "Check vehicle options, deposit terms and pickup arrangements.",
+              "协助核对车辆选择、押金条款与取车安排。",
+            ),
+            t(
+              "The rental provider verifies driving eligibility and confirms availability.",
+              "租车机构核验驾驶资格并确认余车。",
+            ),
+          ],
+        }[service];
+        return (
+          heading(serviceName(service), info[0], t("Shanghai · Service", "上海 · 服务")) +
+          box(icon(service, 24, "tile") + `<p>${info[1]}</p>`) +
+          note(t("Availability and fees need a separate review.", "档期和费用需另行核实。")) +
+          (f.intake
+            ? primary("inquire", t("Start an enquiry", "填写咨询"))
+            : note(t("Enquiries are closed.", "咨询提交已关闭。"))) +
+          contact()
+        );
+      }
+      function picker(id, text, choices, value) {
+        return `<label>${text}<select id="${id}">${choices.map(([v, s]) => `<option value="${v}" ${String(value) === String(v) ? "selected" : ""}>${s}</option>`).join("")}</select></label>`;
+      }
+      const dates = () => [
+        ["two", t("16 & 17 March · two groups", "3 月 16 日和 17 日 · 分两批")],
+        ["one", t("16 March", "3 月 16 日")],
+        ["later", t("18 March", "3 月 18 日")],
+      ];
+      const when = (v) => dates().find(([key]) => key === v)[1];
+      function inquiry() {
+        return (
+          heading(
+            t("Your enquiry", "填写咨询"),
+            serviceName(service),
+            t("Demo · Shanghai", "模拟 · 上海"),
+          ) +
+          (f.portal && f.signed ? who() : "") +
+          picker(
+            "people",
+            t("Number of guests", "同行人数"),
+            [1, 2, 3, 4].map((n) => [n, n]),
+            draft.people,
+          ) +
+          picker("date", t("Preferred dates", "期望日期"), dates(), draft.date) +
+          picker(
+            "language",
+            t("Preferred language", "沟通语言"),
+            [
+              ["en", "English"],
+              ["zh", "中文"],
+            ],
+            draft.language,
+          ) +
+          note(
+            t(
+              "Sample only. No contact details, booking or message will be sent.",
+              "仅模拟流程，无需填写联系方式，不会发送消息或下单。",
+            ),
+          ) +
+          primary("send", t("Preview receipt", "模拟提交并查看回执"))
+        );
+      }
+      function receipt() {
+        const r = requests[requestKey()];
+        return (
+          heading(
+            t("Enquiry preview", "模拟咨询回执"),
+            t(
+              "This example stays on this page. No booking was made.",
+              "只在本页演示，未发出咨询，也未预订。",
+            ),
+          ) +
+          box(
+            `<h3>${serviceName(service)}</h3>` +
+              line(t("Guests", "人数"), r.people) +
+              line(t("Dates", "日期"), when(r.date)) +
+              line(t("Language", "语言"), r.language === "en" ? "English" : "中文"),
+          ) +
+          (f.portal && f.signed ? primary("orders", t("View sample orders", "查看示例订单")) : "") +
+          secondary("home", t("Back home", "返回首页"))
+        );
+      }
+      function signIn() {
+        return (
+          heading(
+            t("Verify your identity", "验证身份"),
+            t(
+              "Sign in to see your orders. This demo uses a sample company profile and needs no credentials.",
+              "登录后才能查看订单。演示使用虚构企业身份，无需输入账号或密码。",
+            ),
+          ) +
+          primary("signin", t("Use demo profile", "使用演示身份")) +
+          secondary("home", t("Back home", "返回首页"))
+        );
+      }
+      function orders() {
+        if (!f.signed) return signIn();
+        return (
+          heading(
+            t("Orders", "订单"),
+            t("Sample records for the selected profile.", "仅显示当前身份下的虚构记录。"),
+          ) +
+          who() +
+          ticket() +
+          Object.entries(requests)
+            .filter(([k]) => k.startsWith(role()))
+            .map(([k, r]) =>
+              row(
+                "receipt-" + k.slice(role().length),
+                "orders",
+                serviceName(k.slice(role().length)),
+                t("Enquiry preview · ", "模拟咨询 · ") + when(r.date),
+              ),
+            )
+            .join("") +
+          secondary("account", t("Switch profile", "切换身份"))
+        );
+      }
+      function trip() {
+        if (personal)
+          return (
+            heading(
+              t("Private car rental", "自费租车"),
+              "CAR-09 · " + t("Sample enquiry", "示例咨询"),
+            ) +
+            who() +
+            box(
+              line(t("Pickup", "取车"), t("18 Mar · Pudong", "3 月 18 日 · 浦东")) +
+                line(t("Payer", "费用承担"), t("Personal", "个人")) +
+                line(t("Status", "状态"), t("Awaiting availability", "待核实车辆")),
+            ) +
+            secondary("rental", t("Review rental service", "查看租车服务")) +
+            contact()
+          );
+        return (
+          heading(
+            t("Airport welcome", "抵达接待"),
+            "SHA-0316 · " + t("Sample itinerary", "示例行程"),
+          ) +
+          who() +
+          box(
+            `<h3>${t("Pudong Airport · T2", "浦东机场 · T2")}</h3>` +
+              line(t("16 Mar · 18:30", "3 月 16 日 · 18:30"), t("2 guests", "2 人")) +
+              line(t("17 Mar · 20:00", "3 月 17 日 · 20:00"), t("1 guest", "1 人")),
+          ) +
+          (changed
+            ? note(
+                t(
+                  "A change was requested for group 2. The original time still applies until confirmed.",
+                  "第二批已模拟申请改期，核实前仍以原时间为准。",
+                ),
+              )
+            : "") +
+          primary("quote", t("View quote · V2", "查看报价 · V2")) +
+          changeButton()
+        );
+      }
+      function changeButton() {
+        if (changed) return secondary("orders", t("View change status", "查看改期状态"));
+        return f.staff
+          ? secondary("change", t("Change the second arrival", "第二晚需要改期"))
+          : contact();
+      }
+      function quote() {
+        return (
+          heading(
+            t("Airport welcome", "抵达接待"),
+            t("Sample quote · V2 · SHA-0316", "模拟报价 · V2 · SHA-0316"),
+            owner(),
+          ) +
+          box(
+            line(
+              t("Valid until", "有效期至"),
+              t("12 Mar · 18:00 Shanghai time", "3 月 12 日 · 北京时间 18:00"),
+            ) +
+              line(t("16 Mar · 2 guests", "3 月 16 日 · 2 人"), "¥480") +
+              line(t("17 Mar · 1 guest", "3 月 17 日 · 1 人"), "¥360") +
+              line(t("Total · CNY", "合计 · 人民币"), "¥840"),
+          ) +
+          note(
+            t(
+              "Illustrative amounts only. Excludes transport. No payment or confirmation here.",
+              "金额仅供演示，不含车费。此处不能付款或签认。",
+            ),
+          ) +
+          changeButton()
+        );
+      }
+      function help() {
+        const answer = t(
+          "Yes, you can ask about both nights. Share the times and group sizes so a host can check availability.",
+          "可以按两晚分别咨询。请提供各批次时间和人数，由接待人员核实档期。",
+        );
+        return (
+          heading(
+            f.ai ? t("AI Help", "AI 助手") : t("Get help", "获取帮助"),
+            t("Scripted demo · No live messages", "预设对话演示 · 不连接真人或模型"),
+          ) +
+          (f.ai
+            ? `<p class="chat">${t("What would you like to arrange in Shanghai?", "在上海，您想安排什么服务？")}</p>` +
+              (asked
+                ? `<p class="chat mine">${t("Can our group arrive on two nights?", "我们可以分两晚抵达吗？")}</p>
+ <p class="chat">${answer}</p>` + secondary("arrival", t("Explore airport welcome", "了解抵达接待"))
+                : secondary("ask", t("Can we arrive on two nights?", "我们可以分两晚抵达吗？")))
+            : "") +
+          (f.staff ? primary("handoff", t("Ask a person", "转人工咨询")) : contact())
+        );
+      }
+      function human() {
+        return (
+          heading(
+            t("Talk to a person", "联系人工"),
+            t("Check the example message before continuing.", "请先核对下面的示例消息。"),
+          ) +
+          box(
+            reason === "change"
+              ? t(
+                  "SHA-0316 · Please move the second arrival from 17 March at 20:00 to 18 March at 20:00. Please check availability and any price difference.",
+                  "SHA-0316 · 希望把第二批抵达时间从 3 月 17 日 20:00 改为 3 月 18 日 20:00，请核实档期与差价。",
+                )
+              : t("I’d like help arranging my visit to Shanghai.", "我需要人工协助安排上海行程。"),
+          ) +
+          note(
+            t(
+              "Nothing will be sent. Your itinerary will stay unchanged.",
+              "仅演示转接，不会发送信息或变更行程。",
+            ),
+          ) +
+          primary("handoff", t("Simulate handoff", "模拟转人工"))
+        );
+      }
+      function waiting() {
+        return (
+          heading(
+            t("Waiting for a person", "等待人工接手"),
+            t("Simulated handoff. No live request was sent.", "模拟转接，未向真实客服发出请求。"),
+          ) +
+          (reason === "change"
+            ? note(
+                t(
+                  "The proposed date is not confirmed. Your current itinerary is unchanged.",
+                  "新日期尚未确认，原安排不变。",
+                ),
+              )
+            : "") +
+          (f.portal ? primary("orders", t("View orders", "查看订单")) : "") +
+          secondary("home", t("Back home", "返回首页"))
+        );
+      }
+      function account() {
+        if (!f.signed) return signIn();
+        const scope = personal
+          ? t("Personal enquiries and expenses only.", "只展示个人咨询和自费项目。")
+          : t("Only this company’s authorised orders.", "只展示该企业授权的订单。");
+        const pick = (id, txt, on) => btn(id, txt, "", `aria-pressed="${on}"`);
+        return (
+          heading(
+            t("Account", "我的"),
+            t("Switch between two fictional profiles.", "切换两个虚构身份，查看不同记录。"),
+          ) +
+          `<div class="split">${pick("company", t("Company", "企业"), !personal)}${pick("personal", t("Personal", "个人"), personal)}</div>` +
+          box(who() + `<p>${scope}</p>`) +
+          primary("orders", t("View orders", "查看订单")) +
+          row("lang", "globe", t("Language", "语言"), zh ? "中文" : "English") +
+          row(
+            "settings",
+            "settings",
+            t("Demo controls", "演示设置"),
+            t("Test unavailable features", "体验功能关闭时的界面"),
+          )
+        );
+      }
+      function settings() {
+        return (
+          heading(
+            t("Demo controls", "演示设置"),
+            t(
+              "Fictional data only. Refresh to start over.",
+              "仅用虚构数据。刷新页面即可重新开始。",
+            ),
+            "M01",
+          ) +
+          Object.keys(f)
+            .map((key, i) =>
+              btn(
+                "toggle-" + key,
+                [
+                  t("AI Help", "AI 助手"),
+                  t("Human support", "人工客服"),
+                  t("Customer portal", "客户中心"),
+                  t("Enquiries", "咨询表单"),
+                  t("Signed in", "已登录"),
+                  t("Visa checker", "免签查询"),
+                ][i] + "<i></i>",
+                "toggle",
+                `aria-pressed="${f[key]}"`,
+              ),
+            )
+            .join("") +
+          note(
+            t(
+              "These switches only affect this preview. Disabled features disappear from navigation.",
+              "开关只影响当前原型。关闭功能后，对应入口会隐藏或提供可用替代。",
+            ),
+          ) +
+          primary("home", t("See homepage", "查看首页")) +
+          secondary("reset", t("Reset demo", "重置演示"))
+        );
+      }
+      function visa() {
+        return (
+          heading(
+            t("Visa checker", "免签查询"),
+            t("Sample lookup · No live policy data", "模拟查询 · 不使用真实政策数据"),
+          ) +
+          box(
+            line(t("Travel document", "旅行证件"), t("Sample passport", "示例护照")) +
+              line(t("Destination", "目的地"), t("Shanghai", "上海")),
+          ) +
+          note(
+            t(
+              "This demo does not determine eligibility. Check current requirements with the relevant authority.",
+              "原型不判断免签资格。请向有关主管机构核对最新要求。",
+            ),
+          ) +
+          contact()
+        );
+      }
+      function guide() {
+        return (
+          heading(
+            t("Before you arrive", "来华指南"),
+            t("A short checklist for your Shanghai trip.", "到达上海前，先准备这三件事。"),
+          ) +
+          box(`<h3>${t("Arrival checklist", "抵达清单")}</h3>
+ <p>01　${t("Check entry requirements with the relevant authority.", "向相关官方机构核对入境要求。")}</p>
+ <p>02　${t("Save your hotel address in Chinese.", "保存好酒店的中文地址。")}</p>
+ <p>03　${t("Confirm the terminal and meeting point for each group.", "分批核实航站楼与会合地点。")}</p>`) +
+          (f.visa
+            ? row("visa", "globe", t("Visa checker", "免签查询"), t("Sample only", "仅供演示"))
+            : "") +
+          primary("arrival", t("Plan my arrival", "安排抵达接待"))
+        );
+      }
+      function events() {
+        return (
+          heading(
+            t("Trade fairs & events", "展会与活动"),
+            t("Fictional event for this walkthrough.", "以下展会信息仅供演示。"),
+          ) +
+          box(`<h3>${t("Shanghai Design Exchange", "上海设计交流展")}</h3><p>${t("19 March · Pudong", "3 月 19 日 · 浦东")}</p>
+ <p>${t("Check the venue entrance and travel time before arranging a pickup.", "安排接待前，请先核对展馆入口和交通时间。")}</p>`) +
+          primary("arrival", t("Explore arrival help", "了解抵达接待"))
+        );
+      }
+      const views = {
+        home,
+        services,
+        detail,
+        inquiry,
+        receipt,
+        guide,
+        visa,
+        events,
+        orders,
+        trip,
+        quote,
+        help,
+        human,
+        waiting,
+        account,
+        settings,
+      };
+      function tabs() {
+        const items = [
+          ["home", "home", t("Home", "首页")],
+          ["services", "services", t("Services", "来华服务")],
+        ];
+        if (f.ai || f.staff)
+          items.push([
+            "help",
+            f.ai ? "star" : "staff",
+            f.ai ? t("AI Help", "AI 助手") : t("Help", "帮助"),
+          ]);
+        if (f.portal)
+          items.push(
+            ["orders", "orders", t("Orders", "订单")],
+            ["account", "account", t("Account", "我的")],
+          );
+        return items;
+      }
+      function active() {
+        if (["detail", "inquiry", "receipt"].includes(page)) return "services";
+        if (["trip", "quote"].includes(page)) return "orders";
+        if (["human", "waiting"].includes(page)) return "help";
+        if (["guide", "visa", "events"].includes(page)) return "home";
+        return page;
+      }
+      function sidebar() {
+        const scenes = [
+          ["home", t("Explore the city", "发现上海")],
+          ["arrival", t("Plan an arrival", "安排分批抵达")],
+          ...(f.portal ? [["orders", t("Find a booking", "找回订单与报价")]] : []),
+          ...(f.staff ? [["human", t("Reach a person", "联系人工")]] : []),
+          ...(f.portal ? [["account", t("Switch profiles", "切换企业与个人")]] : []),
+        ];
+        const selected = { services: "arrival", help: "human" }[active()] || active();
+        return (
+          `<div class="kicker">M01　/　${t("Mobile prototype", "手机端原型")}</div>
+ <h1>${t("A trip to Shanghai", "上海之行")}</h1>
+ <p>${t(
+   "Three guests, two arrival dates. Try the journey in either language, from first enquiry to a change of plans.",
+   "三位访客，分两晚抵达。试着用中英文咨询接待、查看报价，再为第二批访客申请改期。",
+ )}</p>` +
+          scenes
+            .map(([id, title], i) =>
+              btn(
+                id,
+                `<span>0${i + 1}</span>${title}` + icon("arrow", 18),
+                "",
+                selected === id ? 'aria-current="step"' : "",
+              ),
+            )
+            .join("") +
+          `<div class="actions">${btn("settings", icon("settings", 17) + t("Demo controls", "演示设置"))}
+ ${btn("reset", icon("reset", 17) + t("Reset", "重新开始"))}</div>
+ <small>${t("Offline demo · Fictional data · No messages sent", "离线演示 · 虚构数据 · 不会向外发送信息")}</small>`
+        );
+      }
+      function render(scroll = 0) {
+        document.documentElement.lang = zh ? "zh-CN" : "en";
+        document.title = t("Hua Companion · Mobile demo", "华伴 · 手机端演示") + " · M01";
+        $("aside").innerHTML = sidebar();
+        $("header").innerHTML =
+          btn("home", `<span class="seal">伴</span>${t("Hua Companion", "华伴")}`, "brand") +
+          btn("demo", t("DEMO", "演示"), "demo") +
+          btn("lang", icon("globe", 17) + (zh ? "EN" : "中文"), "lang");
+        $("nav").setAttribute("aria-label", t("Main navigation", "底部导航"));
+        $("nav").innerHTML = tabs()
+          .map(([id, key, title]) =>
+            btn(
+              id,
+              icon(key, 22) + title,
+              key === "star" ? "star" : "",
+              active() === id ? 'aria-current="page"' : "",
+            ),
+          )
+          .join("");
+        $("main").innerHTML =
+          (historyStack.length ? btn("back", icon("back", 17) + t("Back", "返回"), "back") : "") +
+          views[page]();
+        $("main").scrollTop = scroll;
+      }
+      function go(next, root = false) {
+        if (root) historyStack = [];
+        else historyStack.push({ page, scroll: $("main").scrollTop });
+        page = next;
+        render();
+        $("main").focus({ preventScroll: true });
+      }
+      document.addEventListener("change", (event) => {
+        if (page === "inquiry") draft[event.target.id] = event.target.value;
+      });
+      function act(id, side) {
+        if (id === "demo" && page === "settings") return;
+        if (id === "signin") {
+          f.signed = true;
+          go(page, true);
+          return;
+        }
+        if (id === "lang") {
+          zh = !zh;
+          render($("main").scrollTop);
+          $("header .lang").focus({ preventScroll: true });
+          return;
+        }
+        if (id === "reset") {
+          f = flags();
+          changed = false;
+          personal = false;
+          asked = false;
+          requests = {};
+          reason = "general";
+          go("home", true);
+          return;
+        }
+        if (id === "back") {
+          const prev = historyStack.pop();
+          page = prev.page;
+          render(prev.scroll);
+          $("main").focus({ preventScroll: true });
+          return;
+        }
+        if (id.startsWith("toggle-")) {
+          const key = id.slice(7);
+          f[key] = !f[key];
+          if (key === "portal" || key === "signed") personal = false;
+          historyStack = [{ page: "home", scroll: 0 }];
+          render($("main").scrollTop);
+          $(`main [data-do="${id}"]`).focus({ preventScroll: true });
+          return;
+        }
+        if (side) {
+          historyStack = [];
+          page = "home";
+        }
+        if (tabs().some(([key]) => key === id)) {
+          if (id === "help") reason = "general";
+          go(id, true);
+          return;
+        }
+        if (types.includes(id)) {
+          service = id;
+          go("detail");
+          return;
+        }
+        if (id === "inquire") {
+          draft = {
+            people: service === "arrival" ? "3" : "1",
+            date: service === "arrival" ? "two" : "later",
+            language: zh ? "zh" : "en",
+          };
+          go("inquiry");
+          return;
+        }
+        if (id === "send") {
+          requests[requestKey()] = { ...draft };
+          go("receipt", true);
+          return;
+        }
+        if (id.startsWith("receipt-")) {
+          service = id.slice(8);
+          go("receipt");
+          return;
+        }
+        if (id === "personal" || id === "company") {
+          personal = id === "personal";
+          go("account", true);
+          return;
+        }
+        if (id === "ask") {
+          asked = true;
+          render();
+          return;
+        }
+        if (id === "human" || id === "change") {
+          reason = id === "change" ? "change" : "general";
+          go("human");
+          return;
+        }
+        if (id === "handoff") {
+          if (reason === "change") changed = true;
+          go("waiting", true);
+          return;
+        }
+        go(id === "demo" ? "settings" : id);
+      }
+      document.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-do]");
+        if (button) act(button.dataset.do, Boolean(button.closest("aside")));
+      });
+      render();
+    </script>
+  </body>
+</html>
