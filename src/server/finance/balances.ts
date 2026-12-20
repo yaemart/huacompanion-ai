@@ -1,3 +1,5 @@
+import { movementEvent } from "./transfer-events";
+import { move } from "./transfer-balance";
 import { isDeepStrictEqual as same } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
 import { coverage } from "../../lib/finance/coverage";
@@ -58,14 +60,11 @@ function schedule(source: Source) {
   );
 }
 type Schedule = ReturnType<typeof schedule>;
+export type LedgerState = { source: Source; payments: Payments; installments: Schedule };
 
 // Rebuild signed history and validate a proposed batch with identical arithmetic.
 // Revisions advance once per affected line / installment, even for a split batch.
-export function applyBatch(
-  state: { source: Source; payments: Payments; installments: Schedule },
-  cmd: Allocate,
-  historical = false,
-) {
+export function applyBatch(state: LedgerState, cmd: Allocate, historical = false) {
   const { source, payments, installments } = state;
   const conflict = historical ? 503 : 409;
   const payment = payments.find((p) => p.id === cmd.objectID);
@@ -112,6 +111,12 @@ export function applyBatch(
       amount > part.topUp
     )
       return fail(conflict);
+    payment.details.set(e.sourceDetailID, {
+      installmentID: e.installmentID,
+      revision: payment.revision + 1,
+      amount,
+      moved: 0n,
+    });
     payment.unallocated -= amount;
     payment.assigned += amount;
     part.assigned += amount;
@@ -177,13 +182,16 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
          AND to_regclass('public.finance_adjustments') IS NOT NULL
          AND to_regclass('public.finance_adjustment_audits') IS NOT NULL
          AND to_regclass('public.finance_adjustment_blocks') IS NOT NULL
+         AND to_regclass('public.finance_transfer_events') IS NOT NULL
+         AND to_regclass('public.finance_transfer_pairs') IS NOT NULL
+         AND to_regclass('public.finance_payer_proofs') IS NOT NULL
          AND to_regclass('public.finance_amendments') IS NOT NULL
          AND to_regclass('public.finance_amendment_approvals') IS NOT NULL
          AND to_regclass('public.finance_payment_evidence') IS NOT NULL AS ready
        FROM payload_migrations WHERE name LIKE '%\\_finance\\_%' ORDER BY name DESC LIMIT 1`,
   );
   if (
-    version.rows[0]?.name !== "20261220_230000_finance_amendments" ||
+    version.rows[0]?.name !== "20261221_080000_finance_transfers" ||
     version.rows[0].ready !== true
   )
     return fail(503);
@@ -202,7 +210,10 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
     // Seal only the cancelled remainder. Later allocations may still satisfy
     // the signed retained obligation, including deferred or partial payments.
     part.amount = BigInt(pos.amount);
-    part.pendingReview = BigInt(pos.pendingReview);
+    part.pendingReview =
+      BigInt(pos.pendingReview) -
+      payments.reduce((total, p) => total + (p.moved.get(part.installmentID) ?? 0n), 0n);
+    if (part.pendingReview < 0n) return fail(503);
     part.retained = part.assigned - part.pendingReview;
     if (
       part.itemID !== pos.itemID ||
@@ -217,10 +228,16 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
       if (
         !payment ||
         payment.rootID !== entry.rootID ||
-        (payment.amounts.get(part.installmentID) ?? 0n) < BigInt(entry.assigned)
+        (payment.amounts.get(part.installmentID) ?? 0n) +
+          (payment.moved.get(part.installmentID) ?? 0n) <
+          BigInt(entry.assigned)
       )
         return fail(503);
-      if (payment.pending) pendingFrozen += BigInt(entry.assigned) - BigInt(entry.retained);
+      if (payment.pending)
+        pendingFrozen +=
+          BigInt(entry.assigned) -
+          BigInt(entry.retained) -
+          (payment.moved.get(part.installmentID) ?? 0n);
     }
     // replay() already froze the whole of each payment under correction.
     part.frozen += part.pendingReview - pendingFrozen;
@@ -257,6 +274,8 @@ function release(payment: Payments[number], parts: Schedule) {
     Object.assign(part, covered(part.amount, part.assigned));
   }
   for (const part of parts) if (touched.has(part.lineId)) part.lineRevision++;
+  payment.details.clear();
+  payment.moved.clear();
   payment.amounts.clear();
   payment.assigned = 0n;
   payment.unallocated = payment.principal;
@@ -268,7 +287,11 @@ async function replay(
   payments: Payments,
   installments: Schedule,
 ) {
-  if (!payments.length) return;
+  const transfers = await ctx.query(sql`SELECT e.id,t.event_id FROM finance_events e
+ FULL JOIN finance_transfer_events t ON t.event_id=e.id
+ WHERE (t.case_id=${source.plan.caseID} OR (t.event_id IS NULL AND e.action IN ('transfer','authorize-transfer','revoke-transfer')))
+ ORDER BY e.id`);
+  if (!payments.length && !transfers.rows.length) return;
   const ids = "{" + payments.map((p) => p.id).join(",") + "}";
   // Both directions are needed: missing receipts must never free principal, and
   // a missing fact must never turn a completed correction into a pending one.
@@ -281,7 +304,28 @@ async function replay(
  ) SELECT r.event_id,r.action,h.payment_id,h.command FROM receipts r FULL JOIN history h USING(event_id)
  ORDER BY r.event_id`);
   const requests = new Map<number, Request>();
+  for (const t of transfers.rows) {
+    if (!t.event_id || !t.id) return fail(503);
+    rows.push({ event_id: t.id, action: "movement" });
+  }
+  rows.sort((a, b) => Number(a.event_id) - Number(b.event_id));
   for (const row of rows) {
+    if (row.action === "movement") {
+      const { cmd, terms, snapshot } = await movementEvent(ctx, Number(row.event_id));
+      if (terms !== source.termsID || cmd.caseID !== source.plan.caseID) return fail(503);
+      if (cmd.action === "transfer") {
+        const revision = source.versions.find((v) => v.version === cmd.termsVersion);
+        if (!revision) return fail(503);
+        const pairs = await move(
+          ctx,
+          { source: { ...source, ...revision }, payments, installments },
+          cmd,
+          true,
+        );
+        if (!same(pairs, snapshot.pairs)) return fail(503);
+      }
+      continue;
+    }
     const payment = payments.find((p) => p.id === row.payment_id);
     if (!payment || !row.event_id || !row.command) return fail(503);
     const event = Number(row.event_id);

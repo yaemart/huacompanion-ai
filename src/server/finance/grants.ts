@@ -198,15 +198,26 @@ export async function requireCustomerGrant(
 ) {
   await assertFinanceOwner(ctx);
   const customer = await currentQuoteV3Customer(ctx.p, principal, ctx.req);
-  const sources = await currentCaseViewSources(ctx.p, customer.id, caseID, ctx.req);
+  await customerGrant(ctx, customer.id, caseID, capability);
+  return customer;
+}
+
+export async function customerGrant(
+  ctx: Context,
+  customerID: number,
+  caseID: number,
+  capability: CustomerAction,
+) {
+  await assertFinanceOwner(ctx);
+  const sources = await currentCaseViewSources(ctx.p, customerID, caseID, ctx.req);
   const { team } = await service(ctx, caseID);
-  await active(
+  const grant = await active(
     ctx,
-    sql`g.customer_id=${customer.id} AND g.case_id=${caseID} AND g.team_id=${team}
+    sql`g.customer_id=${customerID} AND g.case_id=${caseID} AND g.team_id=${team}
     AND g.command->>'action'='grant-customer' AND g.command->>'capability'=${capability}`,
     sources,
   );
-  return customer;
+  return { id: grant.result.objectID, sources };
 }
 
 export async function appendGrant(

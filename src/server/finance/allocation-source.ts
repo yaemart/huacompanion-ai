@@ -78,6 +78,7 @@ export async function allocationSource(ctx: DeliveryContext, caseID: number) {
     termsID: binding.termsID,
     caseRevision: c.revision,
     cancelled: c.stage === "cancelled",
+    replacements: effective.replacements,
     items,
     blocked,
 
@@ -131,6 +132,12 @@ export async function verifiedPayments(ctx: DeliveryContext, caseID: number) {
       termsID: Number(row.terms_id),
       previousMove: null as number | null,
       pending: null as number | null,
+      payerRef: registration.payerRef,
+      details: new Map<
+        string,
+        { installmentID: string; revision: number; amount: bigint; moved: bigint }
+      >(),
+      moved: new Map<string, bigint>(),
       amounts: new Map<string, bigint>(),
       current: {
         caseID: Number(row.current_case),

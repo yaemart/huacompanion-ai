@@ -1,3 +1,5 @@
+import { parseCustomerFunds } from "../../lib/finance/protocol";
+import type { TransferConsent } from "../../lib/finance/types";
 import { parseDraftPlan } from "../../lib/finance/terms";
 import { isDeepStrictEqual } from "node:util";
 import {
@@ -107,18 +109,39 @@ const customerFields = {
   },
 };
 const baseCustomer = shape(customerFields);
-export function customerInput(
-  raw: unknown,
-): ReturnType<typeof baseCustomer> & { envelopeDigest?: string; agree?: boolean } {
+export function customerInput(raw: unknown): ReturnType<typeof baseCustomer> & {
+  envelopeDigest?: string;
+  agree?: boolean;
+  transferConsent?: TransferConsent;
+} {
   if (!Object.hasOwn(record(raw), "envelopeDigest")) return baseCustomer(raw);
   if (record(raw).action === "decline")
     return shape({ ...customerFields, envelopeDigest: digest, action: literal("decline") })(raw);
-  return shape({
+  const fields = {
     ...customerFields,
     envelopeDigest: digest,
     action: literal("confirm"),
     agree: (v: unknown) => (v === true ? true : fail(400)),
+  };
+  if (!Object.hasOwn(record(raw), "transferConsent")) return shape(fields)(raw);
+  const cmd = shape({
+    ...fields,
+    transferConsent: (v: unknown) => {
+      const c = parseCustomerFunds(v);
+      if (c.action !== "authorize-transfer") return fail(400);
+      return c;
+    },
   })(raw);
+  const consent = cmd.transferConsent;
+  if (
+    consent.expectedCustomerID !== cmd.expectedCustomerID ||
+    consent.caseID !== cmd.caseID ||
+    consent.expectedCaseRevision !== cmd.expectedCaseRevision ||
+    consent.effectiveFingerprint !== cmd.fingerprint ||
+    consent.operationKey === cmd.operationKey
+  )
+    return fail(400);
+  return cmd;
 }
 export type LifecycleCommand = ReturnType<
   typeof sendInput | typeof withdrawInput | typeof customerInput
