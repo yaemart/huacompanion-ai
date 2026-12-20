@@ -95,6 +95,19 @@ try {
       (await financeStorage(p, true, (ctx) => currentNativeActor(p, crm, ctx.req))).id,
       mixed.id,
     );
+    // Wrapping a reader must not change native identity. Replacing the auth provider must.
+    const reader = new Proxy(p, {});
+    const replaced = new Proxy(p, {
+      get(target, key) {
+        if (key === "auth") return p.auth.bind(p);
+        return Reflect.get(target, key);
+      },
+    });
+    await financeStorage(p, true, async (ctx) => {
+      assert.equal((await currentNativeActor(reader, crm, ctx.req)).id, mixed.id);
+      await assert.rejects(currentNativeActor(replaced, crm, ctx.req), status(401));
+      await assert.rejects(currentFinanceActor({ ...ctx, p: replaced }, actor), status(401));
+    });
     await assert.rejects(authenticateFinance(p, new Headers()), status(401));
     await assert.rejects(authenticateFinance(p, await login(existing)), status(403));
     await assert.rejects(authenticateFinance(p, await login(boss)), status(403));

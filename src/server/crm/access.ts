@@ -3,7 +3,13 @@ import type { Payload, PayloadRequest, Where } from "payload";
 import { isAdmin, isManager, isOperator, relationID, type Staff } from "../../cms/access";
 import { CrmError } from "../../lib/crm";
 export type CrmActor = NonNullable<Staff>;
-type NativeSession = { p: Payload; headers: Headers; id: number; sid: string };
+type NativeSession = {
+  auth: Payload["auth"];
+  config: Payload["config"];
+  headers: Headers;
+  id: number;
+  sid: string;
+};
 const sessions = new WeakMap<object, NativeSession>();
 const expired = () => new CrmError("员工登录已失效，请重新登录", 401);
 
@@ -22,10 +28,11 @@ function liveSID(user: { sessions?: { id: string; expiresAt: string }[] | null }
 // The exact object, not its serialized fields, carries the original native session.
 export async function authenticateNativeStaff(p: Payload, headers: Headers): Promise<CrmActor> {
   const copy = new Headers(headers);
-  const { user } = await p.auth({ headers: copy });
+  const { auth, config } = p;
+  const { user } = await auth({ headers: copy });
   if (!user || user.collection !== "staff") throw new CrmError("请先登录员工账号", 401);
   const sid = liveSID(user);
-  sessions.set(user, { p, headers: copy, id: user.id, sid });
+  sessions.set(user, { auth, config, headers: copy, id: user.id, sid });
   return user;
 }
 
@@ -33,13 +40,15 @@ export async function recheckNativeStaff(p: Payload, user: CrmActor, req: Partia
   const original = sessions.get(user);
   if (
     !original ||
-    original.p !== p ||
+    // Payload binds auth per instance. Reader/transaction wrappers can share that same login.
+    original.auth !== p.auth ||
+    original.config !== p.config ||
     user.collection !== "staff" ||
     original.id !== user.id ||
     Reflect.get(user, "_sid") !== original.sid
   )
     throw expired();
-  const fresh = await p.auth({
+  const fresh = await original.auth({
     headers: new Headers(original.headers),
     req: await createLocalReq({ req }, p),
   });
