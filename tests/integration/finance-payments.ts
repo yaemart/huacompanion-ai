@@ -204,7 +204,101 @@ try {
       action: "verify-payment",
       evidence: await source(credit),
     };
+    const blind = async (user: typeof actor, objectID: number) => {
+      const before = await status();
+      for (const intent of [check, reject]) {
+        for (const id of [objectID, 2147483647]) {
+          for (const revision of [check.expectedCaseRevision, check.expectedCaseRevision + 1]) {
+            await assert.rejects(
+              financeCommand(p, user, {
+                ...intent,
+                operationKey: randomUUID(),
+                expectedActorID: user.id,
+                expectedCaseRevision: revision,
+                objectID: id,
+              }),
+              { status: 404, message: "资金记录不可用" },
+            );
+          }
+        }
+      }
+      assert.deepEqual(await status(), before);
+    };
+    await blind(x.f.actors.get(x.f.other.id)!, next.objectID);
+    const unassigned = (await f.make(randomUUID())).user;
+    await blind(unassigned, next.objectID);
+    // Issue an independent provider-only grant through a second roster authority.
+    const provider = (await db.query("SELECT id FROM providers ORDER BY id LIMIT 1")).rows[0].id;
+    const admin = await p.create({
+      collection: "staff",
+      user: f.admin,
+      data: {
+        name: "Fictional provider authority",
+        email: randomUUID() + "@example.invalid",
+        password: x.f.password,
+        role: "admin",
+        team: team.id,
+        active: true,
+      },
+    });
+    const authorityUser = await x.f.refresh(admin);
+    const authorityPerson = randomUUID(),
+      roster = randomUUID();
+    await financeStorage(p, false, async ({ query }) => {
+      await query(sql`INSERT INTO finance_roster(staff_id,person_id,roster_ref,team_id,authority,provider_id)
+        VALUES(${admin.id},${authorityPerson},${roster},${team.id},true,${provider})`);
+      await query(sql`INSERT INTO finance_staff_bindings(staff_id,person_id,roster_ref,bound_by_id)
+        VALUES(${admin.id},${authorityPerson},${roster},${boss.id})`);
+    });
+    const providerReviewer = (
+      await db.query("SELECT person_id FROM finance_staff_bindings WHERE staff_id=$1", [
+        unassigned.id,
+      ])
+    ).rows[0];
+    await financeCommand(p, authorityUser, {
+      protocol: "finance-v1",
+      action: "grant-staff",
+      operationKey: randomUUID(),
+      expectedActorID: admin.id,
+      targetStaffID: unassigned.id,
+      personID: providerReviewer.person_id,
+      grantRevision: 1,
+      teamID: team.id,
+      scopeCaseID: caseID,
+      capability: "verify-payment",
+      payee: { kind: "provider", id: provider },
+      startsAt: at(-1),
+      expiresAt: at(3),
+    });
+    await blind(unassigned, next.objectID);
+    console.log(
+      "PASS FIN01 no object or revision disclosure to operations, unassigned finance or wrong-payee finance",
+    );
     await f.denied(() => financeCommand(p, alias, { ...check, expectedActorID: alias.id }), 403);
+    // A scoped verifier must still be independent after a role change and new login.
+    const promoted = await p.update({
+      collection: "staff",
+      user: f.admin,
+      id: alias.id,
+      data: { role: "admin", additionalRoles: ["finance"] },
+    });
+    const relogged = await x.f.refresh(promoted);
+    const selfReviewBefore = await status();
+    for (const intent of [check, { ...reject, ...targetFor(retry, next.objectID) }]) {
+      await f.denied(
+        () =>
+          financeCommand(p, relogged, {
+            ...intent,
+            operationKey: randomUUID(),
+            expectedActorID: relogged.id,
+          }),
+        403,
+      );
+    }
+    assert.deepEqual(await status(), selfReviewBefore);
+    console.log(
+      "PASS FIN01 same-person admin with finance role cannot verify or reject after re-login",
+    );
     await f.denied(() => review({ ...check, expectedRevision: 2 }));
     await f.denied(() => review({ ...check, paymentDigest: "b".repeat(64) }));
     await f.denied(() => review({ ...check, caseID: x.f.foreignCase.c.id }), 404);
@@ -345,6 +439,7 @@ try {
     console.log(
       "PASS FIN01/02 independent person, evidence mismatch, rejection, supplement, concurrent keys and rollback",
     );
+    await restore(db);
     await db.query("ALTER TABLE finance_payment_roots DISABLE TRIGGER finance_append");
     try {
       await db.query(
@@ -371,14 +466,13 @@ try {
       grantID: authority.objectID,
       reason: "Fictional withdrawal",
     });
-    await f.denied(() => review(check), 403);
+    await f.denied(() => review(check), 404);
     await db.query("BEGIN");
     try {
       await assert.rejects(downgradePayments(db), /Preserve finance payments/);
     } finally {
       await db.query("ROLLBACK");
     }
-    await restore(db);
     await db.query("ALTER TABLE finance_payments DISABLE TRIGGER finance_append");
     try {
       await db.query("UPDATE finance_payments SET normalized='FAKE0000' WHERE id=$1", [

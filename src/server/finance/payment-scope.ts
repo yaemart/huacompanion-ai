@@ -10,7 +10,7 @@ import { deliveryEvidence } from "../delivery/pending-evidence";
 import { effectiveContract } from "../delivery/effective-contract";
 import { verifiedBinding } from "./binding";
 import type { FinancePrincipal } from "./commands";
-import { requireBoundGrant, requireCustomerGrant, requireStaffGrant } from "./grants";
+import { requireBoundGrant, requireCustomerGrant, requireStaffGrant, reviewPayees } from "./grants";
 import { fail } from "./receipts";
 import {
   checkPayment,
@@ -61,9 +61,12 @@ export async function paymentScope(
       });
     }
   }
-  if (!(await requiresTerms(p, req, cmd.caseID))) return fail(503);
-  if (write && Number(row.revision) !== cmd.expectedCaseRevision) return fail(409);
-  return { teamID, quoteID: Number(row.accepted_quote_id) };
+  const revision = Number(row.revision);
+  if (!("paymentDigest" in cmd)) {
+    if (!(await requiresTerms(p, req, cmd.caseID))) return fail(503);
+    if (write && revision !== cmd.expectedCaseRevision) return fail(409);
+  }
+  return { teamID, quoteID: Number(row.accepted_quote_id), revision };
 }
 
 export async function original(
@@ -73,8 +76,10 @@ export async function original(
   teamID: number,
 ) {
   if (principal.kind !== "staff") return fail(403);
+  const payees = await reviewPayees(ctx, principal.user, teamID, cmd.caseID);
   const { rows } = await ctx.query(sql`SELECT p.* FROM finance_payments p WHERE p.id=${cmd.objectID}
-    AND p.case_id=${cmd.caseID} AND p.team_id=${teamID} AND p.command->>'action'='register-payment'`);
+    AND p.case_id=${cmd.caseID} AND p.team_id=${teamID} AND p.command->>'action'='register-payment'
+    AND coalesce((p.command->'payee'->>'id')::integer,0)=ANY(${"{" + payees.join(",") + "}"}::integer[])`);
   const row = rows[0];
   if (!row) return fail(404);
   const registration = parsePayment(row.command, false);

@@ -122,6 +122,27 @@ async function active(ctx: Context, where: ReturnType<typeof sql>, sources?: num
   return fail(403);
 }
 
+// Restrict the registration lookup before disclosing any object or version conflict.
+// Zero represents the company. Provider IDs are always positive.
+export async function reviewPayees(ctx: Context, user: CrmActor, teamID: number, caseID: number) {
+  await assertFinanceOwner(ctx);
+  const actor = await recheckNativeStaff(ctx.p, user, ctx.req);
+  if (!isFinance(actor) || relationID(actor.team) !== teamID) return fail(404);
+  const member = await roster(ctx, actor.id);
+  if (!member?.binding || member.team_id !== teamID) return fail(404);
+  const { rows } = await ctx.query(sql`SELECT g.id FROM finance_grants g
+    WHERE g.binding_id=${member.binding} AND g.case_id=${caseID} AND g.team_id=${teamID}
+    AND g.command->>'action'='grant-staff' AND g.command->>'capability'='verify-payment'
+    AND NOT EXISTS(SELECT 1 FROM finance_grants r WHERE r.revokes=g.id)`);
+  const ids = new Set<number>();
+  for (const row of rows) {
+    const grant = await verifyGrant(ctx, Number(row.id));
+    if (grant.active) ids.add(Number(grant.provider ?? 0));
+  }
+  if (!ids.size) return fail(404);
+  return [...ids];
+}
+
 // Internal callers supply the source staff ID from the locked fact, never from a client field.
 export async function requireStaffGrant(
   ctx: Context,

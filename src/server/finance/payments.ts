@@ -84,8 +84,9 @@ async function register(ctx: Context, principal: FinancePrincipal, cmd: Hint | R
 }
 
 async function reviewTarget(ctx: StaffContext, cmd: Review) {
-  const { teamID, quoteID } = await paymentScope(ctx, ctx.principal, cmd, true);
+  const { teamID, quoteID, revision } = await paymentScope(ctx, ctx.principal, cmd, true);
   const record = await original(ctx, ctx.principal, cmd, teamID);
+  if (revision !== cmd.expectedCaseRevision) return fail(409);
   if (
     (await ctx.query(sql`SELECT 1 FROM finance_payment_reviews WHERE payment_id=${cmd.objectID}`))
       .rows.length
