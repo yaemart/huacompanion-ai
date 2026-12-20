@@ -1,7 +1,7 @@
 import { supportAssignmentToken } from "./support/trusted.ts";
 import { Forbidden } from "payload";
 import type { CollectionBeforeChangeHook } from "payload";
-import { hasRole, isAdmin, isFinance, isManager, relationID } from "./access.ts";
+import { hasRole, isAdmin, isManager, relationID } from "./access.ts";
 
 export const authorityFields = [
   "role",
@@ -27,6 +27,14 @@ export function validOwner(owner: Parameters<typeof hasRole>[0], team: unknown):
   );
 }
 
+// Stored assignments survive suspension. Compare the roles even when the account is inactive.
+function assignedFinance(staff: Record<string, unknown>): boolean {
+  return (
+    staff.role === "finance" ||
+    (Array.isArray(staff.additionalRoles) && staff.additionalRoles.includes("finance"))
+  );
+}
+
 /** Serializes authority edits so concurrent administrators cannot remove the last admin. */
 async function staffLock(req: any) {
   const transactionID = await req.transactionID;
@@ -47,8 +55,8 @@ export const guardStaffChange: CollectionBeforeChangeHook = async ({
     // Existing staff administration never doubles as self-assignment of finance.
     if (
       String(req.user?.id) === String(originalDoc.id) &&
-      !isFinance(originalDoc) &&
-      isFinance({ ...originalDoc, ...data })
+      !assignedFinance(originalDoc) &&
+      assignedFinance({ ...originalDoc, ...data })
     )
       throw new Forbidden();
     if (isAdmin(originalDoc) && !isAdmin({ ...originalDoc, ...data })) {

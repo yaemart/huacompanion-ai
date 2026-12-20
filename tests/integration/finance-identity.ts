@@ -98,15 +98,22 @@ try {
     await assert.rejects(authenticateFinance(p, new Headers()), status(401));
     await assert.rejects(authenticateFinance(p, await login(existing)), status(403));
     await assert.rejects(authenticateFinance(p, await login(boss)), status(403));
-    await assert.rejects(
-      p.update({
-        collection: "staff",
-        id: boss.id,
-        user: admin,
-        data: { additionalRoles: ["finance"] },
-      }),
-      status(403),
-    );
+    // A second admin keeps the last-admin check from masking an illicit self-assignment.
+    await create("admin");
+    const authorityBefore = await databaseFingerprints(db);
+    for (const data of [
+      { additionalRoles: ["finance"] },
+      { role: "finance" },
+      { active: false, additionalRoles: ["finance"] },
+      { active: false, role: "finance" },
+    ] satisfies Partial<Staff>[]) {
+      await assert.rejects(
+        p.update({ collection: "staff", id: boss.id, user: admin, data }),
+        status(403),
+        "FIN01 reject self-assignment " + JSON.stringify(data),
+      );
+      assert.deepEqual(await databaseFingerprints(db), authorityBefore);
+    }
     console.log(
       "PASS FIN01 native 200, finance-only CRM 403, dual roles, no inherited finance or self-assignment",
     );
