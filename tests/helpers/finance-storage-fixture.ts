@@ -245,14 +245,14 @@ export async function verifyFixtureExclusion(p: Payload, db: pg.Client) {
       financeStorage(p, true, async () => true),
       /资金存储归属/,
     );
-    assert.equal((await read()).payment, "pending");
+    await assert.rejects(read(), { status: 503 });
     for (const key of keys) delete process.env[key];
     assert.equal((await read()).payment, "pending");
     // Positive control: the exact same valid proof works only in the original delivery-only mode.
     await db.query(`ALTER DATABASE "${name}" RESET hua.finance_owner`);
     assert.equal((await read()).payment, "verified");
     Object.assign(process.env, Object.fromEntries(saved));
-    assert.equal((await read()).payment, "pending");
+    await assert.rejects(read(), { status: 503 });
   } finally {
     Object.assign(process.env, Object.fromEntries(saved));
     await db.query(`ALTER DATABASE "${name}" SET hua.finance_owner TO '${token}'`);

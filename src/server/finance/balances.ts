@@ -349,12 +349,15 @@ async function replay(
           true,
         );
         if (!same(pairs, snapshot.pairs)) return fail(503);
+        for (const p of payments)
+          if (pairs.some((pair) => pair.paymentID === p.id)) p.events.push(Number(row.event_id));
       }
       continue;
     }
     const payment = payments.find((p) => p.id === row.payment_id);
     if (!payment || !row.event_id || !row.command) return fail(503);
     const event = Number(row.event_id);
+    payment.events.push(event);
     const local = payment.owner === source.plan.caseID && payment.termsID === source.termsID;
     if (row.action === "allocate") {
       const cmd = allocationCommand(row.command);

@@ -10,6 +10,7 @@ export const financeModes = Object.freeze([
   "finance-corrections",
   "finance-amendment",
   "finance-transfer",
+  "finance-gate",
 ]);
 
 export function financeRunID() {
