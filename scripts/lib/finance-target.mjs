@@ -11,6 +11,7 @@ export const financeModes = Object.freeze([
   "finance-amendment",
   "finance-transfer",
   "finance-gate",
+  "finance-read",
 ]);
 
 export function financeRunID() {

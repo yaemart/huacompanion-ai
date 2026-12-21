@@ -129,7 +129,11 @@ export async function reviewPayees(
   user: CrmActor,
   teamID: number,
   caseID: number,
-  capability: "verify-payment" | "request-correction" | "review-correction" = "verify-payment",
+  capability:
+    | "read-evidence"
+    | "verify-payment"
+    | "request-correction"
+    | "review-correction" = "verify-payment",
 ) {
   await assertFinanceOwner(ctx);
   const actor = await recheckNativeStaff(ctx.p, user, ctx.req);

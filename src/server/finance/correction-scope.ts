@@ -130,6 +130,7 @@ export async function impactState(
   let targetTermsID: number | null = null;
   const targetRevision: (number | string)[] = [];
   if (change.kind === "reassign") {
+    if (p.reconciliationHold) return fail(409);
     const target = await readBalances(read, change.targetCaseID);
     if (
       target.status !== "known" ||

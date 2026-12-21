@@ -189,7 +189,7 @@ export async function allocationFixture(
   await grant(Number(actor.id), "register-payment", 0);
   await grant(Number(independent.id), "verify-payment", direct ? 2 : 1);
   const revoke = await grant(Number(independent.id), "allocate", direct ? 3 : 2);
-  const pay = async (amountMinor: number) => {
+  const pay = async (amountMinor: number, occurredAt = at(-1)) => {
     const base = { protocol: "finance-v1", caseID, expectedCaseRevision: await f.revision() };
     const facts = {
       channel: "fixture-bank",
@@ -198,7 +198,7 @@ export async function allocationFixture(
       reference: randomUUID().replaceAll("-", ""),
       amountMinor,
       payerRef: randomUUID(),
-      occurredAt: at(-1),
+      occurredAt,
       currency: plan.currency,
       payee: direct ? provider : company,
     };
@@ -278,6 +278,7 @@ export async function allocationFixture(
   });
   return {
     f,
+    grant,
     plan,
     termsID: Number(t.id),
     part,

@@ -1,3 +1,4 @@
+import { existingDay, submitDay } from "./reconcile";
 import { existingMovement, submitConsent, submitTransfer } from "./transfer";
 import { existingCorrection, submitCorrection } from "./corrections";
 import { existingAllocation, submitAllocation } from "./allocations";
@@ -15,7 +16,7 @@ import {
   financeReceipt,
 } from "../../lib/finance/protocol";
 import type { FinanceReceipt, CustomerReceipt, SafeReceipt } from "../../lib/finance/types";
-import { recheckNativeStaff, type CrmActor } from "../crm/access";
+import type { CrmActor } from "../crm/access";
 import type { QuoteV3CustomerPrincipal } from "../customer/quote-v3-auth";
 import { financeStorage } from "./storage";
 
@@ -47,16 +48,12 @@ export async function financeCommand(
       return staffPayment(p, { kind: "staff", user }, cmd);
     if (cmd.action === "request-correction" || cmd.action === "review-correction")
       return submitCorrection(p, user, cmd);
+    if (cmd.action === "reconcile") return submitDay(p, user, cmd);
     if (cmd.action === "transfer") return submitTransfer(p, user, cmd);
     if (cmd.action === "allocate") return submitAllocation(p, user, cmd);
     if (cmd.action === "submit-terms") return submitSupplement(p, user, cmd);
     if (cmd.action === "approve-terms") return submitApproval(p, user, cmd);
-    if ("grantRevision" in cmd) return submitGrant(p, user, cmd);
-    return financeStorage(p, true, async (ctx) => {
-      const actor = await recheckNativeStaff(p, user, ctx.req);
-      if (actor.id !== cmd.expectedActorID) return fail(403);
-      return fail(503);
-    });
+    return submitGrant(p, user, cmd);
   });
 }
 
@@ -105,6 +102,7 @@ export async function readFinanceReceipt(
         return (await existingConsent(ctx, actor.customer, operationKey)) ?? fail(404);
       }
       return (
+        (await existingDay(ctx, actor.user, operationKey)) ??
         (await existingCorrection(ctx, actor.user, operationKey)) ??
         (await existingAllocation(ctx, actor.user, operationKey)) ??
         (await existingApproval(ctx, actor.user, operationKey)) ??

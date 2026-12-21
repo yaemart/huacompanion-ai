@@ -134,6 +134,7 @@ export async function verifiedPayments(ctx: DeliveryContext, caseID: number) {
       owner: registration.caseID,
       termsID: Number(row.terms_id),
       previousMove: null as number | null,
+      reconciliationHold: false,
       pending: null as number | null,
       payerRef: registration.payerRef,
       details: new Map<
