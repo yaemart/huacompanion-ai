@@ -5,6 +5,7 @@ import { quoteLocalTime } from "../../../lib/quote-time.ts";
 import type { QuoteV3FrozenLine, QuoteV3Public } from "../../../lib/quote-v3-types.ts";
 
 export type CopyLine = {
+  payment?: import("../../finance/draft.ts").Row;
   agreement?: Agreement;
   query?: string;
   checked?: { seq: number; choices: Choice[]; priceID: number | null };
@@ -52,7 +53,8 @@ export function newCopyDraft(q: QuoteV3Public & { updatedAt: string }) {
     lines: q.lines.map(newCopyLine),
   };
 }
-export type CopyDraft = ReturnType<typeof newCopyDraft> & {
+export type CopyDraft = Omit<ReturnType<typeof newCopyDraft>, "source"> & {
+  source?: ReturnType<typeof newCopyDraft>["source"];
   read?: { seq: number; directory: Directory | null };
 };
 export type CopyWork = { binding: string; draft: CopyDraft };

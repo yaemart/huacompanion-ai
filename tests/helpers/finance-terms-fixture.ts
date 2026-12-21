@@ -196,7 +196,11 @@ export async function financeTermsFixture(
     await denied(() =>
       create({ ...original, paymentPlan: { previousVersion: 0, lines: change() } }),
     );
-  const prepare = async (previousVersion: number, expiresAt?: string) => {
+  const prepare = async (
+    previousVersion: number,
+    expiresAt?: string,
+    approveInBrowser?: (id: number) => Promise<string>,
+  ) => {
     const cmd = { ...(await request()), paymentPlan: { previousVersion, lines } };
     if (expiresAt) cmd.quote = { ...cmd.quote, expiresAt };
     const saved = await create(cmd);
@@ -259,6 +263,8 @@ export async function financeTermsFixture(
     await denied(() =>
       financeCommand(p, independent, { ...approval, termsVersion: terms.version + 1 }),
     );
+    if (approveInBrowser)
+      approval.operationKey = (await approveInBrowser(quote)) as typeof approval.operationKey;
     const [result, retry] = await Promise.all([
       financeCommand(p, independent, approval),
       financeCommand(p, independent, approval),

@@ -326,7 +326,10 @@ export default function BusinessDesk({
         <p role="alert">登录身份已失效，原页面资料已清除。请刷新后重新登录。</p>
       </main>
     );
-  if (view?.quotes.some((q: StaffQuote) => q.lineFormat === 3))
+  if (
+    view?.features?.paymentPlan === true ||
+    view?.quotes.some((q: StaffQuote) => q.lineFormat === 3)
+  )
     return (
       <main className="section support-page">
         {c && c.id === id && recovery.targetVisible ? (

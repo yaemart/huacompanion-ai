@@ -3,6 +3,7 @@ import { historicalContract } from "./historical";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Payload } from "payload";
 import { sql } from "@payloadcms/db-postgres";
+import { CrmError } from "../../lib/crm";
 import { isFinance, isManager } from "../../cms/access";
 import { digestCommand } from "../../lib/finance/digest";
 import { financeReceipt, parseFinance } from "../../lib/finance/protocol";
@@ -131,6 +132,39 @@ async function proof(t: Reviewed) {
     return fail(503);
   await authorize(t, cmd.expectedActorID);
   return { cmd, result, event, digest };
+}
+
+// Derive controls from the same authorizations as the write. Never disclose the proof.
+export async function paymentReviewState(t: Reviewed, staffID: number) {
+  let canApprove = false;
+  try {
+    await requireLiveTerms(
+      t.ctx,
+      isAmended(t) ? t.expiresAt : (t.proposal?.expiresAt ?? t.q.expiresAt),
+    );
+    await proof(t);
+    return { approved: true, canApprove };
+  } catch (e) {
+    if (!(e instanceof CrmError) || ![403, 409].includes(e.status)) throw e;
+  }
+  const found = await t.ctx.query(
+    isAmended(t)
+      ? sql`SELECT 1 FROM finance_amendment_approvals WHERE amendment_id=${t.amendmentID} AND review_id=${t.event}`
+      : sql`SELECT 1 FROM finance_term_approvals WHERE terms_id=${t.id}`,
+  );
+  if (!found.rows.length) {
+    try {
+      await requireLiveTerms(
+        t.ctx,
+        isAmended(t) ? t.expiresAt : (t.proposal?.expiresAt ?? t.q.expiresAt),
+      );
+      await authorize(t, staffID);
+      canApprove = !isAmended(t) || t.amendmentStatus === "approved";
+    } catch (e) {
+      if (!(e instanceof CrmError) || ![403, 404, 409].includes(e.status)) throw e;
+    }
+  }
+  return { approved: false, canApprove };
 }
 
 export async function requireApprovedTerms(

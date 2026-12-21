@@ -25,7 +25,7 @@ export type FinanceQuery = {
 type Ledger = Awaited<ReturnType<typeof readBalances>>;
 type Part = LedgerState["installments"][number];
 const provider = (p: Part["payee"]) => (p.kind === "company" ? 0 : p.id);
-function line(part: Part, state: Ledger) {
+export function line(part: Part, state: Ledger) {
   const review =
     part.blocked ||
     part.frozen > 0n ||

@@ -22,5 +22,8 @@ export function staffQuoteCommand(
     quote: quote.id,
     expectedQuoteUpdatedAt: quote.updatedAt,
     operationKey: randomClientID(),
+    ...(data.finance?.review?.quoteID === quote.id && {
+      jointDigest: data.finance.review.target.jointDigest,
+    }),
   };
 }

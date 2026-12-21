@@ -1,3 +1,4 @@
+import { paymentBasis, checkedDraft, type Basis } from "../../finance/draft.ts";
 import { parseQuoteV3Create } from "../../../lib/quote-v3-input.ts";
 import { quoteV3RoleKeys } from "../../../lib/quote-v3-types.ts";
 import { quoteTime } from "../../../lib/quote-time.ts";
@@ -12,7 +13,13 @@ export type CopySelection = {
   catalogReference: string;
   costVersionID?: number;
 };
-type Binding = { actorID: number; caseID: number; caseRevision: number; manager: boolean };
+type Binding = {
+  actorID: number;
+  caseID: number;
+  caseRevision: number;
+  manager: boolean;
+  finance?: { version: number };
+};
 function party(a: Agreement, role: Role) {
   const row = a.roles[role];
   if (!row) throw Error("请补全六方责任、收款方及代收受益方。");
@@ -35,6 +42,7 @@ export function prepareCopyContract(
   now = new Date().toISOString(),
 ) {
   const { source, expiresAt, termsNote, lines: fees, read: catalog, ...header } = draft;
+  const bases: Basis[] = [];
   let total = 0;
   const lines = fees.map((line, index) => {
     const choice = read(line);
@@ -67,6 +75,11 @@ export function prepareCopyContract(
     const { price } = choice;
     const amounts = priceForPreview(price.priceMode, price.baseMinor, pricing, line.quantity);
     if (!amounts) throw Error(`请补全费用 ${index + 1} 的成交价格、数量和条件。`);
+    if (scope.finance) {
+      const basis = paymentBasis(line.key, header.currency, amounts.total, a);
+      if (!basis) throw Error("请核对收款方及受益人。");
+      bases.push(basis);
+    }
     total += amounts.total;
     if (total > 1_000_000_000) throw Error("报价合计超过上限。");
     const collection = a.method === "hua-collects-for-third-party";
@@ -113,7 +126,7 @@ export function prepareCopyContract(
       ...(choice.costVersionID !== undefined && { costVersionID: choice.costVersionID }),
     };
   });
-  return parseQuoteV3Create(
+  const created = parseQuoteV3Create(
     {
       protocol: "quote-v3",
       action: "quote",
@@ -121,7 +134,7 @@ export function prepareCopyContract(
       caseID: scope.caseID,
       expectedCaseRevision: scope.caseRevision,
       operationKey,
-      source,
+      ...(source && { source }),
       quote: {
         ...header,
         expiresAt: iso(expiresAt),
@@ -131,4 +144,17 @@ export function prepareCopyContract(
     },
     now,
   );
+  if (!scope.finance) return created;
+  try {
+    return {
+      ...created,
+      paymentPlan: checkedDraft(
+        scope.finance.version,
+        bases,
+        fees.map((l) => l.payment),
+      ),
+    };
+  } catch {
+    throw Error("请核对每行付款计划、收款主体、公开条款和各期合计。改价后需重新确认。");
+  }
 }
