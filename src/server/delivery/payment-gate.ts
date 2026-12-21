@@ -1,3 +1,4 @@
+import { fundsGate, type GatePhase } from "../finance/gate";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql } from "@payloadcms/db-postgres";
 import { catalogInstant } from "../../lib/quote-time";
@@ -27,22 +28,23 @@ export type PaymentTarget = Pick<
   "caseID" | "itemID" | "quoteID" | "quoteRevision" | "lineId" | "contractFingerprint"
 >;
 
-// There is no finance provider yet. Only the isolated PG fixture installs this relation.
+// Legacy fixtures remain available only to the isolated delivery-only runner.
 // Read the newest assertion even on revocation; never fall back to an older approval.
 export async function paymentGate(
-  { p, query }: DeliveryContext,
+  ctx: DeliveryContext,
   target: PaymentTarget,
   now: string,
+  phase: GatePhase = "schedule",
 ) {
+  const { p, query } = ctx;
   const token = process.env.HUA_DELIVERY_STORAGE_RUN_ID;
   if (
-    !token ||
-    !deliveryEnvironmentMatches() ||
     process.env.HUA_FINANCE_STORAGE_RUN_ID !== undefined ||
     process.env.HUA_FINANCE_SOURCE !== undefined ||
     process.env.HUA_FINANCE_PURPOSE !== undefined
   )
-    return { payment: "pending" as const };
+    return fundsGate(ctx, target, phase, now);
+  if (!token || !deliveryEnvironmentMatches()) return { payment: "pending" as const };
   const available = await query(sql`SELECT delivery_storage_owner(${token}) AND
     NOT EXISTS (SELECT 1 FROM pg_db_role_setting s JOIN pg_database d ON d.oid=s.setdatabase,
       unnest(s.setconfig) setting WHERE d.datname=current_database()

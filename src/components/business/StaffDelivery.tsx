@@ -14,8 +14,8 @@ function nextStep(i: Item) {
       ? "原预留失效，请释放后重新安排。"
       : "复核资格、容量和暂停原因，再重新安排。";
   if (i.status === "pending")
-    return i.schedule
-      ? "待核实付款或免预付依据，暂不可开工。"
+    return i.arrangement === "confirmed" && i.payment === "pending"
+      ? "资源已确认，待核实安排前的付款条件。暂不向客户公布安排。"
       : "核对执行方资格和可用容量，再预留时段。";
   if (i.status === "reserved") return "预留尚未落实，请核实资源和执行人。";
   if (i.status === "ready") return "按约定时间复核开工条件。";

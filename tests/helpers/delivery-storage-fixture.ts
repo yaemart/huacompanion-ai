@@ -1,3 +1,6 @@
+import * as transferFunds from "../../src/migrations/20261221_080000_finance_transfers";
+import * as amendedFunds from "../../src/migrations/20261220_230000_finance_amendments";
+import * as adjustments from "../../src/migrations/20261220_220000_finance_adjustments";
 import * as allocations from "../../src/migrations/20261220_200000_finance_allocations";
 import * as amendmentConfirm from "../../src/migrations/20261217_160000_delivery_amendment_confirm";
 import * as amendments from "../../src/migrations/20261217_120000_delivery_amendments";
@@ -37,6 +40,9 @@ export async function downgradeDelivery(db: pg.Client) {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateDownArgs;
   // The allocation detail now references the original item binding.
+  await transferFunds.down(adapter);
+  await amendedFunds.down(adapter);
+  await adjustments.down(adapter);
   await allocations.down(adapter);
   await amendmentConfirm.down(adapter);
   await amendments.down(adapter);
@@ -57,6 +63,9 @@ export async function verifyDeliveryUpgrade(db: pg.Client) {
     "20261217_120000_delivery_amendments",
     "20261217_160000_delivery_amendment_confirm",
     "20261220_200000_finance_allocations",
+    "20261220_220000_finance_adjustments",
+    "20261220_230000_finance_amendments",
+    "20261221_080000_finance_transfers",
   ];
   await db.query("BEGIN");
   try {

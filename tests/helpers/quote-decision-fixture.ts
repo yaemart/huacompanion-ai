@@ -1,3 +1,4 @@
+import type { Team } from "../../payload-types";
 import { randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import type { CrmActor } from "../../src/server/crm/access";
@@ -10,8 +11,9 @@ export async function quoteDecisionFixture(
   p: Payload,
   complex: boolean | "delivery" = true,
   expiresAt?: string,
+  sharedTeam?: Team,
 ) {
-  const x = await quoteSubmissionFixture(p, complex, expiresAt);
+  const x = await quoteSubmissionFixture(p, complex, expiresAt, false, sharedTeam);
   await quoteV3Action(p, x.f.actor, await x.command());
   const manager = x.f.actors.get(x.f.manager.id)!;
   // Independently expected from the fixture: line1 known, line0/2 unknown, line2 adjusted/collected.

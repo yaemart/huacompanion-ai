@@ -124,7 +124,13 @@ async function active(ctx: Context, where: ReturnType<typeof sql>, sources?: num
 
 // Restrict the registration lookup before disclosing any object or version conflict.
 // Zero represents the company. Provider IDs are always positive.
-export async function reviewPayees(ctx: Context, user: CrmActor, teamID: number, caseID: number) {
+export async function reviewPayees(
+  ctx: Context,
+  user: CrmActor,
+  teamID: number,
+  caseID: number,
+  capability: "verify-payment" | "request-correction" | "review-correction" = "verify-payment",
+) {
   await assertFinanceOwner(ctx);
   const actor = await recheckNativeStaff(ctx.p, user, ctx.req);
   if (!isFinance(actor) || relationID(actor.team) !== teamID) return fail(404);
@@ -132,7 +138,7 @@ export async function reviewPayees(ctx: Context, user: CrmActor, teamID: number,
   if (!member?.binding || member.team_id !== teamID) return fail(404);
   const { rows } = await ctx.query(sql`SELECT g.id FROM finance_grants g
     WHERE g.binding_id=${member.binding} AND g.case_id=${caseID} AND g.team_id=${teamID}
-    AND g.command->>'action'='grant-staff' AND g.command->>'capability'='verify-payment'
+    AND g.command->>'action'='grant-staff' AND g.command->>'capability'=${capability}
     AND NOT EXISTS(SELECT 1 FROM finance_grants r WHERE r.revokes=g.id)`);
   const ids = new Set<number>();
   for (const row of rows) {
@@ -176,7 +182,7 @@ export async function requireBoundGrant(
     return fail(403);
   await service(ctx, scope.caseID, scope.teamID);
   const provider = scope.payee.kind === "company" ? null : scope.payee.id;
-  await active(
+  return active(
     ctx,
     sql`g.binding_id=${member.binding} AND g.case_id=${scope.caseID} AND g.team_id=${scope.teamID}
     AND g.provider_id IS NOT DISTINCT FROM ${provider} AND g.command->>'action'='grant-staff'
@@ -192,15 +198,26 @@ export async function requireCustomerGrant(
 ) {
   await assertFinanceOwner(ctx);
   const customer = await currentQuoteV3Customer(ctx.p, principal, ctx.req);
-  const sources = await currentCaseViewSources(ctx.p, customer.id, caseID, ctx.req);
+  await customerGrant(ctx, customer.id, caseID, capability);
+  return customer;
+}
+
+export async function customerGrant(
+  ctx: Context,
+  customerID: number,
+  caseID: number,
+  capability: CustomerAction,
+) {
+  await assertFinanceOwner(ctx);
+  const sources = await currentCaseViewSources(ctx.p, customerID, caseID, ctx.req);
   const { team } = await service(ctx, caseID);
-  await active(
+  const grant = await active(
     ctx,
-    sql`g.customer_id=${customer.id} AND g.case_id=${caseID} AND g.team_id=${team}
+    sql`g.customer_id=${customerID} AND g.case_id=${caseID} AND g.team_id=${team}
     AND g.command->>'action'='grant-customer' AND g.command->>'capability'=${capability}`,
     sources,
   );
-  return customer;
+  return { id: grant.result.objectID, sources };
 }
 
 export async function appendGrant(

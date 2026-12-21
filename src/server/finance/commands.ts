@@ -1,3 +1,5 @@
+import { existingMovement, submitConsent, submitTransfer } from "./transfer";
+import { existingCorrection, submitCorrection } from "./corrections";
 import { existingAllocation, submitAllocation } from "./allocations";
 import { existingPayment, customerPayment, staffPayment } from "./payments";
 import { existingConsent, signSupplement } from "./sign";
@@ -14,9 +16,9 @@ import {
 } from "../../lib/finance/protocol";
 import type { FinanceReceipt, CustomerReceipt, SafeReceipt } from "../../lib/finance/types";
 import { recheckNativeStaff, type CrmActor } from "../crm/access";
-import { currentQuoteV3Customer, type QuoteV3CustomerPrincipal } from "../customer/quote-v3-auth";
+import type { QuoteV3CustomerPrincipal } from "../customer/quote-v3-auth";
 import { financeStorage } from "./storage";
-import { requireCustomerGrant } from "./grants";
+
 import { fail } from "./receipts";
 import { existingGrant, submitGrant, protectedFinance } from "./transaction";
 
@@ -43,6 +45,9 @@ export async function financeCommand(
       cmd.action === "reject-payment"
     )
       return staffPayment(p, { kind: "staff", user }, cmd);
+    if (cmd.action === "request-correction" || cmd.action === "review-correction")
+      return submitCorrection(p, user, cmd);
+    if (cmd.action === "transfer") return submitTransfer(p, user, cmd);
     if (cmd.action === "allocate") return submitAllocation(p, user, cmd);
     if (cmd.action === "submit-terms") return submitSupplement(p, user, cmd);
     if (cmd.action === "approve-terms") return submitApproval(p, user, cmd);
@@ -64,16 +69,7 @@ export async function customerFundsCommand(
   if (cmd.action === "submit-payment-evidence")
     return protectedFinance(() => customerPayment(p, { kind: "customer", customer: c }, cmd));
   if (cmd.action === "sign-supplement") return protectedFinance(() => signSupplement(p, c, cmd));
-  return protectedFinance(() =>
-    financeStorage(p, true, async (ctx) => {
-      const customer = await currentQuoteV3Customer(p, c, ctx.req);
-      if (customer.id !== cmd.expectedCustomerID) return fail(403);
-      if (cmd.action === "authorize-transfer")
-        await requireCustomerGrant(ctx, c, cmd.caseID, cmd.action);
-      // Transfer consents have no write path until F11.
-      return fail(503);
-    }),
-  );
+  return protectedFinance(() => submitConsent(p, c, cmd));
 }
 
 export function readFinanceReceipt(
@@ -99,6 +95,9 @@ export async function readFinanceReceipt(
   const operationKey = parse(quoteV3UUID, key);
   return protectedFinance(() =>
     financeStorage(p, true, async (ctx) => {
+      const movement = await existingMovement(ctx, actor, operationKey);
+      if (movement)
+        return actor.kind === "customer" ? customerReceipt(movement) : financeReceipt(movement);
       const payment = await existingPayment(ctx, actor, operationKey);
       if (payment)
         return actor.kind === "customer" ? customerReceipt(payment) : financeReceipt(payment);
@@ -106,6 +105,7 @@ export async function readFinanceReceipt(
         return (await existingConsent(ctx, actor.customer, operationKey)) ?? fail(404);
       }
       return (
+        (await existingCorrection(ctx, actor.user, operationKey)) ??
         (await existingAllocation(ctx, actor.user, operationKey)) ??
         (await existingApproval(ctx, actor.user, operationKey)) ??
         (await existingProposal(ctx, actor.user, operationKey)) ??

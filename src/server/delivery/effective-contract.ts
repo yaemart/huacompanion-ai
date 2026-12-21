@@ -1,3 +1,4 @@
+import { verifyAmendmentBinding } from "../finance/amendment-history";
 import { sql } from "@payloadcms/db-postgres";
 import type {
   QuoteV3FrozenLine,
@@ -26,6 +27,7 @@ type Effective = {
   >;
   lines: Map<number, QuoteV3FrozenLine>;
   references: Map<string, QuoteV3PrivateBundle["lines"][number]["reference"]>;
+  replacements: Map<string, string>;
   archived: Map<number, Archived>;
   paused: Set<number>;
   retained: Retained[];
@@ -58,6 +60,7 @@ export async function effectiveContract(
     terms: base,
     lines,
     references: new Map(),
+    replacements: new Map(),
     archived: new Map(),
     paused: new Set(),
     retained: [],
@@ -95,6 +98,7 @@ export async function effectiveContract(
         state.paused.add(m.itemID);
         continue;
       }
+      if (m.next) state.replacements.set(m.original.lineId, m.next.lineId);
       state.archived.set(m.itemID, {
         kind: "cancel",
         revision: m.itemRevision,
@@ -112,6 +116,7 @@ export async function effectiveContract(
         });
     }
     if (status === "sent") continue;
+    if (material.finance) await verifyAmendmentBinding(ctx, id(row.id));
     for (const { itemID, lineId } of last.assigned) {
       const item = added.get(itemID);
       const line = material.bundle?.quote.lines.find((l) => l.lineId === lineId);

@@ -144,6 +144,17 @@ export async function resourceWrite(
         (staff_id,operation_key,action,item_id,arrangement_id,window_id,digest,result,signature)
         VALUES (${cmd.expectedActorID},${cmd.operationKey},${action},${"itemID" in cmd ? cmd.itemID : null},
           ${action === "capacity" ? null : id},${action === "capacity" ? id : null},${digest},${text},${signature})`);
+      // Slow inserts may cross the first unpaid deadline, reservation expiry or
+      // booking end. Never allow a stale ledger authorization to commit.
+      if (["confirm", "start", "work", "resume"].includes(action)) {
+        const stale = await ctx.query(sql`SELECT 1 FROM delivery_arrangements a
+          WHERE a.id=${id} AND (
+            (${action}='confirm' AND clock_timestamp()>=a.expires_at)
+            OR (a.details->'payment'->>'proofDigest' IS NOT NULL AND
+              clock_timestamp()>=least((a.details->'payment'->>'validUntil')::timestamptz,
+                CASE WHEN ${action} IN ('start','work') THEN a.ends_at END)))`);
+        if (stale.rows.length) return fail();
+      }
       expected = text;
       return null;
     });

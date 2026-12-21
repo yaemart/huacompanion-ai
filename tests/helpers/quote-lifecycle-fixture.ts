@@ -1,3 +1,4 @@
+import type { Team } from "../../payload-types";
 import { randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import type { CrmActor } from "../../src/server/crm/access";
@@ -13,8 +14,9 @@ export async function quoteLifecycleFixture(
   p: Payload,
   complex: boolean | "delivery" = true,
   expiresAt?: string,
+  sharedTeam?: Team,
 ) {
-  const x = await quoteDecisionFixture(p, complex, expiresAt);
+  const x = await quoteDecisionFixture(p, complex, expiresAt, sharedTeam);
   await quoteV3Action(p, x.manager, await x.decision());
   const send = async (actor: CrmActor = x.f.actor) => ({
     ...(await x.command(actor)),

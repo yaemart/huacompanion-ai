@@ -1,3 +1,6 @@
+import { parseCustomerFunds } from "../../lib/finance/protocol";
+import type { TransferConsent } from "../../lib/finance/types";
+import { parseDraftPlan } from "../../lib/finance/terms";
 import { isDeepStrictEqual } from "node:util";
 import {
   quoteV3Literal as literal,
@@ -37,11 +40,11 @@ function entry(v: unknown) {
   const { action } = record(v);
   return action === "add" ? add(v) : action === "replace" ? replace(v) : keepOrRemove(v);
 }
-export const draftInput = shape({
+const draftFields = {
   ...common,
   action: literal("draft"),
   reason: text(2000),
-  mapping(v) {
+  mapping(v: unknown) {
     if (
       !Array.isArray(v) ||
       !v.length ||
@@ -52,12 +55,20 @@ export const draftInput = shape({
     return Array.from(v, entry);
   },
   // Full catalog parsing is done on first write. A receipt remains readable after expiry.
-  quote(v) {
+  quote(v: unknown) {
     const raw = record(v);
     if (!isDeepStrictEqual(raw, JSON.parse(JSON.stringify(raw)))) return fail(400);
     return structuredClone(raw);
   },
-});
+};
+const baseDraft = shape(draftFields);
+export function draftInput(
+  raw: unknown,
+): ReturnType<typeof baseDraft> & { paymentPlan?: ReturnType<typeof parseDraftPlan> } {
+  return Object.hasOwn(record(raw), "paymentPlan")
+    ? shape({ ...draftFields, paymentPlan: parseDraftPlan })(raw)
+    : baseDraft(raw);
+}
 const target = { ...common, amendmentID: id, expectedRevision: id, fingerprint: digest };
 export const submitInput = shape({ ...target, action: literal("submit") });
 export const reviewInput = shape({
@@ -78,7 +89,7 @@ const disposition = shape({
   acceptCompleted: integer(600000, 0),
   cancelRemaining: integer(600000),
 });
-export const customerInput = shape({
+const customerFields = {
   protocol: literal("delivery-amendment-confirm-v1"),
   caseID: id,
   amendmentID: id,
@@ -91,12 +102,47 @@ export const customerInput = shape({
   operationKey: uuid,
   action: choice(["confirm", "decline"] as const),
   explicit: (v: unknown) => (v === true ? true : fail(400)),
-  dispositions(v) {
+  dispositions(v: unknown) {
     if (!Array.isArray(v) || v.length > 30 || Reflect.ownKeys(v).length !== v.length + 1)
       return fail(400);
     return Array.from(v, disposition);
   },
-});
+};
+const baseCustomer = shape(customerFields);
+export function customerInput(raw: unknown): ReturnType<typeof baseCustomer> & {
+  envelopeDigest?: string;
+  agree?: boolean;
+  transferConsent?: TransferConsent;
+} {
+  if (!Object.hasOwn(record(raw), "envelopeDigest")) return baseCustomer(raw);
+  if (record(raw).action === "decline")
+    return shape({ ...customerFields, envelopeDigest: digest, action: literal("decline") })(raw);
+  const fields = {
+    ...customerFields,
+    envelopeDigest: digest,
+    action: literal("confirm"),
+    agree: (v: unknown) => (v === true ? true : fail(400)),
+  };
+  if (!Object.hasOwn(record(raw), "transferConsent")) return shape(fields)(raw);
+  const cmd = shape({
+    ...fields,
+    transferConsent: (v: unknown) => {
+      const c = parseCustomerFunds(v);
+      if (c.action !== "authorize-transfer") return fail(400);
+      return c;
+    },
+  })(raw);
+  const consent = cmd.transferConsent;
+  if (
+    consent.expectedCustomerID !== cmd.expectedCustomerID ||
+    consent.caseID !== cmd.caseID ||
+    consent.expectedCaseRevision !== cmd.expectedCaseRevision ||
+    consent.effectiveFingerprint !== cmd.fingerprint ||
+    consent.operationKey === cmd.operationKey
+  )
+    return fail(400);
+  return cmd;
+}
 export type LifecycleCommand = ReturnType<
   typeof sendInput | typeof withdrawInput | typeof customerInput
 >;

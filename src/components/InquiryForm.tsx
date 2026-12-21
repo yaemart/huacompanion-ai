@@ -76,13 +76,15 @@ export function InquiryForm({
     const invalid = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     (invalid ?? heading.current)?.focus();
   }, [errors, saving, attempted, step]);
-  if (
+  const paused =
     !partner &&
     !supportConversation &&
     navigation?.intakeOpen === false &&
     (locale === "zh" || locale === "en") &&
-    !attempted
-  )
+    !attempted;
+  // Restricted rehearsals exercise the real disabled endpoint. Public deep links retain attribution only.
+  const readOnly = paused && !navigation.restrictedTrial;
+  if (readOnly && !catalogSelection)
     return (
       <section className="section">
         <h1>{c("Tell us about your plans.")}</h1>
@@ -214,6 +216,7 @@ export function InquiryForm({
   };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (readOnly) return;
     if (catalogSelection?.error) {
       setSaveError(catalogSelection.error);
       return;
@@ -339,6 +342,7 @@ export function InquiryForm({
             )}
           </p>
         </div>
+        {paused && <ClosedEnquiry locale={locale} />}
         <div className="form-preview-note">
           {trialMode
             ? trialFormText(locale, "notice")
@@ -386,9 +390,11 @@ export function InquiryForm({
                 "由华伴统一承接咨询，档期和价格需另行确认。",
               )}
             </p>
-            <Link href={`/${locale}/request`}>
-              {c("Remove selection and start a general enquiry", "移除选择，重新填写一般咨询")}
-            </Link>
+            {!readOnly && (
+              <Link href={`/${locale}/request`}>
+                {c("Remove selection and start a general enquiry", "移除选择，重新填写一般咨询")}
+              </Link>
+            )}
           </div>
         )}
         <form ref={form} onSubmit={submit} noValidate>
@@ -408,7 +414,7 @@ export function InquiryForm({
           )}
           <fieldset
             className="form-body"
-            disabled={saving || !!receipt || attempted || !!catalogSelection?.error}
+            disabled={readOnly || saving || !!receipt || attempted || !!catalogSelection?.error}
           >
             <div className="form-heading">
               <span className="eyebrow">
@@ -771,32 +777,38 @@ export function InquiryForm({
               {saveError}
             </p>
           )}
-          <div className="form-navigation">
-            {step > 0 ? (
+          {!readOnly && (
+            <div className="form-navigation">
+              {step > 0 ? (
+                <button
+                  disabled={saving || !!receipt || attempted || !!catalogSelection?.error}
+                  className="back-button"
+                  type="button"
+                  onClick={() => move(step - 1)}
+                >
+                  ← {c("Back", "上一步")}
+                </button>
+              ) : (
+                <span />
+              )}
               <button
-                disabled={saving || !!receipt || attempted || !!catalogSelection?.error}
-                className="back-button"
-                type="button"
-                onClick={() => move(step - 1)}
+                className="button"
+                type="submit"
+                disabled={saving || !!receipt || intakeClosed}
               >
-                ← {c("Back", "上一步")}
+                {step === 3
+                  ? saving
+                    ? c("Saving…", "保存中…")
+                    : receipt
+                      ? c("Saved", "已保存")
+                      : testMode
+                        ? c("Submit test request", "提交测试信息")
+                        : c("Check preview", "检查预览")
+                  : c("Continue", "继续")}
+                <Icon name="arrow" size={20} />
               </button>
-            ) : (
-              <span />
-            )}
-            <button className="button" type="submit" disabled={saving || !!receipt || intakeClosed}>
-              {step === 3
-                ? saving
-                  ? c("Saving…", "保存中…")
-                  : receipt
-                    ? c("Saved", "已保存")
-                    : testMode
-                      ? c("Submit test request", "提交测试信息")
-                      : c("Check preview", "检查预览")
-                : c("Continue", "继续")}
-              <Icon name="arrow" size={20} />
-            </button>
-          </div>
+            </div>
+          )}
         </form>
       </div>
     </section>

@@ -210,3 +210,26 @@ const contact = render(
 assert.match(contact, /href="\/en\/contact"/);
 assert.doesNotMatch(contact, /<form/);
 console.log("PASS gated account, help, paused service and published contact fallback");
+
+const attributed = mobile(
+  <InquiryForm
+    locale="en"
+    kind="request"
+    initialService="business"
+    catalogSelection={{ summary: "Fair & visits", city: "Shanghai" }}
+  />,
+  false,
+);
+assert.match(attributed, /Fair &amp; visits/);
+assert.match(attributed, /<fieldset[^>]*disabled/);
+assert.match(attributed, /value="Shanghai" selected/);
+assert.doesNotMatch(attributed, /type="submit"/);
+const restricted = render(
+  <PublicNavigationProvider value={{ ...data, intakeOpen: false, restrictedTrial: true }}>
+    <InquiryForm locale="en" kind="request" />
+  </PublicNavigationProvider>,
+);
+assert.match(restricted, /Enquiries are closed/);
+assert.match(restricted, /<form/);
+assert.match(restricted, /type="submit"/);
+console.log("PASS paused catalog attribution and restricted rehearsal");

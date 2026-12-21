@@ -23,3 +23,9 @@
 - 隔离副本 `npm run build` 退出 0，50/50 静态页完成。对照副本和工作区逐文件核实本次源码、测试及插画一致。
 - 上述九组渲染集成全部通过。`intake-form-browser.ts` 验证中英文漏选类别后定位及纠正、邮箱退回后获得焦点、关闭与不确定结果重试，后者沿用原请求体和幂等键。生产构建的 `exhibition-filters-http.ts` 双语验证通过。
 - 最终生产构建的中英文首页 8 组与其余页面 40 组全部无横向溢出。完整咨询、回执和展会返回走查通过。提交前再次 fetch，主线仍为 0440be7。云端 CI 请核对本批最新提交。
+
+## 2026-12-21 合并前复核
+
+原提交的分支 #1448 和 PR #1449 各 6/8。两项失败均因关闭提示提前替代整个页面，导致展会来源信息丢失，受限演练也无法测试真实关闭响应。同步 F10 至 F13 后主线 558b967，保留普通关闭页。展会等来源直链在关闭时只读，受访问保护的试运行演练保留原表单及关闭提示，仍由原接口拒绝保存。没有调整服务端开关、权限或现有验收断言。
+
+新增关闭时来源保留、不可提交和受限测试入口的渲染用例，先确认失败再修复。Node 24.22.1 复跑 npm run check 通过，零错误、439 条既有警告、1,717 个源码文件行宽通过、单测 1,583/1,583。public-navigation-render、exhibition-filters-render、intake-form-feedback、intake-receipt-render、public-footer-render、customer-inquiry-entry-render、quote-v3-customer-render 以及独立 intake-form-browser 全部通过。本轮未操作并行开发使用的数据库，完整 CRM 与迁移集成以最新 GitHub CI 为准。

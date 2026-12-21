@@ -1,3 +1,6 @@
+import { authorizeTransfer, existingMovement } from "../finance/transfer";
+import { prepareAmendment } from "../finance/amendment";
+import { signAmendment } from "../finance/sign";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload, PayloadRequest } from "payload";
 import { isDeepStrictEqual } from "node:util";
@@ -71,6 +74,13 @@ function staffAction(
           material.bundle?.quote ?? null,
         );
         if (!isDeepStrictEqual(fresh, material)) return fail();
+        await prepareAmendment(
+          ctx,
+          cmd.caseID,
+          cmd.amendmentID,
+          material.fingerprint,
+          material.finance,
+        );
       } else if (status !== "approved" && status !== "sent") return fail();
       const at = await dbTime(ctx);
       if (cmd.action === "send") checkTime(stored, at);
@@ -123,7 +133,17 @@ async function offer(ctx: CustomerContext, stored: Stored) {
   const grantID = dispositions.length
     ? await currentDecisionGrant(ctx, { caseID, customerID: customer.id })
     : null;
+  const finance = stored.material.finance;
+  const envelope = finance
+    ? (
+        await ctx.query(
+          sql`SELECT envelope FROM finance_amendment_approvals WHERE amendment_id=${v.amendmentID} AND case_id=${caseID}`,
+        )
+      ).rows[0]?.envelope
+    : null;
+  if (finance && typeof envelope !== "string") return fail(503);
   const target = {
+    ...(finance ? { envelopeDigest: String(envelope) } : {}),
     protocol: "delivery-amendment-confirm-v1",
     caseID,
     amendmentID: v.amendmentID,
@@ -146,6 +166,33 @@ async function offer(ctx: CustomerContext, stored: Stored) {
     grantID,
     view: {
       ...v,
+      ...(finance
+        ? {
+            paymentPlan: finance.plan.lines.map(
+              ({
+                lineId,
+                currency,
+                amountMinor,
+                prepayment,
+                publicNote,
+                installments,
+                purpose,
+                refundTermsVersion,
+                direction,
+              }) => ({
+                purpose,
+                refundTermsVersion,
+                direction,
+                lineId,
+                currency,
+                amountMinor,
+                prepayment,
+                publicNote,
+                installments,
+              }),
+            ),
+          }
+        : {}),
       terms: { title, scope, included, excluded, terms, currency },
       status: stored.status,
       canConfirm:
@@ -301,7 +348,21 @@ export async function confirmAmendment(
   return decisionWrite(
     p,
     authorize,
-    (ctx) => actionReceipt(ctx, cmd),
+    async (ctx) => {
+      const receipt = await actionReceipt(ctx, cmd);
+      const consent = cmd.transferConsent;
+      if (consent) {
+        const signed = await existingMovement(
+          ctx,
+          { kind: "customer", customer: principal },
+          consent.operationKey,
+          consent,
+        );
+        if (receipt && !signed) return fail(503);
+        if (!receipt && signed) return fail();
+      }
+      return receipt;
+    },
     async (ctx) => {
       const stored = await lifecycle(ctx, cmd.caseID, cmd.amendmentID);
       requirePublished(stored);
@@ -316,6 +377,18 @@ export async function confirmAmendment(
       )
         return fail();
       if (accepting) await verifyCurrent(ctx, stored);
+      if ("envelopeDigest" in cmd !== !!stored.material.finance) return fail();
+      const approval = accepting
+        ? await prepareAmendment(
+            ctx,
+            cmd.caseID,
+            cmd.amendmentID,
+            cmd.fingerprint,
+            stored.material.finance,
+            principal,
+            "envelopeDigest" in cmd ? cmd.envelopeDigest : undefined,
+          )
+        : undefined;
       const customer = await currentQuoteV3Customer(p, principal, ctx.req);
       // Grant validity and the signed fact must be evaluated at exactly the same instant.
       const at = await dbTime(ctx);
@@ -327,7 +400,7 @@ export async function confirmAmendment(
       )
         return fail(403);
       if (accepting) checkTime(stored, at);
-      await appendAction(
+      const actionID = await appendAction(
         ctx,
         cmd,
         stored,
@@ -335,6 +408,8 @@ export async function confirmAmendment(
         id(customer.customerSessionID),
         accepting ? grantID : null,
       );
+      if (approval) await signAmendment(ctx, principal, actionID, approval);
+      if (cmd.transferConsent) await authorizeTransfer({ ...ctx, principal }, cmd.transferConsent);
     },
   );
 }

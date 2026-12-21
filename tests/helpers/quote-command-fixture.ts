@@ -1,10 +1,11 @@
+import type { Team } from "../../payload-types";
 import { randomUUID } from "node:crypto";
 import type { Payload } from "payload";
 import { parseQuoteV3Create } from "../../src/lib/quote-v3-input";
 import { quoteOptionsFixture } from "./quote-options-fixture";
 
-export async function quoteCommandFixture(p: Payload) {
-  const f = await quoteOptionsFixture(p);
+export async function quoteCommandFixture(p: Payload, sharedTeam?: Team) {
+  const f = await quoteOptionsFixture(p, sharedTeam);
   const party = (kind: "company" | "staff", id?: number) => ({
     kind,
     ...(id ? { id } : {}),

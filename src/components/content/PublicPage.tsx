@@ -19,7 +19,11 @@ export async function PublicPage({
 }) {
   const contents = (await Promise.all(getSiteLocales().map(publishedContent))).flat();
   const value = buildPublicNavigation(contents, process.env.APP_URL || "http://127.0.0.1:3000");
-  if (process.env.APP_ENV === "trial") value.intakeOpen = intakeEnabled(process.env);
+  if (process.env.APP_ENV === "trial") {
+    value.intakeOpen = intakeEnabled(process.env);
+    value.restrictedTrial =
+      process.env.TRIAL_ACCESS_REQUIRED === "true" && process.env.NEXT_PUBLIC_FORM_MODE === "trial";
+  }
   return (
     <PublicNavigationProvider value={value}>
       {children}
