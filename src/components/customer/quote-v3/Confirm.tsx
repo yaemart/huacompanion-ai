@@ -18,11 +18,13 @@ type Props = {
 
 function Agreement({
   target,
+  quote,
   deadline,
   zh,
   control,
 }: {
   target: QuoteV3CustomerTarget;
+  quote: Props["quote"];
   deadline: number;
   zh: boolean;
   control: CustomerQuoteOffer["control"];
@@ -39,10 +41,14 @@ function Agreement({
     check();
     return () => clearTimeout(timer);
   }, [deadline]);
-  if (expired || Date.now() >= deadline) return <Unavailable zh={zh} />;
+  if (expired || Date.now() >= deadline) return <Unavailable zh={zh} expired />;
   return (
-    <fieldset>
+    <fieldset className="quote-check">
       <legend>{zh ? "确认此版本报价" : "Confirm this quote version"}</legend>
+      <strong>
+        {zh ? "版本" : "Version"} {quote.revision} · {(quote.totalMinor / 100).toFixed(2)}{" "}
+        {quote.currency}
+      </strong>
       <label>
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
         {zh
@@ -62,9 +68,10 @@ function Agreement({
     </fieldset>
   );
 }
-function Unavailable({ zh }: { zh: boolean }) {
+function Unavailable({ zh, expired }: { zh: boolean; expired?: boolean }) {
   return (
-    <p>
+    <p className={expired ? "quote-expired" : undefined}>
+      {expired && (zh ? "已过期，请重新核对。" : "Expired. Request an updated quote. ")}
       {zh
         ? "此版本当前仅供查看。如需确认，请联系工作人员。"
         : "Online confirmation is unavailable for this version. Please contact our team."}
@@ -72,6 +79,10 @@ function Unavailable({ zh }: { zh: boolean }) {
   );
 }
 export default function CustomerQuoteConfirm({ quote, offer, zh }: Props) {
+  const deadline = Math.min(
+    Date.parse(quote.expiresAt),
+    ...quote.lines.map((line) => Date.parse(line.serviceWindow.startsAt) + 1),
+  );
   const c = offer?.serviceCase;
   if (
     !offer ||
@@ -84,7 +95,7 @@ export default function CustomerQuoteConfirm({ quote, offer, zh }: Props) {
     c.capabilities.confirmQuote !== true ||
     !offer.sessionBinding
   )
-    return <Unavailable zh={zh} />;
+    return <Unavailable zh={zh} expired={Date.now() >= deadline} />;
   const target = {
     customerID: offer.customerID,
     caseID: c.id,
@@ -99,14 +110,11 @@ export default function CustomerQuoteConfirm({ quote, offer, zh }: Props) {
   } catch {
     return <Unavailable zh={zh} />;
   }
-  const deadline = Math.min(
-    Date.parse(quote.expiresAt),
-    ...quote.lines.map((line) => Date.parse(line.serviceWindow.startsAt) + 1),
-  );
   return (
     <Agreement
       key={JSON.stringify(target)}
       target={target}
+      quote={quote}
       control={offer.control}
       zh={zh}
       deadline={deadline}

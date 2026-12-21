@@ -1,0 +1,218 @@
+.customer-jumps {
+  display: none;
+}
+@media (max-width: 750px) {
+  main.customer-portal {
+    margin: 0 auto 18px !important;
+    padding: 24px 5% !important;
+    overflow-wrap: anywhere;
+    color: var(--m-forest, #123f35);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .customer-portal :is(h1, h2, h3, h4) {
+    line-height: 1.22;
+    margin: 0 0 12px;
+    letter-spacing: -0.35px;
+  }
+  .customer-portal h1 {
+    font: 34px/1.16 var(--serif);
+    letter-spacing: -0.8px;
+  }
+  .customer-portal h2 {
+    margin-top: 24px;
+    font-size: 23px;
+  }
+  .customer-portal h3 {
+    font-size: 19px;
+  }
+  .customer-portal h4 {
+    font-size: 17px;
+    margin-top: 16px;
+  }
+  .customer-portal p {
+    color: #485e55;
+    margin: 8px 0;
+  }
+  .customer-portal p:empty {
+    display: none;
+  }
+  .customer-portal :is(input, button, fieldset, textarea, select, section, article, details) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .customer-portal :is(button, input, textarea, select) {
+    font: inherit;
+    border-radius: 12px;
+    border: 1px solid #c4d4c8;
+    color: inherit;
+    min-height: 46px;
+    background: #fffefa;
+    padding: 9px 13px;
+  }
+  .customer-portal button {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 6px 5px 0 0;
+  }
+  .customer-portal button:disabled {
+    background: #e5ece7;
+    border-color: #d4dfd5;
+    color: #58675f;
+  }
+  .customer-portal :focus-visible {
+    outline: 3px solid #ad6324;
+    outline-offset: 3px;
+  }
+  .customer-portal > form,
+  .customer-portal .customer-order,
+  .customer-resource > div > article:not(.customer-quote),
+  .customer-portal .quote-recovery {
+    border: 1px solid #dbe2d7;
+    border-radius: 19px;
+    background: #fffefa;
+    padding: 16px;
+    margin: 14px 0;
+  }
+  .customer-portal > form label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  .customer-portal > form input {
+    display: block;
+    width: 100%;
+    margin-top: 7px;
+    font-size: 16px;
+    font-weight: 400;
+  }
+  .customer-portal :is(form > button[type="submit"], .customer-quote-toggle, fieldset > button) {
+    width: 100%;
+    margin-right: 0;
+  }
+  .customer-portal
+    :is(form > button[type="submit"], .customer-quote-toggle, fieldset > button):enabled {
+    background: var(--m-forest, #123f35);
+    color: white;
+    border-color: transparent;
+  }
+  .customer-identity {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 8px;
+    margin-top: 20px;
+    padding: 18px;
+    background: linear-gradient(110deg, #123e34, #225f4f);
+    color: #fffefa;
+    border-radius: 19px;
+  }
+  .customer-identity > div {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .customer-identity small {
+    color: #f2d4a4;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .customer-identity p {
+    color: #fffefa;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .customer-identity button {
+    background: #ffffff0e;
+    border-color: #ffffff61;
+    margin-right: 0;
+  }
+  .customer-jumps {
+    display: flex;
+    justify-content: space-around;
+    gap: 4px;
+    margin: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .customer-jumps a {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 46px;
+    padding: 0 4px;
+  }
+  .customer-portal .customer-empty,
+  .customer-portal .customer-permission,
+  .customer-portal .quote-success,
+  .customer-portal [role="alert"],
+  .customer-portal .quote-expired {
+    background: #e9f2e9;
+    color: #215340;
+    font-size: 14px;
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .customer-portal :is(.quote-expired, [role="alert"], .quote-recovery) {
+    background: #fff4df;
+    color: #78421f;
+  }
+  .customer-resource .customer-resource h2 {
+    font-size: 17px;
+  }
+  .customer-portal .customer-legacy-quote {
+    padding: 14px 0 0 !important;
+    border: 0 !important;
+  }
+  .customer-quote {
+    border-top: 1px solid var(--line);
+    padding: 18px 0 6px;
+    margin-top: 18px;
+  }
+  .customer-quote .customer-total {
+    font-size: 19px;
+    color: #144d3e;
+  }
+  .customer-quote dl,
+  .customer-quote ul {
+    padding: 0 0 0 15px;
+  }
+  .customer-quote dd {
+    margin: 0 0 10px;
+  }
+  .customer-quote dt {
+    font-weight: bold;
+  }
+  .customer-portal summary {
+    padding: 14px 0;
+    min-height: 48px;
+    font-weight: 600;
+    border-top: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .customer-portal :is(.quote-check, .customer-quote + fieldset) {
+    padding: 14px;
+    background: #f2f4ed;
+    margin: 18px 0 0;
+    border-radius: 14px;
+    border: 1px solid #ccdaca;
+  }
+  .customer-portal legend {
+    max-width: 100%;
+    font-weight: 600;
+  }
+  .customer-portal :is(.quote-check, .customer-quote + fieldset) label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 14px;
+    margin: 12px 0;
+    min-height: 44px;
+  }
+  .customer-portal input[type="checkbox"] {
+    flex: none;
+    width: 21px;
+    height: 21px;
+    min-height: 0;
+    margin: 1px 0;
+    accent-color: #144d3e;
+  }
+}

@@ -176,6 +176,8 @@ const clock = Date.now;
 try {
   Date.now = () => Date.parse(fixture.updatedAt);
   const eligible = renderToStaticMarkup(<QuoteRead {...props} />);
+  assert.match(eligible, /class="quote-check"/);
+  assert.match(eligible, /<fieldset[^>]*>[\s\S]*Version[\s\S]*200\.00 CNY/);
   assert.match(eligible, /type="checkbox"/, "a fresh native offer can be explicitly accepted");
   assert.doesNotMatch(eligible, /checked=""/);
   assert.match(eligible, /<button[^>]*disabled/);
@@ -199,6 +201,7 @@ try {
   }
   Date.now = () => Date.parse(fixture.expiresAt);
   assert.doesNotMatch(renderToStaticMarkup(<QuoteRead {...props} />), /type="checkbox"/);
+  assert.match(renderToStaticMarkup(<QuoteRead {...props} />), /Expired/);
 } finally {
   Date.now = clock;
 }

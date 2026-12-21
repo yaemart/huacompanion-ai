@@ -1,3 +1,4 @@
+import { scrollToOrders } from "./portal-session";
 import CustomerDelivery from "./CustomerDelivery";
 import { quoteConfirmationSessionHeader } from "../../lib/quote-v3-types";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -19,6 +20,7 @@ type Page<T> = {
 };
 function Resource<T>({
   url,
+  sectionID,
   initialTarget,
   offer = false,
   zh,
@@ -27,6 +29,7 @@ function Resource<T>({
   render,
   onExpired,
 }: {
+  sectionID?: string;
   initialTarget?: number | null;
   offer?: boolean;
   url: string;
@@ -90,7 +93,13 @@ function Resource<T>({
     return () => c.abort();
   }, [scope, url, page, customerID, onExpired, offer]);
   return (
-    <section aria-label={title} aria-busy={!value && !error}>
+    <section
+      id={sectionID}
+      className="customer-resource"
+      ref={sectionID === "orders" ? scrollToOrders : undefined}
+      aria-label={title}
+      aria-busy={!value && !error}
+    >
       <h2>{title}</h2>
       {error ? (
         <p role="alert">
@@ -100,21 +109,39 @@ function Resource<T>({
         <p role="status">{zh ? "读取中…" : "Loading…"}</p>
       ) : (
         <>
-          {!value.docs.length && <p>{zh ? "暂无记录" : "No records"}</p>}
+          {!value.docs.length && (
+            <p className="customer-empty">
+              {sectionID === "orders"
+                ? zh
+                  ? "此账号暂无可查看的服务单。"
+                  : "No service orders to show for this account."
+                : zh
+                  ? "暂无记录"
+                  : "No records"}
+            </p>
+          )}
           {value.docs.map((item, i) => (
             <div key={i}>{render(item, value.confirmationSession)}</div>
           ))}
-          <p>
-            {value.page} · {value.totalDocs}
-          </p>
+          {(page > 1 || value.hasMore) && (
+            <p>
+              {zh
+                ? "第 " + value.page + " 页，共 " + value.totalDocs + " 条"
+                : "Page " + value.page + " · " + value.totalDocs + " records"}
+            </p>
+          )}
         </>
       )}
-      <button disabled={!value || page === 1} onClick={() => setPage(page - 1)}>
-        {zh ? "上一页" : "Previous"}
-      </button>
-      <button disabled={!value?.hasMore} onClick={() => setPage(page + 1)}>
-        {zh ? "下一页" : "Next"}
-      </button>
+      {(page > 1 || value?.hasMore) && (
+        <>
+          <button disabled={!value || page === 1} onClick={() => setPage(page - 1)}>
+            {zh ? "上一页" : "Previous"}
+          </button>
+          <button disabled={!value?.hasMore} onClick={() => setPage(page + 1)}>
+            {zh ? "下一页" : "Next"}
+          </button>
+        </>
+      )}
     </section>
   );
 }
@@ -147,6 +174,7 @@ export default function ScopedPortal({
       {confirmation.panel(locale)}
       <Resource<AccessInquiryView>
         key={"inquiries:" + revision}
+        sectionID="inquiries"
         url="/api/customer?resource=inquiries"
         zh={zh}
         customerID={customerID}
@@ -183,13 +211,14 @@ export default function ScopedPortal({
       <Resource<AccessCaseView>
         key={revision}
         initialTarget={review.caseID}
+        sectionID="orders"
         url="/api/business/customer?resource=cases"
         zh={zh}
         customerID={customerID}
         title={t[12]}
         onExpired={onExpired}
         render={(c) => (
-          <article>
+          <article className="customer-order">
             <h3>
               {c.title} · {c.inquiryReference}
             </h3>
@@ -206,7 +235,7 @@ export default function ScopedPortal({
               />
             )}
             {c.scheduledAt && <p>{quoteTimeLabel(c.scheduledAt, locale)}</p>}
-            <p>
+            <p className="customer-permission">
               {c.capabilities.confirmQuote
                 ? zh
                   ? "请核对报价，并明确同意后确认。"
@@ -215,9 +244,23 @@ export default function ScopedPortal({
                   ? "仅可查看；报价确认需要单独授权。"
                   : "View only; quote confirmation requires separate permission."}
             </p>
-            <button onClick={() => setSelected(c.id)}>{zh ? "查看报价" : "View quotes"}</button>
+            <button
+              className="customer-quote-toggle"
+              aria-expanded={selected === c.id}
+              aria-controls={selected === c.id ? "quotes-" + c.id : undefined}
+              onClick={() => setSelected(selected === c.id ? undefined : c.id)}
+            >
+              {selected === c.id
+                ? zh
+                  ? "收起报价"
+                  : "Hide quotes"
+                : zh
+                  ? "查看报价"
+                  : "View quotes"}
+            </button>
             {selected === c.id && (
               <Resource<AccessQuoteView>
+                sectionID={"quotes-" + c.id}
                 key={"quotes:" + c.id}
                 initialTarget={review.caseID === c.id ? c.latestQuote : undefined}
                 url={"/api/business/customer?resource=quotes&caseID=" + c.id}
@@ -260,6 +303,7 @@ export default function ScopedPortal({
       />
       <Resource<AccessNoticeView>
         key={"notices:" + revision}
+        sectionID="notifications"
         url="/api/customer?resource=notifications"
         zh={zh}
         customerID={customerID}

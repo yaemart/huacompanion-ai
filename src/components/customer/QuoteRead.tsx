@@ -3,7 +3,7 @@ import CustomerQuoteRead from "./quote-v3/Read";
 import type { Locale } from "../../lib/locales";
 import { customerCopy, customerStatus } from "../../lib/customer-copy";
 import { quoteAmounts, quoteCurrencies } from "../../lib/business";
-import { quoteTimeLabel } from "../../lib/quote-time";
+import { quoteTime, quoteTimeLabel } from "../../lib/quote-time";
 import type { AccessQuoteView } from "../../server/customer/business-projection";
 export default function QuoteRead({
   quote: q,
@@ -36,15 +36,26 @@ export default function QuoteRead({
       </p>
     );
   }
-  const money = new Intl.NumberFormat(locale, { style: "currency", currency: text(q.currency) });
+  const money = new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: text(q.currency),
+    currencyDisplay: "code",
+  });
   const amount = (value: unknown) => money.format((value as number) / 100);
   const status =
     customerStatus[locale][text(q.status)] || customerStatus.en[text(q.status)] || t[9];
   return (
-    <article style={{ overflowWrap: "anywhere" }}>
+    <article className="customer-quote" style={{ overflowWrap: "anywhere" }}>
       <h3>
         {text(q.title)} · {t[24]} {typeof q.revision === "number" ? q.revision : "—"} · {status}
       </h3>
+      {q.status === "sent" && quoteTime(text(q.expiresAt)) <= Date.now() && (
+        <p className="quote-expired">
+          {zh
+            ? "已过期，请联系工作人员获取新版报价。"
+            : "Expired. Contact our team for an updated quote."}
+        </p>
+      )}
       {(
         [
           ["scope", 18],
@@ -81,7 +92,7 @@ export default function QuoteRead({
           </li>
         ))}
       </ul>
-      <p>
+      <p className="customer-total">
         <strong>
           {t[22]}: {amount(q.totalMinor)}
         </strong>

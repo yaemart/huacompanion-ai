@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { QuoteV3CustomerTarget } from "./quote-v3/draft";
 import type { Locale } from "../../lib/locales";
 import { customerCopy } from "../../lib/customer-copy";
+import { quoteTime } from "../../lib/quote-time";
 import { validateQuote } from "../../lib/business";
 import { createQuoteV3CustomerRecovery } from "./quote-v3/recovery.ts";
 import { quoteConfirmDraft, type QuoteConfirmTarget } from "./quote-confirm-draft.ts";
@@ -38,6 +39,10 @@ export function quoteConfirmable(
   } catch {
     return;
   }
+}
+function showOutcome(node: HTMLElement | null) {
+  if (node && window.matchMedia("(max-width: 750px)").matches)
+    node.scrollIntoView({ block: "center" });
 }
 type Engine = ReturnType<typeof createQuoteV3CustomerRecovery>;
 export function useQuoteConfirmation(
@@ -120,9 +125,15 @@ export function useQuoteConfirmation(
         t = customerCopy(locale),
         d = state?.draft;
       if (state && ready.current && !state.locked)
-        return success ? <p role="status">{t[28]}</p> : null;
+        return success ? (
+          <p className="quote-success" ref={showOutcome} role="status">
+            {t[28]}
+          </p>
+        ) : null;
       return (
         <section
+          className="quote-recovery"
+          ref={d && !state?.busy ? showOutcome : undefined}
           aria-label={zh ? "报价确认恢复" : "Quote confirmation recovery"}
           aria-busy={state?.busy ?? true}
         >
@@ -202,10 +213,38 @@ export function QuoteConfirm({
 }) {
   const [agree, setAgree] = useState(false),
     t = customerCopy(locale);
+  const deadline = quote.lineFormat === 3 ? NaN : quoteTime(quote.expiresAt);
+  const [elapsed, setElapsed] = useState(false);
+  useEffect(() => {
+    if (!Number.isFinite(deadline) || quote.status !== "sent" || deadline <= Date.now()) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function check() {
+      const left = deadline - Date.now();
+      if (left <= 0) setElapsed(true);
+      else timer = setTimeout(check, Math.min(left, 2147483647));
+    }
+    check();
+    return () => clearTimeout(timer);
+  }, [deadline, quote.status]);
   const target = quoteConfirmable(customerID, serviceCase, quote, track);
-  if (!target) return null;
+  if (elapsed)
+    return (
+      <p role="status" className="quote-expired">
+        {locale === "zh" ? "报价已过期，请刷新核对。" : "Quote expired. Refresh to review."}
+      </p>
+    );
+  if (
+    !target ||
+    typeof quote.revision !== "number" ||
+    typeof quote.totalMinor !== "number" ||
+    typeof quote.currency !== "string"
+  )
+    return null;
   return (
     <fieldset disabled={control.locked}>
+      <legend>
+        {t[24]} {quote.revision} · {(quote.totalMinor / 100).toFixed(2)} {quote.currency}
+      </legend>
       <label>
         <input
           type="checkbox"

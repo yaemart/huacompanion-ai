@@ -124,6 +124,7 @@ export default function CustomerQuoteRead({
         : requiredText(source.templateKey) + " · " + instant(source.sourceUpdatedAt);
     return (
       <article
+        className="customer-quote"
         id={`customer-quote-${q.id}`}
         lang={lang}
         dir="ltr"
@@ -146,7 +147,7 @@ export default function CustomerQuoteRead({
         <p>
           {t("Excluded", "不包含")} · {requiredText(q.excluded)}
         </p>
-        <p>
+        <p className="customer-total">
           <strong>
             {t("Total", "总额")} · {money(q.totalMinor)}
           </strong>
