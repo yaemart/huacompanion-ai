@@ -19,6 +19,10 @@ function LegacyQuoteRead(
   const control = useContext(LegacyQuoteControl);
   return <QuoteRead {...props} offer={control && { ...props.context, control, track: "legacy" }} />;
 }
+function focusOrders(target: HTMLElement | null) {
+  if (target && window.location.hash === "#orders") target.scrollIntoView();
+}
+
 export default function CustomerPortal({
   locale,
   deliveryEnabled = false,
@@ -320,6 +324,7 @@ export default function CustomerPortal({
             {t[6]}
           </button>
           <button onClick={() => void refresh().catch(() => {})}>{t[17]}</button>
+          <div id="orders" ref={focusOrders} />
           <ScopedPortal
             deliveryEnabled={deliveryEnabled}
             key={String(data.customerID) + ":" + data.portalStamp}
@@ -366,7 +371,9 @@ export default function CustomerPortal({
               {q.reference} · {status(q.status)} {q.stage && `· ${status(q.stage)}`}
             </p>
           ))}
-          <h2>{t[12]}</h2>
+          <h2 id="orders" ref={focusOrders}>
+            {t[12]}
+          </h2>
           {business.cases?.map((c: any) => (
             <article key={c.id}>
               <h3>

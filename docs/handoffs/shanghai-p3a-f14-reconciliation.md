@@ -4,7 +4,7 @@
 
 ## 基线和并行边界
 
-[#286](https://github.com/yaemart/huacompanion-ai/pull/286) 合并到 `558b967ca014dc5adff24f62f7c3ec69451ab663`，文件树与 `3405700` 一致，[main #1465](https://github.com/yaemart/huacompanion-ai/actions/runs/50782570502) 8/8 后开本分支。由本分支串行维护公共索引。手机端 [#283](https://github.com/yaemart/huacompanion-ai/pull/283) 的提交 `1c690ee` 在 [push](https://github.com/yaemart/huacompanion-ai/actions/runs/50634811678) 和 [PR](https://github.com/yaemart/huacompanion-ai/actions/runs/50634838783) 都出现展会预填和试运行表单断言失败。两个流程均在关闭咨询时期待表单，应区分关闭、开放与提交中途关闭。保留其独立分支，未混入本批。该分支已在 `1e4f937` 同步主线并修复，关闭时只读展示来源，受限演练仍由原接口拒绝保存。[分支 #1466](https://github.com/yaemart/huacompanion-ai/actions/runs/50789697650) 与 [PR #1467](https://github.com/yaemart/huacompanion-ai/actions/runs/50789705762) 各 8/8。两批无同路径修改，第二批合并前须同步第一批并重新验证。
+[#286](https://github.com/yaemart/huacompanion-ai/pull/286) 合并到 `558b967ca014dc5adff24f62f7c3ec69451ab663`，文件树与 `3405700` 一致，[main #1465](https://github.com/yaemart/huacompanion-ai/actions/runs/50782570502) 8/8 后开本分支。由本分支串行维护公共索引。手机端 [#283](https://github.com/yaemart/huacompanion-ai/pull/283) 的提交 `1c690ee` 在 [push](https://github.com/yaemart/huacompanion-ai/actions/runs/50634811678) 和 [PR](https://github.com/yaemart/huacompanion-ai/actions/runs/50634838783) 都出现展会预填和试运行表单断言失败。两个流程均在关闭咨询时期待表单，应区分关闭、开放与提交中途关闭。该分支已在 `1e4f937` 同步主线并修复，关闭时只读展示来源，受限演练仍由原接口拒绝保存。[分支 #1466](https://github.com/yaemart/huacompanion-ai/actions/runs/50789697650) 与 [PR #1467](https://github.com/yaemart/huacompanion-ai/actions/runs/50789705762) 各 8/8。两批无同路径修改。#283 已独立合并至 `2b6443c`，文件树与 `1e4f937` 一致。F14 随后同步这版主线并重验组合。
 
 ## 实现和约定
 
@@ -21,4 +21,5 @@
 
 - Node 24.22.1、PostgreSQL 15。首次定点测试缺少查询入口。补齐后模拟改写批次报告，原读取未拒绝，增加签名复核后返回 503。补充同额直收、分币种与账户、跨日补录、重复参考、审计失败、撤权、分项冻结、旧键回放、B15 指标不变和 F13 公布条件。定点 `node scripts/test-crm.mjs finance-read` 退出 0，本次所属库已清零。
 - `npm run check` 退出 0。ESLint 零错误、439 既有警告，格式、1,720 个文件行宽、类型、1,583 个单测通过，零跳过。依次运行 `node scripts/test-crm.mjs` 的 `quote-snapshot-acceptance`、`delivery`（10 个专项）和 `finance`（12 个专项）均退出 0，覆盖带数据升级、恢复、浏览器与集成验收。
+- 同步 #283 后再次运行 `npm run check`，退出 0，1,723 个文件行宽、类型和 1,583 个单测通过，ESLint 零错误、439 既有警告。复跑 `trial-readiness`（含真实关闭响应及零写入）、`finance` 12 项、`delivery` 10 项，以及 public-navigation-render、exhibition-filters-render、intake-form-browser 全部通过。[#283 合并后的主线检查](https://github.com/yaemart/huacompanion-ai/actions/runs/50794245002)及最终组合结果见 PR。
 - 原始报告仅在本机忽略目录。最终提交和云端结果以本批 PR 为准。F15 待本批合并、主线 CI 全过后开始。

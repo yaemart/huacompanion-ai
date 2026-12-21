@@ -31,6 +31,19 @@ await withIntakeFormServer(async (base) => {
           return new Response(f.raw??JSON.stringify(f.body),{status:f.status,
             headers:{'Content-Type':'application/json'}});
         };`);
+      if (kind === "request" && !support && fixtures[0] === closed) {
+        await evaluate(
+          "window.originalCategory=document.querySelector('.category-grid input:checked'); window.originalCategory.click()",
+        );
+        await click(locale === "zh" ? "继续" : "Continue");
+        await until(
+          async () =>
+            (await evaluate("document.activeElement.getAttribute('aria-describedby')")) ===
+            "category-error",
+        );
+        assert.equal(await evaluate("window.__calls.length"), 0);
+        await evaluate("window.originalCategory.click()");
+      }
       for (let i = 0; i < 3; i++) {
         await click(locale === "zh" ? "继续" : "Continue");
         await until(
@@ -190,6 +203,7 @@ await withIntakeFormServer(async (base) => {
     await submit();
     await until(async () => (await text()).includes("Check this email"));
     assert.equal(await evaluate("document.querySelector('.form-body').disabled"), false);
+    await until(async () => (await evaluate("document.activeElement.id")) === "email");
     await open("en", "request", [{ network: true }, invalid]);
     await submit();
     await uncertain();

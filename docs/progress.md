@@ -1,10 +1,11 @@
 ## 当前进度索引
 
-- 2026-12-21 [P3a F14 分角色资金查询与每日对账](handoffs/shanghai-p3a-f14-reconciliation.md) · [一页小结](shanghai-p3a-f14-reconciliation-summary.md)。基于 #286，待合并，限隔离库。
+- 2026-12-21 [P3a F14 分角色资金查询与每日对账](handoffs/shanghai-p3a-f14-reconciliation.md) · [一页小结](shanghai-p3a-f14-reconciliation-summary.md)。基于 #286，已整合 #283，待合并，限隔离库。
+- 2026-12-21 [M02 手机公开页面](handoffs/mobile-m02-public.md) · [一页小结](mobile-m02-public-summary.md)。随 #283 合并，真机与首次使用者验收待办。
 - 2026-12-21 [P3a F13 逐项履约资金核验](handoffs/shanghai-p3a-f13-gate.md) · [一页小结](shanghai-p3a-f13-gate-summary.md)。随 #286 合并，main 8/8，限隔离库。
 - 2026-12-21 [P3a F12 逐笔转用授权与成对调账](handoffs/shanghai-p3a-f12-transfers.md) · [一页小结](shanghai-p3a-f12-transfers-summary.md)。随 #285 合并，main 8/8，限隔离库。
 - 2026-12-20 [P3a F11 改约重审与保留部分](handoffs/shanghai-p3a-f11-amendments.md) · [一页小结](shanghai-p3a-f11-amendments-summary.md)。随 #284 合并，main 8/8，限隔离库。
-- 2026-12-20 [M01 手机原型](handoffs/mobile-m01-prototype.md) · [手机端专项规划](handoffs/mobile-design-program.md)。#280、#281 已合并，M02 独立验收。
+- 2026-12-20 [M01 手机原型](handoffs/mobile-m01-prototype.md) · [手机端专项规划](handoffs/mobile-design-program.md)。#280、#281 已合并。
 - 2026-12-20 [P3a F10 入款更正与错单归属](handoffs/shanghai-p3a-f10-corrections.md) · [一页小结](shanghai-p3a-f10-corrections-summary.md)。随 #282 合并，main 8/8，限隔离库。
 - 2026-12-20 [P3a F09 分配守恒与分期缺口](handoffs/shanghai-p3a-f09-allocations.md) · [一页小结](shanghai-p3a-f09-allocations-summary.md)。随 #279 合并，main 8/8，限隔离库。
 - 2026-12-20 [P3a F08 待核入款与独立核实](handoffs/shanghai-p3a-f08-payments.md) · [一页小结](shanghai-p3a-f08-payments-summary.md)。随 #278 合并，main 8/8，限虚构渠道。

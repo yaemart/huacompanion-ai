@@ -1,6 +1,8 @@
+import { MobileHome } from "../mobile/MobilePublic";
+import { shortcuts, categoryFor } from "../mobile/shortcuts";
 import { CompanyTrust } from "../CompanyTrust";
 import type { PublicCompany } from "@/lib/public-company";
-import { VisaCheckerLink } from "../PublicNavigation";
+import { EnquiryLink, VisaCheckerLink } from "../PublicNavigation";
 import type { Locale } from "@/lib/locales";
 import { publicText } from "@/lib/public-copy";
 import { isCatalog, catalogPath } from "@/lib/catalog";
@@ -34,6 +36,7 @@ export function PublishedSite({
           ? "partner"
           : "page";
   const detail = contents.find((d) => d.kind === kind && d.slug === (slug[1] || section));
+  const category = detail?.kind === "service" ? categoryFor(detail) : undefined;
   const services = contents.filter((d) => d.kind === "service");
   const guides = contents.filter((d) => d.kind === "guide");
   const faqs = contents.filter((d) => d.kind === "faq");
@@ -61,6 +64,9 @@ export function PublishedSite({
           )}
         {section === "home" ? (
           <>
+            {(locale === "zh" || locale === "en") && (
+              <MobileHome locale={locale} items={shortcuts(contents)} />
+            )}
             <section className="section">
               <span className="eyebrow">HUA COMPANION</span>
               <h1>{detail?.title || publicText(locale, "Your local companion in China.")}</h1>
@@ -75,9 +81,9 @@ export function PublishedSite({
               <CompanyTrust locale={locale} company={company || null} />
               <div className="public-home-actions">
                 <VisaCheckerLink locale={locale} />
-                <Link className="button" href={`/${locale}/request`}>
+                <EnquiryLink locale={locale} className="button" href={`/${locale}/request`}>
                   {publicText(locale, "Plan your visit")} ↗
-                </Link>
+                </EnquiryLink>
               </div>
               <img
                 src="/shanghai.svg"
@@ -113,6 +119,11 @@ export function PublishedSite({
         ) : (
           <section className="section article-layout">
             <article className="article">
+              {detail?.kind === "service" && (
+                <Link className="mobile-service-back" href={`/${locale}/services`}>
+                  ← {publicText(locale, "Our services")}
+                </Link>
+              )}
               {detail?.kind === "guide" && (
                 <nav aria-label={publicText(locale, "Breadcrumb")}>
                   <Link href={`/${locale}`}>{publicText(locale, "Home")}</Link> /{" "}
@@ -215,9 +226,22 @@ export function PublishedSite({
             </article>
             <aside className="side-card">
               <h2>{publicText(locale, "Tell us about your visit")}</h2>
-              <Link className="button" href={`/${locale}/request`}>
-                {publicText(locale, "Plan your visit")} ↗
-              </Link>
+              {detail?.kind === "service" && detail.acceptingInquiries === false ? (
+                <p role="status">
+                  {publicText(
+                    locale,
+                    "Enquiries for this arrangement are paused while fulfilment is reviewed.",
+                  )}
+                </p>
+              ) : (
+                <EnquiryLink
+                  locale={locale}
+                  className="button"
+                  href={`/${locale}/request${category ? "?service=" + category : ""}`}
+                >
+                  {publicText(locale, "Plan your visit")} ↗
+                </EnquiryLink>
+              )}
             </aside>
           </section>
         )}

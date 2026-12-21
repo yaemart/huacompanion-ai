@@ -1,5 +1,6 @@
 "use client";
-import { usePublicNavigation } from "./PublicNavigation";
+import { MobileNav } from "./mobile/MobilePublic";
+import { EnquiryLink, usePublicNavigation } from "./PublicNavigation";
 import { isPublishedDestination } from "../lib/public-navigation";
 import { toolLocales } from "@/lib/visa-search";
 import { supportText } from "@/lib/support";
@@ -133,11 +134,17 @@ export function Header({
               </option>
             ))}
           </select>
-          <Link className="button small" href={`/${locale}/request`}>
+          <EnquiryLink
+            locale={locale}
+            secondary
+            className="button small"
+            href={`/${locale}/request`}
+          >
             {c("Plan your visit")} <span>↗</span>
-          </Link>
+          </EnquiryLink>
         </div>
       </header>
+      <MobileNav locale={locale} />
       {languageNotice && (
         <p className="section tight" role="status">
           {c(
