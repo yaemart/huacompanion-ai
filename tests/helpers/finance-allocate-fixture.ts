@@ -1,3 +1,4 @@
+import { capabilityWriteToken } from "../../src/cms/catalog-pricing/capabilities";
 import type { Team } from "../../payload-types";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
@@ -19,6 +20,7 @@ export async function allocationFixture(
   direct = false,
   sharedTeam?: Team,
   hourly?: "single" | "siblings",
+  gate?: "split" | "waived" | "deadline" | "zero",
 ) {
   const f = await financeTermsFixture(p, db, false, sharedTeam, !!hourly);
   const { actor, independent, caseID, admin, boss, x, lines } = f;
@@ -122,6 +124,35 @@ export async function allocationFixture(
     x.body.quote.lines.splice(count);
     assert.equal(lines[0].amountMinor, 100000);
     lines[0].installments = [{ ...first, amountMinor: 100000 }];
+  }
+  if (gate) {
+    await p.update({
+      collection: "provider-capabilities",
+      id: x.f.alternative.id,
+      context: { capabilityWriteToken },
+      data: { revision: 2, backup: x.f.capability.id },
+    });
+    const row = x.body.quote.lines[0];
+    row.serviceWindow.startsAt = new Date(Date.now() + 12000).toISOString();
+    const line = lines[0];
+    if (gate === "split") {
+      line.installments = [
+        { ...first, node: "schedule", amountMinor: 30000 },
+        { ...first, installmentID: randomUUID(), amountMinor: 70000 },
+      ];
+    }
+    if (gate === "waived") {
+      line.prepayment = "waived";
+      Object.assign(line.installments[0], {
+        node: "completion",
+        deadline: { event: "completion-signed", afterSeconds: 3600 },
+      });
+    }
+    if (gate === "deadline") Object.assign(line.installments[0], { deadline: { at: at(-1) } });
+    if (gate === "zero") {
+      row.adjustment = { unitMinor: 0, reason: "Fictional free service", customerNote: "No fee" };
+      Object.assign(line, { prepayment: "zero-price", amountMinor: 0, installments: [] });
+    }
   }
   const draft = await f.prepare(0);
   await draft.send();

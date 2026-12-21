@@ -12,7 +12,9 @@ import type { CrmActor } from "../crm/access";
 import { item, id, parse, resourceFail as fail } from "./resource-contract";
 import { resourceWrite, verifyResourceRecord, type DeliveryContext } from "./resource-transaction";
 import { currentOrigin, append, lockAllocated, checkActive } from "./resources";
-import { dbTime } from "./capacity";
+import { dbTime, lockPools, checkCapacity } from "./capacity";
+import { qualify } from "./resource-qualification";
+import { paymentGate } from "./payment-gate";
 
 const target = { ...item, protocol: literal("delivery-execution-v1") };
 const reportFields = {
@@ -126,15 +128,22 @@ export async function pauseItem(p: Payload, user: CrmActor, raw: unknown) {
 export async function resumeItem(p: Payload, user: CrmActor, raw: unknown) {
   const cmd = parse(resumeInput, raw);
   return resourceWrite(p, user, "resume", cmd, async (ctx) => {
-    const { history: h, subject } = await currentOrigin(ctx, user, cmd, "start");
+    const { history: h, subject, line } = await currentOrigin(ctx, user, cmd, "start");
     if (h?.phase !== "paused") return fail();
-    await lockAllocated(ctx, h.reservationID);
+    const windows = await lockPools(ctx, subject, h.startsAt, h.endsAt);
+    const now = await dbTime(ctx);
+    await qualify(ctx, subject, line, now);
+    if (h.endsAt > now)
+      await checkCapacity(ctx, windows, h.startsAt > now ? h.startsAt : now, h.endsAt, now, null);
+    const history = await workHistory(ctx, cmd.itemID, line);
+    const payment = await paymentGate(ctx, cmd, now, history.startedAt ? "work" : "schedule");
+    if (payment.payment === "pending") return fail();
     return append(
       ctx,
       cmd,
       subject.capabilityID,
-      { ...h, details: { previous: h.phase } },
-      await dbTime(ctx),
+      { ...h, details: { previous: h.phase, payment } },
+      now,
       "pending",
       h.reservationID,
       "pending",

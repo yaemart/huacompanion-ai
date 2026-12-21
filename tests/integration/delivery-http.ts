@@ -23,7 +23,8 @@ try {
   try {
     const { quoteConfirmFixture } = await import("../helpers/quote-confirm-fixture");
     const { confirmQuoteV3 } = await import("../../src/server/customer/quote-v3-confirm");
-    const { resourceFixture } = await import("../helpers/delivery-resource-fixture");
+    const { resourceFixture, releaseFixture } =
+      await import("../helpers/delivery-resource-fixture");
     const { changeDecisionGrant } = await import("../../src/server/delivery/decision-grants");
     const { draftAmendment, readAmendment } = await import("../../src/server/delivery/amendments");
     const { submitAmendment, reviewAmendment } =
@@ -113,6 +114,11 @@ try {
       });
     assert.equal((await appointment()).items[0].schedule, null);
     await confirmArrangement(p, booked.manager, booked.confirm(2));
+    assert.equal((await appointment()).items[0].schedule, null);
+    await db.query(
+      "CREATE TABLE fixture_delivery_clearance(id serial PRIMARY KEY,item_id integer,body text,signature text)",
+    );
+    await releaseFixture(p, db, booked, "verified", booked.f.at(26));
     const schedule = (await appointment()).items[0].schedule;
     assert.equal(schedule.location, "Shanghai service desk");
     assert.equal(schedule.customerConditions, "Bring the original appointment slip");

@@ -1,6 +1,7 @@
 ## 当前进度索引
 
-- 2026-12-21 [P3a F12 逐笔转用授权与成对调账](handoffs/shanghai-p3a-f12-transfers.md) · [一页小结](shanghai-p3a-f12-transfers-summary.md)。基于 #284，待合并，限隔离库。
+- 2026-12-21 [P3a F13 逐项履约资金核验](handoffs/shanghai-p3a-f13-gate.md) · [一页小结](shanghai-p3a-f13-gate-summary.md)。基于 #285，待合并，限隔离库。
+- 2026-12-21 [P3a F12 逐笔转用授权与成对调账](handoffs/shanghai-p3a-f12-transfers.md) · [一页小结](shanghai-p3a-f12-transfers-summary.md)。随 #285 合并，main 8/8，限隔离库。
 - 2026-12-20 [P3a F11 改约重审与保留部分](handoffs/shanghai-p3a-f11-amendments.md) · [一页小结](shanghai-p3a-f11-amendments-summary.md)。随 #284 合并，main 8/8，限隔离库。
 - 2026-12-20 [P3a F10 入款更正与错单归属](handoffs/shanghai-p3a-f10-corrections.md) · [一页小结](shanghai-p3a-f10-corrections-summary.md)。随 #282 合并，main 8/8，限隔离库。
 - 2026-12-20 [P3a F09 分配守恒与分期缺口](handoffs/shanghai-p3a-f09-allocations.md) · [一页小结](shanghai-p3a-f09-allocations-summary.md)。随 #279 合并，main 8/8，限隔离库。

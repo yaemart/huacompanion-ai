@@ -229,7 +229,9 @@ export async function financeTermsFixture(
       expectedActorID: manager.id,
       confirmations: {
         responsibility: [...ids].sort(),
-        priceAdjustment: ids.slice(2),
+        priceAdjustment: x.body.quote.lines[0].adjustment
+          ? [ids[0], ...ids.slice(2)].sort()
+          : ids.slice(2),
         collection: ids.slice(2),
         unknownCost: [ids[0], ...ids.slice(2)].sort(),
       },

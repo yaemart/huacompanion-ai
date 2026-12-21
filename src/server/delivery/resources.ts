@@ -286,10 +286,10 @@ export async function checkActive(
     h.details.validUntil <= at
   )
     return fail();
-  const qualification = await qualify(ctx, subject, line, at);
+  const qualification = await qualify(ctx, subject, line, now);
   if (!isDeepStrictEqual(qualification, h.details.qualification)) return fail();
   await checkCapacity(ctx, windows, h.startsAt, h.endsAt, now, h.reservationID);
-  const payment = await paymentGate(ctx, cmd, at);
+  const payment = await paymentGate(ctx, cmd, now, performedAt ? "work" : "start");
   if (payment.payment === "pending") return fail();
   return { now, qualification, payment };
 }
@@ -456,12 +456,9 @@ async function effectiveArrangement(
   resolveOrigin: (revision: number) => Promise<{ subject: Subject; line: QuoteV3FrozenLine }>,
 ) {
   const now = await dbTime(ctx);
-  const { payment } = await paymentGate(ctx, target, now);
   let status = h?.phase ?? "pending";
   if ((h?.phase === "reserved" && h.expiresAt <= now) || h?.phase === "released")
     status = "pending";
-  if (h?.phase === "confirmed")
-    status = h.endsAt <= now ? "paused" : payment === "pending" ? "pending" : "ready";
   if (
     h &&
     ["reserved", "confirmed", "in-progress"].includes(h.phase) &&
@@ -481,6 +478,14 @@ async function effectiveArrangement(
       status = "paused";
     }
   }
+  const { payment } = await paymentGate(
+    ctx,
+    target,
+    now,
+    h?.phase === "in-progress" ? "work" : "schedule",
+  );
+  if (status === "in-progress" && payment === "pending") status = "paused";
+  if (status === "confirmed") status = payment === "pending" ? "pending" : "ready";
   return { status, payment };
 }
 
@@ -489,7 +494,7 @@ export function publicSchedule(h: Awaited<ReturnType<typeof latest>>, status: st
   if (
     !h ||
     !["confirmed", "in-progress"].includes(h.phase) ||
-    !["ready", "pending", "in-progress"].includes(status)
+    (h.phase === "confirmed" ? status !== "ready" : status !== "in-progress")
   )
     return null;
   const { location, customerConditions, executor } = h.details;
