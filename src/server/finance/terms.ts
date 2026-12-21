@@ -145,7 +145,7 @@ export async function paymentReviewState(t: Reviewed, staffID: number) {
     await proof(t);
     return { approved: true, canApprove };
   } catch (e) {
-    if (!(e instanceof CrmError) || ![403, 409].includes(e.status)) throw e;
+    if (!(e instanceof CrmError) || ![403, 404, 409].includes(e.status)) throw e;
   }
   const found = await t.ctx.query(
     isAmended(t)

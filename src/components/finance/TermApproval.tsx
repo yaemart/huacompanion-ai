@@ -26,8 +26,14 @@ export function TermApproval({ review: r, submit, labels }: ApprovalProps) {
           {r.approved ? "已通过" : "尚无有效批准"}
         </strong>
       </p>
-      <p>有效期至 {quoteTimeLabel(r.expiresAt)}（北京时间）</p>
-      {r.amendment && <p>原有 {r.pending} 项受变更影响，余款待核对，未经授权不可转用。</p>}
+      {r.signedAt ? (
+        <p>已于 {quoteTimeLabel(r.signedAt)}（北京时间）签认，按本版履约。</p>
+      ) : (
+        <p>有效期至 {quoteTimeLabel(r.expiresAt)}（北京时间）</p>
+      )}
+      {r.amendment && !r.signedAt && (
+        <p>原有 {r.pending} 项受变更影响，余款待核对，未经授权不可转用。</p>
+      )}
       <ol>
         {r.lines.map((l, i) => (
           <li key={l.lineId}>
@@ -64,7 +70,7 @@ export function TermApproval({ review: r, submit, labels }: ApprovalProps) {
           </li>
         ))}
       </ol>
-      {r.canApprove && (
+      {r.canApprove && r.target && (
         <button
           type="button"
           data-finance-approve=""

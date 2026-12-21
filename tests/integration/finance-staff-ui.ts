@@ -200,13 +200,78 @@ try {
     console.log(
       "PASS FIN01 administrator grants and revokes one customer capability in the real desk",
     );
+    const otherTeam = await financeTermsFixture(p, db);
+    await db.query("UPDATE staff SET team_id=$1 WHERE id=$2", [
+      otherTeam.x.f.team.id,
+      independent.id,
+    ]);
+    try {
+      assert.equal((await read(actor.id, operators)).review.approved, false);
+    } finally {
+      await db.query("UPDATE staff SET team_id=$1 WHERE id=$2", [x.f.team.id, independent.id]);
+    }
+    console.log("PASS FIN03 prior approver changed teams without hiding the quotation");
     await f.revoke();
     assert.equal((await read(actor.id, operators)).review.approved, false);
     await f.denied(() => draft.send(), 403);
     console.log(
       "PASS FIN01/03 employee scope, independent approval, no premature send, actor switch, revoked proof",
     );
-    const old = await financeTermsFixture(p, db);
+    const { allocationFixture } = await import("../helpers/finance-allocate-fixture");
+    const peer = await allocationFixture(p, db, true);
+    const payeeHeaders = await login(peer.f.independent.id, peer.f.x.f.password);
+    const scoped = await read(peer.f.independent.id, payeeHeaders, peer.f.caseID);
+    const { readFinance } = await import("../../src/server/finance/read");
+    const permitted = await readFinance(p, peer.f.independent, { caseID: peer.f.caseID });
+    assert.ok(permitted.total > 0);
+    assert.deepEqual(
+      scoped.coverage.map((i: { installmentID: string }) => i.installmentID),
+      permitted.installments.map((i) => i.installmentID),
+    );
+    assert.ok(
+      !scoped.coverage.some((i: { lineId: string }) => i.lineId === peer.plan.lines[0].lineId),
+    );
+    console.log(
+      "PASS FIN14 team manager with provider-only finance scope sees only authorized coverage",
+    );
+    const old = otherTeam;
+    const personID = randomUUID();
+    await old.enroll(Number(old.actor.id), personID);
+    const { financeCommand } = await import("../../src/server/finance/commands");
+    const grant = await financeCommand(p, old.boss, {
+      protocol: "finance-v1",
+      action: "grant-staff",
+      operationKey: randomUUID(),
+      expectedActorID: old.boss.id,
+      teamID: old.x.f.team.id,
+      targetStaffID: old.actor.id,
+      personID,
+      scopeCaseID: old.caseID,
+      capability: "register-payment",
+      payee: { kind: "company" },
+      grantRevision: 0,
+      startsAt: old.x.f.at(-1),
+      expiresAt: old.x.f.at(2),
+    });
+    const oldOwner = await login(old.actor.id, old.x.f.password);
+    const oldView = await read(old.actor.id, oldOwner, old.caseID);
+    assert.deepEqual(oldView.register, [0]);
+    assert.equal(oldView.currency, old.x.quote.currency);
+    assert.deepEqual(oldView.coverage, []);
+    assert.equal(oldView.supplement, undefined);
+    await financeCommand(p, old.boss, {
+      protocol: "finance-v1",
+      action: "revoke-staff",
+      operationKey: randomUUID(),
+      expectedActorID: old.boss.id,
+      targetStaffID: old.actor.id,
+      personID,
+      grantID: grant.objectID,
+      grantRevision: grant.revision,
+      reason: "End fictional registration",
+    });
+    assert.deepEqual((await read(old.actor.id, oldOwner, old.caseID)).register, []);
+    console.log("PASS FIN08 scoped registration before supplement, no coverage and revoke");
     const oldAdmin = await login(old.boss.id, old.x.f.password);
     await entryBrowserDriver(async (b) => {
       await b.send("Network.setExtraHTTPHeaders", { headers: oldAdmin });
@@ -235,6 +300,29 @@ try {
     console.log(
       "PASS FIN03 historical supplement keeps original prices and requires independent approval",
     );
+    const due = await allocationFixture(p, db, false, undefined, "siblings", "deadline");
+    const dueOwner = await login(due.f.actor.id, due.f.x.f.password);
+    const dueView = await read(due.f.actor.id, dueOwner, due.f.caseID);
+    assert.ok(
+      dueView.coverage.some(
+        (i: { node: string; dueAtSchedule: boolean }) => i.node === "start" && i.dueAtSchedule,
+      ),
+    );
+    await entryBrowserDriver(async (b) => {
+      await b.send("Network.setExtraHTTPHeaders", { headers: dueOwner });
+      await b.send("Page.navigate", {
+        url: acceptanceBase + "/business-center?id=" + due.f.caseID,
+      });
+      await b.until(
+        async () =>
+          (await b.evaluate("!!document.querySelector('[aria-label=履约付款条件]')")) === true,
+      );
+      assert.match(
+        String(await b.evaluate("document.querySelector('[aria-label=履约付款条件]').innerText")),
+        /安排前已到期，开工前也须补齐/,
+      );
+    });
+    console.log("PASS FIN13 past deadline affects both scheduling and start");
     const { amendmentFixture } = await import("../helpers/finance-amendment-fixture");
     const amendment = await amendmentFixture(p, db);
     const { f: affected } = amendment.a;
@@ -273,7 +361,13 @@ try {
         evidence,
         digest,
       };
-      await b.evaluate(`const input=document.querySelector(".staff-funds input[name=amount]");
+      await b.evaluate(`const orig=window.fetch;window.fetch=async(...args)=>{
+        const res=await orig(...args);
+        if(args[0]==="/api/business/finance"&&args[1]?.method==="POST"){
+          await new Promise(done=>{window.releasePayment=done});
+        }return res;
+      };
+      const input=document.querySelector(".staff-funds input[name=amount]");
         input.closest("details").open=true;
         for(const [k,v] of Object.entries(${JSON.stringify(values)}))input.form.elements.namedItem(k).value=v;
         input.form.requestSubmit()`);
@@ -283,12 +377,37 @@ try {
             .rowCount === 1,
       );
       await b.until(
+        async () => (await b.evaluate("typeof window.releasePayment==='function'")) === true,
+      );
+      await b.evaluate("window.dispatchEvent(new Event('blur'))");
+      await b.until(
+        async () => (await b.evaluate("!document.querySelector('.staff-funds')")) === true,
+      );
+      await b.evaluate("window.dispatchEvent(new Event('focus'))");
+      await b.until(
+        async () =>
+          (await b.evaluate("!!document.querySelector('.staff-funds [role=status] button')")) ===
+          true,
+      );
+      await b.evaluate("window.releasePayment()");
+      await b.until(
         async () =>
           (await b.evaluate(
-            "!!document.querySelector('.staff-funds input[name=amount]') && !document.querySelector('.staff-funds input[name=amount]').value",
+            "!Object.keys(sessionStorage).some(k=>k.startsWith('hua.finance.pending.'))",
+          )) === true,
+      );
+      await b.click("查询原操作回执");
+      await b.until(
+        async () =>
+          (await b.evaluate(
+            "!!document.querySelector('.staff-funds input[name=amount]:enabled') && !document.querySelector('.staff-funds input[name=amount]').value",
           )) === true,
       );
     });
+    assert.equal(
+      (await db.query("SELECT 1 FROM finance_payments WHERE evidence=$1", [evidence])).rowCount,
+      1,
+    );
     const pending = await read(affected.actor.id, owner, affected.caseID);
     assert.deepEqual(pending.coverage, account.coverage);
     assert.ok(!JSON.stringify(pending).includes(evidence));
@@ -303,6 +422,38 @@ try {
     assert.ok(changed.review.lines.some((l: { change: string }) => l.change === "new"));
     await proposal.approve();
     assert.equal((await read(affected.actor.id, owner, affected.caseID)).review.approved, true);
+    const current = () => read(affected.actor.id, owner, affected.caseID);
+    await proposal.send();
+    await proposal.withdraw();
+    assert.equal((await current()).review.version, 1);
+    const declined = await amendment.prepare();
+    await declined.approve();
+    await declined.send();
+    await declined.confirm(await declined.command("decline"));
+    assert.equal((await current()).review.version, 1);
+    const accepted = await amendment.prepare();
+    await accepted.approve();
+    await accepted.send();
+    await accepted.confirm(await accepted.command());
+    const effective = await current();
+    assert.equal(effective.review.version, 2);
+    assert.ok(effective.review.signedAt);
+    assert.equal(effective.review.target, undefined);
+    assert.equal(effective.review.canApprove, false);
+    assert.equal(effective.review.approved, true);
+    assert.ok(
+      effective.coverage.some((row: { pendingMinor: string }) => Number(row.pendingMinor) > 0),
+    );
+    assert.equal(
+      effective.review.lines.reduce(
+        (sum: number, l: { amountMinor: number }) => sum + l.amountMinor,
+        0,
+      ),
+      (await amendment.balances()).source.plan.totalMinor,
+    );
+    console.log(
+      "PASS FIN06 terminal withdrawal, decline and acceptance show the effective terms and held balance",
+    );
     console.log(
       "PASS FIN06 owner projection and amended plan distinguish retained, pending and new amounts",
     );

@@ -122,7 +122,7 @@ export function readCustomerFunds(
   );
 }
 
-async function access(ctx: DeliveryContext, user: CrmActor, caseID: number) {
+export async function fundsScope(ctx: DeliveryContext, user: CrmActor, caseID: number) {
   const actor = await recheckNativeStaff(ctx.p, user, ctx.req);
   const teamID = relationID(actor.team);
   if (!teamID) return null;
@@ -143,6 +143,25 @@ async function access(ctx: DeliveryContext, user: CrmActor, caseID: number) {
     if (g.active) payees.add(Number(g.provider ?? 0));
   }
   return { teamID, all: false, payees };
+}
+type Scope = NonNullable<Awaited<ReturnType<typeof fundsScope>>>;
+export function visibleInstallments(state: Ledger, scope: Scope) {
+  return state.installments.filter((i) => scope.all || scope.payees.has(provider(i.payee)));
+}
+export async function recheckFundsScope(
+  ctx: DeliveryContext,
+  user: CrmActor,
+  caseID: number,
+  scope: Scope,
+) {
+  const current = await fundsScope(ctx, user, caseID);
+  if (
+    !current ||
+    scope.teamID !== current.teamID ||
+    current.all !== scope.all ||
+    [...scope.payees].some((i) => !current.payees.has(i))
+  )
+    return fail(403);
 }
 async function inspect(
   ctx: DeliveryContext,
@@ -181,7 +200,7 @@ export async function readFinance(
   return protectedFinance(() =>
     financeStorage(p, !evidencePaymentID, async (ctx) => {
       const view: StaffFundsView = { caseID, total: 0, installments: [], payments: [], cash: [] };
-      const scope = await access(ctx, user, caseID);
+      const scope = await fundsScope(ctx, user, caseID);
       if (!scope) {
         if (missingScope === "not-found" || day || evidencePaymentID) return fail(404);
         return view;
@@ -194,9 +213,7 @@ export async function readFinance(
         view.evidence = await inspect(ctx, user, scope.teamID, caseID, evidencePaymentID, state);
         return view;
       }
-      const visible = state.installments.filter(
-        (i) => scope.all || scope.payees.has(provider(i.payee)),
-      );
+      const visible = visibleInstallments(state, scope);
       const filtered = visible.filter((i) => lineId === undefined || i.lineId === lineId);
       // Scope is checked before slicing. A page past the last visible row is still valid.
       if (missingScope === "not-found" && lineId && !filtered.length) return fail(404);
@@ -233,14 +250,7 @@ export async function readFinance(
         view.day = await dailyReport(ctx, caseID, day, state);
         await dayGrant(ctx, user, caseID, day);
       }
-      const current = await access(ctx, user, caseID);
-      if (
-        !current ||
-        scope.teamID !== current.teamID ||
-        current.all !== scope.all ||
-        [...scope.payees].some((i) => !current.payees.has(i))
-      )
-        return fail(403);
+      await recheckFundsScope(ctx, user, caseID, scope);
       return view;
     }),
   );

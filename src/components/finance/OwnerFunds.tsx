@@ -54,6 +54,16 @@ export function OwnerFunds({
                 : p.reason === "unpaid"
                   ? " 还差 " + money(Number(p.gapMinor), p.currency)
                   : " 本期金额已满足"}
+              {p.reason === "unpaid" && p.node !== "completion" && (
+                <strong>
+                  {" · "}
+                  {p.dueAtSchedule
+                    ? p.node === "start"
+                      ? "安排前已到期，开工前也须补齐"
+                      : "安排和开工前均须补齐"
+                    : "当前不影响安排，开工前须补齐"}
+                </strong>
+              )}
               {(p.pendingMinor !== "0" || p.retainedMinor !== "0") && (
                 <strong>
                   {" "}

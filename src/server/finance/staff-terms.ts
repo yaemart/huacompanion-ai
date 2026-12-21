@@ -14,8 +14,8 @@ import { frozenTerms, reviewedTerms } from "./terms-facts";
 import { paymentReviewState } from "./terms";
 import { amendedReview } from "./amendment-review";
 import { requireBoundGrant } from "./grants";
-import { line } from "./read";
-import { readBalances } from "./balances";
+import { line, fundsScope, visibleInstallments, recheckFundsScope } from "./read";
+import { readBalances, type LedgerState } from "./balances";
 import { fail } from "./receipts";
 
 async function supplement(ctx: DeliveryContext, quoteID: number, teamID: number) {
@@ -65,49 +65,60 @@ async function review(
   caseID: number,
   actorID: number,
   commercial: boolean,
-  signed: boolean,
+  signed?: LedgerState["source"],
 ) {
   const base = await frozenTerms(ctx, caseID);
+  if (signed && signed.termsID !== base.id) return fail(503);
   const change = signed
     ? (
         await ctx.query(sql`SELECT e.fingerprint FROM delivery_amendment_events e
  WHERE e.service_case_id=${caseID} AND e.status='approved' AND NOT EXISTS(
  SELECT 1 FROM delivery_amendment_events newer WHERE newer.amendment_id=e.amendment_id
- AND newer.id>e.id AND newer.status<>'sent') ORDER BY e.id DESC LIMIT 1`)
+ AND newer.id>e.id AND newer.status<>'sent') AND NOT EXISTS(
+ SELECT 1 FROM delivery_amendment_actions a WHERE a.amendment_id=e.amendment_id
+ AND a.status IN ('confirmed','declined','withdrawn')) ORDER BY e.id DESC LIMIT 1`)
       ).rows[0]
     : undefined;
   const amendment = change
     ? await amendedReview(ctx, caseID, String(change.fingerprint), true)
     : null;
+  if (change && !amendment) return fail(503);
   const t = amendment ?? base;
-  const flags = amendment
-    ? await paymentReviewState(amendment, actorID)
-    : commercial
-      ? await paymentReviewState(await reviewedTerms(base), actorID)
-      : { approved: false, canApprove: false };
+  const effective = amendment ? undefined : signed;
+  const plan = effective?.plan ?? t.plan;
+  const flags = effective
+    ? { approved: true, canApprove: false }
+    : amendment
+      ? await paymentReviewState(amendment, actorID)
+      : commercial
+        ? await paymentReviewState(await reviewedTerms(base), actorID)
+        : { approved: false, canApprove: false };
   return {
     quoteID: t.q.id,
-    version: t.version,
+    version: effective?.version ?? t.version,
+    signedAt: effective?.signedAt,
     commercial,
-    amendment: !!amendment,
+    amendment: !!amendment || !!(effective && effective.versions.length > 1),
     supplement: !!t.proposal,
     expiresAt: amendment?.expiresAt ?? t.proposal?.expiresAt ?? t.q.expiresAt,
     ...flags,
     canApprove: flags.canApprove && (!signed || !!amendment),
-    target: {
-      objectID: t.id,
-      expectedRevision: t.version,
-      termsVersion: t.version,
-      termsDigest: t.digest,
-      effectiveFingerprint: t.plan.effectiveFingerprint,
-      jointDigest: t.binding,
-    },
-    lines: t.plan.lines.map((l) => ({
+    target: effective
+      ? undefined
+      : {
+          objectID: t.id,
+          expectedRevision: t.version,
+          termsVersion: t.version,
+          termsDigest: t.digest,
+          effectiveFingerprint: t.plan.effectiveFingerprint,
+          jointDigest: t.binding,
+        },
+    lines: plan.lines.map((l) => ({
       ...l,
       change: amendment
         ? amendment.affected.includes(l.lineId)
           ? "retained"
-          : base.plan.lines.some((b) => b.lineId === l.lineId)
+          : signed?.plan.lines.some((b) => b.lineId === l.lineId)
             ? "unchanged"
             : "new"
         : undefined,
@@ -144,10 +155,16 @@ export async function staffTerms(
     row.accepted_quote_id === row.latest_quote_id &&
     !row.signed &&
     (!row.quote_id || row.quote_id === row.accepted_quote_id);
-  const proposal =
-    historical && isManager(actor) && (await allowed(() => financePersonID(ctx, actor.id)))
+  const manager =
+    historical && isManager(actor) && (await allowed(() => financePersonID(ctx, actor.id)));
+  const original =
+    historical && (manager || row.owner_id === actor.id)
       ? await supplement(ctx, Number(row.accepted_quote_id), teamID)
       : undefined;
+  const proposal = manager ? original : undefined;
+  const scope = row.signed ? await fundsScope(ctx, user, caseID) : null;
+  const balances = row.signed ? await readBalances(ctx, caseID) : undefined;
+  if (row.signed && balances?.status !== "known") return fail(503);
   const current =
     row.quote_id && (row.status === "draft" || row.quote_id === row.latest_quote_id)
       ? await review(
@@ -155,24 +172,40 @@ export async function staffTerms(
           caseID,
           actor.id,
           row.review_status === "approved",
-          row.signed === true && row.quote_id === row.accepted_quote_id,
+          balances?.status === "known" && row.quote_id === row.accepted_quote_id
+            ? balances.source
+            : undefined,
         )
       : undefined;
-  const balances = row.signed ? await readBalances(ctx, caseID) : undefined;
   const register: number[] = [];
-  if (row.signed && row.owner_id === actor.id) {
-    for (const g of balances?.groups ?? []) {
+  if (row.owner_id === actor.id) {
+    const payees = new Map(
+      (balances?.groups ?? original?.lines ?? []).map((g) => [
+        g.payee.kind === "company" ? 0 : g.payee.id,
+        g.payee,
+      ]),
+    );
+    for (const [id, payee] of payees) {
       const granted = await allowed(() =>
         requireBoundGrant(ctx, actor.id, {
           teamID,
           caseID,
           capability: "register-payment",
-          payee: g.payee,
+          payee,
         }),
       );
-      if (granted) register.push(g.payee.kind === "company" ? 0 : g.payee.id);
+      if (granted) register.push(id);
     }
   }
+  const coverage =
+    balances && scope
+      ? visibleInstallments(balances, scope).map((part) => ({
+          ...line(part, balances),
+          retainedMinor: String(part.retained),
+          pendingMinor: String(part.pendingReview),
+        }))
+      : [];
+  if (scope) await recheckFundsScope(ctx, user, caseID, scope);
   await assertFinanceOwner(ctx);
   return {
     version: Number(row.version ?? 0),
@@ -180,13 +213,8 @@ export async function staffTerms(
     supplement: proposal,
     review: current,
     register,
-    currency: balances?.groups[0]?.currency,
-    coverage:
-      balances?.installments.map((part) => ({
-        ...line(part, balances),
-        retainedMinor: String(part.retained),
-        pendingMinor: String(part.pendingReview),
-      })) ?? [],
+    currency: balances?.groups[0]?.currency ?? original?.currency,
+    coverage,
   };
 }
 export type StaffTerms = NonNullable<Awaited<ReturnType<typeof staffTerms>>>;

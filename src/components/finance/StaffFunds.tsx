@@ -51,7 +51,12 @@ export function StaffFunds({
         setPending(previous);
         return;
       }
-      if (!command && !previous) return;
+      // A response can settle in the previous mount while this desk is revalidating.
+      if (!command && !previous) {
+        setPending(null);
+        reload("原操作的待核状态已变化，请按最新记录核对结果。");
+        return;
+      }
       const operationKey = previous ?? randomClientID();
       sessionStorage.setItem(key, operationKey);
       setPending(operationKey);
