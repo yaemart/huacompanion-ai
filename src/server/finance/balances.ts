@@ -1,3 +1,4 @@
+import { dayHolds } from "./day-receipts";
 import { movementEvent } from "./transfer-events";
 import { move } from "./transfer-balance";
 import { isDeepStrictEqual as same } from "node:util";
@@ -76,6 +77,7 @@ export function applyBatch(state: LedgerState, cmd: Allocate, historical = false
   )
     return fail(historical ? 503 : 404);
   if (
+    (!historical && payment.reconciliationHold) ||
     payment.pending !== null ||
     cmd.caseID !== source.plan.caseID ||
     cmd.termsVersion !== source.version ||
@@ -184,6 +186,8 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
          AND to_regclass('public.finance_adjustment_audits') IS NOT NULL
          AND to_regclass('public.finance_adjustment_blocks') IS NOT NULL
          AND to_regclass('public.finance_transfer_events') IS NOT NULL
+         AND to_regclass('public.finance_reconciliations') IS NOT NULL
+         AND to_regclass('public.finance_evidence_reads') IS NOT NULL
          AND to_regclass('public.finance_transfer_pairs') IS NOT NULL
          AND to_regclass('public.finance_payer_proofs') IS NOT NULL
          AND to_regclass('public.finance_amendments') IS NOT NULL
@@ -192,11 +196,13 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
        FROM payload_migrations WHERE name LIKE '%\\_finance\\_%' ORDER BY name DESC LIMIT 1`,
   );
   if (
-    version.rows[0]?.name !== "20261221_080000_finance_transfers" ||
+    version.rows[0]?.name !== "20261221_120000_finance_reconciliation" ||
     version.rows[0].ready !== true
   )
     return fail(503);
   const history = await verifiedPayments(ctx, caseID);
+  const holds = await dayHolds(ctx, caseID);
+  for (const payment of history) payment.reconciliationHold = holds.has(payment.id);
   const installments = schedule(source);
   await replay(ctx, source, history, installments);
   const payments = history.filter((p) => p.owner === caseID && p.termsID === source.termsID);

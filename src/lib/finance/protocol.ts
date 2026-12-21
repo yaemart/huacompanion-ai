@@ -153,6 +153,8 @@ function correction(value: unknown) {
 }
 
 // Schema declaration order is part of the v1 digest. No open-ended payloads.
+const dailyScope = { channel, merchantAccountID: id, payee, currency, businessDate };
+export const parseDay = shape(dailyScope);
 const staffActions = {
   "bind-person": { ...staffTarget, rosterRef: uuid },
   "grant-staff": {
@@ -222,11 +224,7 @@ const staffActions = {
   reconcile: {
     ...staff,
     ...fresh,
-    channel,
-    merchantAccountID: id,
-    payee,
-    currency,
-    businessDate,
+    ...dailyScope,
     cutoffEventID: id,
     sourceDigest: digest,
   },

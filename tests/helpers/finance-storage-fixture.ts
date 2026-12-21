@@ -1,3 +1,4 @@
+import { down as downReconciliation } from "../../src/migrations/20261221_120000_finance_reconciliation";
 import { down as downTransfers } from "../../src/migrations/20261221_080000_finance_transfers";
 import { down as downAmendments } from "../../src/migrations/20261220_230000_finance_amendments";
 import { down as downAdjustments } from "../../src/migrations/20261220_220000_finance_adjustments";
@@ -74,6 +75,11 @@ export async function downgradeAmendments(db: pg.Client) {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateDownArgs);
 }
+export async function downgradeReconciliation(db: pg.Client) {
+  await downReconciliation({
+    db: { execute: (statement: string) => db.query(statement) },
+  } as unknown as MigrateDownArgs);
+}
 export async function downgradeTransfers(db: pg.Client) {
   await downTransfers({
     db: { execute: (statement: string) => db.query(statement) },
@@ -93,6 +99,7 @@ export async function upgrade(
     | "amendment" = false,
 ) {
   const steps = [
+    ["20261221_120000_finance_reconciliation", downgradeReconciliation],
     ["20261221_080000_finance_transfers", downgradeTransfers],
     ["20261220_230000_finance_amendments", downgradeAmendments],
     ["20261220_220000_finance_adjustments", downgradeAdjustments],
@@ -119,7 +126,7 @@ export async function upgrade(
       : identityOnly
         ? 9
         : 10;
-  const selected = steps.slice(0, count);
+  const selected = steps.slice(0, count + 1);
   const names = selected.map(([name]) => name);
   await db.query("BEGIN");
   try {
@@ -181,7 +188,7 @@ export async function upgrade(
   migrate();
   assert.deepEqual(await databaseFingerprints(db, old), old);
   const first = await databaseFingerprints(db);
-  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 27);
+  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 30);
   migrate();
   assert.deepEqual(await databaseFingerprints(db), first);
 }
