@@ -30,3 +30,9 @@ Node 24.22.1、PG15，使用独占虚构数据库和真实 Next 构建。首次�
 ## 交接边界
 
 不新增迁移、环境变量或真实数据，不改变营业开关。测试只在本次隔离库临时撤下归属标记，恢复后核对回执，由执行器清理测试库。原始日志留在本机忽略目录，无截图上传。待用户决定合并且对应 main CI 全过后再开 F16 员工条款编辑、审批与授权管理。
+
+## 与手机客服主线组合验证
+
+`2eb033f` 在 [push #1485](https://github.com/yaemart/huacompanion-ai/actions/runs/50819158636) 与 [PR #1486](https://github.com/yaemart/huacompanion-ai/actions/runs/50819170818) 均为 8/8。期间 [M04 手机客服](mobile-m04-support.md) 随 [#289](https://github.com/yaemart/huacompanion-ai/pull/289) 合入 `7b9f1b6`，[main #1487](https://github.com/yaemart/huacompanion-ai/actions/runs/50821759110) 8/8。其 18 个文件与 F15 无同路径修改，已原样整合并补公共索引。
+
+组合后重新执行 `npm run check`，格式、1,734 个文件行宽、类型与 1,589 个单测通过，无跳过，ESLint 零错误、437 条警告。`finance-http`、员工手机编辑、公开导航、咨询反馈及回执渲染全部通过。最终组合的两轮 CI 见 [#290](https://github.com/yaemart/huacompanion-ai/pull/290)。

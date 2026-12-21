@@ -10,7 +10,7 @@
 
 ### 合并证据
 
-按 main 第一父提交顺序列出 #262 之后的二十六次合并。每一行核对合并提交自身触发的 push CI，F15 从 #287 开始并快进至 #288。
+按 main 第一父提交顺序列出 #262 之后的二十七次合并。每一行核对合并提交自身触发的 push CI，F15 从 #287 开始，先快进至 #288，再整合 #289。
 
 | PR                                                          | 合并提交  | main CI                                                                            | 独立交接                                                                                                                     |
 | ----------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -40,6 +40,7 @@
 | [#283](https://github.com/yaemart/huacompanion-ai/pull/283) | `2b6443c` | [#1472 · 8/8](https://github.com/yaemart/huacompanion-ai/actions/runs/50794245002) | [M02 手机公开页面](../../handoffs/mobile-m02-public.md)                                                                      |
 | [#287](https://github.com/yaemart/huacompanion-ai/pull/287) | `d6a5a36` | [#1477 · 8/8](https://github.com/yaemart/huacompanion-ai/actions/runs/50804242608) | [F14 分角色资金查询与每日对账](../../handoffs/shanghai-p3a-f14-reconciliation.md)                                            |
 | [#288](https://github.com/yaemart/huacompanion-ai/pull/288) | `19f1e40` | [#1480 · 8/8](https://github.com/yaemart/huacompanion-ai/actions/runs/50811289300) | [M03 手机客户中心](../../handoffs/mobile-m03-customer.md)                                                                    |
+| [#289](https://github.com/yaemart/huacompanion-ai/pull/289) | `7b9f1b6` | [#1487 · 8/8](https://github.com/yaemart/huacompanion-ai/actions/runs/50821759110) | [M04 手机客服与员工编辑](../../handoffs/mobile-m04-support.md)                                                               |
 
 ### 阶段与剩余条件
 
