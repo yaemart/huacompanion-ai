@@ -18,6 +18,7 @@ try {
       serviceWorkers: "block",
     });
     page.setDefaultTimeout(8000);
+    page.setDefaultNavigationTimeout(15000);
     page.on("pageerror", (error) => issues.push(error.message));
     await page.route("**/*", (route) => {
       const request = route.request();
@@ -48,6 +49,24 @@ try {
           );
         await fit();
         if (path === "") assert.equal(await page.locator(".mobile-home").isVisible(), phone);
+        if (path === "" && phone) {
+          await page.locator(".menu-toggle").tap();
+          const menu = page.locator("#main-nav.open");
+          const ask = menu.locator('a[href="/' + language + '/request"]');
+          assert.equal(await ask.count(), 1, "Missing guest enquiry in open menu");
+          assert.match(await ask.innerText(), /No account needed|无需登录/);
+          await ask.tap({ trial: true });
+          const help = menu.locator('a[href="/' + language + '/support"]');
+          await help.tap();
+          await page.waitForURL("**/" + language + "/support");
+          assert.equal(await menu.count(), 0);
+          await page.goto(target, { waitUntil: "networkidle" });
+          await page.locator(".menu-toggle").tap();
+          await ask.tap();
+          await page.waitForURL("**/" + language + "/request");
+          assert.equal(await menu.count(), 0);
+          await page.locator(".form-panel").waitFor();
+        }
         if (path === "/services/airport-pickup") {
           await page
             .locator("main h1")

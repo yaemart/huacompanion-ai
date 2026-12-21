@@ -1,4 +1,5 @@
 .mobile-home,
+.mobile-guest-actions,
 .mobile-nav,
 .mobile-service-back {
   display: none;
@@ -53,6 +54,29 @@ body:has(.mobile-nav) .article h1 {
     top: 64px;
     max-height: calc(100dvh - 130px);
     overflow: auto;
+  }
+  .nav.open .mobile-guest-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .nav.open .mobile-guest-actions a {
+    display: grid;
+    align-content: center;
+    min-height: 48px;
+    padding: 10px;
+    border-radius: 12px;
+    color: var(--m-forest);
+    background: #e5efe9;
+    font-weight: 600;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .nav.open .mobile-guest-actions small {
+    font-size: 12px;
+    font-weight: 400;
   }
   .site-header:has(~ .mobile-nav) .header-actions a {
     display: none;
