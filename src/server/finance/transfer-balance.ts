@@ -98,7 +98,8 @@ export async function move(
           !same(i.beneficiary, e.beneficiary),
       ) ||
       (!historical &&
-        (proof.blocked ||
+        (payment.reconciliationHold ||
+          proof.blocked ||
           target.blocked ||
           source.closed.has(target.installmentID) ||
           source.blocked.has(pos.itemID))) ||

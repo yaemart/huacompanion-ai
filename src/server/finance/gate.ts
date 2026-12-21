@@ -89,7 +89,8 @@ export async function fundsGate(
       )
         return pending;
       const matches = payments.filter((p) => (p.amounts.get(part.installmentID) ?? 0n) > 0n);
-      if (matches.some((p) => p.pending || held.has(p.rootID))) return pending;
+      if (matches.some((p) => p.pending || p.reconciliationHold || held.has(p.rootID)))
+        return pending;
       if (matches.reduce((n, p) => n + p.amounts.get(part.installmentID)!, 0n) !== item.assigned)
         return fail(503);
       facts.push([
