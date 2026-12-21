@@ -102,7 +102,7 @@ export const InquiryStatus: SelectFieldClientComponent = ({ readOnly }) => {
     },
   ];
   return (
-    <div className="field-type">
+    <div className="field-type staff-inquiry-status">
       <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem" }}>
         {fields.map(({ label, labels, value, change, empty }) => (
           <label key={label}>
@@ -154,12 +154,15 @@ export const InquiryStatus: SelectFieldClientComponent = ({ readOnly }) => {
             {actionLabel}原因（必填）
             <textarea
               rows={3}
+              aria-required="true"
               maxLength={2000}
               value={reason}
               style={{ display: "block", width: "100%" }}
               onChange={(event) => setReason(event.target.value)}
             />
           </label>
+          {!reason.trim() && <p role="status">请填写{actionLabel}原因后再确认。</p>}
+          {reopening && (!nextStatus || !nextStage) && <p>请选择重开后的处理状态和协调进度。</p>}
           {dirty && <p>请先保存其他修改，再{actionLabel}咨询。</p>}
           <button type="button" disabled={disabled} onClick={() => void submit()}>
             确认{actionLabel}

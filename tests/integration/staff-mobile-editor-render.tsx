@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { StaffActionButton } from "../../src/components/admin/StaffActionButton";
 import { MobileSaveBar, StaffEditorGroup } from "../../src/components/admin/StaffMobileEditor";
 
+import { StaffEvent } from "../../src/components/support/StaffEvent";
+
 const html = renderToStaticMarkup(
   <form aria-label="虚构编辑表单">
     <StaffEditorGroup title="基本信息">
@@ -31,3 +33,11 @@ assert.match(
   /<button(?=[^>]*type="submit")(?=[^>]*disabled)(?=[^>]*aria-describedby=)[^>]*>保存草稿/,
 );
 console.log("PASS mobile form labels, error and a single original submit button");
+
+const assignment = renderToStaticMarkup(
+  <StaffEvent text={JSON.stringify({ action: "assign", change: { team: 1 } })} />,
+);
+assert.match(assignment, /<details><summary>已调整团队或负责人/);
+assert.doesNotMatch(assignment, /<details open/);
+assert.equal(renderToStaticMarkup(<StaffEvent text="历史记录" />), "<p>历史记录</p>");
+console.log("PASS staff event summaries preserve the original details and older notices");

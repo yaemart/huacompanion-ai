@@ -1,3 +1,4 @@
+import "@/components/mobile/support.css";
 import { PublicPage } from "@/components/content/PublicPage";
 import { notFound, redirect } from "next/navigation";
 import { isLocale } from "@/lib/locales";

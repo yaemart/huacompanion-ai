@@ -6,7 +6,24 @@ import { VoiceMessage, VoiceSpeechAction } from "./VoiceMessage";
 import { StaffCallQueue } from "./CallPanel";
 import SupportOperations from "./SupportOperations";
 import { featureNames } from "@/lib/support-features";
+import { useUnsavedDraft } from "@/components/admin/useDraftProtection";
+import { randomClientID } from "@/lib/client-id";
+import { staffDraft, type StaffMessageDraft } from "@/lib/staff-mobile-editor";
+import { StaffEvent } from "./StaffEvent";
 import { supportText } from "@/lib/support";
+const modeNames: Record<string, string> = { ai: "AI 接待", human: "人工处理", waiting: "待人工" };
+const statusNames: Record<string, string> = {
+  open: "待处理",
+  "waiting-customer": "等客户",
+  resolved: "已解决",
+};
+const authorNames: Record<string, string> = {
+  ai: "AI 助手",
+  customer: "客户",
+  staff: "员工",
+  system: "系统",
+};
+class AccessLost extends Error {}
 export function SupportDesk() {
   const [data, setData] = useState<any>({ conversations: [], teams: [], staff: [] }),
     [id, setId] = useState<number>(),
@@ -19,31 +36,72 @@ export function SupportDesk() {
     [team, setTeam] = useState(""),
     [owner, setOwner] = useState(""),
     [at, setAt] = useState("");
-  const retry = useRef<{ key: string; text: string; action: string } | null>(null);
+  const retry = useRef<StaffMessageDraft | null>(null);
+  const account = useRef<number | string | undefined>(undefined);
+  const generation = useRef(0);
+  const pending = useRef(false);
+  const { confirmDiscard } = useUnsavedDraft(!!text);
+  const [receipt, setReceipt] = useState("");
+  const [refreshID, setRefreshID] = useState(0);
+  const refresh = () => setRefreshID((n) => n + 1);
+  function clearEditor() {
+    setText("");
+    setNote(false);
+    retry.current = null;
+    setReceipt("");
+    setView(undefined);
+    setId(undefined);
+    setTeam("");
+    setOwner("");
+    setAt("");
+  }
+  function expire() {
+    generation.current++;
+    clearEditor();
+    account.current = undefined;
+    setData({ conversations: [], teams: [], staff: [] });
+    setError("当前账号或会话权限已变化，请重新核对工作队列。");
+  }
   async function read(target?: number) {
     const r = await fetch("/api/support/staff" + (target ? "?id=" + target : ""), {
       cache: "no-store",
     });
+    if ([401, 403, 404].includes(r.status)) throw new AccessLost();
     const j = await r.json();
     if (!r.ok) throw Error(j.error);
     return j;
   }
-  async function refresh() {
-    setData(await read());
-    if (id) setView(await read(id));
-  }
   useEffect(() => {
     let active = true;
+    let loading = false;
     const poll = async () => {
+      if (loading || pending.current) return;
+      loading = true;
+      const stamp = generation.current;
+      const current = () => active && stamp === generation.current;
       try {
         const d = await read();
-        if (active) setData(d);
+        if (!current()) return;
+        if (!d.user?.id || (account.current !== undefined && d.user.id !== account.current)) {
+          expire();
+          return;
+        }
+        account.current = d.user.id;
+        setData(d);
+        setError((message) => (message === "队列更新失败，请检查网络后重试。" ? "" : message));
         if (id) {
           const v = await read(id);
-          if (active) setView(v);
+          if (current()) {
+            if (v.conversation?.id !== id) return expire();
+            setView(v);
+          }
         }
       } catch (e) {
-        if (active) setError(String(e));
+        if (!current()) return;
+        if (e instanceof AccessLost) expire();
+        else setError("队列更新失败，请检查网络后重试。");
+      } finally {
+        loading = false;
       }
     };
     void poll();
@@ -52,9 +110,12 @@ export function SupportDesk() {
       active = false;
       clearInterval(timer);
     };
-  }, [id]);
+  }, [id, refreshID]);
   async function act(action: string, extra: any = {}) {
-    if (!view) return false;
+    if (pending.current || !id || view?.conversation?.id !== id) return false;
+    pending.current = true;
+    generation.current++;
+    setReceipt("");
     setBusy(true);
     setError("");
     try {
@@ -63,19 +124,30 @@ export function SupportDesk() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, id, revision: view.conversation.revision, ...extra }),
       });
+      if ([401, 403, 404].includes(r.status)) {
+        expire();
+        return false;
+      }
       const j = await r.json();
-      if (!r.ok) throw Error(j.error);
-      await refresh();
+      if (!r.ok || j.ok !== true) throw Error(j.error || "未能核实操作结果，请刷新核对。");
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "操作失败");
-      await refresh().catch(() => {});
       return false;
     } finally {
+      pending.current = false;
       setBusy(false);
+      refresh();
     }
   }
   const c = view?.conversation;
+  const changeMode = (internal: boolean) => {
+    if (internal === note || !confirmDiscard()) return;
+    setNote(internal);
+    setText("");
+    setReceipt("");
+    retry.current = null;
+  };
   const cs = data.conversations.filter(
     (x: any) =>
       filter === "all" ||
@@ -90,14 +162,17 @@ export function SupportDesk() {
         Date.parse(x.nextFollowUp) < Date.now()),
   );
   return (
-    <main className="section support-page">
+    <main className="section support-page" data-chat="staff">
       <a href="/admin">← 管理后台</a>
       <h1>华伴客服工作台</h1>
       {data.user?.isAdmin && <a href="/admin/globals/support-settings">客服功能设置</a>}
       <p>对客回复与内部备注分开保存。报价、预约、退款仍由员工确认；此处不会发送外部邮件。</p>
       {error && (
         <p role="alert" className="notice">
-          {error}
+          {error}{" "}
+          <button type="button" disabled={busy} onClick={refresh}>
+            刷新队列
+          </button>
         </p>
       )}
       <details>
@@ -111,10 +186,15 @@ export function SupportDesk() {
           ))}
         </ul>
       </details>
-      <SupportOperations />
+      {data.user && (
+        <details className="staff-tools">
+          <summary>客服运营与统计</summary>
+          <SupportOperations key={data.user.id} />
+        </details>
+      )}
       {data.features?.humanCalls?.available && <StaffCallQueue locale="zh" />}
       <div className="support-grid">
-        <aside className="support-panel">
+        <aside className="support-panel" id="staff-queue">
           <label>
             工作队列
             <select value={filter} onChange={(e) => setFilter(e.target.value)}>
@@ -133,16 +213,24 @@ export function SupportDesk() {
               ))}
             </select>
           </label>
+          {data.user && !cs.length && <p role="status">当前队列没有会话。</p>}
           <ul>
             {cs.map((x: any) => (
               <li key={x.id}>
                 <button
+                  disabled={busy}
                   aria-current={id === x.id ? "true" : undefined}
                   onClick={() => {
-                    setView(undefined);
+                    if (id === x.id) {
+                      document.getElementById("staff-chat")?.scrollIntoView();
+                      return;
+                    }
+                    if (!confirmDiscard()) return;
+                    generation.current++;
+                    clearEditor();
+                    setError("");
                     setId(x.id);
-                    setText("");
-                    retry.current = null;
+                    document.getElementById("staff-chat")?.scrollIntoView();
                     setTeam(String(x.team || ""));
                     setOwner(String(x.owner || ""));
                     setAt(
@@ -152,24 +240,37 @@ export function SupportDesk() {
                 >
                   #{x.id} · {supportText("zh", x.topic)} · {x.locale}
                   <br />
-                  {({ ai: "AI 接待", human: "人工处理", waiting: "待人工" } as any)[x.mode]} /{" "}
-                  {
-                    ({ open: "待处理", "waiting-customer": "等客户", resolved: "已解决" } as any)[
-                      x.status
-                    ]
-                  }
+                  {modeNames[x.mode]} / {statusNames[x.status]}
                 </button>
               </li>
             ))}
           </ul>
         </aside>
-        <section className="support-panel">
+        <section className="support-panel" id="staff-chat">
           {c && c.id === id ? (
             <>
               <h2>会话 #{id}</h2>
-              <SupportOperations conversationID={id} />
+              <nav className="staff-jumps" aria-label="会话操作">
+                <a href="#staff-compose">回复与备注</a>
+                <a href="#staff-inquiries">关联咨询</a>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (!confirmDiscard()) return;
+                    generation.current++;
+                    clearEditor();
+                    document.getElementById("staff-queue")?.scrollIntoView();
+                  }}
+                >
+                  退出会话
+                </button>
+              </nav>
+              <details className="staff-tools">
+                <summary>当前会话复盘</summary>
+                <SupportOperations key={id} conversationID={id} />
+              </details>
               <p>
-                模式：{c.mode} · 状态：{c.status} · {staffVersion(c.revision)}
+                {modeNames[c.mode]} · {statusNames[c.status]} · {staffVersion(c.revision)}
               </p>
               <div className="support-tools">
                 <button disabled={busy} onClick={() => act("takeover")}>
@@ -250,9 +351,13 @@ export function SupportDesk() {
                   >
                     <strong>
                       {m.visibility === "internal" ? "内部记录 · 客户不可见" : "对客消息"} ·{" "}
-                      {m.author}
+                      {authorNames[m.author] ?? m.author}
                     </strong>
-                    <p>{m.text}</p>
+                    {m.author === "system" && m.visibility === "internal" ? (
+                      <StaffEvent text={m.text} />
+                    ) : (
+                      <p>{m.text}</p>
+                    )}
                     {m.voiceAudio && (
                       <VoiceMessage
                         audio={typeof m.voiceAudio === "object" ? m.voiceAudio.id : m.voiceAudio}
@@ -289,43 +394,65 @@ export function SupportDesk() {
                 )}
               </>
               <form
+                id="staff-compose"
+                className="chat-compose"
+                data-internal={note}
                 onSubmit={async (e) => {
                   e.preventDefault();
+                  if (busy || !id || !text.trim()) return;
                   const action = note ? "note" : "reply";
-                  if (
-                    !retry.current ||
-                    retry.current.text !== text ||
-                    retry.current.action !== action
-                  )
-                    retry.current = { key: crypto.randomUUID(), text, action };
-                  if (await act(action, retry.current)) {
+                  const draft = staffDraft(retry.current, id, action, text) ?? {
+                    id,
+                    action,
+                    text,
+                    key: randomClientID(),
+                  };
+                  retry.current = draft;
+                  if (await act(action, { key: draft.key, text: draft.text })) {
                     setText("");
                     retry.current = null;
+                    setReceipt(note ? "已保存内部备注，客户不可见。" : "已向客户发送回复。");
                   }
                 }}
               >
+                <div className="chat-actions" role="group" aria-label="消息接收范围">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={!note}
+                    onClick={() => changeMode(false)}
+                  >
+                    回复客户
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={note}
+                    onClick={() => changeMode(true)}
+                  >
+                    内部备注
+                  </button>
+                </div>
                 <label>
-                  <input
-                    type="checkbox"
-                    checked={note}
-                    onChange={(e) => setNote(e.target.checked)}
-                  />
-                  保存为内部备注
-                </label>
-                <label>
-                  {note ? "内部备注" : "回复客户"}
+                  {note ? "仅员工可见，不发送给客户" : "客户可见，发送后由人工接管"}
                   <textarea
                     required
+                    disabled={busy}
                     maxLength={4000}
                     value={text}
-                    onChange={(e) => setText(e.target.value)}
+                    onChange={(e) => {
+                      setReceipt("");
+                      setText(e.target.value);
+                    }}
                   />
                 </label>
+                {error && <p className="notice">{error}</p>}
+                {receipt && <p role="status">{receipt}</p>}
                 <button className="button" disabled={busy || !text.trim()}>
                   {note ? "保存内部备注" : "发送回复并由人工接管"}
                 </button>
               </form>
-              <h3>关联咨询</h3>
+              <h3 id="staff-inquiries">关联咨询</h3>
               {view.inquiries.map((q: any) => (
                 <p key={q.id}>
                   <a href={`/admin/collections/inquiries/${q.id}`}>{q.reference}</a> · {q.status} ·{" "}
