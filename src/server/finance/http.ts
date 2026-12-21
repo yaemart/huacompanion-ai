@@ -134,7 +134,7 @@ export async function financeHTTP(
     }
     const result =
       actor.kind === "staff"
-        ? await readFinance(p, actor.user, staffQuery(request))
+        ? await readFinance(p, actor.user, staffQuery(request), "not-found")
         : await readCustomerFunds(
             p,
             actor.customer,

@@ -19,6 +19,18 @@ export function fail(status: number): never {
     status,
   );
 }
+// A key is shared across commands for one authenticated actor, never across actors.
+export async function rejectOtherAction(
+  ctx: DeliveryContext,
+  kind: "staff" | "customer",
+  id: number,
+  key: string,
+  action: string,
+) {
+  const { rows } = await ctx.query(sql`SELECT 1 FROM finance_events
+    WHERE actor_kind=${kind} AND actor_id=${id} AND operation_key=${key} AND action<>${action}`);
+  if (rows.length) return fail(409);
+}
 export function grantCommand(cmd: FinanceCommand) {
   if (!("grantRevision" in cmd)) return fail(503);
   return cmd;

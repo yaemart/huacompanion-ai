@@ -113,7 +113,9 @@ try {
     };
     await get(root + q, evidenceHeaders, 404);
     await get(root + q, { ...staff, "X-Finance-Evidence-Payment": String(cash.objectID) }, 403);
-    await post("/api/business/customer/quote-v3", { ...body, key: randomUUID() }, customer, 409);
+    const confirm = "/api/business/customer/quote-v3";
+    assert.equal((await post(confirm, body, customer)).duplicate, true);
+    await post(confirm, { ...body, key: randomUUID() }, customer, 409);
     await post(root, cmd, { ...staff, origin: "https://other.invalid" }, 403);
     await post(root, { ...cmd, expectedActorID: actor.id }, staff, 403);
     await post(portal, { ...hint, expectedCustomerID: body.expectedCustomerID + 1 }, customer, 403);
@@ -179,6 +181,37 @@ try {
     await get(root + q + "&limit=101", staff, 400);
     await get(root + q + "&channel=fixture-bank", staff, 400);
     const after = await snapshot();
+    const unavailable = {
+      ...fresh,
+      caseID: f.other,
+      expectedCustomerID: body.expectedCustomerID,
+      action: "sign-supplement",
+      objectID: a.termsID,
+      expectedRevision: cmd.termsVersion,
+      termsVersion: cmd.termsVersion,
+      termsDigest: cmd.termsDigest,
+      effectiveFingerprint: cmd.effectiveFingerprint,
+      approvalID: 1,
+      envelopeDigest: contentDigest,
+      operationKey: randomUUID(),
+      agree: true,
+    };
+    await post(portal, unavailable, customer, 404);
+    const reused = await acceptancePost(
+      portal,
+      { ...unavailable, operationKey: hint.operationKey },
+      customer,
+    );
+    const missing = await fetch(acceptanceBase + root + "?caseID=2147483647", { headers: staff });
+    const absentLine = await fetch(acceptanceBase + root + q + "&lineId=" + randomUUID(), {
+      headers: staff,
+    });
+    assert.deepEqual([reused.status, missing.status, absentLine.status], [409, 404, 404]);
+    await response(reused, 409);
+    await response(missing, 404);
+    await response(absentLine, 404);
+    assert.deepEqual((await get(root + q + "&offset=200", staff)).installments, []);
+    assert.deepEqual(await snapshot(), after);
     await server.restart();
     assert.deepEqual(await post(root, cmd, staff), first);
     assert.deepEqual(await get(root + receipt(cmd.operationKey), staff), first);
@@ -253,6 +286,43 @@ try {
     assert.equal(inspected.evidence.paymentID, cash.objectID);
     assert.deepEqual(Object.keys(inspected.evidence).sort(), ["paymentID", "reference"]);
     assert.equal(Number((await snapshot()).reads), Number(after.reads) + 1);
+    const { financeTermsFixture } = await import("../helpers/finance-terms-fixture");
+    const pending = await financeTermsFixture(p, db);
+    const draft = await pending.prepare(0);
+    await draft.send();
+    const sent = await draft.row();
+    const pendingCookie = { cookie: pending.headers.get("cookie")! };
+    const oldVersion = {
+      ...pending.body,
+      quote: draft.quote,
+      key: randomUUID(),
+      expectedQuoteUpdatedAt: sent.updated_at.toISOString(),
+      expectedQuoteFingerprint: sent.contract_fingerprint,
+    };
+    const unsigned = await snapshot();
+    await post(confirm, oldVersion, pendingCookie, 409);
+    await get(root + "?caseID=" + pending.caseID, owner, 404);
+    assert.deepEqual(await snapshot(), unsigned);
+    const approval = (
+      await db.query("SELECT envelope FROM finance_term_approvals WHERE terms_id=$1", [
+        draft.approval.objectID,
+      ])
+    ).rows[0];
+    const signed = await post(
+      confirm,
+      {
+        ...oldVersion,
+        confirmationVersion: 3,
+        agree: true,
+        jointDigest: draft.approval.jointDigest,
+        envelopeDigest: approval.envelope,
+      },
+      pendingCookie,
+    );
+    assert.equal(signed.quote, draft.quote);
+    console.log(
+      "PASS FIN03 old receipt, unsigned quote rejects old protocol and accepts joint signature",
+    );
     console.log("PASS FIN08 commit-unknown recovery, authorized evidence audit and HEAD refusal");
     console.log(
       "PASS FIN10 actual owner mismatch rejects staff, customer and legacy routes; withdrawal blocks replay",

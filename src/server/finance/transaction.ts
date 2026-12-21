@@ -10,7 +10,14 @@ import type { CrmActor } from "../crm/access";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import { financeStorage, assertFinanceOwner } from "./storage";
 import { authorizeGrant, appendGrant, grantAdministrator } from "./grants";
-import { fail, grantCommand, recordGrant, verifyGrant, type GrantCommand } from "./receipts";
+import {
+  fail,
+  grantCommand,
+  recordGrant,
+  rejectOtherAction,
+  verifyGrant,
+  type GrantCommand,
+} from "./receipts";
 
 export class FinanceCommitUnknown extends CrmError {
   readonly outcome = "commit-unknown";
@@ -38,7 +45,10 @@ export async function existingGrant(
   const { rows } =
     await ctx.query(sql`SELECT id FROM finance_grants WHERE actor_id=${actor.id} AND team_id=${actor.team}
    AND provider_id IS NOT DISTINCT FROM ${actor.provider} AND command->>'operationKey'=${key}`);
-  if (!rows.length) return null;
+  if (!rows.length) {
+    if (input) await rejectOtherAction(ctx, "staff", actor.id, key, input.action);
+    return null;
+  }
   const stored = await verifyGrant(ctx, Number(rows[0].id));
   const scope = await authorizeGrant(ctx, user, stored.cmd, true);
   if (

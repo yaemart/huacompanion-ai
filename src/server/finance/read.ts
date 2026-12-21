@@ -175,6 +175,7 @@ export async function readFinance(
   p: Payload,
   user: CrmActor,
   raw: FinanceQuery,
+  missingScope: "empty" | "not-found" = "empty",
 ): Promise<StaffFundsView> {
   const { caseID, lineId, offset, limit, evidencePaymentID, day } = query(raw);
   return protectedFinance(() =>
@@ -182,11 +183,12 @@ export async function readFinance(
       const view: StaffFundsView = { caseID, total: 0, installments: [], payments: [], cash: [] };
       const scope = await access(ctx, user, caseID);
       if (!scope) {
-        if (day || evidencePaymentID) return fail(404);
+        if (missingScope === "not-found" || day || evidencePaymentID) return fail(404);
         return view;
       }
       if (day) await dayGrant(ctx, user, caseID, day);
-      if (!scope.all && !scope.payees.size && !evidencePaymentID) return view;
+      if (!scope.all && !scope.payees.size && !evidencePaymentID)
+        return missingScope === "not-found" ? fail(404) : view;
       const state = await readBalances(ctx, caseID);
       if (evidencePaymentID) {
         view.evidence = await inspect(ctx, user, scope.teamID, caseID, evidencePaymentID, state);
@@ -196,6 +198,8 @@ export async function readFinance(
         (i) => scope.all || scope.payees.has(provider(i.payee)),
       );
       const filtered = visible.filter((i) => lineId === undefined || i.lineId === lineId);
+      // Scope is checked before slicing. A page past the last visible row is still valid.
+      if (missingScope === "not-found" && lineId && !filtered.length) return fail(404);
       view.total = filtered.length;
       view.installments = filtered.slice(offset, offset + limit).map((i) => line(i, state));
       if (!scope.all && !lineId)
