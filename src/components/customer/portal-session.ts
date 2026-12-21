@@ -27,3 +27,10 @@ export function retainCustomerDeliveries(customerID?: number, binding?: string) 
     return false;
   }
 }
+
+export function scrollToOrders(target: HTMLElement | null) {
+  if (!target || window.location.hash !== "#orders") return;
+  // A successful confirmation remounts the order list alongside the receipt.
+  if (target.closest("main")?.querySelector(".quote-success")) return;
+  target.scrollIntoView({ block: "start" });
+}

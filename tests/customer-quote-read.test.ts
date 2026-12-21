@@ -166,3 +166,11 @@ test("a legitimate zero-price nonempty quote and expired historical document rem
   assert.match(html, /0.00/);
   assert.doesNotMatch(html, /role="alert"/);
 });
+
+test("mobile quotes name the currency and distinguish an expired offer from an accepted one", () => {
+  const past = { ...quote(), expiresAt: "2020-02-01T12:00:00Z" };
+  assert.match(render(past), /CNY/);
+  assert.match(render(past), /Expired/);
+  assert.match(render(past, "zh"), /已过期/);
+  assert.doesNotMatch(render({ ...past, status: "accepted" }), /Expired/);
+});

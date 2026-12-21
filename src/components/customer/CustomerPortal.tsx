@@ -7,7 +7,7 @@ import ScopedPortal from "./ScopedPortal";
 import { LegacyConfirmation, LegacyQuoteConfirm, LegacyQuoteControl } from "./LegacyConfirmation";
 import { quoteAnonymous } from "./quote-confirm-draft.ts";
 import { retainCustomerConfirmations } from "./quote-v3/coordinator.ts";
-import { portalEpoch, retainCustomerDeliveries } from "./portal-session";
+import { scrollToOrders, portalEpoch, retainCustomerDeliveries } from "./portal-session";
 import QuoteRead from "./QuoteRead";
 import { quoteConfirmationSessionHeader } from "../../lib/quote-v3-types";
 import type { CustomerQuoteOffer } from "./quote-v3/Confirm";
@@ -19,9 +19,6 @@ function LegacyQuoteRead(
   const control = useContext(LegacyQuoteControl);
   return <QuoteRead {...props} offer={control && { ...props.context, control, track: "legacy" }} />;
 }
-function focusOrders(target: HTMLElement | null) {
-  if (target && window.location.hash === "#orders") target.scrollIntoView();
-}
 
 export default function CustomerPortal({
   locale,
@@ -30,6 +27,11 @@ export default function CustomerPortal({
   locale: Locale;
   deliveryEnabled?: boolean;
 }) {
+  const zh = locale === "zh";
+  const bilingual = zh || locale === "en";
+  const denied = zh
+    ? "当前账号无法访问这项记录，请刷新后重新核验权限。"
+    : "This account cannot access the record. Refresh to check access again.";
   const t = useMemo(() => customerCopy(locale), [locale]),
     nt = customerNotificationCopy[locale];
   const [data, setData] = useState<any>(null),
@@ -61,9 +63,11 @@ export default function CustomerPortal({
       setEmail("");
       setToken("");
       setHandle("");
-      setMessage(t[9]);
+      setMessage(
+        status === 401 ? t[29] : bilingual && (status === 403 || status === 404) ? denied : t[9],
+      );
     },
-    [clear, t],
+    [clear, t, denied, bilingual],
   );
   const scopedExpired = useCallback(
     (status?: number) => expired(data?.portalStamp, status),
@@ -117,6 +121,7 @@ export default function CustomerPortal({
             throw Error();
           if (!retainCustomerConfirmations(!anonymous ? d.customerID : undefined) && !anonymous)
             throw Error();
+          if (!anonymous) setMessage((old) => (old === denied || old === t[29] ? "" : old));
           setData(
             anonymous
               ? { available: d.available, authenticated: false, portalStamp: stamp }
@@ -128,17 +133,18 @@ export default function CustomerPortal({
               cache: "no-store",
             });
             if (!current()) return;
+            if ([401, 403, 404].includes(b.status)) return expired(stamp, b.status);
             if (!b.ok) throw Error();
             const value = await b.json();
             if (!Array.isArray(value.cases)) throw Error();
-            if (current()) setBusiness(value);
+            if (current()) setBusiness({ ...value, loaded: true });
           }
         },
       );
     } catch {
       if (current()) expired();
     }
-  }, [clear, expired]);
+  }, [clear, expired, denied, t]);
   const reloadLegacy = useCallback(() => {
     if (data?.portalStamp === undefined) return;
     // Consumed synchronously by refresh, before its first await.
@@ -157,6 +163,9 @@ export default function CustomerPortal({
       visible.current = !document.hidden;
       if (visible.current) void refresh().catch(() => {});
     };
+    const restore = () => {
+      if (!visible.current) show();
+    };
     const visibility = () => (document.hidden ? hide() : show());
     const changed = (e: StorageEvent) => {
       if (e.key !== "hua-customer-auth") return;
@@ -169,6 +178,7 @@ export default function CustomerPortal({
     window.addEventListener("blur", hide);
     window.addEventListener("focus", show);
     window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", restore);
     return () => {
       hide();
       window.removeEventListener("storage", changed);
@@ -176,6 +186,7 @@ export default function CustomerPortal({
       window.removeEventListener("blur", hide);
       window.removeEventListener("focus", show);
       window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", restore);
     };
   }, [refresh, clear]);
   async function action(action: string) {
@@ -256,6 +267,8 @@ export default function CustomerPortal({
       : "";
   return (
     <main
+      className={bilingual ? "customer-portal" : undefined}
+      id="account"
       dir={locale === "ar" ? "rtl" : "ltr"}
       style={{ maxWidth: 960, margin: "40px auto", padding: 24 }}
     >
@@ -272,9 +285,10 @@ export default function CustomerPortal({
       {data && !data.email && (
         <>
           {!data.available ? (
-            <p>{t[7]}</p>
+            <p id="orders">{t[7]}</p>
           ) : (
             <form
+              id="orders"
               onSubmit={(e) => {
                 e.preventDefault();
                 void action(handle ? "verify" : "request");
@@ -317,22 +331,35 @@ export default function CustomerPortal({
           )}
         </>
       )}
-      {data?.email && data.track === "v1" && (
+      {data?.email && (
         <>
-          <p>{data.email}</p>
-          <button disabled={busy} onClick={() => action("logout")}>
-            {t[6]}
-          </button>
-          <button onClick={() => void refresh().catch(() => {})}>{t[17]}</button>
-          <div id="orders" ref={focusOrders} />
-          <ScopedPortal
-            deliveryEnabled={deliveryEnabled}
-            key={String(data.customerID) + ":" + data.portalStamp}
-            locale={locale}
-            customerID={data.customerID}
-            onExpired={scopedExpired}
-          />
+          <div className="customer-identity">
+            <div>
+              {bilingual && <small>{zh ? "当前登录账号" : "Signed in as"}</small>}
+              <p dir="auto">{data.email}</p>
+            </div>
+            <button disabled={busy} onClick={() => action("logout")}>
+              {t[6]}
+            </button>
+            <button onClick={() => void refresh().catch(() => setMessage(t[9]))}>{t[17]}</button>
+          </div>
+          {bilingual && (
+            <nav className="customer-jumps" aria-label={zh ? "客户中心导航" : "Account sections"}>
+              <a href="#orders">{zh ? "我的订单" : "Orders"}</a>
+              <a href="#inquiries">{zh ? "咨询" : "Inquiries"}</a>
+              <a href="#notifications">{zh ? "通知" : "Notices"}</a>
+            </nav>
+          )}
         </>
+      )}
+      {data?.email && data.track === "v1" && (
+        <ScopedPortal
+          deliveryEnabled={deliveryEnabled}
+          key={String(data.customerID) + ":" + data.portalStamp}
+          locale={locale}
+          customerID={data.customerID}
+          onExpired={scopedExpired}
+        />
       )}
       {data?.email && data.track !== "v1" && (
         <LegacyConfirmation
@@ -343,14 +370,7 @@ export default function CustomerPortal({
           reload={reloadLegacy}
           busy={busy}
         >
-          <p>{data.email}</p>
-          <button disabled={busy} onClick={() => action("logout")}>
-            {t[6]}
-          </button>{" "}
-          <button disabled={busy} onClick={() => refresh().catch(() => setMessage(t[9]))}>
-            {t[17]}
-          </button>
-          <h2>
+          <h2 id="notifications">
             {nt[0]} · {nt[1]} {data.notifications?.filter((n: any) => !n.readAt).length || 0}
           </h2>
           {data.notifications?.map((n: any) => (
@@ -364,18 +384,23 @@ export default function CustomerPortal({
               )}
             </p>
           ))}
-          <h2>{t[10]}</h2>
+          <h2 id="inquiries">{t[10]}</h2>
           {!data.inquiries?.length && <p>{t[11]}</p>}
           {data.inquiries?.map((q: any) => (
             <p key={q.id}>
               {q.reference} · {status(q.status)} {q.stage && `· ${status(q.stage)}`}
             </p>
           ))}
-          <h2 id="orders" ref={focusOrders}>
+          <h2 id="orders" ref={scrollToOrders}>
             {t[12]}
           </h2>
+          {bilingual && business.loaded && !business.cases.length && (
+            <p className="customer-empty">
+              {zh ? "此账号暂无可查看的服务单。" : "No service orders to show for this account."}
+            </p>
+          )}
           {business.cases?.map((c: any) => (
-            <article key={c.id}>
+            <article className="customer-order" key={c.id}>
               <h3>
                 {c.title} · {c.reference}
               </h3>
@@ -402,6 +427,7 @@ export default function CustomerPortal({
                 .map((q: any) => (
                   <section
                     key={q.id}
+                    className="customer-legacy-quote"
                     style={{
                       border: "1px solid #ddd",
                       borderRadius: 12,

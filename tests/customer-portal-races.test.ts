@@ -153,3 +153,34 @@ test("summary failure clears data and offers a working refresh", async () => {
   await tick();
   assert.ok(h.find("form"));
 });
+
+test("mobile orders distinguish lost access from an empty list and recheck on cache restore", async () => {
+  const h = portalMemory();
+  let signedIn = true;
+  globalThis.fetch = async () =>
+    Response.json(
+      signedIn
+        ? { authenticated: true, email: "sample@example.invalid", track: "v1", customerID: 13 }
+        : { available: true, authenticated: false },
+    );
+  h.start();
+  await tick();
+  const nodes = () => [...h.nodes(h.render())];
+  const hasAnchor = (id: string) => nodes().some((n) => n.props?.id === id);
+  assert.ok(hasAnchor("account"));
+  assert.ok(nodes().some((n) => n.props?.href === "#orders"));
+  const scoped = nodes().find((n) => n.props?.onExpired);
+  scoped.props.onExpired(403);
+  assert.ok(nodes().some((n) => n.props?.role === "status" && /access/i.test(n.props.children)));
+  assert.equal(h.find("button", "Sign out"), undefined);
+  h.listeners.focus();
+  await tick();
+  assert.ok(!nodes().some((n) => n.props?.role === "status" && /access/i.test(n.props.children)));
+  h.listeners.pagehide();
+  signedIn = false;
+  h.listeners.pageshow();
+  await tick();
+  assert.ok(h.find("form"));
+  assert.ok(hasAnchor("orders"));
+  assert.ok(!JSON.stringify(h.render()).includes("sample@example.invalid"));
+});

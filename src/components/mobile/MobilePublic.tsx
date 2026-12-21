@@ -1,4 +1,5 @@
 "use client";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Locale } from "../../lib/locales";
@@ -38,13 +39,24 @@ function Mark({ name }: { name: string }) {
     </svg>
   );
 }
+function subscribeHash(update: () => void) {
+  window.addEventListener("hashchange", update);
+  return () => window.removeEventListener("hashchange", update);
+}
 export function MobileNav({ locale }: { locale: Locale }) {
   const path = usePathname();
+  const hash = useSyncExternalStore(
+    subscribeHash,
+    () => window.location.hash,
+    () => "",
+  );
   const data = usePublicNavigation();
   const { features } = useSiteConfig();
   if (!data || (locale !== "en" && locale !== "zh")) return null;
   const zh = locale === "zh";
   const base = "/" + locale;
+  const account = path === base + "/account";
+  const viewingOrders = hash === "#orders";
   const links = [[base, "home", zh ? "首页" : "Home"]];
   if (data.paths.includes(base + "/services"))
     links.push([base + "/services", "services", zh ? "来华服务" : "Services"]);
@@ -58,21 +70,32 @@ export function MobileNav({ locale }: { locale: Locale }) {
     links.push([base + "/guides", "guide", zh ? "指南" : "Guides"]);
   return (
     <nav className="mobile-nav" aria-label={zh ? "手机导航" : "Mobile navigation"}>
-      {links.map(([href, key, label]) => (
-        <Link
-          key={key}
-          href={href}
-          prefetch={false}
-          aria-current={
-            path === href || (key === "services" && path.startsWith(href + "/"))
-              ? "page"
-              : undefined
-          }
-        >
-          <Mark name={key} />
-          {label}
-        </Link>
-      ))}
+      {links.map(([href, key, label]) =>
+        account && (key === "account" || key === "orders") ? (
+          <a
+            key={key}
+            href={key === "orders" ? "#orders" : "#account"}
+            aria-current={(key === "orders") === viewingOrders ? "page" : undefined}
+          >
+            <Mark name={key} />
+            {label}
+          </a>
+        ) : (
+          <Link
+            key={key}
+            href={href}
+            prefetch={false}
+            aria-current={
+              path === href || (key === "services" && path.startsWith(href + "/"))
+                ? "page"
+                : undefined
+            }
+          >
+            <Mark name={key} />
+            {label}
+          </Link>
+        ),
+      )}
     </nav>
   );
 }

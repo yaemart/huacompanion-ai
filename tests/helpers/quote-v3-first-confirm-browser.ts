@@ -77,6 +77,22 @@ async function agree(d: EntryBrowser, id: number, prior: number) {
   const checkbox = field(id, "input"),
     button = field(id, "button");
   await wait(d, "!!" + checkbox);
+  if (await d.evaluate("location.pathname === '/en/account'")) {
+    await wait(d, "!!document.querySelector('#orders .customer-quote-toggle[aria-expanded=true]')");
+    assert.equal(await d.evaluate("!!document.querySelector('.customer-identity')"), true);
+    assert.equal(await d.evaluate("!!" + field(id, ".quote-check strong")), true);
+    for (const width of [320, 390, 430, 1440]) {
+      await d.send("Emulation.setDeviceMetricsOverride", {
+        width,
+        height: 900,
+        mobile: false,
+        deviceScaleFactor: 1,
+      });
+      assert.equal(await d.evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+      assert.equal(await d.evaluate(checkbox + ".checked"), false);
+      assert.equal(await d.evaluate(button + ".disabled"), true);
+    }
+  }
   assert.equal(await d.evaluate(checkbox + ".checked"), false);
   assert.equal(await d.evaluate(button + ".disabled"), true);
   await d.evaluate(field(id, "summary") + ".click()");
