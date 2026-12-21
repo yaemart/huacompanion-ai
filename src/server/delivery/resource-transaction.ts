@@ -148,10 +148,11 @@ export async function resourceWrite(
       // booking end. Never allow a stale ledger authorization to commit.
       if (["confirm", "start", "work", "resume"].includes(action)) {
         const stale = await ctx.query(sql`SELECT 1 FROM delivery_arrangements a
-          WHERE a.id=${id} AND a.details->'payment'->>'proofDigest' IS NOT NULL
-          AND clock_timestamp()>=least((a.details->'payment'->>'validUntil')::timestamptz,
-            CASE WHEN ${action}='confirm' THEN a.expires_at
-                 WHEN ${action} IN ('start','work') THEN a.ends_at END)`);
+          WHERE a.id=${id} AND (
+            (${action}='confirm' AND clock_timestamp()>=a.expires_at)
+            OR (a.details->'payment'->>'proofDigest' IS NOT NULL AND
+              clock_timestamp()>=least((a.details->'payment'->>'validUntil')::timestamptz,
+                CASE WHEN ${action} IN ('start','work') THEN a.ends_at END)))`);
         if (stale.rows.length) return fail();
       }
       expected = text;

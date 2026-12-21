@@ -57,7 +57,7 @@ export async function gateFixture(
   const staff = () => staffDeliveryWorkspace(p, manager, caseID);
   const customer = () => customerDeliveryWorkspace(p, principal, caseID);
   const start = () => startItem(p, actor, command(3));
-  const book = async (duration = 3600000) => {
+  const book = async (duration = 3600000, holdMs?: number) => {
     await registerCapacity(p, manager, {
       protocol: "delivery-capacity-v1",
       teamID: team.id,
@@ -81,7 +81,7 @@ export async function gateFixture(
       ...command(1, manager),
       startsAt,
       endsAt: new Date(time + duration).toISOString(),
-      expiresAt: startsAt,
+      expiresAt: holdMs ? new Date(Date.now() + holdMs).toISOString() : startsAt,
       location: "Private meeting location",
       customerConditions: "Bring ticket",
     });

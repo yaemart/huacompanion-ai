@@ -10,6 +10,42 @@ try {
   const p = await getPayload({ config: (await import("../../src/payload.config")).default });
   try {
     const { gateFixture } = await import("../helpers/finance-gate-fixture");
+    const expiring = await gateFixture(p, db);
+    await db.query(`CREATE FUNCTION delay_pending() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN IF NEW.action='confirm' THEN
+      PERFORM pg_sleep(greatest(0,extract(epoch FROM expires_at-clock_timestamp()))) FROM delivery_arrangements WHERE id=NEW.arrangement_id;
+    END IF;
+    RETURN NEW; END $$;
+    CREATE TRIGGER delay_pending BEFORE INSERT ON delivery_resource_events FOR EACH ROW EXECUTE FUNCTION delay_pending()`);
+    try {
+      await assert.rejects(expiring.book(undefined, 3000), { status: 409 });
+    } finally {
+      await db.query(
+        "DROP TRIGGER delay_pending ON delivery_resource_events; DROP FUNCTION delay_pending()",
+      );
+    }
+    const item = expiring.base.itemID;
+    assert.deepEqual(
+      (await db.query("SELECT phase FROM delivery_arrangements WHERE item_id=$1", [item])).rows,
+      [{ phase: "reserved" }],
+    );
+    assert.equal(
+      (
+        await db.query(
+          "SELECT 1 FROM delivery_resource_usage WHERE item_id=$1 AND (phase<>'reserved' OR expires_at>clock_timestamp())",
+          [item],
+        )
+      ).rowCount,
+      0,
+    );
+    const e = expiring.a;
+    await e.send(await e.command(await e.pay(30000), e.part(0, 0, 30000)));
+    assert.equal((await expiring.customer()).items[0].schedule, null);
+    const afterExpiry = await expiring.staff();
+    assert.equal(afterExpiry.state, "itemized");
+    assert.equal(afterExpiry.stage, "accepted");
+    assert.equal(afterExpiry.items[0].schedule, null);
+    console.log("PASS FIN04 expired pending confirmation rolls back before funding");
     const x = await gateFixture(p, db);
     const booking = await x.book();
     assert.equal(booking.result.status, "pending");
