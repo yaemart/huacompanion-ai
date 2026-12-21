@@ -16,6 +16,8 @@ export function trialFormFixture(mode: string, fetcher: typeof fetch = fetch) {
   const native = createRequire(import.meta.url);
   const hooks = {
     ...React,
+    // Focus effects need a mounted DOM and are exercised by intake-form-browser.
+    useEffect: () => undefined,
     useState: (initial: unknown) => {
       const index = si++;
       if (!(index in state)) state[index] = initial;
@@ -51,6 +53,7 @@ export function trialFormFixture(mode: string, fetcher: typeof fetch = fetch) {
         crypto: { randomUUID: () => `c599bb86-09c3-4c88-92f4-${String(++keys).padStart(12, "0")}` },
         require: (name: string) => {
           if (name === "react") return hooks;
+          if (name === "./PublicNavigation") return { usePublicNavigation: () => null };
           if (name === "./SiteContext")
             return { useSiteConfig: () => ({ activeLocales: ["en", "zh"], features: {} }) };
           if (name === "next/link")

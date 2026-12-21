@@ -6,6 +6,11 @@ import { trialFormText } from "@/lib/trial-form-copy";
 import { defaultInquiryReplies } from "@/lib/intake-receipt";
 import { useSiteConfig } from "./SiteContext";
 
+function revealReceipt(target: HTMLDivElement | null) {
+  if (target && window.matchMedia("(max-width: 750px)").matches)
+    target.scrollIntoView({ block: "center" });
+}
+
 export function InquiryReceipt({
   locale,
   kind,
@@ -19,7 +24,7 @@ export function InquiryReceipt({
   const trialMode = process.env.NEXT_PUBLIC_FORM_MODE === "trial";
   if (!reference) return null;
   return (
-    <div className="preview-result" role="status">
+    <div ref={revealReceipt} className="preview-result" role="status">
       <b>
         {trialMode
           ? trialFormText(locale, "saved")

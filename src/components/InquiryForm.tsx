@@ -1,9 +1,10 @@
 "use client";
+import { ClosedEnquiry, usePublicNavigation } from "./PublicNavigation";
 import { InquiryReceipt } from "./InquiryReceipt";
 import { HousekeepingIntakeFields } from "./HousekeepingIntakeFields";
 import { homeText } from "@/lib/housekeeping-copy";
 import { homeRequestFields, homeProviderFields } from "@/lib/housekeeping";
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { services } from "@/lib/content";
 import { catalogCities } from "@/lib/catalog-options";
@@ -40,6 +41,7 @@ export function InquiryForm({
   initialValues?: Record<string, string>;
   catalogSelection?: CatalogSelection;
 }) {
+  const navigation = usePublicNavigation();
   const testMode = ["local", "trial"].includes(process.env.NEXT_PUBLIC_FORM_MODE || "");
   const trialMode = process.env.NEXT_PUBLIC_FORM_MODE === "trial";
   const [contactFax, setContactFax] = useState("");
@@ -66,6 +68,29 @@ export function InquiryForm({
     [errors, setErrors] = useState<Record<string, string>>({}),
     [checked, setChecked] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const focusError = useRef(false);
+  useEffect(() => {
+    if (!focusError.current || saving || attempted) return;
+    focusError.current = false;
+    const invalid = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    (invalid ?? heading.current)?.focus();
+  }, [errors, saving, attempted, step]);
+  const paused =
+    !partner &&
+    !supportConversation &&
+    navigation?.intakeOpen === false &&
+    (locale === "zh" || locale === "en") &&
+    !attempted;
+  // Restricted rehearsals exercise the real disabled endpoint. Public deep links retain attribution only.
+  const readOnly = paused && !navigation.restrictedTrial;
+  if (readOnly && !catalogSelection)
+    return (
+      <section className="section">
+        <h1>{c("Tell us about your plans.")}</h1>
+        <ClosedEnquiry locale={locale} />
+      </section>
+    );
   const labels: Record<string, string> = {
     ...Object.fromEntries(
       [...homeRequestFields, ...homeProviderFields].map((k) => [k, homeText(locale, k)]),
@@ -191,6 +216,7 @@ export function InquiryForm({
   };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (readOnly) return;
     if (catalogSelection?.error) {
       setSaveError(catalogSelection.error);
       return;
@@ -198,7 +224,7 @@ export function InquiryForm({
     const found = validateStep(kind, step, values, locale);
     setErrors(found);
     if (Object.keys(found).length) {
-      setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0);
+      focusError.current = true;
       return;
     }
     if (step < 3) move(step + 1);
@@ -254,7 +280,7 @@ export function InquiryForm({
             setAttempted(false);
             setErrors(result.fields || {});
             setStep(errorStep(kind, result.fields || {}));
-            setTimeout(() => heading.current?.focus(), 0);
+            focusError.current = true;
             setSaveError(
               result.fields?.source || c("Please check the highlighted fields before continuing."),
             );
@@ -316,6 +342,7 @@ export function InquiryForm({
             )}
           </p>
         </div>
+        {paused && <ClosedEnquiry locale={locale} />}
         <div className="form-preview-note">
           {trialMode
             ? trialFormText(locale, "notice")
@@ -363,12 +390,14 @@ export function InquiryForm({
                 "由华伴统一承接咨询，档期和价格需另行确认。",
               )}
             </p>
-            <Link href={`/${locale}/request`}>
-              {c("Remove selection and start a general enquiry", "移除选择，重新填写一般咨询")}
-            </Link>
+            {!readOnly && (
+              <Link href={`/${locale}/request`}>
+                {c("Remove selection and start a general enquiry", "移除选择，重新填写一般咨询")}
+              </Link>
+            )}
           </div>
         )}
-        <form onSubmit={submit} noValidate>
+        <form ref={form} onSubmit={submit} noValidate>
           {!supportConversation && (
             <div hidden aria-hidden="true">
               <label htmlFor="contactFax">Leave this field empty</label>
@@ -385,7 +414,7 @@ export function InquiryForm({
           )}
           <fieldset
             className="form-body"
-            disabled={saving || !!receipt || attempted || !!catalogSelection?.error}
+            disabled={readOnly || saving || !!receipt || attempted || !!catalogSelection?.error}
           >
             <div className="form-heading">
               <span className="eyebrow">
@@ -404,10 +433,14 @@ export function InquiryForm({
                     {c("How can we help? Select all that apply.", "服务类别（可多选）")} *
                   </legend>
                   <div className="category-grid">
-                    {services.map((s) => (
+                    {services.map((s, index) => (
                       <label key={s.slug} className={categories.includes(s.slug) ? "chosen" : ""}>
                         <input
                           type="checkbox"
+                          aria-invalid={index === 0 && errors.categories ? true : undefined}
+                          aria-describedby={
+                            index === 0 && errors.categories ? "category-error" : undefined
+                          }
                           checked={categories.includes(s.slug)}
                           onChange={() =>
                             set(
@@ -424,7 +457,7 @@ export function InquiryForm({
                     ))}
                   </div>
                   {errors.categories && (
-                    <p role="alert" className="field-error">
+                    <p id="category-error" role="alert" className="field-error">
                       {errors.categories}
                     </p>
                   )}
@@ -744,32 +777,38 @@ export function InquiryForm({
               {saveError}
             </p>
           )}
-          <div className="form-navigation">
-            {step > 0 ? (
+          {!readOnly && (
+            <div className="form-navigation">
+              {step > 0 ? (
+                <button
+                  disabled={saving || !!receipt || attempted || !!catalogSelection?.error}
+                  className="back-button"
+                  type="button"
+                  onClick={() => move(step - 1)}
+                >
+                  ← {c("Back", "上一步")}
+                </button>
+              ) : (
+                <span />
+              )}
               <button
-                disabled={saving || !!receipt || attempted || !!catalogSelection?.error}
-                className="back-button"
-                type="button"
-                onClick={() => move(step - 1)}
+                className="button"
+                type="submit"
+                disabled={saving || !!receipt || intakeClosed}
               >
-                ← {c("Back", "上一步")}
+                {step === 3
+                  ? saving
+                    ? c("Saving…", "保存中…")
+                    : receipt
+                      ? c("Saved", "已保存")
+                      : testMode
+                        ? c("Submit test request", "提交测试信息")
+                        : c("Check preview", "检查预览")
+                  : c("Continue", "继续")}
+                <Icon name="arrow" size={20} />
               </button>
-            ) : (
-              <span />
-            )}
-            <button className="button" type="submit" disabled={saving || !!receipt || intakeClosed}>
-              {step === 3
-                ? saving
-                  ? c("Saving…", "保存中…")
-                  : receipt
-                    ? c("Saved", "已保存")
-                    : testMode
-                      ? c("Submit test request", "提交测试信息")
-                      : c("Check preview", "检查预览")
-                : c("Continue", "继续")}
-              <Icon name="arrow" size={20} />
-            </button>
-          </div>
+            </div>
+          )}
         </form>
       </div>
     </section>
