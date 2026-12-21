@@ -296,6 +296,13 @@ body:has(.mobile-nav) .article h1 {
   .mobile-home + .section .public-home-actions {
     display: none;
   }
+  .mobile-home + .section > :is(.eyebrow, p),
+  body:has(.mobile-home) .guide-copy p,
+  body:has(.mobile-nav)
+    footer
+    :is(.footer-main p, .footer-main > div > a:not(.brand), .footer-bottom) {
+    color: #566858;
+  }
   body:has(.mobile-nav) main .section,
   body:has(.mobile-nav) main.section {
     padding: 28px 5%;
