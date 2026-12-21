@@ -272,6 +272,27 @@ try {
       );
     }
     console.log("PASS FIN03 crossing the fixed deadline rolls back both receipts and consent");
+    const proposalKey = (
+      await db.query(
+        "SELECT operation_key FROM finance_events WHERE staff_id=$1 AND action='submit-terms' ORDER BY id DESC LIMIT 1",
+        [boss.id],
+      )
+    ).rows[0].operation_key;
+    await g.denied(
+      () =>
+        financeCommand(p, boss, {
+          ...base,
+          action: "grant-customer",
+          expectedActorID: boss.id,
+          targetCustomerID: body.expectedCustomerID,
+          operationKey: proposalKey,
+          grantRevision: 0,
+          capability: "view-funds",
+          startsAt: x.f.at(-1),
+          expiresAt: x.f.at(2),
+        }),
+      409,
+    );
     const stale = await approve(1);
     const current = await approve(2);
     await g.denied(() => sign(stale));

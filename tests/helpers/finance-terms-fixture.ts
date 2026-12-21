@@ -21,7 +21,7 @@ export async function financeTermsFixture(
   const { assertLegacyCaseWritable } =
     await import("../../src/server/business/quote-v3-legacy-guard");
   const { sql } = await import("@payloadcms/db-postgres");
-  const { x, principal, body } = await quoteConfirmFixture(
+  const { x, principal, body, headers } = await quoteConfirmFixture(
     p,
     false,
     hourly ? "delivery" : true,
@@ -272,6 +272,7 @@ export async function financeTermsFixture(
   return {
     x,
     principal,
+    headers,
     enroll,
     make,
     body,

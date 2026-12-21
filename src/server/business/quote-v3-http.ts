@@ -16,6 +16,15 @@ export async function quoteHTTP(request: Request, handle: (p: Payload) => Promis
     const { supportPayload } = await import("../support/auth");
     const p = await supportPayload();
     if (!(await quoteSnapshotReleased(p))) throw new CrmError("Quote service unavailable", 503);
+    // A finance-mode quote or amendment must never enter through a less restricted legacy route.
+    if (
+      process.env.HUA_FINANCE_STORAGE_RUN_ID !== undefined ||
+      process.env.HUA_FINANCE_SOURCE !== undefined ||
+      process.env.HUA_FINANCE_PURPOSE !== undefined
+    ) {
+      const { financeStorage } = await import("../finance/storage");
+      await financeStorage(p, true, async () => undefined);
+    }
     if (request.method === "POST") {
       const { checkOrigin } = await import("../content/auth");
       checkOrigin(request);

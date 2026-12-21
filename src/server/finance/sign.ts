@@ -10,7 +10,7 @@ import { currentQuoteV3Customer, type QuoteV3CustomerPrincipal } from "../custom
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import { nativeConfirmation } from "../business/quote-v3-receipts";
 import { firstFixedDeadline, historicalContract } from "./historical";
-import { fail } from "./receipts";
+import { fail, rejectOtherAction } from "./receipts";
 import { prepareFinanceWrite } from "./transaction";
 import { requireApprovedTerms, type ApprovedTerms } from "./terms";
 import { bindingSignature, verifiedBinding, type TermsBinding } from "./binding";
@@ -183,7 +183,10 @@ export async function existingConsent(
   const { rows } =
     await ctx.query(sql`SELECT b.quote_id,b.confirmation_event,t.case_id,b.finance_event
     FROM finance_term_bindings b JOIN finance_terms t ON t.id=b.terms_id WHERE b.customer_id=${customer.id} AND b.operation_key=${key}`);
-  if (!rows.length) return null;
+  if (!rows.length) {
+    if (input) await rejectOtherAction(ctx, "customer", customer.id, key, input.action);
+    return null;
+  }
   const row = rows[0];
   await authority(ctx, principal, Number(row.case_id), customer.id);
   if (!row.finance_event) return input ? fail(409) : null;
