@@ -3,6 +3,9 @@ import type { MigrateDownArgs, MigrateUpArgs } from "@payloadcms/db-postgres";
 const tables = ["finance_reconciliations", "finance_statements", "finance_evidence_reads"];
 export async function up({ db }: MigrateUpArgs) {
   await db.execute(`
+ ALTER TABLE finance_events ADD COLUMN reconciliation_case_id integer REFERENCES finance_term_scopes(case_id),
+ ADD CONSTRAINT finance_day_case CHECK((action='reconcile')=(reconciliation_case_id IS NOT NULL));
+ CREATE INDEX finance_day_case_lookup ON finance_events(reconciliation_case_id) WHERE reconciliation_case_id IS NOT NULL;
  CREATE TABLE finance_statements(
  id serial PRIMARY KEY, case_id integer NOT NULL REFERENCES finance_term_scopes(case_id),
  provider integer NOT NULL CHECK(provider>=0),channel text NOT NULL CHECK(channel='fixture-bank'),
@@ -41,5 +44,6 @@ export async function down({ db }: MigrateDownArgs) {
  RAISE EXCEPTION 'Preserve finance reconciliation history' USING ERRCODE='23514';
  END IF; END $$;
 
- DROP TABLE ${tables.join(",")};`);
+ DROP TABLE ${tables.join(",")};
+ ALTER TABLE finance_events DROP COLUMN reconciliation_case_id;`);
 }

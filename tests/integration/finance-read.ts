@@ -174,7 +174,11 @@ try {
     assert.equal((await readFinance(p, actor, q)).installments[0].reason, null);
     assert.deepEqual(await a.send(cmd), first);
     assert.equal((await preview()).previous?.revision, 2);
-    await statement([entries[0], entries[0], { ...entries[1], status: "unknown" }]);
+    await statement([
+      entries[0],
+      { ...entries[0], amountMinor: 300, status: "unknown" },
+      { ...entries[1], status: "unknown" },
+    ]);
     const errors = await preview();
     assert.ok(errors.rows[0].issues.includes("duplicate"));
     assert.ok(errors.rows[1].issues.includes("unknown"));
@@ -192,7 +196,7 @@ try {
       VALUES(${gateID},0,'fixture-bank',7,'CNY','2025-01-02','[]'::jsonb)`);
     });
     const previewGate = (await readFinance(p, checker, { caseID: gateID, day: scope })).day!;
-    await g.send({
+    const gateReceipt = await g.send({
       ...cmd,
       caseID: gateID,
       expectedCaseRevision: await g.f.revision(),
@@ -203,6 +207,70 @@ try {
     });
     assert.equal((await gate.read()).payment, "pending");
     console.log("PASS FIN04 missing bank evidence blocks previously eligible schedule");
+    const { amendmentFixture } = await import("../helpers/finance-amendment-fixture");
+    const amend = await amendmentFixture(p, db);
+    const af = amend.a.f;
+    const proposal = await amend.prepare();
+    await proposal.approve();
+    await proposal.send();
+    await amend.a.grant(Number(af.independent.id), "reconcile", 3);
+    const date = (
+      await db.query(
+        "SELECT to_char((command->>'occurredAt')::timestamptz AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD') AS day FROM finance_payments WHERE id=$1",
+        [amend.payment.objectID],
+      )
+    ).rows[0].day;
+    await financeStorage(p, false, async ({ query }) => {
+      await query(sql`INSERT INTO finance_statements(case_id,provider,channel,account,currency,business_day,entries)
+ VALUES(${af.caseID},0,'fixture-bank',7,'CNY',${date}::date,'[]'::jsonb)`);
+    });
+    const report = (
+      await readFinance(p, af.independent, {
+        caseID: af.caseID,
+        day: { ...scope, businessDate: date },
+      })
+    ).day!;
+    await amend.a.send({
+      ...cmd,
+      caseID: af.caseID,
+      businessDate: date,
+      expectedCaseRevision: await af.revision(),
+      expectedActorID: af.independent.id,
+      operationKey: randomUUID(),
+      sourceDigest: report.sourceDigest,
+      cutoffEventID: report.cutoffEventID,
+    });
+    await assert.rejects(proposal.confirm(await proposal.command()), { status: 409 });
+    assert.equal((await amend.balances()).source.version, 1);
+    await db.query("ALTER TABLE finance_reconciliations DISABLE TRIGGER finance_append");
+    try {
+      await db.query("DELETE FROM finance_reconciliations WHERE event_id=$1", [
+        gateReceipt.objectID,
+      ]);
+    } finally {
+      await db.query("ALTER TABLE finance_reconciliations ENABLE TRIGGER finance_append");
+    }
+    await assert.rejects(gate.read(), { status: 503 });
+    const late = await a.pay(1, "2025-01-02T16:15:00.000Z");
+    await a.send(await a.command(late, a.part(2, 0, 1)));
+    const updated = await preview();
+    const record = (
+      await db.query("SELECT command FROM finance_payments WHERE id=$1", [payment.objectID])
+    ).rows[0].command;
+    await financeCommand(p, actor, { ...record, operationKey: randomUUID(), reference: "?" });
+    assert.ok(updated.cutoffEventID > errors.cutoffEventID);
+    assert.ok(
+      errors.rows.some(
+        (r) =>
+          r.statementMinor === "300" &&
+          r.issues.includes("unknown") &&
+          r.issues.includes("duplicate"),
+      ),
+    );
+    console.log(
+      "PASS FIN04/06 missing batch fails closed, held amendment blocked, duplicate and cross-day records retained",
+    );
+    assert.ok((await preview()).rows.some((r) => r.issues.includes("invalid-reference")));
     await revoke();
     await assert.rejects(a.send(cmd));
     await assert.rejects(preview());

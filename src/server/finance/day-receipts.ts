@@ -22,6 +22,7 @@ export function verifyDay(ctx: DeliveryContext, row: Record<string, unknown>, cm
     new Date(String(row.due_at)).toISOString(),
   ]);
   if (
+    row.reconciliation_case_id !== cmd.caseID ||
     row.reviewer !== cmd.expectedActorID ||
     row.operation_key !== cmd.operationKey ||
     row.scope !== scopeKey(cmd.caseID, cmd) ||
@@ -40,18 +41,26 @@ export function verifyDay(ctx: DeliveryContext, row: Record<string, unknown>, cm
 // without requiring a new session or relying on an unsigned copy of the hold flags.
 export async function dayHolds(ctx: DeliveryContext, caseID: number) {
   const { rows } =
-    await ctx.query(sql`SELECT DISTINCT ON(b.scope) b.*,e.id,e.input_digest,e.fact_digest,e.operation_key,
+    await ctx.query(sql`SELECT b.*,e.id,e.reconciliation_case_id,e.input_digest,e.fact_digest,e.operation_key,s.case_id,
  r.signature,r.revision,r.object_id,r.result_code
- FROM finance_reconciliations b JOIN finance_statements s ON s.id=b.statement_id
- JOIN finance_events e ON e.id=b.event_id LEFT JOIN finance_receipts r ON r.event_id=b.event_id
- WHERE s.case_id=${caseID} ORDER BY b.scope,b.version DESC`);
+ FROM finance_events e LEFT JOIN finance_reconciliations b ON b.event_id=e.id
+ LEFT JOIN finance_statements s ON s.id=b.statement_id LEFT JOIN finance_receipts r ON r.event_id=e.id
+ WHERE e.reconciliation_case_id=${caseID} ORDER BY b.scope,b.version DESC`);
+  const heads = new Map<string, { event: number; version: number }>();
   const holds = new Set<number>();
   for (const row of rows) {
+    if (row.case_id !== caseID || !row.command) return fail(503);
     const cmd = parseFinance(row.command);
     if (cmd.action !== "reconcile" || cmd.caseID !== caseID) return fail(503);
     verifyDay(ctx, row, cmd);
+    const scope = String(row.scope);
+    const head = heads.get(scope);
+    if (head && (head.event !== row.id || head.version !== row.version)) return fail(503);
+    heads.set(scope, { event: Number(row.previous), version: Number(row.version) - 1 });
+    if (head) continue;
     const result: { rows: Match[] } = JSON.parse(String(row.report));
     for (const item of result.rows) if (item.hold && item.paymentID) holds.add(item.paymentID);
   }
+  for (const head of heads.values()) if (head.version !== 0 || head.event !== 0) return fail(503);
   return holds;
 }

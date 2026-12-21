@@ -56,7 +56,7 @@ export async function prepareAmendment(
       const blocks = await ctx.query(
         sql`SELECT 1 FROM finance_adjustment_blocks WHERE root_id=${p.rootID} LIMIT 1`,
       );
-      if (p.pending || blocks.rows.length) return fail(409);
+      if (p.pending || p.reconciliationHold || blocks.rows.length) return fail(409);
       const retained = left < assigned ? left : assigned;
       left -= retained;
       sources.push({

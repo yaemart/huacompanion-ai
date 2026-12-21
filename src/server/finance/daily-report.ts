@@ -26,6 +26,13 @@ export function scopeKey(caseID: number, d: Day) {
     d.businessDate,
   ]);
 }
+function pendingKey(channel: string, reference: string) {
+  try {
+    return normalizeReference(channel, reference);
+  } catch {
+    return null;
+  }
+}
 function entry(raw: Record<string, unknown>, d: Day, index: number) {
   const { reference, amountMinor, occurredAt, status } = raw;
   if (
@@ -101,13 +108,19 @@ export async function dailyReport(ctx: DeliveryContext, caseID: number, d: Day, 
  AND ((p.command->>'occurredAt')::timestamptz AT TIME ZONE 'Asia/Shanghai')::date=${d.businessDate}::date
  ORDER BY p.id`);
   const matches: Match[] = [];
-  const seen = new Set<string>();
+  const consumed = new Set<number>();
   const keys = rows.map((r) => {
     const cmd = parsePayment(r.command, false);
     if (cmd.action !== "register-payment") return fail(503);
-    return normalizeReference(d.channel, cmd.reference);
+    return pendingKey(d.channel, cmd.reference);
   });
-  const duplicates = new Set(keys.filter((k, i) => keys.indexOf(k) !== i));
+  const duplicates = new Set<string>();
+  const seen = new Set<string>();
+  for (const key of keys)
+    if (key) {
+      if (seen.has(key)) duplicates.add(key);
+      seen.add(key);
+    }
   const approval =
     state.status === "known"
       ? (
@@ -117,22 +130,39 @@ export async function dailyReport(ctx: DeliveryContext, caseID: number, d: Day, 
         ).rows[0]
       : undefined;
   let cutoff = Number(approval?.event_id ?? 0);
-  for (const r of rows) {
+  // A gap also changes when another account/day funds this payee or an amendment is signed.
+  if (state.status === "known") {
+    const versions = await ctx.query(
+      sql`SELECT max(approval_event) AS event FROM finance_amendments WHERE case_id=${caseID} AND terms_id=${state.source.termsID}`,
+    );
+    cutoff = Math.max(cutoff, Number(versions.rows[0].event ?? 0));
+    for (const payment of state.payments) {
+      if (
+        payment.currency !== d.currency ||
+        (payment.payee.kind === "company" ? 0 : payment.payee.id) !== provider
+      )
+        continue;
+      for (const event of payment.events) cutoff = Math.max(cutoff, event);
+    }
+  }
+  for (const [index, r] of rows.entries()) {
     const cmd = parsePayment(r.command, false);
     if (cmd.action !== "register-payment") return fail(503);
     await checkPayment(ctx, cmd, Number(r.id), Number(r.event_id));
     const p = state.payments.find((p) => p.id === r.id);
     if (r.verified && !p) return fail(503);
     cutoff = Math.max(cutoff, Number(r.event_id), Number(r.reviewed ?? 0), ...(p?.events ?? []));
-    const key = normalizeReference(d.channel, cmd.reference);
-    seen.add(key);
-    const sources = groups.get(key) ?? [];
-    const line = sources[0];
+    const key = keys[index];
+    if (!key && r.verified) return fail(503);
+    const sources = key ? (groups.get(key) ?? []) : [];
+    const line = sources.find((s) => !consumed.has(s.index));
+    if (line) consumed.add(line.index);
     const amount = p?.principal ?? BigInt(cmd.amountMinor);
     const issues: string[] = [];
+    if (!key) issues.push("invalid-reference");
     if (!p) issues.push("unverified");
     if (!line) issues.push("missing-evidence");
-    if (sources.length > 1 || duplicates.has(key)) issues.push("duplicate");
+    if (sources.length > 1 || (key && duplicates.has(key))) issues.push("duplicate");
     if (line?.status === "unknown") issues.push("unknown");
     if (line && (BigInt(line.amountMinor) !== amount || line.utc !== cmd.occurredAt))
       issues.push("mismatch");
@@ -156,7 +186,7 @@ export async function dailyReport(ctx: DeliveryContext, caseID: number, d: Day, 
     });
   }
   for (const line of bank)
-    if (!seen.has(line.key)) {
+    if (!consumed.has(line.index)) {
       const issues = ["unmatched"];
       if (line.status === "unknown") issues.push("unknown");
       if (groups.get(line.key)!.length > 1) issues.push("duplicate");

@@ -36,7 +36,7 @@ export async function existingDay(
   if (input) await authorize(ctx, user, input);
   const actor = await recheckNativeStaff(ctx.p, user, ctx.req);
   const { rows } =
-    await ctx.query(sql`SELECT e.id,e.operation_key,e.action,e.input_digest,e.fact_digest,b.*,r.signature,r.revision,r.object_id,r.result_code
+    await ctx.query(sql`SELECT e.id,e.reconciliation_case_id,e.operation_key,e.action,e.input_digest,e.fact_digest,b.*,r.signature,r.revision,r.object_id,r.result_code
  FROM finance_events e LEFT JOIN finance_reconciliations b ON b.event_id=e.id
  LEFT JOIN finance_receipts r ON r.event_id=e.id
  WHERE e.actor_kind='staff' AND e.actor_id=${actor.id} AND e.operation_key=${key}`);
@@ -70,8 +70,8 @@ export async function reconcile(
   const input = digestCommand(cmd);
   const fact = hash([scope, day.statementID, previous, report, dueAt]);
   const { rows } =
-    await ctx.query(sql`INSERT INTO finance_events(actor_kind,actor_id,staff_id,operation_key,action,input_digest,fact_digest)
- VALUES('staff',${actor},${actor},${cmd.operationKey},'reconcile',${input},${fact}) RETURNING id`);
+    await ctx.query(sql`INSERT INTO finance_events(actor_kind,actor_id,staff_id,operation_key,action,input_digest,fact_digest,reconciliation_case_id)
+ VALUES('staff',${actor},${actor},${cmd.operationKey},'reconcile',${input},${fact},${cmd.caseID}) RETURNING id`);
   const id = Number(rows[0].id);
   const result = financeReceipt({
     action: cmd.action,
