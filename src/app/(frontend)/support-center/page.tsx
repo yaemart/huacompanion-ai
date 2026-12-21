@@ -1,3 +1,4 @@
+import "@/components/mobile/support.css";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { supportAuth } from "@/server/support/auth";

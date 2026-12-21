@@ -10,3 +10,19 @@ export function staffKeyboardOverlap(
   // Ignore the small difference caused by browser chrome expanding and collapsing.
   return Number.isFinite(overlap) && overlap >= 80 ? Math.round(overlap) : 0;
 }
+
+export type StaffMessageDraft = {
+  id: number;
+  action: "note" | "reply";
+  text: string;
+  key: string;
+};
+
+export function staffDraft(
+  existing: StaffMessageDraft | null,
+  id: number,
+  action: StaffMessageDraft["action"],
+  text: string,
+) {
+  if (existing?.id === id && existing.action === action && existing.text === text) return existing;
+}

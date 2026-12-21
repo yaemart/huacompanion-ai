@@ -43,7 +43,7 @@ export function MobileSaveBar({
     const observer = new ResizeObserver(measure);
     observer.observe(toolbar);
     measure();
-    function update() {
+    function update(event?: Event) {
       if (!viewport) return;
       const focused = document.activeElement;
       const typing =
@@ -51,17 +51,21 @@ export function MobileSaveBar({
         (focused.isContentEditable || focused.matches(fieldSelector));
       // Keep the bar steady when tapping Save blurs an input before the keyboard has closed.
       const next = staffKeyboardOverlap(window.innerHeight, viewport, typing || current > 0);
-      if (next === current) return;
+      if (next === current && event?.type !== "focusin") return;
       const opening = next > current;
       current = next;
       root.style.setProperty(overlaps, `${next}px`);
-      if (opening && typing) {
+      if ((opening || event?.type === "focusin") && typing) {
         window.cancelAnimationFrame(focusFrame);
         focusFrame = window.requestAnimationFrame(() => {
           if (document.activeElement !== focused) return;
           const toolbarTop = toolbar.getBoundingClientRect().top;
           const field = focused.getBoundingClientRect();
           const available = toolbarTop - viewport.offsetTop;
+          if (field.top < viewport.offsetTop && field.height < available - 16) {
+            window.scrollBy({ top: field.top - viewport.offsetTop - 12, behavior: "instant" });
+            return;
+          }
           if (field.height < available - 16 && field.bottom + 12 > toolbarTop) {
             window.scrollBy({ top: field.bottom + 12 - toolbarTop, behavior: "instant" });
           }
@@ -91,6 +95,18 @@ export function MobileSaveBar({
       className={fixed ? "staff-mobile-save staff-mobile-save--fixed" : "staff-mobile-save"}
     >
       {children}
+      {mobile && (
+        <button
+          type="button"
+          className="staff-keyboard-dismiss"
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => {
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+          }}
+        >
+          收起键盘
+        </button>
+      )}
     </div>
   );
 }

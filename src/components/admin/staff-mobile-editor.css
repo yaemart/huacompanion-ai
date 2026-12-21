@@ -39,6 +39,8 @@
   }
 
   .staff-mobile-save {
+    display: flex;
+    flex-direction: column;
     position: fixed;
     inset-inline: 0;
     inset-block-end: var(--staff-keyboard-overlap, 0px);
@@ -83,5 +85,45 @@
   body:has(.payload__modal-item--enter, .payload__modal-item--enterDone)
     > .staff-mobile-save--fixed {
     visibility: hidden;
+  }
+}
+
+.staff-mobile-save .staff-keyboard-dismiss {
+  display: none;
+}
+
+@media (max-width: 750px) {
+  body:has(
+      :is(input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable="true"]):focus
+    )
+    .staff-mobile-save
+    .staff-keyboard-dismiss {
+    display: block;
+    width: auto;
+    order: -1;
+    margin: 0 0 5px auto;
+    min-height: 44px;
+    border: 1px solid #b2c6b9;
+    color: #164237;
+    border-radius: 10px;
+    padding: 6px 14px;
+    background: #eef5ef;
+    font-size: 15px;
+  }
+  .staff-inquiry-status :is(button, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+    min-height: 44px;
+    margin-block: 4px;
+  }
+  .staff-inquiry-status label {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .staff-inquiry-status [role="status"] {
+    padding: 10px;
+    border-inline-start: 3px solid #b67524;
+    overflow-wrap: anywhere;
   }
 }
