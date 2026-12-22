@@ -88,6 +88,7 @@ export async function downgradeTransfers(db: pg.Client) {
 export async function upgrade(
   db: pg.Client,
   identityOnly:
+    | "empty"
     | boolean
     | "grants"
     | "terms"
@@ -114,6 +115,7 @@ export async function upgrade(
   const count =
     typeof identityOnly === "string"
       ? {
+          empty: 10,
           transfer: 1,
           amendment: 2,
           corrections: 3,
@@ -141,7 +143,14 @@ export async function upgrade(
     throw error;
   }
   const old = (await databaseFingerprints(db)).filter((r) => r.table !== "payload_migrations");
-  if (identityOnly === "transfer") {
+  if (identityOnly === "empty") {
+    assert.ok(
+      !old.some(
+        (r) =>
+          r.table.startsWith("finance_") || (r.table === "service_cases" && Number(r.count) > 0),
+      ),
+    );
+  } else if (identityOnly === "transfer") {
     assert.ok(old.some((r) => r.table === "finance_amendments" && Number(r.count) > 0));
     assert.ok(!old.some((r) => r.table.startsWith("finance_transfer")));
   } else if (identityOnly === "amendment") {

@@ -1,6 +1,7 @@
 # 当前交接索引
 
-- 2026-12-22 [P3a F18 两客户入口付款条款签认与回执恢复](handoffs/shanghai-p3a-f18-customer.md) · [一页小结](shanghai-p3a-f18-customer-summary.md)。基于 #293，待合并，限隔离库。
+- 2026-12-23 [P3a F19 存量资金盘点、重复升级与只读恢复](handoffs/shanghai-p3a-f19-restore.md) · [一页小结](shanghai-p3a-f19-restore-summary.md)。基于 #294，待合并，限隔离库。
+- 2026-12-22 [P3a F18 两客户入口付款条款签认与回执恢复](handoffs/shanghai-p3a-f18-customer.md) · [一页小结](shanghai-p3a-f18-customer-summary.md)。随 #294 合并，main 8/8，限隔离库。
 - 2026-12-22 [P3a F17 财务核款、调账与对账工作台](handoffs/shanghai-p3a-f17-finance-desk.md) · [一页小结](shanghai-p3a-f17-finance-desk-summary.md)。随 #293 合并，main 8/8，限隔离库。
 - 2026-12-22 [P3a F16 员工付款条款、独立审批与授权](handoffs/shanghai-p3a-f16-staff.md) · [一页小结](shanghai-p3a-f16-staff-summary.md)。随 #292 合并，main 8/8，限隔离库。
 - 2026-12-21 [P3a F15 原生资金接口与回执](handoffs/shanghai-p3a-f15-http.md) · [一页小结](shanghai-p3a-f15-http-summary.md)。随 #290 合并，main 8/8，限隔离库。
