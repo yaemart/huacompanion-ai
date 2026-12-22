@@ -15,6 +15,7 @@ export const financeModes = Object.freeze([
   "finance-http",
   "finance-staff-ui",
   "finance-desk",
+  "finance-customer-ui",
 ]);
 
 export function financeRunID() {

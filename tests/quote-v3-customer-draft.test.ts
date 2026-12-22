@@ -46,3 +46,25 @@ for (const track of [undefined, "legacy"] as const)
       quoteV3CustomerDraft({ ...target, expectedQuoteUpdatedAt: "0000-01-01T00:00:00.000Z" }, key),
     );
   });
+test("joint draft binds both approvals, preserves explicit consent and rejects legacy downgrade", () => {
+  const joint = { jointDigest: "c".repeat(64), envelopeDigest: "d".repeat(64) };
+  const d = quoteV3CustomerDraft({ ...target, joint }, key);
+  const body = JSON.parse(d.body);
+  assert.equal(body.agree, true);
+  assert.equal(body.confirmationVersion, 3);
+  assert.deepEqual(parseQuoteV3Confirm(body), body);
+  const restore = (patch: object) =>
+    restoreQuoteV3CustomerDraft(JSON.stringify({ ...d, ...patch }));
+  assert.deepEqual(restore({}), { ...d, state: "unknown" });
+  for (const patch of [
+    { confirmationVersion: 2 },
+    { joint: undefined },
+    { track: "legacy" },
+    { joint: { ...joint, extra: true } },
+    { joint: { ...joint, envelopeDigest: "e".repeat(64) } },
+    { body: JSON.stringify({ ...body, agree: false }) },
+  ]) {
+    assert.equal(restore(patch), undefined);
+  }
+  assert.throws(() => quoteV3CustomerDraft({ ...target, joint, track: "legacy" }, key));
+});

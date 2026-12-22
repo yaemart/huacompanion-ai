@@ -1,4 +1,5 @@
 "use client";
+import { FundsBoundary, CustomerFunds } from "./CustomerFunds";
 import CustomerDelivery from "./CustomerDelivery";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/locales";
@@ -406,7 +407,17 @@ export default function CustomerPortal({
               </h3>
               {!deliveryEnabled && <p>{status(c.stage)}</p>}
               <p>{c.customerSummary}</p>
-              {c.publicArrangement && (
+              {c.confirmationBlocked && (
+                <FundsBoundary
+                  enabled
+                  customerID={data.customerID}
+                  caseID={c.id}
+                  zh={locale === "zh"}
+                >
+                  <CustomerFunds />
+                </FundsBoundary>
+              )}
+              {!c.confirmationBlocked && c.publicArrangement && (
                 <p>
                   {t[25]}: {c.publicArrangement} {date(c.scheduledAt)}
                 </p>

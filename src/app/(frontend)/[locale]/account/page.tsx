@@ -1,6 +1,7 @@
 import { deliveryEnvironmentMatches } from "@/server/delivery/transaction";
 import { Header } from "@/components/Header";
 import "@/components/mobile/customer.css";
+import "@/components/customer/customer-funds.css";
 import { PublicPage } from "@/components/content/PublicPage";
 import { notFound } from "next/navigation";
 import { isLocale } from "@/lib/locales";

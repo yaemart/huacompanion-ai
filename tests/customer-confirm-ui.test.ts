@@ -190,15 +190,19 @@ test("a null published quote row is a read error, not a portal crash", () => {
       ? react
       : id === "./QuoteConfirm"
         ? { useQuoteConfirmation: () => ({ panel: () => null }), QuoteConfirm: () => null }
-        : id === "./QuoteRead" || id === "./CustomerDelivery"
-          ? { default: () => null }
-          : fromComponent(id.startsWith(".") && !id.endsWith(".ts") ? id + ".ts" : id),
+        : id === "./CustomerFunds"
+          ? { FundsBoundary: ({ children }: { children: unknown }) => children }
+          : id === "./QuoteRead" || id === "./CustomerDelivery"
+            ? { default: () => null }
+            : fromComponent(id.startsWith(".") && !id.endsWith(".ts") ? id + ".ts" : id),
   );
   const tree = mod.default({ customerID: 4, locale: "en", onExpired() {} });
   const cases = tree.props.children.find((n: { props?: { url?: string } }) =>
     n?.props?.url?.includes("resource=cases"),
   );
-  const quotes = cases.props.render(serviceCase).props.children.at(-1);
+  const boundary = cases.props.render(serviceCase);
+  assert.equal(boundary.props.enabled, false);
+  const quotes = boundary.props.children.props.children.at(-1);
   const html = renderToStaticMarkup(quotes.props.render(null));
   assert.match(html, /role="alert"/);
   assert.doesNotMatch(html, /<(button|input)/);

@@ -846,9 +846,10 @@ export async function customerBusinessRead(
         req,
       });
       const modern = await hasQuoteV3(p, c.id, req);
+      const paymentPlan = await requiresTerms(p, req, c.id);
       cases.push({
         ...(modern && offer ? await offer(c.id) : undefined),
-        ...((await requiresTerms(p, req, c.id)) ? { confirmationBlocked: true } : {}),
+        ...(paymentPlan ? { confirmationBlocked: true } : {}),
         id: c.id,
         inquiry: q.id,
         reference: q.reference,
@@ -856,8 +857,8 @@ export async function customerBusinessRead(
         stage: c.stage,
         revision: c.revision,
         customerSummary: c.customerSummary || "",
-        scheduledAt: c.resourceConfirmed ? c.scheduledAt || null : null,
-        publicArrangement: c.resourceConfirmed ? c.publicArrangement || "" : "",
+        scheduledAt: !paymentPlan && c.resourceConfirmed ? c.scheduledAt || null : null,
+        publicArrangement: !paymentPlan && c.resourceConfirmed ? c.publicArrangement || "" : "",
         latestQuote: modern
           ? await readPublicQuoteLatest(p, c, req)
           : relationID(c.latestQuote) || null,
