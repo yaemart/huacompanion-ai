@@ -1,14 +1,16 @@
 # 上海首批订单分阶段实施计划
 
+**2026-12-23 统一接续入口。** [第 18 章：剩余开发与上线路线图](../../planning/shanghai-first-orders/18-release-roadmap.md)维护最近一周范围映射、候选日历、G0–G5 验收、Codex 可推进事项和 B01–B08 待确认依赖。本次仅更新计划。F01–F18 已合并，下一批 F19/F20；P3b/P3c、客户与 AI、供应治理和 M05 同时纳入。日历为条件估算，不是营业批准。原批次正文与历史证据保留，旧“下一步”不得作为重做依据。
+
 **长期方向。** 依据[华伴 2026–2036 项目总纲](../../tasks/2026-12-20-hua-strategy.md)，面向个人、企业及其授权 AI 智能体提供中国本地服务。上海首单用来验证履约、替补、责任和经营贡献。外部智能体作为新增入口，共用同一订单和账本。
 
 **战略核对基线。** F04 与智能体规划已顺序合并。下列“当前基线”和“下一步”随各财务批次记录，续接时以最新已合并提交和对应 CI 为准。智能体规划不重启已完成批次。
 
 **2026-12-20 · 方案 C 已接受。** 上海首批服务为落地协助、驾驶资格办理协助和租车协调。目标是让客户从匿名咨询走到有权确认、可交付、可核账的首单，再用复购与贡献数据判断是否扩展权益。首发英文，中文用于现有入口、运营与对照验收。
 
-**当前基线。** [#272](https://github.com/yaemart/huacompanion-ai/pull/272) 合入 `82d4257`，[main CI #1396](https://github.com/yaemart/huacompanion-ai/actions/runs/50567512127) 八项成功。[#273](https://github.com/yaemart/huacompanion-ai/pull/273) 随后合入 `33090ba`，[main CI #1399](https://github.com/yaemart/huacompanion-ai/actions/runs/50570151222) 八项成功。P2a–P2c 已完成隔离技术验收，P3a 已合并 F01–F04，售前原 50 题已通过离线严格回归。[实施位置与逐次合并证据](../../planning/shanghai-first-orders/13-implementation-position.md) · [一页小结](../../shanghai-first-orders-plan-integration-summary.md)
+**当前基线。** [PR294](https://github.com/yaemart/huacompanion-ai/pull/294) 合入 `b5e6d3d20387b22f8b0bcf3151f3118a36b9157d`，[main CI #1511](https://github.com/yaemart/huacompanion-ai/actions/runs/51109527665)已实核成功。P2a–P2c 已有隔离技术验收，P3a F01–F18 已合并。手机 M01–M04 已合并，M05／PR291 待验；售前原 50 题已受控离线回归，不能称真实模型验收。[实施位置与合并证据](../../planning/shanghai-first-orders/13-implementation-position.md)
 
-**下一步。** [F05](../../handoffs/shanghai-p3a-f05-grants.md) 随 #274 合入 `0aa2a3d`，[main #1404](https://github.com/yaemart/huacompanion-ai/actions/runs/50577176693) 八项通过。已按顺序[核对四类场景并补充规则](../../planning/shanghai-first-orders/06-mixed-order-check.md)。[#275](https://github.com/yaemart/huacompanion-ai/pull/275) 合入 `0812f59`，[main #1411](https://github.com/yaemart/huacompanion-ai/actions/runs/50585369936) 八项通过。[F06](../../handoffs/shanghai-p3a-f06-terms.md) 复核兼容后随 [#276](https://github.com/yaemart/huacompanion-ai/pull/276) 合入 `acba379`，[main #1414](https://github.com/yaemart/huacompanion-ai/actions/runs/50591173486) 八项通过。[F07](../../handoffs/shanghai-p3a-f07-confirm.md) 随 [#277](https://github.com/yaemart/huacompanion-ai/pull/277) 合入 `76f67ea`，[main #1419](https://github.com/yaemart/huacompanion-ai/actions/runs/50604125725) 八项通过。[F08](../../handoffs/shanghai-p3a-f08-payments.md) 随 [#278](https://github.com/yaemart/huacompanion-ai/pull/278) 合入 `6808a9e`，[main #1424](https://github.com/yaemart/huacompanion-ai/actions/runs/50611759857) 八项通过。[F09](../../handoffs/shanghai-p3a-f09-allocations.md) 随 [#279](https://github.com/yaemart/huacompanion-ai/pull/279) 合入 `8417210`，[main #1431](https://github.com/yaemart/huacompanion-ai/actions/runs/50619277704) 八项通过。[F10](../../handoffs/shanghai-p3a-f10-corrections.md) 随 [#282](https://github.com/yaemart/huacompanion-ai/pull/282) 合入 `feb1430`，[main #1450](https://github.com/yaemart/huacompanion-ai/actions/runs/50636695833) 八项通过。[F11](../../handoffs/shanghai-p3a-f11-amendments.md) 随 [#284](https://github.com/yaemart/huacompanion-ai/pull/284) 合入 `3a70327`，[main #1455](https://github.com/yaemart/huacompanion-ai/actions/runs/50680514301) 八项通过。[F12](../../handoffs/shanghai-p3a-f12-transfers.md) 随 [#285](https://github.com/yaemart/huacompanion-ai/pull/285) 合入 `c631ca2`，[main #1460](https://github.com/yaemart/huacompanion-ai/actions/runs/50692901786) 八项通过。[F13](../../handoffs/shanghai-p3a-f13-gate.md) 随 [#286](https://github.com/yaemart/huacompanion-ai/pull/286) 合入 `558b967`，[main #1465](https://github.com/yaemart/huacompanion-ai/actions/runs/50782570502) 八项通过。[F14](../../handoffs/shanghai-p3a-f14-reconciliation.md) 随 [#287](https://github.com/yaemart/huacompanion-ai/pull/287) 合入 `d6a5a36`，[main #1477](https://github.com/yaemart/huacompanion-ai/actions/runs/50804242608) 八项通过。[F15](../../handoffs/shanghai-p3a-f15-http.md) 随 [#290](https://github.com/yaemart/huacompanion-ai/pull/290) 合入 `88f447b`，[main #1490](https://github.com/yaemart/huacompanion-ai/actions/runs/50907351450) 八项通过。[F16](../../handoffs/shanghai-p3a-f16-staff.md) 随 [#292](https://github.com/yaemart/huacompanion-ai/pull/292) 合入 `1a3ebcc`，[main #1501](https://github.com/yaemart/huacompanion-ai/actions/runs/51037869891) 八项通过。[F17](../../handoffs/shanghai-p3a-f17-finance-desk.md) 随 [#293](https://github.com/yaemart/huacompanion-ai/pull/293) 合入 `db4dacc`，[main #1506](https://github.com/yaemart/huacompanion-ai/actions/runs/51058135871) 八项通过。[F18](../../handoffs/shanghai-p3a-f18-customer.md) 在隔离库验证客户签认、逐笔转用授权和回执恢复。待用户决定合并且本次 main CI 全过后再开 F19。不部署，不改变营业开关。
+**下一步。** 从最新已验证主线接续 F19 升级恢复、F20 组合验收，再进入 P3b 退款结算、P3c 工时贡献和 P4。企业／个人自费／复订、供应商外包及治理、AI 原生接手和手机真机的适用验收依第 18 章分配到原阶段，不全部后置，也不全部设为首单前置。不部署，不改变营业开关。
 
 ## 平台化如何接入首单
 
@@ -38,16 +40,16 @@
 - [ ] **第二阶段 · PWA（M06）**。网页核心流程通过真机验收后，验证从主屏幕回访、断网提示、版本更新与回退。保留普通网页。
 - [ ] **第三阶段 · iOS 与 Android App（M07–M08）**。根据 PWA 回访证据和平台需求评审投入，复用业务后台，分平台试用、验收和决定上架。
 
-后两阶段不作为上海首单前置。三个阶段分别评审实施范围，保留 P3a F01–F20、P4 营业审批和 P5 原顺序。本次仅登记计划，未启动产品实施。
+后两阶段不作为上海首单前置。三个阶段分别评审实施范围，保留 P3a F01–F20、P4 营业审批和 P5 原顺序。M01–M04 当前成果与 M05 待验见第 18 章，本次文档整合不启动后续产品实施。
 
 ## 四条工作线如何配合
 
 | 工作线    | 负责角色与近期交付                                                                                                                              | 何时合并或停止                                                                                         |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 资金开发  | 财务开发依[已接受的 P3 设计](../specs/2026-12-18-shanghai-p3-finance-design.md)和[P3a 分批计划](2026-12-18-shanghai-p3a-funds.md)接续 F17、F18  | 一批一个 PR。F16 已合并，F17 验财务工作台，F18 接客户签认及恢复                                        |
+| 资金开发  | 财务开发依[已接受的 P3 设计](../specs/2026-12-18-shanghai-p3-finance-design.md)和[P3a 分批计划](2026-12-18-shanghai-p3a-funds.md)接续 F19、F20  | 一批一个 PR。F01–F18 已合并，F19 验升级恢复，F20 验组合链与 P3b 交接                                   |
 | 客户与 AI | 客服、内容审核和 CRM 负责人按[客户经营方案](../specs/2026-12-18-shanghai-customer-ai-design.md)复核 33、42 题，准备陌生问法与企业演练           | 可并行准备虚构资料、独立测试和差异清单。产品改动另审，权限、报价、客户资料和资金写入由对应主线串行整合 |
 | 经营准备  | 经营负责人按[经营手册 B01–B08](../../planning/shanghai-first-orders/12-operating-manual-working.md)登记核实人、适用产品、依据、批准日期和未决项 | 可并行补证。未核实的主体、人员、定价、退款、材料和容量继续限制对应经营动作。技术演练不代替经营签字     |
-| 手机端    | 产品与设计先交付 M01 的入口清单和双语原型，前端与测试按页面复用既有能力，运营负责真机走查                                                       | 原型可并行。导航、权限、报价与资金串行整合。越权、重复提交或无法求助时暂停相关推广                     |
+| 手机端    | M01–M04 已合并；前端和测试处理 M05 差异，运营安排两类真机及首次使用者，合并前复核 F18 组合                                                      | 原型可并行。导航、权限、报价与资金串行整合。越权、重复提交或无法求助时暂停相关推广                     |
 
 同一时间仅一个整合分支更新公共索引。其他工作先各自写交接和小结，在 PR 列明重叠文件、合并先后与复验范围。共用 `scripts/test-crm.mjs`、CI 或数据库配置的变更也须串行合并，保留客服、交付、报价、恢复等已有检查。
 
@@ -187,7 +189,7 @@ P2 已合并。P3 的技术验证仅限独占的虚构库。实际收款主体�
 
 - [x] F01–F02 已交付金额、分期、覆盖、命令、摘要和最小回执的纯契约。尚无运行时到账或资金放行证明。
 - [x] F03 已合并。建立 PG15 隔离运行器与追加存储，环境标记匹配但实际库不符须拒绝，验证不可改写、非空降级拒绝和零遗留。保留现有七项 CI 及客服专项入口，另加独立财务作业。
-- [x] F04 在任务分支接入财务主辅角色、原生会话及私有人员绑定。未开放资金命令。
+- [x] F04 财务主辅角色、原生会话及私有人员绑定已合并；资金后续仍按隔离验收和 P4 门禁执行。
 - [x] F05 已合入，接入授权、锁序和签名回执。按自然人验证多账号不得自核，撤权后不得回放。
 - [x] F05 合并且 main CI 全绿后完成企业场景核对，记录外包与智能体草稿转交差异。
 - [x] F06 已合并，冻结付款计划，验证独立审批和发送，增加条款摘要固定样例。
@@ -198,8 +200,9 @@ P2 已合并。P3 的技术验证仅限独占的虚构库。实际收款主体�
 - [x] F11 已合并，改约双审与联合签认已验证。原款待核，替补从零开始。
 - [x] F12 已合并，验证逐笔同意、原付款人证明、撤销和整组调账。
 - [x] F13 已合并，验证公布安排、开工、恢复和登记执行时的分项资金条件。
-- [x] F14 在任务分支验证分角色查询、单笔查阅审计和每日对账。
-- [ ] F15–F18 验证原生 HTTP 和员工、财务、客户入口。F19–F20 完成存量预览、重复升级、恢复、企业场景组合验收及 P3b 交接。
+- [x] F14 分角色查询、单笔查阅审计和每日对账已合并，保留隔离技术验收范围。
+- [x] F15–F18 已合并，原生 HTTP 与员工、财务、两客户入口的隔离技术证据见独立交接。
+- [ ] F19–F20 完成存量预览、重复升级、恢复、企业场景组合验收及 P3b 交接，验收要求不变。
 - [ ] F20 移交 P3b 前，逐项确认有效合同、原执行人及替补、数量、验收段、供价版本和争议的来源。缺项列入内部补录与复核清单，不用对客报价反推应付。
 - [ ] P3b实现退款预留／批准／核实／未知与反向调整，
       同一原付款额度在并发下不超退；应付与实付分开、部分结算与争议可查，T10／T12先测。
