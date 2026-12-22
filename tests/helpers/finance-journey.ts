@@ -8,7 +8,10 @@ import { sql } from "@payloadcms/db-postgres";
 import { financeStorage } from "../../src/server/finance/storage";
 import { dbTime } from "../../src/server/delivery/capacity";
 import { paymentGate } from "../../src/server/delivery/payment-gate";
-import { readCaseProgress } from "../../src/server/delivery/case-progress";
+import { validateQuoteV3Reference } from "../../src/lib/quote-v3-protocol";
+import { resourceContext } from "../../src/server/delivery/resource-transaction";
+import { nativeDecisions } from "../../src/server/delivery/decision-evidence";
+import { progress, readCaseProgress } from "../../src/server/delivery/case-progress";
 import {
   registerCapacity,
   reserveResources,
@@ -285,6 +288,41 @@ function destination(part: Part) {
   };
 }
 
+// The signed amendment archives quantities. A separate delivery decision would
+// be additional evidence for settlement, never inferred from customer pricing.
+async function readHandoff(p: Payload, x: Journey, target: Part) {
+  const { f, plan } = x.a;
+  const { manager } = f.x;
+  const lineID = plan.lines[0].lineId;
+  return financeStorage(p, true, async (ctx) => {
+    const scope = await resourceContext(p, ctx.req, manager, true);
+    const { effective, view } = await progress(scope, manager, f.caseID);
+    const archived = effective.archived.get(x.itemID);
+    const original =
+      await ctx.query(sql`SELECT l.definition,c.cost_version_id,c.snapshot->>'completeness' AS completeness
+      FROM service_quote_catalog_links l JOIN service_quote_cost_snapshots c USING(quote_id,line_id)
+      WHERE l.quote_id=${plan.quoteID} AND l.line_id=${lineID} AND l.team_id=${f.x.f.team.id}`);
+    assert.equal(original.rows.length, 1);
+    const row = original.rows[0];
+    const from = validateQuoteV3Reference(row.definition);
+    const to = effective.references.get(target.lineId);
+    assert.ok(to && archived);
+    assert.equal(effective.lines.get(x.itemID)?.lineId, lineID);
+    assert.equal(effective.lines.get(target.itemID!)?.lineId, target.lineId);
+    assert.equal(view.items.find((i) => i.itemID === x.itemID)?.status, "cancelled");
+    return {
+      fingerprint: effective.fingerprint,
+      from: [from.subjectType, from.subjectID],
+      to: [to.subjectType, to.subjectID],
+      replacement: effective.replacements.get(lineID),
+      archivedMinutes: [archived.accepted, archived.cancelled],
+      remainingMinutes: view.items.find((i) => i.itemID === target.itemID)?.remaining,
+      cost: [row.completeness, row.cost_version_id],
+      decisions: (await nativeDecisions(scope, f.caseID)).size,
+    };
+  });
+}
+
 export async function runFinanceJourney(p: Payload, db: pg.Client): Promise<void> {
   const old = await historical(p, db);
   const prior = await old.snapshot();
@@ -294,6 +332,7 @@ export async function runFinanceJourney(p: Payload, db: pg.Client): Promise<void
   const { caseID, principal } = a.f;
   const original = await x.balances();
   const sibling = original.installments[1];
+  assert.equal(sibling.amount, 20000n);
   assert.equal(original.installments[0].assigned, 100000n);
   const decline = await x.prepare();
   await decline.approve();
@@ -304,11 +343,22 @@ export async function runFinanceJourney(p: Payload, db: pg.Client): Promise<void
   const offer = await x.prepare();
   await offer.approve();
   await offer.send();
-  await assert.rejects(decline.confirm(stale));
+  await assert.rejects(decline.confirm(stale), { status: 409 });
   const accept = await offer.command();
   const confirmation = await offer.confirm(accept);
   const changed = await x.balances();
   const target = changed.installments.at(-1)!;
+  const handoff = await readHandoff(p, x, target);
+  assert.deepEqual(handoff, {
+    fingerprint: changed.source.plan.effectiveFingerprint,
+    from: ["provider", a.f.x.body.quote.lines[0].responsibility.execution.id],
+    to: ["staff", a.f.x.f.other.id],
+    replacement: target.lineId,
+    archivedMinutes: [180, 420],
+    remainingMinutes: 420,
+    cost: ["unknown", null],
+    decisions: 0,
+  });
   assert.deepEqual(
     [
       changed.installments[0].retained,

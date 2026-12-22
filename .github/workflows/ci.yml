@@ -126,7 +126,6 @@ jobs:
           node --import tsx tests/integration/content-identifiers.ts
           node --import tsx tests/integration/guide-translation.ts
           node --import tsx tests/integration/quote-line-migration.ts
-          npm run test:permissions:business
           npm run test:business
           node --import tsx tests/integration/quote-lines.ts
           node --import tsx tests/integration/staff-today.ts
@@ -238,6 +237,11 @@ jobs:
         env:
           APP_ENV: local
         run: node --import tsx tests/integration/staff-monthly-csv.ts
+      # This suite intentionally leaves its disposable administrator disabled.
+      - name: Verify business permissions after shared administrator fixtures
+        env:
+          APP_ENV: local
+        run: npm run test:permissions:business
 
   subscriptions:
     name: Subscription isolated PostgreSQL regression

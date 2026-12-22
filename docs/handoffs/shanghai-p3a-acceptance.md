@@ -51,4 +51,10 @@
 
 本机全量以 `1dfbdd3` 加 F20 工作树执行。该轮整单恢复前源库和独立副本表摘要均为 `4864778ee3df83f2e26335ed8f4abd89352291bdff8f20cb8f1066fd8ac165f0`。各轮随机生成数据和标识，摘要仅在同一轮内比较。
 
-第 4 组使用 CI 独立 PG15 服务的空库，按原有地址和管理员校验执行。依次核实 `npm run payload -- migrate`、`npm run build`、`npm run local:init`、`npm run test:permissions:business`、`npm run test:business`、`npm run test:workflow`、`npm run test:reporting` 及本机回环 HTTP 服务下的 `npm run test:reporting:http`。首次增加显式权限和报表 HTTP 步骤，CI 禁用 schema push、邮件和业务 AI。未借用开发库。最终提交 SHA、分支与 PR 两轮运行链接及结果附在 PR 中，合并后另记主线结果。
+第 4 组使用 CI 独立 PG15 服务的空库，按原有地址和管理员校验执行。核实 `npm run payload -- migrate`、`npm run build`、`npm run local:init`、`npm run test:business`、`npm run test:workflow`、`npm run test:reporting`、回环 HTTP 服务下的 `npm run test:reporting:http` 和最后的 `npm run test:permissions:business`。首次增加显式权限和报表 HTTP 步骤，CI 禁用 schema push、邮件和业务 AI。未借用开发库。最终提交 SHA、分支与 PR 两轮运行链接及结果附在 PR 中，合并后另记主线结果。
+
+## 首轮 CI 与独立复核
+
+- 初版 `259d2a6` 在 [分支 #1522](https://github.com/yaemart/huacompanion-ai/actions/runs/51198942786) 和 [PR #1523](https://github.com/yaemart/huacompanion-ai/actions/runs/51199009353) 均复现员工看板用例创建账号时返回 403。权限专项 8 项通过后停用了本轮自建管理员，后续看板用例只按角色取管理员。改为在同一 CI 临时库其他测试全部结束后单独执行权限专项，保留停用和权限校验。
+- G1 复核时，原进度视图只显示状态和数量，未返回完整的替补及供价来源。增加同一只读事务内的有效合同、原报价目录关联、成本快照及客户决定核对。复跑确认原执行方为服务商，替补为指定员工，合同指纹及替换关系与资金版本一致，原段归档接受 180、取消 420 分钟，替补待做 420 分钟。供价版本为空且标为未知，独立客户决定为 0。合同归档不能代替 T18 的分段应付验收。另断言旧确认返回 409，未付兄弟项为 20,000 分。
+- 复核修订后再次运行 `npm run check` 和 `node scripts/test-crm.mjs finance`，退出码均为 0。单元测试 1,594 项、资金 18 组通过。整单源库及恢复副本摘要均为 `ea1dc674edd1b4688365f19bec4f5eda152c82c4b92c67c7c09c3b6068c26334`。履约、报价、CRM、模块及第 4 组按最终 SHA 核对云端结果。
