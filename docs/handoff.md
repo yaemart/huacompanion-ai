@@ -1,8 +1,9 @@
 # 当前交接索引
 
-- 2026-12-23 [完整剩余开发与上线路线图](planning/shanghai-first-orders/18-release-roadmap.md) · [交接](handoffs/shanghai-release-roadmap.md) · [一页小结](shanghai-release-roadmap-summary.md)。纳入近期企业、外包治理、AI 与手机变动；F18 已合并，接续 F19/F20。日历为条件估算，本轮由 `codex/shanghai-release-roadmap` 串行整合公共索引，未开放营业。
+- 2026-12-23 [完整剩余开发与上线路线图](planning/shanghai-first-orders/18-release-roadmap.md) · [交接](handoffs/shanghai-release-roadmap.md) · [一页小结](shanghai-release-roadmap-summary.md)。纳入近期企业、外包治理、AI 与手机变动；F19 已合并，接续 F20。日历为条件估算，本轮由 `codex/shanghai-release-roadmap` 串行整合公共索引，未开放营业。
 
-- 2026-12-22 [P3a F18 两客户入口付款条款签认与回执恢复](handoffs/shanghai-p3a-f18-customer.md) · [一页小结](shanghai-p3a-f18-customer-summary.md)。随 #294 合入 b5e6d3d，main CI #1511 成功，限隔离库。
+- 2026-12-23 [P3a F19 存量资金盘点、重复升级与只读恢复](handoffs/shanghai-p3a-f19-restore.md) · [一页小结](shanghai-p3a-f19-restore-summary.md)。随 #296 合入 1dfbdd3，main CI #1518 已实核 8/8 成功，限隔离库。
+- 2026-12-22 [P3a F18 两客户入口付款条款签认与回执恢复](handoffs/shanghai-p3a-f18-customer.md) · [一页小结](shanghai-p3a-f18-customer-summary.md)。随 #294 合并，main 8/8，限隔离库。
 - 2026-12-22 [P3a F17 财务核款、调账与对账工作台](handoffs/shanghai-p3a-f17-finance-desk.md) · [一页小结](shanghai-p3a-f17-finance-desk-summary.md)。随 #293 合并，main 8/8，限隔离库。
 - 2026-12-22 [P3a F16 员工付款条款、独立审批与授权](handoffs/shanghai-p3a-f16-staff.md) · [一页小结](shanghai-p3a-f16-staff-summary.md)。随 #292 合并，main 8/8，限隔离库。
 - 2026-12-21 [P3a F15 原生资金接口与回执](handoffs/shanghai-p3a-f15-http.md) · [一页小结](shanghai-p3a-f15-http-summary.md)。随 #290 合并，main 8/8，限隔离库。
