@@ -62,6 +62,14 @@ export async function inventorySeal(db: pg.Client, secret: string, cutoff: numbe
       );
     add({ ...row, definition });
   }
+  // Standalone partial and expression indexes do not have pg_constraint rows.
+  const uniqueIndexes =
+    await db.query(`SELECT c.relname,i.indisvalid,i.indisready,i.indislive,pg_get_indexdef(c.oid) AS definition
+ FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid
+ WHERE i.indisunique AND c.relnamespace='public'::regnamespace ORDER BY c.relname`);
+  assert.ok(uniqueIndexes.rows.some((r) => r.relname === "finance_grant_key"));
+  assert.ok(uniqueIndexes.rows.every((r) => r.indisvalid && r.indisready && r.indislive));
+  add(uniqueIndexes.rows);
   const guards = (
     await db.query(`SELECT c.relname,t.tgname,t.tgenabled,pg_get_triggerdef(t.oid),pg_get_functiondef(t.tgfoid)
  FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace='public'::regnamespace
@@ -104,6 +112,19 @@ export async function verifyFinanceRestore(
   await db.query("BEGIN");
   try {
     await assert.rejects(downgrade(db), /Preserve finance history/);
+  } finally {
+    await db.query("ROLLBACK");
+  }
+  assert.equal(await inventorySeal(db, p.secret, cutoff), seal);
+  // Simulate a missing standalone unique index only inside the disposable source transaction.
+  await db.query("BEGIN");
+  try {
+    await db.query("DROP INDEX public.finance_move_successor");
+    assert.notEqual(
+      await inventorySeal(db, p.secret, cutoff),
+      seal,
+      "Missing unique index unnoticed",
+    );
   } finally {
     await db.query("ROLLBACK");
   }

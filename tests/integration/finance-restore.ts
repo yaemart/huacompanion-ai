@@ -84,6 +84,12 @@ try {
     await assert.rejects(preview(p, second.boss, 1, first.next), { status: 400 });
     assert.deepEqual((await preview(p, boss, 100, first.next)).rows, inventory.slice(1));
     assert.ok((await preview(p, boss, 100)).rows.some((r) => r.caseID === second.caseID));
+    const { quoteConfirmFixture } = await import("../helpers/quote-confirm-fixture");
+    const sent = await quoteConfirmFixture(p, false, false, false, undefined, x.f.team);
+    const pending = (await preview(p, boss, 100)).rows.find((r) => r.caseID === sent.x.saved.case);
+    assert.equal(pending?.reason, "not-confirmed");
+    assert.equal(pending.quoteID, sent.x.quote.id);
+    assert.equal(pending.quoteRevision, sent.x.quote.revision);
     await a.itemize();
     const cash = await a.pay(200);
     const cmd = await a.command(cash, a.part(0, 0, 60));

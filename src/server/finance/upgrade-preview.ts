@@ -70,7 +70,8 @@ export async function previewFundsUpgrade(
 FROM service_cases c JOIN inquiries i ON i.id=c.inquiry_id WHERE i.team_id=${scope.team}`)
         ).rows[0].last,
       );
-    const page = await ctx.query(sql`SELECT c.id,c.revision,c.accepted_quote_id,c.latest_quote_id,
+    const page =
+      await ctx.query(sql`SELECT c.id,c.revision,c.accepted_quote_id,q.id AS quote_id,q.revision AS quote_revision,
 jsonb_build_array(to_jsonb(c),to_jsonb(q),
  (SELECT jsonb_agg(to_jsonb(k) ORDER BY k.id) FROM service_quote_cost_snapshots k WHERE k.quote_id=q.id),
  (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.id) FROM delivery_amendment_actions a WHERE a.service_case_id=c.id),
@@ -93,7 +94,7 @@ WHERE i.team_id=${scope.team} AND c.id>${resume?.after ?? 0} AND c.id<=${through
     for (const [index, c] of cases.entries()) {
       const item = evidence.states[index];
       const source = evidence.sources.get(c.id);
-      const q = source?.quote ?? evidence.legacy.get(c.id);
+      const record = batch[index];
       let reason: UpgradeRow["reason"] =
         item.state === "legacy-review"
           ? "legacy"
@@ -118,7 +119,7 @@ WHERE i.team_id=${scope.team} AND c.id>${resume?.after ?? 0} AND c.id<=${through
         .update(
           JSON.stringify([
             "finance-source-v1",
-            batch[index].facts,
+            record.facts,
             effective,
             termsDigest,
             item.state,
@@ -130,8 +131,8 @@ WHERE i.team_id=${scope.team} AND c.id>${resume?.after ?? 0} AND c.id<=${through
       rows.push({
         caseID: c.id,
         caseRevision: c.revision,
-        quoteID: q?.id ?? null,
-        quoteRevision: q?.revision ?? null,
+        quoteID: record.quote_id == null ? null : Number(record.quote_id),
+        quoteRevision: record.quote_revision == null ? null : Number(record.quote_revision),
         state: reason ? "review" : "signed",
         reason,
         sourceDigest,
