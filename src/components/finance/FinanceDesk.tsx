@@ -6,7 +6,7 @@ import { VerifyPayment } from "./VerifyPayment";
 import { Allocate, Transfers } from "./Allocate";
 import { Corrections } from "./Corrections";
 import { Reconcile } from "./Reconcile";
-import { api, read, post, type Intent } from "./desk-client";
+import { api, read, post, rejectedWrite, type Intent } from "./desk-client";
 
 async function login(e: FormEvent<HTMLFormElement>) {
   e.preventDefault();
@@ -214,22 +214,24 @@ function Workspace({ actorID, caseID }: { actorID: number; caseID: number }) {
         });
       }
       const result = await response.json();
-      if (signal.aborted) return;
       const ok =
         response.ok &&
         result.operationKey === operationKey &&
         (!intent || result.action === intent.action);
-      const rejected =
-        intent &&
-        [400, 401, 403, 404, 409, 413].includes(response.status) &&
-        result.error &&
-        result.outcome !== "commit-unknown";
+      const rejected = intent && rejectedWrite(response.status, result);
       if (!ok && !rejected) {
+        if (signal.aborted) return;
         setMessage("结果尚未确认。请查询原操作回执，仍无法确认时联系主管人工核对。");
         return;
       }
-      if (JSON.parse(sessionStorage.getItem(slot) ?? "null")?.operationKey === operationKey)
-        sessionStorage.removeItem(slot);
+      // Blur invalidates the rendered data, not the outcome of an already sent command.
+      if (JSON.parse(sessionStorage.getItem(slot) ?? "null")?.operationKey !== operationKey) return;
+      sessionStorage.removeItem(slot);
+      if (signal.aborted) {
+        if (active.current && !document.hidden && document.hasFocus())
+          reload("原操作状态已更新，请核对最新账本。");
+        return;
+      }
       reload(
         ok ? "已核实操作回执，正在重新读取账本。" : "本次未写入，请核对权限、版本、余额及凭证。",
       );

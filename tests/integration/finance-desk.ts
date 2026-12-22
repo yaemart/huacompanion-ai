@@ -115,8 +115,41 @@ try {
       await wait("[data-recover]");
       await b.click("查询原操作回执");
       await wait("[data-allocate]");
+      assert.equal(await b.evaluate("document.querySelector('[data-allocate] input').max"), "100");
       const race = await acceptancePost(path, { ...cmd, operationKey: randomUUID() }, headers);
       assert.equal(race.status, 409);
+      await b.evaluate(`const real=window.fetch;window.fetch=async(...args)=>{
+       const res=await real(...args);
+       if(args[0]==="${path}"&&args[1]?.method==="POST"){
+        window.fetch=real;
+        window.rejectedStatus=res.status;
+        await new Promise(done=>{window.releaseRejection=done});
+       }
+       return res;
+      };
+      const tooMuch=document.querySelector("[data-allocate]");
+      tooMuch.elements.amount.max="200";
+      tooMuch.elements.amount.value="101";
+      tooMuch.requestSubmit()`);
+      await b.until(
+        async () => (await b.evaluate("typeof window.releaseRejection==='function'")) === true,
+      );
+      assert.equal(await b.evaluate("window.rejectedStatus"), 409);
+      await b.evaluate("window.dispatchEvent(new Event('blur'))");
+      await b.until(
+        async () => (await b.evaluate("!document.querySelector('[data-allocate]')")) === true,
+      );
+      await b.evaluate("window.dispatchEvent(new Event('focus'))");
+      await wait("[data-recover]");
+      await b.evaluate("window.releaseRejection()");
+      await wait("[data-allocate] input:enabled");
+      assert.equal(
+        await b.evaluate("Object.keys(sessionStorage).some(k=>k.startsWith('hua.finance.desk.'))"),
+        false,
+      );
+      console.log(
+        "PASS FIN08 late definitive rejection clears only the rejected operation after refocus",
+      );
       await b.evaluate(
         `const alloc=document.querySelector("[data-allocate]");alloc.elements.amount.value="60";alloc.requestSubmit()`,
       );
@@ -194,6 +227,24 @@ try {
       assert.equal(res.status, 200, route);
       return res.json();
     };
+    const freeze = await changes.request(
+      a,
+      { objectID: cmd.objectID, revision: after.payments[0].expectedRevision },
+      other,
+    );
+    await send(freeze, submitter);
+    const frozen = (await queue(submitter)).installments[0];
+    const frozenAmounts = [frozen.gapMinor, frozen.topUpMinor];
+    await entryBrowserDriver(async (b) => {
+      await b.send("Network.setExtraHTTPHeaders", { headers: submitter });
+      await b.send("Page.navigate", { url });
+      await b.until(
+        async () =>
+          (await b.evaluate("!!document.querySelector('[data-allocate] input')")) === true,
+      );
+      assert.equal(await b.evaluate("document.querySelector('[data-allocate] input').max"), "40");
+    });
+    await send(changes.decision(freeze, "reject"), approver);
     for (const action of [20, other]) {
       const cash = await a.pay(110);
       const correction = await changes.request(a, cash, action);
@@ -318,7 +369,7 @@ try {
       beneficiary,
       currency,
     } = target;
-    await customerFundsCommand(p, af.principal, {
+    const consent = {
       ...base,
       action: "authorize-transfer",
       expectedCustomerID: payerCustomerID,
@@ -349,9 +400,13 @@ try {
           amountMinor: 100,
         },
       ],
-    });
+    };
+    await customerFundsCommand(p, af.principal, consent);
+    await customerFundsCommand(p, af.principal, { ...consent, operationKey: randomUUID() });
     const officer = await token(af.independent.id, af.x.f.password);
-    const move = (await queue(officer, af.caseID)).moves[0];
+    const choices = (await queue(officer, af.caseID)).moves;
+    assert.equal(choices.length, 2);
+    const move = choices[0];
     assert.ok(move);
     await send(
       {
@@ -363,7 +418,10 @@ try {
       },
       officer,
     );
-    assert.equal((await queue(officer, af.caseID)).moves.length, 0);
+    assert.deepEqual(
+      { remaining: (await queue(officer, af.caseID)).moves.length, frozenAmounts },
+      { remaining: 0, frozenAmounts: ["100", "40"] },
+    );
     assert.equal((await amended.balances()).installments[1].assigned, 100n);
     console.log("PASS FIN12 exact open customer consent transfers once");
   } finally {

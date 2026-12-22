@@ -7,7 +7,8 @@ import { parseFinance } from "../../lib/finance/protocol";
 import type { CrmActor } from "../crm/access";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import { checkedAdjustment } from "./adjustment-receipts";
-import { readBalances } from "./balances";
+import { availableTransfer } from "./transfer";
+import { readBalances, type LedgerState } from "./balances";
 import { correctionImpact, scope as correctionScope } from "./correction-scope";
 import { reviewPayees, requireStaffGrant } from "./grants";
 import { currentFinanceActor } from "./identity";
@@ -101,7 +102,7 @@ async function pendingQueue(ctx: DeliveryContext, user: CrmActor, a: Access) {
   return result;
 }
 
-async function transfers(ctx: DeliveryContext, a: Access) {
+async function transfers(ctx: DeliveryContext, a: Access, ledger: LedgerState) {
   const ids = a.grants.get("transfer");
   if (!ids) return [];
   const { rows } =
@@ -110,12 +111,13 @@ async function transfers(ctx: DeliveryContext, a: Access) {
   const result = [];
   for (const row of rows) {
     const objectID = Number(row.event_id);
-    const { cmd } = await movementEvent(ctx, objectID);
+    const original = await movementEvent(ctx, objectID);
+    const { cmd } = original;
     if (cmd.action !== "authorize-transfer" || cmd.caseID !== a.caseID) return fail(503);
     if (
       !cmd.entries.every((e) => ids.has(key(e.payee))) ||
       cmd.expectedCaseRevision !== a.caseRevision ||
-      Date.parse(cmd.expiresAt) <= Date.now()
+      !(await availableTransfer(ctx, ledger, original))
     )
       continue;
     const { termsVersion, termsDigest, effectiveFingerprint, payerCustomerID, entries, expiresAt } =
@@ -181,6 +183,7 @@ export async function readDesk(p: Payload, user: CrmActor, caseID: number) {
           },
           node,
           gapMinor: String(i.gap),
+          topUpMinor: source?.cancelled || i.blocked ? "0" : String(i.topUp),
         };
       });
     const payments = [];
@@ -235,7 +238,7 @@ export async function readDesk(p: Payload, user: CrmActor, caseID: number) {
         canCorrect: can("request-correction", id) && !pmt.pending && pmt.principal > 0n,
       });
     }
-    const moves = await transfers(ctx, a);
+    const moves = ledger.status === "known" ? await transfers(ctx, a, ledger) : [];
     if (!isDeepStrictEqual(a, await permissions(ctx, user, caseID))) return fail(403);
     return {
       actorID,

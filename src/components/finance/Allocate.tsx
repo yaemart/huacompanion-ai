@@ -1,20 +1,24 @@
+import { useState } from "react";
 import { randomClientID } from "../../lib/client-id";
 import { quoteTimeLabel } from "../../lib/quote-time";
 import { nodes, purposes } from "./TermApproval";
 import { amount, payeeName, target, type DeskProps } from "./desk-client";
 import { Inspect } from "./VerifyPayment";
 export function Allocate({ view, signal, submit }: DeskProps) {
+  const [selected, setSelected] = useState<Record<number, number>>({});
   return (
     <section id="desk-1">
       <h2>资金分配 · {view.payments.length} 笔已核流水</h2>
-      <p>按分期缺口分配。输入金额使用最小货币单位，例如 100 分为 1 元。</p>
+      <p>冻结中的款项不重复补入，按可补额度分配。输入金额使用最小货币单位，例如 100 分为 1 元。</p>
       {view.payments.map((p) => {
         const rows = view.installments.filter(
           (i) =>
             i.target.currency === p.currency &&
             payeeName(i.target.payee) === payeeName(p.payee) &&
-            BigInt(i.gapMinor) > 0n,
+            BigInt(i.topUpMinor) > 0n,
         );
+        const index = selected[p.objectID] ?? 0;
+        const maximum = Math.min(Number(p.unallocatedMinor), Number(rows[index]?.topUpMinor ?? 0));
         return (
           <article key={p.objectID}>
             <h3>
@@ -48,11 +52,18 @@ export function Allocate({ view, signal, submit }: DeskProps) {
               >
                 <label>
                   目标分期
-                  <select name="part">
-                    {rows.map(({ target: t, node, gapMinor }, index) => (
+                  <select
+                    name="part"
+                    value={index}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      setSelected((prev) => ({ ...prev, [p.objectID]: n }));
+                    }}
+                  >
+                    {rows.map(({ target: t, node, gapMinor, topUpMinor }, index) => (
                       <option key={t.installmentID} value={index}>
                         {purposes[t.purpose]} · {nodes[node]} · {t.lineId} / {t.installmentID} · 缺{" "}
-                        {amount(gapMinor, p.currency)}
+                        {amount(gapMinor, p.currency)} · 可补 {amount(topUpMinor, p.currency)}
                         {t.beneficiary && " · 受益方 " + payeeName(t.beneficiary)}
                       </option>
                     ))}
@@ -60,7 +71,8 @@ export function Allocate({ view, signal, submit }: DeskProps) {
                 </label>
                 <label>
                   分配金额（最小单位）
-                  <input name="amount" type="number" min="1" max={p.unallocatedMinor} required />
+                  <input key={index} name="amount" type="number" min="1" max={maximum} required />
+                  本笔最多分配 {amount(maximum, p.currency)}
                 </label>
                 <button>确认分配</button>
               </form>

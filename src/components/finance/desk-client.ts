@@ -53,3 +53,14 @@ export function proof(form: FormData, prefix = "") {
     contentDigest: form.get(prefix + "contentDigest"),
   };
 }
+
+export function rejectedWrite(status: number, result: unknown) {
+  return (
+    [400, 401, 403, 404, 409, 413, 503].includes(status) &&
+    typeof result === "object" &&
+    result !== null &&
+    Object.keys(result).length === 1 &&
+    "error" in result &&
+    result.error === "资金请求未完成"
+  );
+}
