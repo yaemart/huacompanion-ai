@@ -27,9 +27,11 @@ const render = (value: object, locale = "en") => {
       ? loadPortalModule("src/components/customer/quote-v3/Read.tsx", (path) =>
           path === "./Confirm"
             ? loadPortalModule("src/components/customer/quote-v3/Confirm.tsx", (id) =>
-                id === "./draft"
-                  ? request("../src/components/customer/quote-v3/draft.ts")
-                  : request(id),
+                id === "../CustomerFunds"
+                  ? { useFunds: () => null }
+                  : id === "./draft"
+                    ? request("../src/components/customer/quote-v3/draft.ts")
+                    : request(id),
               )
             : path.startsWith("../../../lib/")
               ? request("../src/lib/" + path.split("/").pop() + ".ts")

@@ -10,7 +10,7 @@ import { fail } from "./receipts";
 
 // Allocate retained consideration first, in original batch and ordinal order.
 // Only original details present at the amendment cut can release any remainder.
-function available(
+export function available(
   payment: LedgerState["payments"][number],
   key: string,
   revision: number,

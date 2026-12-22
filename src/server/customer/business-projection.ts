@@ -21,6 +21,7 @@ import { currentAccessCustomer } from "./access-auth";
 import { accessTrack, hasBusinessCapability } from "./access-read";
 import { accessTransaction } from "./access-transaction";
 export type AccessCaseView = Pick<ServiceCase, "id" | "title" | "stage" | "revision"> & {
+  paymentPlan?: true;
   inquiryReference: string;
   customerSummary: string;
   scheduledAt: string | null;
@@ -150,6 +151,7 @@ export async function accessBusinessPage(
           req,
         });
         const latest = await readPublicQuoteLatest(p, c, req);
+        const paymentPlan = await requiresTerms(p, req, c.id);
         docs.push({
           id: c.id,
           inquiryReference: inquiry.reference,
@@ -157,13 +159,13 @@ export async function accessBusinessPage(
           stage: c.stage,
           revision: c.revision,
           customerSummary: c.customerSummary || "",
-          scheduledAt: c.resourceConfirmed ? c.scheduledAt || null : null,
-          publicArrangement: c.resourceConfirmed ? c.publicArrangement || "" : "",
+          ...(paymentPlan && { paymentPlan: true as const }),
+          scheduledAt: !paymentPlan && c.resourceConfirmed ? c.scheduledAt || null : null,
+          publicArrangement: !paymentPlan && c.resourceConfirmed ? c.publicArrangement || "" : "",
           latestQuote: latest,
           capabilities: {
             view: true,
-            confirmQuote:
-              (await can(c.id, "confirm-quote")) && !(await requiresTerms(p, req, c.id)),
+            confirmQuote: (await can(c.id, "confirm-quote")) && !paymentPlan,
           },
         });
       }

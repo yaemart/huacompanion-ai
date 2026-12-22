@@ -1,4 +1,5 @@
 import { scrollToOrders } from "./portal-session";
+import { FundsBoundary, CustomerFunds } from "./CustomerFunds";
 import CustomerDelivery from "./CustomerDelivery";
 import { quoteConfirmationSessionHeader } from "../../lib/quote-v3-types";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -218,87 +219,94 @@ export default function ScopedPortal({
         title={t[12]}
         onExpired={onExpired}
         render={(c) => (
-          <article className="customer-order">
-            <h3>
-              {c.title} · {c.inquiryReference}
-            </h3>
-            {!deliveryEnabled && <p>{status(c.stage)}</p>}
-            <p>{c.customerSummary}</p>
-            <p>{c.publicArrangement}</p>
-            {deliveryEnabled && (
-              <CustomerDelivery
-                originalStage={status(c.stage)}
-                key={customerID + ":" + c.id}
-                caseID={c.id}
-                customerID={customerID}
-                zh={zh}
-              />
-            )}
-            {c.scheduledAt && <p>{quoteTimeLabel(c.scheduledAt, locale)}</p>}
-            <p className="customer-permission">
-              {c.capabilities.confirmQuote
-                ? zh
-                  ? "请核对报价，并明确同意后确认。"
-                  : "Review the quote and explicitly agree before confirming."
-                : zh
-                  ? "仅可查看；报价确认需要单独授权。"
-                  : "View only; quote confirmation requires separate permission."}
-            </p>
-            <button
-              className="customer-quote-toggle"
-              aria-expanded={selected === c.id}
-              aria-controls={selected === c.id ? "quotes-" + c.id : undefined}
-              onClick={() => setSelected(selected === c.id ? undefined : c.id)}
-            >
-              {selected === c.id
-                ? zh
-                  ? "收起报价"
-                  : "Hide quotes"
-                : zh
-                  ? "查看报价"
-                  : "View quotes"}
-            </button>
-            {selected === c.id && (
-              <Resource<AccessQuoteView>
-                sectionID={"quotes-" + c.id}
-                key={"quotes:" + c.id}
-                initialTarget={review.caseID === c.id ? c.latestQuote : undefined}
-                url={"/api/business/customer?resource=quotes&caseID=" + c.id}
-                zh={zh}
-                customerID={customerID}
-                title={t[12] + " · " + c.title + " · #" + c.id}
-                onExpired={onExpired}
-                offer
-                render={(q, sessionBinding) =>
-                  q && typeof q === "object" ? (
-                    <>
-                      <QuoteRead
-                        quote={q}
-                        locale={locale}
-                        caseID={c.id}
-                        offer={{
-                          customerID,
-                          serviceCase: c,
-                          sessionBinding,
-                          control: confirmation,
-                        }}
-                      />
-                      <QuoteConfirm
-                        key={String(q.id) + ":" + q.updatedAt}
-                        customerID={customerID}
-                        serviceCase={c}
-                        quote={q}
-                        locale={locale}
-                        control={confirmation}
-                      />
-                    </>
-                  ) : (
-                    <p role="alert">{t[9]}</p>
-                  )
-                }
-              />
-            )}
-          </article>
+          <FundsBoundary enabled={!!c.paymentPlan} caseID={c.id} customerID={customerID} zh={zh}>
+            <article className="customer-order">
+              <h3>
+                {c.title} · {c.inquiryReference}
+              </h3>
+              {!deliveryEnabled && <p>{status(c.stage)}</p>}
+              <p>{c.customerSummary}</p>
+              <p>{c.publicArrangement}</p>
+              {c.paymentPlan && <CustomerFunds />}
+              {deliveryEnabled && (
+                <CustomerDelivery
+                  originalStage={status(c.stage)}
+                  key={customerID + ":" + c.id}
+                  caseID={c.id}
+                  customerID={customerID}
+                  zh={zh}
+                />
+              )}
+              {c.scheduledAt && <p>{quoteTimeLabel(c.scheduledAt, locale)}</p>}
+              <p className="customer-permission">
+                {c.paymentPlan
+                  ? zh
+                    ? "请打开报价核对签认权限及付款条款。"
+                    : "Open the quote to check confirmation access and payment terms."
+                  : c.capabilities.confirmQuote
+                    ? zh
+                      ? "请核对报价，并明确同意后确认。"
+                      : "Review the quote and explicitly agree before confirming."
+                    : zh
+                      ? "仅可查看；报价确认需要单独授权。"
+                      : "View only; quote confirmation requires separate permission."}
+              </p>
+              <button
+                className="customer-quote-toggle"
+                aria-expanded={selected === c.id}
+                aria-controls={selected === c.id ? "quotes-" + c.id : undefined}
+                onClick={() => setSelected(selected === c.id ? undefined : c.id)}
+              >
+                {selected === c.id
+                  ? zh
+                    ? "收起报价"
+                    : "Hide quotes"
+                  : zh
+                    ? "查看报价"
+                    : "View quotes"}
+              </button>
+              {selected === c.id && (
+                <Resource<AccessQuoteView>
+                  sectionID={"quotes-" + c.id}
+                  key={"quotes:" + c.id}
+                  initialTarget={review.caseID === c.id ? c.latestQuote : undefined}
+                  url={"/api/business/customer?resource=quotes&caseID=" + c.id}
+                  zh={zh}
+                  customerID={customerID}
+                  title={t[12] + " · " + c.title + " · #" + c.id}
+                  onExpired={onExpired}
+                  offer
+                  render={(q, sessionBinding) =>
+                    q && typeof q === "object" ? (
+                      <>
+                        <QuoteRead
+                          quote={q}
+                          locale={locale}
+                          caseID={c.id}
+                          offer={{
+                            customerID,
+                            serviceCase: c,
+                            sessionBinding,
+                            control: confirmation,
+                          }}
+                        />
+                        <QuoteConfirm
+                          key={String(q.id) + ":" + q.updatedAt}
+                          customerID={customerID}
+                          serviceCase={c}
+                          quote={q}
+                          locale={locale}
+                          control={confirmation}
+                        />
+                      </>
+                    ) : (
+                      <p role="alert">{t[9]}</p>
+                    )
+                  }
+                />
+              )}
+            </article>
+          </FundsBoundary>
         )}
       />
       <Resource<AccessNoticeView>

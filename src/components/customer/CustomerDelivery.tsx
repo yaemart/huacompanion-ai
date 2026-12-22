@@ -1,3 +1,5 @@
+import { useEffect, useEffectEvent } from "react";
+import { useFunds, PaymentLines } from "./CustomerFunds";
 import { DeliveryPanel, Schedule, statusText, Stage } from "../delivery/DeliveryPanel";
 import { useDelivery, type CustomerView } from "../delivery/useDelivery";
 import { publicLine } from "./quote-v3/Read";
@@ -50,6 +52,11 @@ export default function CustomerDelivery({
   zh: boolean;
 }) {
   const c = useDelivery(caseID, customerID, false);
+  const funds = useFunds();
+  const reread = useEffectEvent(() => funds?.reload());
+  useEffect(() => {
+    if (c.notice === "saved" || c.notice === "conflict") reread();
+  }, [c.notice]);
   const v = c.view && "customerID" in c.view ? c.view : undefined;
   const t = (en: string, cn: string) => (zh ? cn : en);
   const actions = {
@@ -138,6 +145,25 @@ export default function CustomerDelivery({
             {v.amendments.length > 0 && <h3>{t("Changes and history", "变更与历史版本")}</h3>}
             {v.amendments.map((a) => {
               const amount = (n: number) => money(n, a.terms.currency);
+              const parties = [
+                ...v.items.map((i) => i.line),
+                ...a.lines.flatMap((m) => [m.next, m.original]),
+                ...(a.retained?.map((r) => r.line) ?? []),
+              ];
+              const plan = a.paymentPlan?.flatMap((l) => {
+                const row = parties.find((line) => line?.lineId === l.lineId);
+                return row
+                  ? [
+                      {
+                        ...l,
+                        label: row.label,
+                        payeeName: row.responsibilitySnapshot.payee.name,
+                        beneficiary: row.paymentArrangement.collection?.beneficiary.name,
+                      },
+                    ]
+                  : [];
+              });
+              const complete = !a.paymentPlan || plan?.length === a.paymentPlan.length;
               const totals =
                 amount(a.previousTotalMinor) +
                 " → " +
@@ -157,6 +183,22 @@ export default function CustomerDelivery({
                   </p>
                   <Terms value={a.terms} zh={zh} />
                   <Retained rows={a.retained ?? []} zh={zh} />
+                  {plan && (
+                    <div data-amendment-plan="">
+                      <h4>{t("Proposed payment plan", "变更后的付款计划")}</h4>
+                      {complete ? (
+                        <PaymentLines lines={plan} zh={zh} />
+                      ) : (
+                        <p>{t("Plan incomplete", "付款条款不完整")}</p>
+                      )}
+                      <p>
+                        {t(
+                          "This change does not authorize transfers. Review each transfer separately after signing.",
+                          "改约不授权转用款项。签认后请另行逐笔核对。",
+                        )}
+                      </p>
+                    </div>
+                  )}
                   {a.lines.map((m, n) => (
                     <div key={n}>
                       <strong>
@@ -197,7 +239,7 @@ export default function CustomerDelivery({
                   )}
                   {(["confirm", "decline"] as const).map(
                     (action) =>
-                      (action === "confirm" ? a.canConfirm : a.canDecline) && (
+                      (action === "confirm" ? a.canConfirm && complete : a.canDecline) && (
                         <button
                           type="button"
                           key={action}
@@ -216,6 +258,9 @@ export default function CustomerDelivery({
                               return {
                                 label:
                                   actions[action] +
+                                  (action === "confirm" && plan
+                                    ? t(" and the new payment plan", "及新付款计划")
+                                    : "") +
                                   " #" +
                                   a.amendmentID +
                                   " · " +
@@ -226,7 +271,13 @@ export default function CustomerDelivery({
                                         "，含以上全部已做及取消余量",
                                       )
                                     : ""),
-                                intent: { ...latest.target, action, explicit: true },
+                                intent: {
+                                  ...latest.target,
+                                  action,
+                                  explicit: true,
+                                  ...(action === "confirm" &&
+                                    latest.paymentPlan && { agree: true }),
+                                },
                               };
                             })
                           }

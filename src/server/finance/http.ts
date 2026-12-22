@@ -1,3 +1,4 @@
+import { customerOverview } from "./customer-overview";
 import { readDesk, previewCorrection } from "./desk";
 import { isFinance, isOperator } from "../../cms/access";
 import { CrmError } from "../../lib/crm";
@@ -125,6 +126,17 @@ export async function financeHTTP(
     const bound = request.headers.get("X-Finance-Actor");
     if (bound !== null && (actor.kind !== "staff" || String(actor.user.id) !== bound))
       throw new CrmError(error, 403);
+    if (desk && actor.kind === "customer") {
+      if (write) return rejectedMethod(true);
+      const params = fields(request.url, ["caseID", "expectedCustomerID"]);
+      const view = await customerOverview(
+        p,
+        actor.customer,
+        quoteRecoveryID(params.get("caseID")),
+        quoteRecoveryID(params.get("expectedCustomerID")),
+      );
+      return Response.json(view, { headers });
+    }
     if (desk) {
       if (actor.kind !== "staff" || !isFinance(actor.user)) throw new CrmError(error, 403);
       if (request.headers.has(evidenceHeader)) return invalid();
