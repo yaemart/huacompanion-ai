@@ -1,3 +1,4 @@
+import { readDesk, previewCorrection } from "./desk";
 import { isFinance, isOperator } from "../../cms/access";
 import { CrmError } from "../../lib/crm";
 import { parseDay } from "../../lib/finance/protocol";
@@ -99,6 +100,7 @@ export async function financeHTTP(
   request: Request,
   domain: FinancePrincipal["kind"],
   receipt = false,
+  desk = false,
 ) {
   try {
     const write = request.method === "POST";
@@ -120,6 +122,21 @@ export async function financeHTTP(
         : { kind: "customer", customer: await authenticateQuoteV3Customer(p, request.headers) };
     if (actor.kind === "staff" && !isOperator(actor.user) && !isFinance(actor.user))
       throw new CrmError(error, 403);
+    const bound = request.headers.get("X-Finance-Actor");
+    if (bound !== null && (actor.kind !== "staff" || String(actor.user.id) !== bound))
+      throw new CrmError(error, 403);
+    if (desk) {
+      if (actor.kind !== "staff" || !isFinance(actor.user)) throw new CrmError(error, 403);
+      if (request.headers.has(evidenceHeader)) return invalid();
+      const result = write
+        ? await previewCorrection(p, actor.user, await intent(request))
+        : await readDesk(
+            p,
+            actor.user,
+            quoteRecoveryID(fields(request.url, ["caseID"]).get("caseID")),
+          );
+      return Response.json(result, { headers });
+    }
     if (receipt) {
       const key = fields(request.url, ["operationKey"]).get("operationKey") ?? invalid();
       return Response.json(await readFinanceReceipt(p, actor, key), { headers });

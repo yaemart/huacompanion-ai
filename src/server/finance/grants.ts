@@ -131,6 +131,9 @@ export async function reviewPayees(
   caseID: number,
   capability:
     | "read-evidence"
+    | "allocate"
+    | "transfer"
+    | "reconcile"
     | "verify-payment"
     | "request-correction"
     | "review-correction" = "verify-payment",

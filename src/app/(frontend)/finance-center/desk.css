@@ -1,0 +1,126 @@
+.finance-center {
+  max-width: 70rem;
+  margin: 2rem auto;
+  padding: 0 1rem 5rem;
+  color: #173643;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.finance-center header {
+  border-bottom: 3px solid #216f6d;
+  margin-bottom: 1.5rem;
+}
+.finance-center h1,
+.finance-center h2,
+.finance-center h3 {
+  margin: 0.3em 0 0.75em;
+  line-height: 1.35;
+}
+.finance-center h2 {
+  font-size: 1.25rem;
+}
+.finance-center h3 {
+  font-size: 1.05rem;
+}
+.finance-center p {
+  margin: 0.6rem 0;
+}
+.finance-center fieldset {
+  border: none;
+  padding: 0;
+  min-width: 0;
+  margin: 1rem 0;
+}
+.finance-center legend {
+  font-weight: 600;
+}
+.finance-center nav,
+.finance-center form {
+  display: flex;
+  align-items: end;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin: 0.9rem 0;
+}
+.finance-center nav a {
+  color: #14615f;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+.finance-center section,
+.finance-center > form {
+  padding: clamp(1rem, 3vw, 1.65rem);
+  background: #f1f6f5;
+  border: 1px solid #cfdfdb;
+  border-radius: 0.8rem;
+  margin: 1rem 0;
+}
+.finance-center > form h2,
+.finance-center > form p {
+  width: 100%;
+}
+.finance-center article {
+  background: white;
+  padding: 1rem;
+  border: 1px solid #cfdfdb;
+  border-radius: 0.5rem;
+  margin: 0.85rem 0;
+}
+.finance-center label {
+  display: grid;
+  max-width: 100%;
+  min-width: 0;
+  gap: 0.3rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.finance-center :is(input, select, button) {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 0.8rem;
+  font: inherit;
+  font-size: 1rem;
+  color: inherit;
+  background: white;
+  border: 1px solid #688b8b;
+  border-radius: 0.4rem;
+}
+.finance-center button {
+  cursor: pointer;
+  background: #135f60;
+  color: white;
+  border-color: #135f60;
+  font-weight: 600;
+}
+.finance-center button:hover {
+  background: #104749;
+}
+.finance-center button:disabled {
+  opacity: 0.58;
+  cursor: wait;
+}
+.finance-center summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-top: 0.8rem;
+}
+.finance-center [role="status"],
+.finance-center output {
+  color: #824209;
+  font-weight: 600;
+}
+@media (max-width: 38rem) {
+  .finance-center form > * {
+    width: 100%;
+  }
+  .finance-center {
+    margin-top: 1rem;
+  }
+  .finance-center section {
+    padding: 0.85rem;
+  }
+  .finance-center article {
+    padding: 0.75rem;
+  }
+}
