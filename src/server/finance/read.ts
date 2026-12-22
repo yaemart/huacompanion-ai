@@ -11,6 +11,7 @@ import { dailyReport, type Day } from "./daily-report";
 import { requireCustomerGrant, requireStaffGrant, reviewPayees } from "./grants";
 import { dayGrant } from "./reconcile";
 import { fail, verifyGrant } from "./receipts";
+import { checkPayment, parsePayment } from "./payment-receipts";
 import { protectedFinance } from "./transaction";
 import { financeStorage } from "./storage";
 
@@ -175,7 +176,33 @@ async function inspect(
   const payment = state.payments.find(
     (p) => allowed.includes(provider(p.payee)) && p.id === paymentID,
   );
-  if (!payment) return fail(404);
+  if (!payment) {
+    const { rows } =
+      await ctx.query(sql`SELECT p.* FROM finance_payments p WHERE p.id=${paymentID} AND p.case_id=${caseID} AND p.team_id=${teamID}
+      AND p.command->>'action'='register-payment' AND coalesce((p.command->'payee'->>'id')::integer,0)=ANY(${"{" + allowed.join(",") + "}"}::integer[])
+      AND NOT EXISTS(SELECT 1 FROM finance_payment_reviews r WHERE r.payment_id=p.id)`);
+    if (!rows.length) return fail(404);
+    const cmd = parsePayment(rows[0].command, false);
+    if (cmd.action !== "register-payment" || cmd.caseID !== caseID) return fail(503);
+    const scope = { caseID, teamID, payee: cmd.payee };
+    const permit = async () => {
+      await requireStaffGrant(
+        ctx,
+        user,
+        { ...scope, capability: "verify-payment" },
+        cmd.expectedActorID,
+      );
+      return requireStaffGrant(ctx, user, { ...scope, capability: "read-evidence" });
+    };
+    const actor = await permit();
+    await checkPayment(ctx, cmd, paymentID, Number(rows[0].event_id));
+    const reference = cmd.evidence.reference;
+    await ctx.query(
+      sql`INSERT INTO finance_evidence_reads(staff_id,case_id,payment_id,evidence) VALUES(${actor.id},${caseID},${paymentID},${reference})`,
+    );
+    await permit();
+    return { paymentID, reference };
+  }
   const scope = { teamID, caseID, capability: "read-evidence" as const, payee: payment.payee };
   const actor = await requireStaffGrant(ctx, user, scope);
   const { rows } = await ctx.query(sql`SELECT e.reference FROM finance_payment_roots r

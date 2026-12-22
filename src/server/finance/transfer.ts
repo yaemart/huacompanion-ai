@@ -17,7 +17,8 @@ import type { DeliveryContext } from "../delivery/resource-transaction";
 import type { FinancePrincipal } from "./commands";
 import { currentFinanceActor } from "./identity";
 import { customerGrant, requireBoundGrant } from "./grants";
-import { readBalances } from "./balances";
+import { CrmError } from "../../lib/crm";
+import { readBalances, type LedgerState } from "./balances";
 import { fail } from "./receipts";
 import { withTermReceipt } from "./term-receipts";
 import {
@@ -125,6 +126,32 @@ export async function authorizeTransfer(
   const pairs = await move(ctx, state, cmd);
   const snapshot = { rights: await customer(ctx, cmd), pairs };
   return customerReceipt(await appendMovement(ctx, cmd, state.source.termsID, snapshot));
+}
+
+// Evaluate each consent in isolation. move updates its working balances, so a preview
+// must never consume the candidate amount from the next consent or the rendered ledger.
+export async function availableTransfer(
+  ctx: DeliveryContext,
+  state: LedgerState,
+  original: Awaited<ReturnType<typeof movementEvent>>,
+) {
+  const { cmd, terms, snapshot } = original;
+  if (cmd.action !== "authorize-transfer" || state.source.termsID !== terms) return false;
+  try {
+    const pairs = await move(ctx, structuredClone(state), cmd, snapshot.pairs);
+    if (
+      !same(pairs, snapshot.pairs) ||
+      !same(snapshot.rights, await rights(ctx, cmd.payerCustomerID, cmd.caseID))
+    )
+      return false;
+    const { rows } = await ctx.query(
+      sql`SELECT clock_timestamp()<${cmd.expiresAt}::timestamptz AS live`,
+    );
+    return rows[0]?.live === true;
+  } catch (e) {
+    if (e instanceof CrmError && [403, 404, 409].includes(e.status)) return false;
+    throw e;
+  }
 }
 
 export async function applyTransfer(ctx: StaffContext, cmd: Transfer): Promise<FinanceReceipt> {

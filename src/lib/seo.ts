@@ -28,7 +28,7 @@ export function indexingAllowed(env: Record<string, string | undefined> = proces
 export function privateSearchPath(pathname: string) {
   return (
     /^\/(?:admin|api|content-preview)(?:\/|$)/.test(pathname) ||
-    /^\/(?:content|support|business|workflow|quality|performance|subscription)-center(?:\/|$)/.test(
+    /^\/(?:content|support|business|finance|workflow|quality|performance|subscription)-center(?:\/|$)/.test(
       pathname,
     ) ||
     /^\/operations-overview(?:\/|$)/.test(pathname) ||
@@ -46,6 +46,7 @@ export function robotsContents(origin: string, index = indexingAllowed()) {
     "/content-center",
     "/support-center",
     "/business-center",
+    "/finance-center",
     "/workflow-center",
     "/quality-center",
     "/performance-center",
