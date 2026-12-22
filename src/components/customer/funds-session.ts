@@ -56,23 +56,37 @@ export function useFundsSession({ caseID, customerID, zh }: Identity) {
       signal.throwIfAborted();
       const raw = sessionStorage.getItem(slot);
       if (raw) {
-        const pending: Pending = JSON.parse(raw);
-        const r = await fetch(
-          api + "/receipt?operationKey=" + encodeURIComponent(pending.operationKey),
-          {
-            signal,
-            cache: "no-store",
-            redirect: "error",
-            headers: { [quoteConfirmationSessionHeader]: view.sessionBinding },
-          },
-        );
-        if (!r.ok || !receipt(await r.json(), pending)) {
-          if (!signal.aborted) set({ notice: unknown, pending: true });
+        try {
+          const pending: Pending = JSON.parse(raw);
+          const r = await fetch(
+            api + "/receipt?operationKey=" + encodeURIComponent(pending.operationKey),
+            {
+              signal,
+              cache: "no-store",
+              redirect: "error",
+              headers: { [quoteConfirmationSessionHeader]: view.sessionBinding },
+            },
+          );
+          if (!r.ok || !receipt(await r.json(), pending)) throw Error();
+          signal.throwIfAborted();
+          if (sessionStorage.getItem(slot) !== raw) throw Error();
+          sessionStorage.removeItem(slot);
+        } catch {
+          // Keep the unresolved key. Recheck current access before rendering public terms alone.
+          signal.throwIfAborted();
+          const current = await read(signal);
+          signal.throwIfAborted();
+          const publicView = {
+            ...current,
+            coverage: undefined,
+            transfers: undefined,
+            joint: undefined,
+            supplement: undefined,
+            lines: current.lines.map((l) => ({ ...l, hintPayee: undefined })),
+          };
+          set({ view: publicView, notice: unknown, pending: true });
           return;
         }
-        signal.throwIfAborted();
-        if (sessionStorage.getItem(slot) !== raw) throw Error();
-        sessionStorage.removeItem(slot);
         view = await read(signal);
         signal.throwIfAborted();
         notice = success;
@@ -98,7 +112,7 @@ export function useFundsSession({ caseID, customerID, zh }: Identity) {
   }, [caseID, customerID, zh]);
   async function submit(action: string, data: Record<string, unknown>) {
     const view = state.view;
-    if (!view || request.current?.signal.aborted || state.busy) return;
+    if (!view || request.current?.signal.aborted || state.busy || state.pending) return;
     const signal = start();
     set({ busy: true });
     try {

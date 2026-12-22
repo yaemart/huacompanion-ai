@@ -197,6 +197,7 @@ async function offer(ctx: CustomerContext, stored: Stored) {
       status: stored.status,
       canConfirm:
         ctx.canConfirm &&
+        (!finance || ctx.track === "v1") &&
         (!dispositions.length || !!grantID) &&
         stored.status === "sent" &&
         ctx.revision === stored.draft.expectedCaseRevision &&
@@ -258,7 +259,10 @@ export function customerDeliveryWorkspace(
     const amendments = [];
     for (const row of rows.rows) {
       const a = await publishedAmendment(ctx, id(row.amendment_id));
-      amendments.push({ ...a, canDecline: ctx.canConfirm && a.status === "sent" });
+      amendments.push({
+        ...a,
+        canDecline: ctx.canConfirm && (!a.paymentPlan || ctx.track === "v1") && a.status === "sent",
+      });
     }
     const items = [];
     for (const item of view.items) {
@@ -367,6 +371,8 @@ export async function confirmAmendment(
       const stored = await lifecycle(ctx, cmd.caseID, cmd.amendmentID);
       requirePublished(stored);
       if (stored.status !== "sent") return fail();
+      // A historical inquiry link does not grant a veto over a funded change.
+      if (stored.material.finance && ctx.track !== "v1") return fail(403);
       const { grantID, view } = await offer(ctx, stored);
       const accepting = cmd.action === "confirm";
       if (accepting && view.target.dispositions.length && !grantID) return fail(403);

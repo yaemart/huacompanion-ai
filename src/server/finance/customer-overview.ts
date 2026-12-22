@@ -121,6 +121,10 @@ FROM service_quotes q WHERE service_case_id=${caseID} AND line_format=3 AND stat
         ...(a.hint && state && acceptsPayment(state, l) && { hintPayee: l.payee }),
       };
     });
+    // A retained installment can be closed to transfers and still have an outstanding debt.
+    const activeParts = new Set(
+      plan.lines.flatMap((l) => l.installments.map((i) => i.installmentID)),
+    );
     const view = {
       caseID,
       customerID,
@@ -156,7 +160,7 @@ FROM service_quotes q WHERE service_case_id=${caseID} AND line_format=3 AND stat
       ...(state &&
         a.read && {
           coverage: state.installments
-            .filter((i) => !state.source.closed.has(i.installmentID))
+            .filter((i) => activeParts.has(i.installmentID))
             .map((i) => line(i, state)),
         }),
       ...(state && a.transfer && { transfers: await customerTransfers(ctx, state, customerID) }),

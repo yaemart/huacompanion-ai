@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { financePreflight } from "../helpers/finance-preflight.mjs";
-import { acceptanceBase, acceptanceServer } from "../helpers/customer-acceptance-server";
+import {
+  acceptanceBase,
+  acceptanceServer,
+  acceptancePost,
+} from "../helpers/customer-acceptance-server";
 import { entryBrowserDriver, type EntryBrowser } from "../helpers/inquiry-entry-browser-driver";
 await financePreflight();
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
@@ -358,6 +362,7 @@ body:JSON.stringify(${JSON.stringify({ ...request, key: randomUUID() })})}).then
       await query(sql`INSERT INTO finance_payment_evidence(reference,case_id,customer_id,source,content_digest)
  VALUES(${reference},${af.caseID},${payer},'bank',${"a".repeat(64)})`);
     });
+    let publicWhilePending = false;
     const person = await overview();
     assert.equal(person.transfers.choices.length, 1);
     assert.doesNotMatch(
@@ -450,6 +455,33 @@ return Response.json(body,{status:r.status});
         await b.evaluate("!!document.querySelector('[data-transfer],[data-funds-coverage]')"),
         false,
       );
+      const key = (
+        await db.query(
+          "SELECT operation_key FROM finance_events WHERE customer_id=$1 AND action='authorize-transfer'",
+          [payer],
+        )
+      ).rows[0].operation_key;
+      const slot = "hua-funds:v1:" + payer + ":" + af.caseID;
+      await b.evaluate(`sessionStorage.setItem("${slot}",JSON.stringify({action:"authorize-transfer",operationKey:"${key}"}));
+window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'))`);
+      await b.until(
+        async () =>
+          (await b.evaluate(
+            "document.querySelector('[data-customer-funds]')?.innerText.includes('结果待核实')",
+          )) === true,
+      );
+      publicWhilePending =
+        (await b.evaluate("!!document.querySelector('[data-public-plan]')")) === true;
+      assert.equal(
+        await b.evaluate(
+          "!!document.querySelector('[data-finance-write],[data-funds-coverage],[data-payment-hint],[data-transfer]')",
+        ),
+        false,
+      );
+      assert.equal(
+        await b.evaluate(`JSON.parse(sessionStorage.getItem("${slot}")).operationKey`),
+        key,
+      );
       await b.send("Network.setCookie", {
         name: "hua-customer",
         url: acceptanceBase,
@@ -467,6 +499,119 @@ return Response.json(body,{status:r.status});
     assert.equal((await overview()).coverage, undefined);
     console.log(
       "PASS FIN06 amendment, payer proof, authorization, revocation, clue, access and account changes",
+    );
+    const partial = await amendmentFixture(p, db, 180, false, 10000);
+    const removal = await partial.prepare(true);
+    await removal.approve();
+    await removal.send();
+    await removal.confirm(await removal.command());
+    const remainder = await partial.balances();
+    const part = remainder.installments[0];
+    const pf = partial.a.f;
+    await financeCommand(p, pf.boss, {
+      protocol: "finance-v1",
+      caseID: pf.caseID,
+      expectedCaseRevision: await pf.revision(),
+      expectedActorID: pf.boss.id,
+      targetCustomerID: pf.body.expectedCustomerID,
+      action: "grant-customer",
+      operationKey: randomUUID(),
+      grantRevision: 0,
+      capability: "view-funds",
+      startsAt: pf.x.f.at(-1),
+      expiresAt: pf.x.f.at(3),
+    });
+    const retained = async () => {
+      const res = await get(pf.caseID, pf.body.expectedCustomerID, cookie(pf));
+      assert.equal(res.status, 200);
+      const v = await res.json();
+      const i = v.coverage.find(
+        (r: { installmentID: string }) => r.installmentID === part.installmentID,
+      );
+      return i && [i.amountMinor, i.coveredMinor, i.gapMinor];
+    };
+    const short = await retained();
+    const extra = await partial.a.pay(20000);
+    await partial.a.send({
+      ...(await partial.a.command(
+        extra,
+        partial.a.part(0, 0, 20000, part.lineRevision, part.installmentRevision),
+      )),
+      termsDigest: remainder.source.digest,
+      termsVersion: remainder.source.version,
+      effectiveFingerprint: remainder.source.plan.effectiveFingerprint,
+    });
+    const funded = await retained();
+    const isolated = await amendmentFixture(p, db);
+    const proposalOnly = await isolated.prepare();
+    await proposalOnly.approve();
+    await proposalOnly.send();
+    const other = isolated.a.f;
+    const related = await businessCustomer(p, false);
+    await p.create({
+      collection: "customer-inquiry-links",
+      data: {
+        customer: related.account.id,
+        inquiry: other.x.f.own.inquiry.id,
+        active: true,
+        verifiedBy: other.admin.id,
+        verifiedAt: new Date().toISOString(),
+        verificationReason: "Read only",
+        dedupe: randomUUID(),
+      },
+    });
+    const headers = { cookie: "hua-customer=" + related.token };
+    const workspace = "/api/business/customer/delivery/workspace";
+    const getProposal = async () => {
+      const response = await fetch(acceptanceBase + workspace + "?caseID=" + other.caseID, {
+        headers,
+      });
+      assert.equal(response.status, 200);
+      return (await response.json()).amendments[0];
+    };
+    const proposalView = await getProposal();
+    assert.ok(proposalView.paymentPlan.length);
+    const attempt = async (action: string) =>
+      (
+        await acceptancePost(
+          workspace,
+          {
+            ...proposalView.target,
+            operationKey: randomUUID(),
+            explicit: true,
+            action,
+            ...(action === "confirm" && { agree: true }),
+          },
+          headers,
+        )
+      ).status;
+    const confirm = await attempt("confirm");
+    const decline = await attempt("decline");
+    const status = (await getProposal()).status;
+    assert.deepEqual(
+      {
+        publicWhilePending,
+        short,
+        funded,
+        canConfirm: proposalView.canConfirm,
+        canDecline: proposalView.canDecline,
+        confirm,
+        decline,
+        status,
+      },
+      {
+        publicWhilePending: true,
+        short: ["30000", "10000", "20000"],
+        funded: ["30000", "30000", "0"],
+        canConfirm: false,
+        canDecline: false,
+        confirm: 403,
+        decline: 403,
+        status: "sent",
+      },
+    );
+    console.log(
+      "PASS FIN06 historical link cannot reject, retained gap and top-up, public terms during receipt denial",
     );
   } finally {
     await server?.close();

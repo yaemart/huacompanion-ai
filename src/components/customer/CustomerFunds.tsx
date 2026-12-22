@@ -30,7 +30,7 @@ export function CustomerFunds() {
     <section data-customer-funds="" aria-busy={busy}>
       <h4>{t("付款计划", "Payment plan")}</h4>
       <p role="status">{notice ?? (!view ? t("正在核对…", "Checking…") : null)}</p>
-      {!view && notice && (
+      {(!view || session.pending) && notice && (
         <button type="button" onClick={reload}>
           {t("重新核验", "Check again")}
         </button>
@@ -50,7 +50,7 @@ export function CustomerFunds() {
               )}
             </p>
           )}
-          <FundsActions view={view} zh={zh} submit={session.submit} />
+          {!session.pending && <FundsActions view={view} zh={zh} submit={session.submit} />}
         </div>
       )}
     </section>
