@@ -1,6 +1,7 @@
 ## 当前进度索引
 
-- 2026-12-21 [P3a F15 原生资金接口与回执](handoffs/shanghai-p3a-f15-http.md) · [一页小结](shanghai-p3a-f15-http-summary.md)。基于 #287，已整合 #288、#289，待合并，限隔离库。
+- 2026-12-22 [P3a F16 员工付款条款、独立审批与授权](handoffs/shanghai-p3a-f16-staff.md) · [一页小结](shanghai-p3a-f16-staff-summary.md)。基于 #290，待合并，限隔离库。
+- 2026-12-21 [P3a F15 原生资金接口与回执](handoffs/shanghai-p3a-f15-http.md) · [一页小结](shanghai-p3a-f15-http-summary.md)。随 #290 合并，main 8/8，限隔离库。
 - 2026-12-21 [M04 手机客服与员工编辑](handoffs/mobile-m04-support.md) · [一页小结](mobile-m04-support-summary.md)。随 #289 合并，真机验收待办。
 - 2026-12-21 [M03 手机客户中心](handoffs/mobile-m03-customer.md) · [一页小结](mobile-m03-customer-summary.md)。随 #288 合并，真机验收待办。
 - 2026-12-21 [P3a F14 分角色资金查询与每日对账](handoffs/shanghai-p3a-f14-reconciliation.md) · [一页小结](shanghai-p3a-f14-reconciliation-summary.md)。随 #287 合并，main 8/8，限隔离库。

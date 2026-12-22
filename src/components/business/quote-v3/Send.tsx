@@ -19,7 +19,10 @@ export function Send({ data, quote, locked, submit, settled }: QuoteActionProps)
     return () => window.clearTimeout(timer);
   }, [deadline]);
 
+  const blocked =
+    !!data.finance && (data.finance.review?.quoteID !== quote.id || !data.finance.review.approved);
   async function send() {
+    if (blocked) return;
     if (locked || !data.canSend || sending.current || document.hidden || !document.hasFocus())
       return;
     if (!(deadline > Date.now())) {
@@ -39,13 +42,15 @@ export function Send({ data, quote, locked, submit, settled }: QuoteActionProps)
       sending.current = false;
     }
   }
-  const reason = expired
-    ? "此报价已过期，请另存新版后重新送审。"
-    : !data.canSend
-      ? "当前服务单阶段不能发出报价。"
-      : locked
-        ? "请先完成当前编辑或未决操作。"
-        : undefined;
+  const reason = blocked
+    ? "请先完成本版独立付款审批。"
+    : expired
+      ? "此报价已过期，请另存新版后重新送审。"
+      : !data.canSend
+        ? "当前服务单阶段不能发出报价。"
+        : locked
+          ? "请先完成当前编辑或未决操作。"
+          : undefined;
   return (
     <section aria-label="发出报价">
       <p>发出后，此版本将替代本单已发出或已确认的报价，等待客户确认。</p>

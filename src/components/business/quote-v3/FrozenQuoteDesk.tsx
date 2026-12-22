@@ -5,6 +5,7 @@ import { staffVersion } from "../../../lib/staff-display";
 import { FrozenQuote } from "./FrozenQuote";
 import { Editor, type CopyControls } from "./Editor";
 import { Review } from "./Review";
+import { StaffFunds } from "../../finance/StaffFunds";
 import { Send } from "./Send";
 
 export function FrozenQuoteDesk({
@@ -23,6 +24,7 @@ export function FrozenQuoteDesk({
   copy?: CopyControls;
 }) {
   const [data, setData] = useState<StaffFrozenContracts | null>();
+  const [fundsMessage, setFundsMessage] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [notice, setNotice] = useState<{ quote: number; message: string }>();
   function reload() {
@@ -102,8 +104,20 @@ export function FrozenQuoteDesk({
         <p role="alert">暂时无法核验此员工和服务单的报价，请重新登录或刷新。</p>
       ) : !data ? (
         <p role="status">正在核验员工身份和服务单…</p>
-      ) : data.quotes.length ? (
+      ) : data.quotes.length || data.finance ? (
         <>
+          {fundsMessage && data.finance && <p role="status">{fundsMessage}</p>}
+          {copy && data.finance && data.teamID === teamID && (
+            <StaffFunds
+              key={[data.actorID, data.teamID, caseID, data.caseRevision, refresh].join(":")}
+              data={data}
+              reload={(message) => {
+                setFundsMessage(message);
+                reload();
+              }}
+              locked={copy.locked || !!copy.work}
+            />
+          )}
           {data.quotes.map((q) => {
             const DraftAction = q.reviewStatus === "approved" ? Send : Review;
             return (
@@ -113,27 +127,30 @@ export function FrozenQuoteDesk({
                     {staffVersion(q.revision)} · {notice.message}
                   </p>
                 )}
-                {copy && data.teamID === teamID && q.status === "draft" && (
-                  <DraftAction
-                    key={[data.teamID, data.caseRevision, q.updatedAt].join(":")}
-                    data={data}
-                    quote={q}
-                    submit={(body) => {
-                      setNotice(undefined);
-                      return copy.submit(body);
-                    }}
-                    locked={
-                      copy.locked ||
-                      copy.work?.binding ===
-                        [staffID, caseID, data.teamID, data.caseRevision].join(":")
-                    }
-                    scopeChanged={scopeChanged}
-                    settled={(message) => {
-                      setNotice({ quote: q.id, message });
-                      reload();
-                    }}
-                  />
-                )}
+                {copy &&
+                  data.teamID === teamID &&
+                  q.status === "draft" &&
+                  (!data.finance || data.finance.review?.quoteID === q.id) && (
+                    <DraftAction
+                      key={[data.teamID, data.caseRevision, q.updatedAt].join(":")}
+                      data={data}
+                      quote={q}
+                      submit={(body) => {
+                        setNotice(undefined);
+                        return copy.submit(body);
+                      }}
+                      locked={
+                        copy.locked ||
+                        copy.work?.binding ===
+                          [staffID, caseID, data.teamID, data.caseRevision].join(":")
+                      }
+                      scopeChanged={scopeChanged}
+                      settled={(message) => {
+                        setNotice({ quote: q.id, message });
+                        reload();
+                      }}
+                    />
+                  )}
               </FrozenQuote>
             );
           })}

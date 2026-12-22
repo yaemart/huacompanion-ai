@@ -1,6 +1,8 @@
 import { CopyCost, costContext, type CostBook } from "./CopyCost";
 import { CopyPricing } from "./CopyPricing";
-import { clearedCatalog, newPricing } from "./copy-pricing";
+import { TermsEditor } from "../../finance/TermsEditor";
+import { paymentBasis, aligned, makeRow } from "../../finance/draft";
+import { clearedCatalog, newPricing, priceForPreview } from "./copy-pricing";
 import { CopyAgreement } from "./CopyAgreement";
 import {
   blankRole,
@@ -152,6 +154,14 @@ export function CopyLineEditor({
   const selected = candidates.find(
     (c) => String(c.id) === capability && executionChoice(c).key === execution?.key,
   );
+  const amounts =
+    price &&
+    line.pricing &&
+    priceForPreview(price.priceMode, price.baseMinor, line.pricing, line.quantity);
+  const basis =
+    context.finance && amounts && line.agreement && price
+      ? paymentBasis(line.key, price.currency, amounts.total, line.agreement)
+      : undefined;
   useImperativeHandle(selectionRef, () => () => {
     if (!price || !selected?.catalogReference || !directory) return;
     const entry = costs?.rows[line.key];
@@ -276,6 +286,18 @@ export function CopyLineEditor({
           ) : (
             <p>责任主体目录暂不可用，请核验后重新查询。</p>
           )}
+          {context.finance &&
+            (basis ? (
+              line.payment && aligned(basis, line.payment) ? (
+                <TermsEditor draft={line.payment} onChange={(payment) => update({ payment })} />
+              ) : (
+                <button type="button" onClick={() => update({ payment: makeRow(basis) })}>
+                  按当前价格和主体设置付款计划
+                </button>
+              )
+            ) : (
+              <p>请先核对金额、付款方式与收款主体，再逐项设置付款计划。</p>
+            ))}
         </fieldset>
       )}
     </>

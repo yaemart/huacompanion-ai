@@ -63,12 +63,16 @@ export async function readFrozenStaffContracts(p: Payload, user: CrmActor, query
         select: { revision: true, stage: true },
         req,
       });
+      const finance = await (
+        await import("../finance/staff-terms")
+      ).staffTerms(p, req, user, caseID, target.teamID);
       const quotingStage = allowsQuoteV3SubmissionAndSend(serviceCase.stage);
       return {
         actorID: native.id,
         caseID,
         teamID: target.teamID,
         caseRevision: serviceCase.revision,
+        ...(finance && { finance }),
         canSubmitReview: quotingStage,
         canSend: quotingStage,
         admin: isAdmin(native),

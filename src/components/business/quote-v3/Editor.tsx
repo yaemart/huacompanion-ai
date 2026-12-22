@@ -37,10 +37,13 @@ export function Editor({ data, work, setWork, locked, scopeChanged, submit, relo
   const binding = [data.actorID, data.caseID, data.teamID, data.caseRevision].join(":");
   const draft =
     work?.binding === binding &&
-    data.quotes.some(
-      (q) =>
-        q.id === work.draft.source.baseQuoteID && q.updatedAt === work.draft.source.sourceUpdatedAt,
-    )
+    (work.draft.source
+      ? data.quotes.some(
+          (q) =>
+            q.id === work.draft.source?.baseQuoteID &&
+            q.updatedAt === work.draft.source.sourceUpdatedAt,
+        )
+      : !!data.finance && !data.quotes.length)
       ? work.draft
       : undefined;
   function replace(quote: StaffFrozenContracts["quotes"][number]) {
@@ -165,6 +168,32 @@ export function Editor({ data, work, setWork, locked, scopeChanged, submit, relo
     <section className="support-panel frozen-quote" aria-label="另存报价新版">
       <h2>准备新版报价</h2>
       <p>核对合同内容、各行责任和收款安排后，可保存为新版本。</p>
+      {data.finance && !data.quotes.length && !draft && (
+        <button
+          type="button"
+          disabled={locked}
+          data-first-quote=""
+          onClick={() => {
+            setWork({
+              binding,
+              draft: {
+                title: "",
+                scope: "",
+                included: "",
+                excluded: "",
+                terms: "",
+                currency: "CNY",
+                expiresAt: "",
+                termsNote: "",
+                lines: [newCopyLine()],
+              },
+            });
+            requestAnimationFrame(() => titleField.current?.focus());
+          }}
+        >
+          起草首份报价与付款计划
+        </button>
+      )}
       {data.quotes.map((q) => (
         <div key={q.id}>
           第 {q.revision} 版 · {q.title}{" "}
@@ -180,7 +209,7 @@ export function Editor({ data, work, setWork, locked, scopeChanged, submit, relo
       ))}
       {work && !draft && <p role="status">服务单或来源版本已变化，请重新选择报价。</p>}
       {draft && (
-        <fieldset key={draft.source.baseQuoteID} disabled={locked}>
+        <fieldset key={draft.source?.baseQuoteID ?? "first"} disabled={locked}>
           <legend>编辑新版内容</legend>
           <p>请逐项核对服务窗口，再选择目录价格与执行方。</p>
           {(Object.keys(texts) as (keyof typeof texts)[]).map((k) => (
@@ -261,9 +290,10 @@ export function Editor({ data, work, setWork, locked, scopeChanged, submit, relo
           <button type="button" disabled={draft.lines.length >= 30} onClick={addLine}>
             添加费用行
           </button>
+          {data.finance && <p>新版本须重新审批报价和付款计划。不会沿用原批准或客户签认。</p>}
           {saveError && <p role="alert">{saveError}</p>}
           <button type="button" onClick={save}>
-            保存新版报价
+            {draft.source ? "保存新版报价" : "保存首份报价"}
           </button>
           <button type="button" onClick={discard}>
             放弃本次编辑

@@ -1,15 +1,6 @@
 import { quoteCurrencies } from "../business.ts";
 import { catalogInstant } from "../quote-time.ts";
-import {
-  quoteV3Choice as choice,
-  quoteV3Digest as digest,
-  quoteV3Integer as integer,
-  quoteV3Literal as literal,
-  quoteV3Record as record,
-  quoteV3Shape as shape,
-  quoteV3Text as text,
-  quoteV3UUID as uuid,
-} from "../quote-v3-contract.ts";
+import { choice, digest, integer, literal, record, shape, text, uuid } from "../quote-v3-fields.ts";
 import { money, priceMinor } from "./money.ts";
 
 function invalid(): never {
@@ -80,7 +71,8 @@ const terms = shape({
 export type Terms = ReturnType<typeof terms>;
 type Line = Terms["lines"][number];
 
-function validatePayment(row: Line) {
+type PaymentLine = DraftPlan["lines"][number] | Line;
+function validatePayment(row: PaymentLine) {
   const direct = row.direction === "pay-third-party";
   const collection = row.direction === "hua-collects-for-third-party";
   if (
@@ -93,7 +85,7 @@ function validatePayment(row: Line) {
   }
 }
 
-function validateInstallments(row: Line, ids: Set<string>) {
+function validateInstallments(row: PaymentLine, ids: Set<string>) {
   let total = 0n;
   let prepaid = false;
   for (const part of row.installments) {
@@ -107,6 +99,14 @@ function validateInstallments(row: Line, ids: Set<string>) {
   }
   const expected = total === 0n ? "zero-price" : prepaid ? "required" : "waived";
   if (total !== BigInt(row.amountMinor) || row.prepayment !== expected) invalid();
+}
+
+export function validateDraftPayments(draft: DraftPlan) {
+  const ids = new Set<string>();
+  for (const row of draft.lines) {
+    validatePayment(row);
+    validateInstallments(row, ids);
+  }
 }
 
 // Validates the plan itself. Matching every frozen line, retained amount and

@@ -26,6 +26,22 @@ export async function GET(req: Request) {
     const data = query.has("inquiry")
       ? await businessCaseForInquiry(p, user, query.get("inquiry"))
       : await businessRead(p, user, query.get("id"));
+    if ("quotes" in data && !data.quotes.length && process.env.HUA_FINANCE_PURPOSE) {
+      const { financeStorage } = await import("@/server/finance/storage");
+      const { requiresTerms } = await import("@/server/finance/terms-scope");
+      const { requireAccessTarget } = await import("@/server/customer/access-auth");
+      const { currentNativeActor } = await import("@/server/crm/access");
+      const paymentPlan = await financeStorage(p, true, async (ctx) => {
+        const actor = await currentNativeActor(p, user, ctx.req);
+        await requireAccessTarget(p, actor, { kind: "service-case", id: data.case.id }, ctx.req);
+        return requiresTerms(p, ctx.req, data.case.id);
+      });
+      if (paymentPlan)
+        return Response.json(
+          { ...data, features: { ...data.features, paymentPlan } },
+          { headers: { "Cache-Control": "no-store" } },
+        );
+    }
     return Response.json(data, {
       headers: { "Cache-Control": "no-store" },
     });

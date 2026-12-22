@@ -50,5 +50,6 @@ export async function amendedReview(
     digest: finance.digest,
     binding: finance.jointDigest,
     priorPayees: finance.priorPayees,
+    affected: finance.affected,
   };
 }

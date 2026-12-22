@@ -171,3 +171,32 @@ test("a previously requested cost cannot become unknown until the employee chang
   assert.ok(!Object.hasOwn(intent.quote.lines[0], "costVersionID"));
   assert.ok(!JSON.stringify(intent).includes("requireSelectedCost"));
 });
+
+test("first quote carries 30 newly keyed payment rows, repricing cannot inherit their consent", async () => {
+  const { makeRow, paymentBasis } = await import("../src/components/finance/draft.ts");
+  const draft = setup();
+  delete draft.source;
+  const original = draft.lines[0];
+  draft.lines = Array.from({ length: 30 }, () => {
+    const row = structuredClone(original);
+    row.key = crypto.randomUUID();
+    row.payment = {
+      ...makeRow(paymentBasis(row.key, "CNY", 0, row.agreement!)!),
+      publicNote: "明确免收",
+    };
+    return row;
+  });
+  const save = () =>
+    prepareCopyContract(draft, { ...scope, finance: { version: 0 } }, () => selection, key, now);
+  const cmd = save();
+  assert.ok(!("source" in cmd));
+  assert.ok("paymentPlan" in cmd && cmd.paymentPlan);
+  assert.deepEqual(
+    cmd.paymentPlan.lines.map((l) => l.clientLineKey),
+    cmd.quote.lines.map((l) => l.clientLineKey),
+  );
+  assert.equal(cmd.paymentPlan.lines.length, 30);
+  assert.doesNotMatch(JSON.stringify(cmd.paymentPlan), /approval|jointDigest|signature|evidence/);
+  draft.lines[0].pricing!.amount = "20";
+  assert.throws(save, /付款计划/);
+});
