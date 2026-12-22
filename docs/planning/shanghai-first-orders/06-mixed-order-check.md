@@ -31,3 +31,9 @@
 ## 本次证据
 
 Node 24.22.1，运行器 `node scripts/test-crm.mjs <模式>`，各模式独占虚构库。前置复测 customer-access-acceptance、customer-access-business、customer-access-projections、finance-grants、quote-snapshot-confirm、delivery-resources、delivery-execution、delivery-amendments、delivery-amendment-confirm、support-handoff 均退出 0。新增混合单与 A02 用例附在 customer-access-business。售前与进件定向单测 34/34，intake-form-browser 通过。未调用外部模型、外部服务商或支付渠道。
+
+## F20 组合复核 · 2026-12-23
+
+- CRM 重跑同一账号两份独立委托、只读接替者、单独访客及复订单无默认授权。A02 仍为模拟转交，两笔明确提交各生成一条咨询，同键未重复，未创建服务单或权限。
+- [F20 虚构整单](../../handoffs/shanghai-p3a-acceptance.md)复测权限隔离。旧单和新单使用不同团队、客户及操作键，两边互查资金被拒。原服务商退出，客户拒绝后重新签认。原款经单独同意和财务核实转用，未付项目仍被拦截。
+- 上述案例分别验证委托和资金。尚未把三名访客、两晚接待、个人租车及第二批复订接成一张真实企业账单。原生企业代表切换、服务商自助操作、AI 外部委托均未开放。分段应付、真实退款和争议结算交给 P3b。

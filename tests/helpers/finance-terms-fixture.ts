@@ -9,6 +9,7 @@ export async function financeTermsFixture(
   checkUpgrade = false,
   sharedTeam?: Team,
   hourly = false,
+  fresh = false,
 ) {
   const { quoteConfirmFixture } = await import("../helpers/quote-confirm-fixture");
   const { upgrade } = await import("../helpers/finance-storage-fixture");
@@ -156,14 +157,14 @@ export async function financeTermsFixture(
         : [],
     };
   });
-  await confirmQuoteV3(p, principal, body);
+  if (!fresh) await confirmQuoteV3(p, principal, body);
   const original = await request();
   const draft = { ...original, paymentPlan: { previousVersion: 0, lines } };
   await denied(() => create(draft));
   await financeStorage(p, false, async ({ query }) => {
     await query(sql`INSERT INTO finance_term_scopes(case_id) VALUES(${caseID})`);
   });
-  assert.equal((await confirmQuoteV3(p, principal, body)).duplicate, true);
+  if (!fresh) assert.equal((await confirmQuoteV3(p, principal, body)).duplicate, true);
   const other = x.f.neighbor.c.id;
   await financeStorage(p, false, async ({ query }) => {
     await query(sql`INSERT INTO finance_term_scopes(case_id) VALUES(${other})`);

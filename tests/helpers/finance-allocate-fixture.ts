@@ -1,3 +1,4 @@
+import { observeLifecycleRace } from "./quote-lifecycle-race-fixture";
 import { capabilityWriteToken } from "../../src/cms/catalog-pricing/capabilities";
 import type { Team } from "../../payload-types";
 import assert from "node:assert/strict";
@@ -19,10 +20,10 @@ export async function allocationFixture(
   db: pg.Client,
   direct = false,
   sharedTeam?: Team,
-  hourly?: "single" | "siblings",
+  hourly?: "single" | "siblings" | "supplier",
   gate?: "split" | "waived" | "deadline" | "zero",
 ) {
-  const f = await financeTermsFixture(p, db, false, sharedTeam, !!hourly);
+  const f = await financeTermsFixture(p, db, false, sharedTeam, !!hourly, hourly === "supplier");
   const { actor, independent, caseID, admin, boss, x, lines } = f;
   const { at, team } = x.f;
   const company = { kind: "company" as const };
@@ -124,6 +125,25 @@ export async function allocationFixture(
     x.body.quote.lines.splice(count);
     assert.equal(lines[0].amountMinor, 100000);
     lines[0].installments = [{ ...first, amountMinor: 100000 }];
+  }
+  if (hourly === "supplier") {
+    const row = x.body.quote.lines[0];
+    const capability = await x.f.createCapability(x.f.operator, {
+      subjectType: "provider",
+      staff: null,
+      provider: provider.id,
+      backup: x.f.alternative.id,
+    });
+    await p.update({
+      collection: "provider-capabilities",
+      id: x.f.alternative.id,
+      context: { capabilityWriteToken },
+      data: { revision: 2, backup: x.f.capability.id },
+    });
+    row.capabilityID = capability.id;
+    row.fulfillment = "supplier";
+    row.responsibility.execution = { ...row.responsibility.execution, ...provider };
+    row.serviceWindow.startsAt = new Date(Date.now() + 15000).toISOString();
   }
   if (gate) {
     await p.update({
@@ -292,3 +312,28 @@ export async function allocationFixture(
     send: (cmd: unknown) => financeCommand(p, independent, cmd),
   };
 }
+
+export const allocationRace =
+  (p: Payload) => async (first: () => Promise<unknown>, second: () => Promise<unknown>) => {
+    const find = p.findByID.bind(p);
+    let held = false;
+    return observeLifecycleRace(
+      p,
+      726271,
+      (stop) => {
+        p.findByID = (async (opts: Parameters<typeof find>[0]) => {
+          const value = await find(opts);
+          if (!held && opts.collection === "service-cases") {
+            held = true;
+            await stop(opts.req!);
+          }
+          return value;
+        }) as typeof find;
+        return () => {
+          p.findByID = find;
+        };
+      },
+      first,
+      second,
+    );
+  };

@@ -215,12 +215,14 @@ export async function restore(db: pg.Client) {
   const copy = new pg.Client({ connectionString: input.targetURL });
   try {
     await copy.connect();
-    assert.deepEqual(await databaseFingerprints(copy), await databaseFingerprints(db));
+    const restored = await databaseFingerprints(copy);
+    assert.deepEqual(restored, await databaseFingerprints(db));
     assert.equal(
       (await copy.query("SELECT finance_storage_owner($1) AS owned", [runID])).rows[0].owned,
       false,
     );
     await assert.rejects(copy.query("DELETE FROM finance_events"), /owned transaction/);
+    return restored;
   } finally {
     await copy.end();
   }

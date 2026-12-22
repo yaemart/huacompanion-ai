@@ -19,7 +19,7 @@ try {
     const { financeStorage } = await import("../../src/server/finance/storage");
     const { upgrade, downgradeAllocations, restore } =
       await import("../helpers/finance-storage-fixture");
-    const { observeLifecycleRace } = await import("../helpers/quote-lifecycle-race-fixture");
+    const { allocationRace } = await import("../helpers/finance-allocate-fixture");
     const { coverage } = await import("../../src/lib/finance/coverage");
     const balances = (g = a) =>
       financeStorage(p, true, (ctx) => readBalances(ctx, g.f.caseID, g.termsID));
@@ -130,29 +130,7 @@ try {
       }
       assert.deepEqual(await counts(), before);
     }
-    const race = async (first: () => Promise<unknown>, second: () => Promise<unknown>) => {
-      const find = p.findByID.bind(p);
-      let held = false;
-      return observeLifecycleRace(
-        p,
-        726271,
-        (stop) => {
-          p.findByID = (async (opts: Parameters<typeof find>[0]) => {
-            const value = await find(opts);
-            if (!held && opts.collection === "service-cases") {
-              held = true;
-              await stop(opts.req!);
-            }
-            return value;
-          }) as typeof find;
-          return () => {
-            p.findByID = find;
-          };
-        },
-        first,
-        second,
-      );
-    };
+    const race = allocationRace(p);
     const [win, lose] = await race(
       () => send(last),
       async () => send(await command(assigned, part(0, 1, 60, 2, 1))),

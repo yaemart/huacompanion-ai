@@ -126,6 +126,7 @@ jobs:
           node --import tsx tests/integration/content-identifiers.ts
           node --import tsx tests/integration/guide-translation.ts
           node --import tsx tests/integration/quote-line-migration.ts
+          npm run test:permissions:business
           npm run test:business
           node --import tsx tests/integration/quote-lines.ts
           node --import tsx tests/integration/staff-today.ts
@@ -173,6 +174,7 @@ jobs:
           policy_server_pid=$!
           trap 'kill "$policy_server_pid" 2>/dev/null || true' EXIT
           npm run test:policies:page:http
+          npm run test:reporting:http
           node --import tsx tests/integration/public-navigation-http.ts
           node --import tsx tests/integration/public-footer-http.ts
           node --import tsx tests/integration/support-http.ts
@@ -393,7 +395,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: node scripts/test-crm.mjs finance
+      - name: Run isolated finance regressions through the P3a order journey
+        run: node scripts/test-crm.mjs finance
 
   trial-backup:
     name: Trial backup isolated PG15 and runtime image

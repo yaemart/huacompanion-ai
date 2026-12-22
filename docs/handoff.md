@@ -1,5 +1,7 @@
 # 当前交接索引
 
+- 2026-12-23 [P3a F20 整单资金验收与 P3b 交接](handoffs/shanghai-p3a-acceptance.md) · [一页小结](shanghai-p3a-acceptance-summary.md)。基于 #296，整合 #295，待合并，限隔离库。
+
 - 2026-12-23 [完整剩余开发与上线路线图](planning/shanghai-first-orders/18-release-roadmap.md) · [交接](handoffs/shanghai-release-roadmap.md) · [一页小结](shanghai-release-roadmap-summary.md)。纳入近期企业、外包治理、AI 与手机变动；F19 已合并，接续 F20。日历为条件估算，本轮由 `codex/shanghai-release-roadmap` 串行整合公共索引，未开放营业。
 
 - 2026-12-23 [P3a F19 存量资金盘点、重复升级与只读恢复](handoffs/shanghai-p3a-f19-restore.md) · [一页小结](shanghai-p3a-f19-restore-summary.md)。随 #296 合入 1dfbdd3，main CI #1518 已实核 8/8 成功，限隔离库。
