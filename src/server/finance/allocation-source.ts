@@ -1,3 +1,4 @@
+import type { Part } from "../../lib/finance/coverage";
 import { amendmentHistory } from "./amendment-history";
 import { sql } from "@payloadcms/db-postgres";
 import { digestTerms } from "../../lib/finance/digest";
@@ -144,9 +145,11 @@ export async function verifiedPayments(ctx: DeliveryContext, caseID: number) {
           revision: number;
           amount: bigint;
           moved: bigint;
+          outflow: Pick<Part, "R" | "H" | "S" | "J">;
           transferred?: boolean;
         }
       >(),
+      surplus: new Map<string, Part>(),
       moved: new Map<string, bigint>(),
       amounts: new Map<string, bigint>(),
       current: {

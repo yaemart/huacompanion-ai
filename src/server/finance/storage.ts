@@ -1,6 +1,7 @@
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 import { financeRunID } from "../../../scripts/lib/finance-target.mjs";
+import { outflowActions } from "../../lib/finance/outflow-protocol";
 import { CrmError } from "../../lib/crm";
 import { quoteSnapshotReleased } from "../business/quote-v3-release";
 import { quoteV3Session } from "../business/quote-v3-transaction";
@@ -12,18 +13,21 @@ export async function assertLedgerVersion(ctx: DeliveryContext): Promise<void> {
   const version = await ctx
     .query(
       sql`SELECT public.finance_ledger_version() AS version,
-        NOT EXISTS (SELECT FROM public.finance_outflows) AS empty,
+        NOT EXISTS(SELECT FROM public.finance_events e
+          LEFT JOIN public.finance_outflows o ON o.event_id=e.id
+          LEFT JOIN public.finance_receipts r ON r.event_id=e.id
+          WHERE e.action=ANY(${"{" + outflowActions.join(",") + "}"}::text[])
+          AND (r.event_id IS NULL OR o.id IS NULL OR NOT (o.command ? 'expectedRevision'))) AS complete,
         (SELECT name FROM public.payload_migrations WHERE name LIKE '%\\_finance\\_%'
          ORDER BY name DESC LIMIT 1) AS migration`,
     )
     .catch(() => {
       throw new CrmError("资金账本版本无法核实", 503);
     });
-  // Until P3b-04 replays outgoing holds, even a single unfamiliar fact must block use.
   const row = version.rows[0];
   if (
     row?.version !== 2 ||
-    row.empty !== true ||
+    row.complete !== true ||
     row.migration !== "20261223_210000_finance_outflows"
   )
     throw new CrmError("资金账本版本无法核实", 503);
