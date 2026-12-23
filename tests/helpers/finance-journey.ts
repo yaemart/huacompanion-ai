@@ -323,7 +323,11 @@ async function readHandoff(p: Payload, x: Journey, target: Part) {
   });
 }
 
-export async function runFinanceJourney(p: Payload, db: pg.Client): Promise<void> {
+export async function runFinanceJourney(
+  p: Payload,
+  db: pg.Client,
+  beforeReplay?: () => Promise<void>,
+): Promise<void> {
   const old = await historical(p, db);
   const prior = await old.snapshot();
   console.log("PASS FIN03 supplemental consent and legacy confirmation replay", prior);
@@ -514,6 +518,7 @@ export async function runFinanceJourney(p: Payload, db: pg.Client): Promise<void
   console.log(
     "PASS FIN01/02/04/09 gaps 84000 -> 14000 -> 0; verified 114000; won +1; duplicate allocations 0",
   );
+  await beforeReplay?.();
   const snapshot = await databaseFingerprints(db);
   const replay = async () => {
     await old.replay();

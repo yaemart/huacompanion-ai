@@ -7,12 +7,36 @@ import { quoteV3Session } from "../business/quote-v3-transaction";
 import { deliveryContext, type DeliveryContext } from "../delivery/resource-transaction";
 import { deliveryWrite, readDeliveryTransaction } from "../delivery/transaction";
 
+// LOCAL is cleared on both commit and rollback, before a pool connection is reused.
+export async function assertLedgerVersion(ctx: DeliveryContext): Promise<void> {
+  const version = await ctx
+    .query(
+      sql`SELECT public.finance_ledger_version() AS version,
+        NOT EXISTS (SELECT FROM public.finance_outflows) AS empty,
+        (SELECT name FROM public.payload_migrations WHERE name LIKE '%\\_finance\\_%'
+         ORDER BY name DESC LIMIT 1) AS migration`,
+    )
+    .catch(() => {
+      throw new CrmError("资金账本版本无法核实", 503);
+    });
+  // Until P3b-04 replays outgoing holds, even a single unfamiliar fact must block use.
+  const row = version.rows[0];
+  if (
+    row?.version !== 2 ||
+    row.empty !== true ||
+    row.migration !== "20261223_210000_finance_outflows"
+  )
+    throw new CrmError("资金账本版本无法核实", 503);
+  if (!ctx.readOnly) await ctx.query(sql`SELECT set_config('hua.finance_ledger','2',true)`);
+}
+
 export async function assertFinanceOwner(ctx: DeliveryContext) {
   const run = financeRunID();
   await quoteV3Session(ctx.p, ctx.req, !ctx.readOnly);
   if (!(await quoteSnapshotReleased(ctx.p, ctx.req)))
     throw new CrmError("资金存储归属无法核实", 503);
-  const result = await ctx.query(sql`SELECT public.finance_storage_owner(${run}) AS owned`);
+  await assertLedgerVersion(ctx);
+  const result = await ctx.query(sql`SELECT public.finance_storage_owner(${run},2) AS owned`);
   if (result.rows[0]?.owned !== true || financeRunID() !== run)
     throw new CrmError("资金存储归属无法核实", 503);
 }

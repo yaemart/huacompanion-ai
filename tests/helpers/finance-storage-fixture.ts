@@ -1,3 +1,7 @@
+import {
+  down as downOutflows,
+  outflowTables,
+} from "../../src/migrations/20261223_210000_finance_outflows";
 import { down as downReconciliation } from "../../src/migrations/20261221_120000_finance_reconciliation";
 import { down as downTransfers } from "../../src/migrations/20261221_080000_finance_transfers";
 import { down as downAmendments } from "../../src/migrations/20261220_230000_finance_amendments";
@@ -85,9 +89,16 @@ export async function downgradeTransfers(db: pg.Client) {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateDownArgs);
 }
+export async function downgradeOutflows(db: pg.Client) {
+  await downOutflows({
+    db: { execute: (statement: string) => db.query(statement) },
+  } as unknown as MigrateDownArgs);
+}
+
 export async function upgrade(
   db: pg.Client,
   identityOnly:
+    | "outflow"
     | "empty"
     | boolean
     | "grants"
@@ -100,6 +111,7 @@ export async function upgrade(
     | "amendment" = false,
 ) {
   const steps = [
+    ["20261223_210000_finance_outflows", downgradeOutflows],
     ["20261221_120000_finance_reconciliation", downgradeReconciliation],
     ["20261221_080000_finance_transfers", downgradeTransfers],
     ["20261220_230000_finance_amendments", downgradeAmendments],
@@ -112,23 +124,24 @@ export async function upgrade(
     ["20261220_100000_finance_identity", downgradeIdentity],
     ["20261220_080000_finance_core", downgrade],
   ] as const;
-  const count =
+  const last =
     typeof identityOnly === "string"
       ? {
-          empty: 10,
-          transfer: 1,
-          amendment: 2,
-          corrections: 3,
-          allocate: 4,
-          payments: 5,
-          confirm: 6,
-          terms: 7,
-          grants: 8,
+          outflow: 0,
+          empty: 11,
+          transfer: 2,
+          amendment: 3,
+          corrections: 4,
+          allocate: 5,
+          payments: 6,
+          confirm: 7,
+          terms: 8,
+          grants: 9,
         }[identityOnly]
       : identityOnly
-        ? 9
-        : 10;
-  const selected = steps.slice(0, count + 1);
+        ? 10
+        : 11;
+  const selected = steps.slice(0, last + 1);
   const names = selected.map(([name]) => name);
   await db.query("BEGIN");
   try {
@@ -143,7 +156,10 @@ export async function upgrade(
     throw error;
   }
   const old = (await databaseFingerprints(db)).filter((r) => r.table !== "payload_migrations");
-  if (identityOnly === "empty") {
+  if (identityOnly === "outflow") {
+    assert.ok(old.some((r) => r.table === "finance_receipts" && Number(r.count) > 0));
+    assert.ok(!old.some((r) => r.table === "finance_outflows"));
+  } else if (identityOnly === "empty") {
     assert.ok(
       !old.some(
         (r) =>
@@ -197,7 +213,11 @@ export async function upgrade(
   migrate();
   assert.deepEqual(await databaseFingerprints(db, old), old);
   const first = await databaseFingerprints(db);
-  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 30);
+  assert.equal(
+    first.filter((r) => r.table.startsWith("finance_")).length,
+    30 + outflowTables.length,
+  );
+  for (const name of outflowTables) assert.equal(first.find((r) => r.table === name)?.count, "0");
   migrate();
   assert.deepEqual(await databaseFingerprints(db), first);
 }
@@ -218,7 +238,7 @@ export async function restore(db: pg.Client) {
     const restored = await databaseFingerprints(copy);
     assert.deepEqual(restored, await databaseFingerprints(db));
     assert.equal(
-      (await copy.query("SELECT finance_storage_owner($1) AS owned", [runID])).rows[0].owned,
+      (await copy.query("SELECT finance_storage_owner($1,2) AS owned", [runID])).rows[0].owned,
       false,
     );
     await assert.rejects(copy.query("DELETE FROM finance_events"), /owned transaction/);

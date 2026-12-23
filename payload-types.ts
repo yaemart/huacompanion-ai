@@ -123,6 +123,7 @@ export interface Config {
     'delivery-bindings': DeliveryBinding;
     'delivery-events': DeliveryEvent;
     'delivery-receipts': DeliveryReceipt;
+    'finance-outflows': FinanceOutflow;
     'finance-staff-bindings': FinanceStaffBinding;
     'finance-events': FinanceEvent;
     'finance-receipts': FinanceReceipt;
@@ -225,6 +226,7 @@ export interface Config {
     'delivery-bindings': DeliveryBindingsSelect<false> | DeliveryBindingsSelect<true>;
     'delivery-events': DeliveryEventsSelect<false> | DeliveryEventsSelect<true>;
     'delivery-receipts': DeliveryReceiptsSelect<false> | DeliveryReceiptsSelect<true>;
+    'finance-outflows': FinanceOutflowsSelect<false> | FinanceOutflowsSelect<true>;
     'finance-staff-bindings': FinanceStaffBindingsSelect<false> | FinanceStaffBindingsSelect<true>;
     'finance-events': FinanceEventsSelect<false> | FinanceEventsSelect<true>;
     'finance-receipts': FinanceReceiptsSelect<false> | FinanceReceiptsSelect<true>;
@@ -1888,15 +1890,15 @@ export interface DeliveryReceipt {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "finance-staff-bindings".
+ * via the `definition` "finance-outflows".
  */
-export interface FinanceStaffBinding {
+export interface FinanceOutflow {
   id: number;
-  staff: number | Staff;
-  personID: string;
-  rosterRef: string;
-  boundBy: number | Staff;
-  occurredAt: string;
+  event: number | FinanceEvent;
+  caseID: number;
+  objectKey: string;
+  revision: number;
+  action: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1912,6 +1914,18 @@ export interface FinanceEvent {
   factDigest: string;
   staff?: (number | null) | Staff;
   customer?: (number | null) | CustomerAccount;
+  occurredAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "finance-staff-bindings".
+ */
+export interface FinanceStaffBinding {
+  id: number;
+  staff: number | Staff;
+  personID: string;
+  rosterRef: string;
+  boundBy: number | Staff;
   occurredAt: string;
 }
 /**
@@ -3945,6 +3959,17 @@ export interface DeliveryReceiptsSelect<T extends boolean = true> {
   operationKey?: T;
   inputDigest?: T;
   signature?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "finance-outflows_select".
+ */
+export interface FinanceOutflowsSelect<T extends boolean = true> {
+  event?: T;
+  caseID?: T;
+  objectKey?: T;
+  revision?: T;
+  action?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

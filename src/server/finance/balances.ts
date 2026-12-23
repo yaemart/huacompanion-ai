@@ -192,11 +192,12 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
          AND to_regclass('public.finance_payer_proofs') IS NOT NULL
          AND to_regclass('public.finance_amendments') IS NOT NULL
          AND to_regclass('public.finance_amendment_approvals') IS NOT NULL
-         AND to_regclass('public.finance_payment_evidence') IS NOT NULL AS ready
+         AND to_regclass('public.finance_payment_evidence') IS NOT NULL
+         AND NOT EXISTS(SELECT FROM public.finance_outflows) AS ready
        FROM payload_migrations WHERE name LIKE '%\\_finance\\_%' ORDER BY name DESC LIMIT 1`,
   );
   if (
-    version.rows[0]?.name !== "20261221_120000_finance_reconciliation" ||
+    version.rows[0]?.name !== "20261223_210000_finance_outflows" ||
     version.rows[0].ready !== true
   )
     return fail(503);
