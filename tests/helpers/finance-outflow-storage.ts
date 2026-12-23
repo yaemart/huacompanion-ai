@@ -20,7 +20,7 @@ export async function verifyOutflowConstraints(
   const { case_id: caseID, terms_id: termsID, staff, currency } = source;
   const beneficiary = randomUUID();
   const digest = "a".repeat(64);
-  async function journal(action: string, wrongKey = false) {
+  async function journal(action: string, wrongKey = false, scope = { caseID, termsID }) {
     const operationKey = randomUUID();
     const event = (
       await db.query(
@@ -42,13 +42,13 @@ export async function verifyOutflowConstraints(
       [
         event,
         action,
-        caseID,
-        termsID,
+        scope.caseID,
+        scope.termsID,
         randomUUID(),
         {
           protocol: "finance-outflow-v1",
           operationKey: wrongKey ? randomUUID() : operationKey,
-          caseID,
+          caseID: scope.caseID,
           action,
           expectedActorID: staff,
         },
@@ -56,7 +56,13 @@ export async function verifyOutflowConstraints(
     );
     return event;
   }
-  async function settlement(amount: number, part: number | null, other = false, wrongKey = false) {
+  async function settlement(
+    amount: number,
+    part: number | null,
+    other = false,
+    wrongKey = false,
+    approved = false,
+  ) {
     const original = await journal("propose-payable", wrongKey);
     const payable = (
       await db.query(
@@ -66,7 +72,7 @@ export async function verifyOutflowConstraints(
         [original, caseID, randomUUID(), beneficiary, currency],
       )
     ).rows[0].payable_id;
-    const event = await journal("propose-settlement");
+    const event = await journal(approved ? "approve-settlement" : "propose-settlement");
     await db.query(
       `INSERT INTO finance_settlements(event_id,case_id,beneficiary,destination_ref,currency,amount_minor)
  VALUES($1,$2,$3,$4,$5,$6)`,
@@ -79,27 +85,42 @@ export async function verifyOutflowConstraints(
  VALUES($1,$2,$3,$4,$5,$6,1)`,
         [event, caseID, beneficiary, currency, part, payable],
       );
+    return { event, original };
   }
-  async function refund(part: number, wrongRoot = false) {
+  async function refund(
+    part: number,
+    wrongRoot = false,
+    surplusRoot: number | null = null,
+    surplus = false,
+  ) {
     const event = await journal("request-refund-for-case");
     const right = randomUUID();
     const key = randomUUID();
     await db.query(
-      `INSERT INTO finance_refund_rights(event_id,case_id,right_key,origin_line,matter_key,currency)
- VALUES($1,$2,$3,$4,$5,$6)`,
-      [event, caseID, right, source.line_id, randomUUID(), currency],
+      `INSERT INTO finance_refund_rights(event_id,case_id,right_key,origin_line,matter_key,currency,surplus_root_id)
+ VALUES($1,$2,$3,$4,$5,$6,$7)`,
+      [
+        event,
+        caseID,
+        right,
+        surplusRoot ? null : source.line_id,
+        randomUUID(),
+        currency,
+        surplusRoot,
+      ],
     );
     await db.query(
       `INSERT INTO finance_outflow_sources(event_id,case_id,source_key,root_id,currency,detail_id,batch_id,surplus)
- VALUES($1,$2,$3,$4,$5,$6,$7,false)`,
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
       [
         event,
         caseID,
         key,
         wrongRoot ? -1 : source.root_id,
         currency,
-        source.source_detail_id,
-        source.batch_id,
+        surplus ? null : source.source_detail_id,
+        surplus ? null : source.batch_id,
+        surplus,
       ],
     );
     await db.query(
@@ -132,6 +153,76 @@ export async function verifyOutflowConstraints(
       throw error;
     }
   }
+  async function attempt(kind: "self" | "proposal" | "approved" | "duplicate" | "currency") {
+    const approved =
+      kind === "self" ? null : await settlement(100, 100, false, false, kind !== "proposal");
+    const event = await journal("start-outflow");
+    const insert = () =>
+      db.query(
+        `INSERT INTO finance_outflow_attempts
+      (event_id,case_id,attempt_key,hold_key,approval_id,currency,amount_minor)
+      VALUES($1,$2,$3,$4,$5,$6,100)`,
+        [
+          event,
+          caseID,
+          randomUUID(),
+          randomUUID(),
+          approved?.event ?? event,
+          kind === "currency" ? (currency === "USD" ? "CNY" : "USD") : currency,
+        ],
+      );
+    await insert();
+    if (kind === "duplicate") await insert();
+  }
+  const duplicatePayable = async () => {
+    const { original } = await settlement(100, 100);
+    await db.query(
+      `INSERT INTO finance_payables
+      (event_id,case_id,source_key,beneficiary,contract_version,kind,due_at,currency,amount_minor)
+      VALUES($1,$2,$3,$4,1,'commission',now(),$5,100)`,
+      [original, caseID, randomUUID(), beneficiary, currency],
+    );
+  };
+  async function wrongOwner() {
+    const other = (
+      await db.query("SELECT id,case_id FROM finance_terms WHERE case_id<>$1 LIMIT 1", [caseID])
+    ).rows[0];
+    assert.ok(other);
+    const event = await journal("request-refund-for-case", false, {
+      caseID: other.case_id,
+      termsID: other.id,
+    });
+    await db.query(
+      `INSERT INTO finance_refund_rights(event_id,case_id,right_key,surplus_root_id,matter_key,currency)
+      VALUES($1,$2,$3,$4,$5,$6)`,
+      [event, other.case_id, randomUUID(), source.root_id, randomUUID(), currency],
+    );
+    assert.fail("Cross-case right accepted");
+  }
+  await assert.rejects(probe(wrongOwner), /Wrong surplus owner/);
+  const codes: Record<string, string> = {};
+  async function expectBlocked(name: string, work: () => Promise<unknown>) {
+    try {
+      await probe(work);
+      codes[name] = "accepted";
+    } catch (error) {
+      codes[name] = (error as { code: string }).code;
+    }
+  }
+  for (const kind of ["self", "proposal", "duplicate", "currency"] as const)
+    await expectBlocked(kind, () => attempt(kind));
+  await expectBlocked("payable", duplicatePayable);
+  await expectBlocked("mixed", () => refund(100, false, source.root_id));
+  assert.deepEqual(codes, {
+    self: "23514",
+    proposal: "23514",
+    duplicate: "23505",
+    currency: "23514",
+    payable: "23505",
+    mixed: "23514",
+  });
+  await probe(() => attempt("approved"));
+  await probe(() => refund(100, false, source.root_id, true));
   for (const work of [
     () => settlement(0, 0),
     () => settlement(100, null),

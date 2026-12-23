@@ -96,7 +96,7 @@ const obligations = `
     UNIQUE(segment_key,case_id,beneficiary,contract_version)
   );
   CREATE TABLE finance_payables(
-    ${link}, payable_id serial PRIMARY KEY, source_key uuid NOT NULL, beneficiary uuid NOT NULL,
+    ${link}, payable_id serial PRIMARY KEY, UNIQUE(event_id), source_key uuid NOT NULL, beneficiary uuid NOT NULL,
     contract_version integer NOT NULL CHECK(contract_version>0), kind text NOT NULL CHECK(kind IN ('service','remittance','commission')),
     segment_key uuid, collection_key uuid, due_at timestamptz NOT NULL, ${currency}, ${money},
     CHECK ((kind='service')=(segment_key IS NOT NULL) AND (kind='remittance')=(collection_key IS NOT NULL)),
@@ -126,7 +126,7 @@ const obligations = `
     FOREIGN KEY(payable_id,case_id,currency,beneficiary) REFERENCES finance_payables(payable_id,case_id,currency,beneficiary) ON DELETE RESTRICT
   );
   CREATE TABLE finance_outflow_attempts(
-    ${link}, attempt_key uuid PRIMARY KEY, hold_key uuid NOT NULL, approval_id integer NOT NULL, ${currency}, ${money},
+    ${link}, attempt_key uuid PRIMARY KEY, UNIQUE(event_id), hold_key uuid NOT NULL, approval_id integer NOT NULL, ${currency}, ${money},
     FOREIGN KEY(approval_id,case_id) REFERENCES finance_outflows(event_id,case_id) ON DELETE RESTRICT,
     UNIQUE(approval_id,hold_key), UNIQUE(attempt_key,case_id,currency,amount_minor)
   );
@@ -179,6 +179,17 @@ const checks = `
   END $$;
   CREATE TRIGGER finance_source_owner AFTER INSERT ON finance_outflow_sources
     FOR EACH ROW EXECUTE FUNCTION finance_source_owner();
+  CREATE FUNCTION finance_refund_owner() RETURNS trigger LANGUAGE plpgsql AS $$
+  BEGIN
+    IF NOT EXISTS (SELECT FROM public.finance_current_owners
+      WHERE root_id=NEW.surplus_root_id AND case_id=NEW.case_id) THEN
+      RAISE EXCEPTION 'Wrong surplus owner' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  END $$;
+  CREATE TRIGGER finance_refund_owner AFTER INSERT ON finance_refund_rights
+    FOR EACH ROW WHEN (NEW.surplus_root_id IS NOT NULL) EXECUTE FUNCTION finance_refund_owner();
+
   CREATE FUNCTION finance_outflow_complete() RETURNS trigger LANGUAGE plpgsql AS $$
   DECLARE target integer; kind text; expected bigint; actual numeric;
   BEGIN
@@ -187,6 +198,23 @@ const checks = `
       WHERE o.event_id=target AND (e.actor_kind='customer')=(o.action IN ('request-refund','agree-refund'))
         AND o.command->>'operationKey'=e.operation_key;
     IF NOT FOUND THEN RAISE EXCEPTION 'Missing or mismatched outflow journal' USING ERRCODE='23514'; END IF;
+    IF TG_TABLE_NAME='finance_refund_parts' THEN
+      IF NOT EXISTS (
+        SELECT FROM public.finance_refund_rights r JOIN public.finance_outflow_sources s USING(case_id,currency)
+        WHERE r.right_key=NEW.right_key AND s.source_key=NEW.source_key
+          AND r.surplus_root_id IS NOT DISTINCT FROM CASE WHEN s.surplus THEN s.root_id END
+      ) THEN RAISE EXCEPTION 'Refund right and source disagree' USING ERRCODE='23514'; END IF;
+    END IF;
+    IF TG_TABLE_NAME='finance_outflow_attempts' THEN
+      IF NOT EXISTS (
+        SELECT FROM public.finance_outflows o
+        LEFT JOIN public.finance_settlements s USING(event_id,case_id)
+        LEFT JOIN public.finance_refunds r USING(event_id,case_id)
+        WHERE o.event_id=NEW.approval_id AND o.case_id=NEW.case_id
+          AND ((o.action='approve-settlement' AND s.currency=NEW.currency AND s.amount_minor=NEW.amount_minor)
+            OR (o.action='approve-refund' AND r.currency=NEW.currency AND r.amount_minor>=NEW.amount_minor))
+      ) THEN RAISE EXCEPTION 'Invalid outflow approval' USING ERRCODE='23514'; END IF;
+    END IF;
     IF TG_TABLE_NAME='finance_outflow_transactions' THEN
       IF (NEW.direction='outbound')<>(kind='verify-outflow') THEN
         RAISE EXCEPTION 'Wrong transaction direction' USING ERRCODE='23514';
@@ -295,7 +323,7 @@ export async function down({ db }: MigrateDownArgs) {
     DROP TRIGGER finance_outflow_complete ON finance_events;
     DROP TRIGGER finance_unique_reference ON finance_payment_roots;
     DROP TABLE ${outflowTables.join(",")};
-    DROP FUNCTION finance_source_owner(),finance_outflow_complete(),finance_check_reference(),finance_storage_owner(text);
+    DROP FUNCTION finance_refund_owner(),finance_source_owner(),finance_outflow_complete(),finance_check_reference(),finance_storage_owner(text);
     DROP FUNCTION finance_storage_owner(text,integer);
     DROP FUNCTION finance_ledger_version();
     ALTER FUNCTION finance_storage_scope(text) RENAME TO finance_storage_owner;
