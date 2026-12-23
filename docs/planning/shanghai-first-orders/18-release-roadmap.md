@@ -6,7 +6,7 @@
 
 本页统一维护剩余范围、依赖、候选日期、阶段验收和责任。用户要求将修正后的完整计划纳入项目文档；本次只更新规划，不实施新业务、不部署、不批准真实经营。
 
-- 资金基线更新至 [#297](https://github.com/yaemart/huacompanion-ai/pull/297) 合入 `a0b5c5f`，[main CI #1526](https://github.com/yaemart/huacompanion-ai/actions/runs/51305248017) 8/8 通过。F01–F20 已完成 G1 隔离验收。[#298](https://github.com/yaemart/huacompanion-ai/pull/298) 合入 `058de2b`，[main CI #1529](https://github.com/yaemart/huacompanion-ai/actions/runs/51321051914) 8/8 通过。[P3b 分批计划](../../superpowers/plans/2026-12-23-shanghai-p3b-refunds-settlements.md)已接受，首批纯运算待合并。
+- 资金基线更新至 [#297](https://github.com/yaemart/huacompanion-ai/pull/297) 合入 `a0b5c5f`，[main CI #1526](https://github.com/yaemart/huacompanion-ai/actions/runs/51305248017) 8/8 通过。F01–F20 已完成 G1 隔离验收。[#298](https://github.com/yaemart/huacompanion-ai/pull/298) 合入 `058de2b`，[main CI #1529](https://github.com/yaemart/huacompanion-ai/actions/runs/51321051914) 8/8 通过。[P3b 分批计划](../../superpowers/plans/2026-12-23-shanghai-p3b-refunds-settlements.md)已接受。首批纯运算随 [#299](https://github.com/yaemart/huacompanion-ai/pull/299) 合入 `636dedf`，[main CI #1534](https://github.com/yaemart/huacompanion-ai/actions/runs/51334564858) 8/8 通过。P3b-02 仅定义退付协议，尚未开放。
 - P2a 目录、P2b 责任报价、P2c 分项履约已有隔离技术验收；不重建 CRM、订单、身份、报价或账本。延期验证仍按第 7 节补齐。
 - 手机 M01–M04 已合并。[M05／PR291](https://github.com/yaemart/huacompanion-ai/pull/291)为独立草稿，不能把未合并菜单修正及现场反馈算入 main；合并前须整合最新资金客户页面并复验。
 - 旧版云端受限部署与恢复已有历史证据，最新代码的实际线上 SHA 未在本轮核实。资金及履约的隔离测试不等于线上启用或真实到账。
@@ -36,7 +36,7 @@
 
 | 候选窗口（北京时间）  | 资金／工程主线                        | 同期准备与组合验证                                         | 阶段出口                               |
 | --------------------- | ------------------------------------- | ---------------------------------------------------------- | -------------------------------------- |
-| 2026-12-23—2027-01-05 | F20 已验收，启动 P3b 纯运算           | 企业／外包证据差异；M05 补测；A01/A02 缺口清单             | G1：P3a 收口，只具备隔离技术闭环       |
+| 2026-12-23—2027-01-05 | F20 已验收，P3b-01 已合并，核对协议   | 企业／外包证据差异；M05 补测；A01/A02 缺口清单             | G1：P3a 收口，只具备隔离技术闭环       |
 | 2027-01-06—01-26      | P3b 退款、应付、结算，按获批拆批推进  | 供应主备与合同来源、争议／加项；客户和 AI 经评审的独立增量 | G2：退款与供应结算可逐来源核账         |
 | 2027-01-27—02-09      | P3c 工时、成本、归因、贡献及整单复验  | 质量、企业复订、模型渠道费用、手机组合回归                 | G3：内部整单可解释成本与贡献           |
 | 2027-02-10—02-23      | P4 候选版本、迁移／恢复、真实获准接入 | 具名人员、两类真机、人工调度、售后、告警和值班             | G4：技术及经营分别签认，不自动营业     |
