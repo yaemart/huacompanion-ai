@@ -1,6 +1,8 @@
 # 当前交接索引
 
-- 2026-12-23 [P3b 退款与结算一页小结](shanghai-p3b-settlement-plan-summary.md) · [分批计划](superpowers/plans/2026-12-23-shanghai-p3b-refunds-settlements.md) · [交接](handoffs/shanghai-p3b-settlement-plan.md)。G1 已通过，18 批提案待审，尚未实施。
+- 2026-12-23 [P3b-01 金额计算小结](shanghai-p3b-01-settlement-math-summary.md) · [交接](handoffs/shanghai-p3b-01-settlement-math.md)。退款上限与应付余额纯计算待合并，无资金写入。
+
+- 2026-12-23 [P3b 退款与结算一页小结](shanghai-p3b-settlement-plan-summary.md) · [分批计划](superpowers/plans/2026-12-23-shanghai-p3b-refunds-settlements.md) · [交接](handoffs/shanghai-p3b-settlement-plan.md)。18 批计划随 #298 合入 `058de2b`，main #1529 通过。
 
 - 2026-12-23 [P3a F20 整单资金验收与 P3b 交接](handoffs/shanghai-p3a-acceptance.md) · [一页小结](shanghai-p3a-acceptance-summary.md)。基于 #296，整合 #295，#297 已合入 `a0b5c5f`，main #1526 通过，限隔离库。
 
