@@ -173,6 +173,7 @@ jobs:
           policy_server_pid=$!
           trap 'kill "$policy_server_pid" 2>/dev/null || true' EXIT
           npm run test:policies:page:http
+          npm run test:reporting:http
           node --import tsx tests/integration/public-navigation-http.ts
           node --import tsx tests/integration/public-footer-http.ts
           node --import tsx tests/integration/support-http.ts
@@ -236,6 +237,11 @@ jobs:
         env:
           APP_ENV: local
         run: node --import tsx tests/integration/staff-monthly-csv.ts
+      # This suite intentionally leaves its disposable administrator disabled.
+      - name: Verify business permissions after shared administrator fixtures
+        env:
+          APP_ENV: local
+        run: npm run test:permissions:business
 
   subscriptions:
     name: Subscription isolated PostgreSQL regression
@@ -393,7 +399,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: node scripts/test-crm.mjs finance
+      - name: Run isolated finance regressions through the P3a order journey
+        run: node scripts/test-crm.mjs finance
 
   trial-backup:
     name: Trial backup isolated PG15 and runtime image

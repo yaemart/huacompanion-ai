@@ -97,7 +97,12 @@ if (mode === "finance") {
   // Allow the owner to stop its worker and verify cleanup before escalating.
   const options = { stdio: "inherit", timeout: 1500000, killGrace: 60000 };
   await runCRMChild(["tests/integration/finance-cancel.mjs"], options);
-  for (const child of financeModes) await runCRMChild(["scripts/test-crm.mjs", child], options);
+  const completed = [];
+  for (const child of financeModes) {
+    await runCRMChild(["scripts/test-crm.mjs", child], options);
+    completed.push(child);
+  }
+  console.log("Finance modes completed:", completed.join(", "));
   process.exit(0);
 }
 if (mode === "delivery") {

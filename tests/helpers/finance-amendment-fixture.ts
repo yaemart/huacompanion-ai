@@ -23,8 +23,15 @@ export async function amendmentFixture(
   amount = 180,
   siblings = false,
   paid = 100000,
+  release?: (a: Awaited<ReturnType<typeof allocationFixture>>, itemID: number) => Promise<number>,
 ) {
-  const a = await allocationFixture(p, db, false, undefined, siblings ? "siblings" : "single");
+  const a = await allocationFixture(
+    p,
+    db,
+    false,
+    undefined,
+    release ? "supplier" : siblings ? "siblings" : "single",
+  );
   const { plan, f } = a;
   const { caseID, actor, principal, x } = f;
   const { manager } = x;
@@ -52,42 +59,46 @@ export async function amendmentFixture(
     expectedCaseRevision: await f.revision(),
   };
   const first = x.body.quote.lines[0];
-  // Seed signed historical evidence only. The F13 runtime payment gate remains closed.
-  const work = {
-    ...source,
-    itemID,
-    lineId: plan.lines[0].lineId,
-    expectedActorID: Number(actor.id),
-    expectedItemRevision: 1,
-    protocol: "delivery-execution-v1" as const,
-    operationKey: randomUUID(),
-  };
-  await resourceWrite(p, actor, "work", work, async (ctx) => {
-    const e = await append(
-      ctx,
-      work,
-      first.capabilityID,
-      { startsAt: at(-4), endsAt: at(1), expiresAt: at(-5), details: {} },
-      at(-1),
-      "paused",
-      null,
-      "paused",
-    );
-    return {
-      ...e,
-      result: {
-        ...e.result,
-        report: {
-          unit: "minute",
-          amount,
-          performedAt: at(-1),
-          goal: "not-achieved",
-          summary: "部分完成",
-          complete: false,
-        },
-      },
+  let currentRevision = 2;
+  if (release) currentRevision = await release(a, itemID);
+  else {
+    // Seed signed historical evidence only. The F13 runtime payment gate remains closed.
+    const work = {
+      ...source,
+      itemID,
+      lineId: plan.lines[0].lineId,
+      expectedActorID: Number(actor.id),
+      expectedItemRevision: 1,
+      protocol: "delivery-execution-v1" as const,
+      operationKey: randomUUID(),
     };
-  });
+    await resourceWrite(p, actor, "work", work, async (ctx) => {
+      const e = await append(
+        ctx,
+        work,
+        first.capabilityID,
+        { startsAt: at(-4), endsAt: at(1), expiresAt: at(-5), details: {} },
+        at(-1),
+        "paused",
+        null,
+        "paused",
+      );
+      return {
+        ...e,
+        result: {
+          ...e.result,
+          report: {
+            unit: "minute",
+            amount,
+            performedAt: at(-1),
+            goal: "not-achieved",
+            summary: "部分完成",
+            complete: false,
+          },
+        },
+      };
+    });
+  }
   await changeDecisionGrant(p, manager, {
     protocol: "delivery-decision-grant-v1",
     action: "grant",
@@ -104,6 +115,16 @@ export async function amendmentFixture(
   await x.f.retirePrice({ id: first.priceID, revision: 3 });
   const price = await x.f.createPrice({ unit: "per-hour", baseMinor: 12000 });
   const next = structuredClone(first);
+  if (release) {
+    next.fulfillment = "direct";
+    next.capabilityID = x.f.alternative.id;
+    next.responsibility.execution = {
+      kind: "staff",
+      id: x.f.other.id,
+      duty: "Remaining interpretation",
+      basisRef: "Fictional replacement",
+    };
+  }
   next.priceID = price.id;
   next.quantity = 7;
   next.clientLineKey = randomUUID();
@@ -136,7 +157,7 @@ export async function amendmentFixture(
     mapping: items.map((i, k) => ({
       itemID: i.id,
       lineId: i.line_id,
-      expectedItemRevision: k ? 1 : 2,
+      expectedItemRevision: k ? 1 : currentRevision,
       expectedDecisionRevision: 0,
       ...(k ? { action: "keep" } : { action: "replace", clientLineKey: next.clientLineKey }),
     })),
@@ -176,7 +197,7 @@ export async function amendmentFixture(
               {
                 itemID,
                 lineId: plan.lines[0].lineId,
-                expectedItemRevision: 2,
+                expectedItemRevision: currentRevision,
                 expectedDecisionRevision: 0,
                 action: "remove",
               },
