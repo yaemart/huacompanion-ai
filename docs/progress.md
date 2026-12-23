@@ -1,6 +1,8 @@
 ## 当前进度索引
 
-- 2026-12-23 [P3b-01 金额计算小结](shanghai-p3b-01-settlement-math-summary.md) · [交接](handoffs/shanghai-p3b-01-settlement-math.md)。退款上限与应付余额纯计算待合并，无资金写入。
+- 2026-12-23 [P3b-02 退付协议小结](shanghai-p3b-02-outflow-protocol-summary.md) · [交接](handoffs/shanghai-p3b-02-outflow-protocol.md)。新协议待合并，现有入口仍拒绝退付动作。
+
+- 2026-12-23 [P3b-01 金额计算小结](shanghai-p3b-01-settlement-math-summary.md) · [交接](handoffs/shanghai-p3b-01-settlement-math.md)。纯计算随 #299 合入 `636dedf`，main #1534 通过。
 
 - 2026-12-23 [P3b 退款与结算一页小结](shanghai-p3b-settlement-plan-summary.md) · [分批计划](superpowers/plans/2026-12-23-shanghai-p3b-refunds-settlements.md) · [交接](handoffs/shanghai-p3b-settlement-plan.md)。18 批计划随 #298 合入 `058de2b`，main #1529 通过。
 

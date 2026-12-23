@@ -257,6 +257,32 @@ function parse<S extends Record<string, Fields>>(actions: S, value: unknown): Co
   return shape({ action: literal(action), ...actions[action] })(value) as Command<S>;
 }
 
+// Share readers with separately versioned protocols, never the live action registries.
+export {
+  actionKey,
+  parse as parseAction,
+  channel,
+  consent,
+  evidence,
+  id,
+  rawReference,
+  reason,
+  revision,
+};
+export const financeFields = Object.freeze({
+  scope: Object.freeze(scope),
+  fresh: Object.freeze(fresh),
+  existing: Object.freeze(existing),
+  termsRef: Object.freeze(termsRef),
+  amount: Object.freeze(amount),
+  receipt: Object.freeze({
+    operationKey: uuid,
+    objectID: id,
+    revision,
+    resultCode: choice(["recorded", "rejected", "revoked"] as const),
+  }),
+});
+
 export function parseFinance(value: unknown) {
   const cmd = parse(staffActions, value);
   if ("startsAt" in cmd && cmd.startsAt >= cmd.expiresAt) invalid();
@@ -277,12 +303,7 @@ export function parseCustomerFunds(value: unknown) {
   return cmd;
 }
 
-const receiptFields = {
-  operationKey: uuid,
-  objectID: id,
-  revision,
-  resultCode: choice(["recorded", "rejected", "revoked"] as const),
-};
+const receiptFields = financeFields.receipt;
 const staffResult = shape({ action: (v) => actionKey(staffActions, v), ...receiptFields });
 const customerResult = shape({ action: (v) => actionKey(customerActions, v), ...receiptFields });
 export function parseSafeReceipt(value: unknown) {

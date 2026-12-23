@@ -10,7 +10,7 @@
 
 **Spec**　[已接受的 P3 设计，重点 §3–10](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [G2 出口](../../planning/shanghai-first-orders/18-release-roadmap.md) · [T 场景](../../planning/shanghai-first-orders/10-migration-acceptance.md) · [F20 来源清单](../../handoffs/shanghai-p3a-acceptance.md)。
 
-**2026-12-23 已接受。** [#297](https://github.com/yaemart/huacompanion-ai/pull/297) 合入 `a0b5c5ff4142bfad8edbcb27f0301aefb2cf73df`，[main #1526](https://github.com/yaemart/huacompanion-ai/actions/runs/51305248017) 8/8。G1 完成隔离验收。[#298](https://github.com/yaemart/huacompanion-ai/pull/298) 合入 `058de2b`，[main CI #1529](https://github.com/yaemart/huacompanion-ai/actions/runs/51321051914) 8/8 通过。18 批依次实施，[P3b-01](../../handoffs/shanghai-p3b-01-settlement-math.md)在任务分支验证，暂未合并。G2 尚未通过。
+**2026-12-23 已接受。** [#297](https://github.com/yaemart/huacompanion-ai/pull/297) 合入 `a0b5c5ff4142bfad8edbcb27f0301aefb2cf73df`，[main #1526](https://github.com/yaemart/huacompanion-ai/actions/runs/51305248017) 8/8。G1 完成隔离验收。[#298](https://github.com/yaemart/huacompanion-ai/pull/298) 合入 `058de2b`，[main CI #1529](https://github.com/yaemart/huacompanion-ai/actions/runs/51321051914) 8/8 通过。18 批依次实施，[P3b-01](../../handoffs/shanghai-p3b-01-settlement-math.md)随 [#299](https://github.com/yaemart/huacompanion-ai/pull/299) 合入 `636dedf`，[main CI #1534](https://github.com/yaemart/huacompanion-ai/actions/runs/51334564858) 8/8 通过。[P3b-02](../../handoffs/shanghai-p3b-02-outflow-protocol.md)在任务分支验证，待合并。G2 尚未通过。
 
 | 顺序      | 可验收的业务结果                     | 进入下一组前的限制                       |
 | --------- | ------------------------------------ | ---------------------------------------- |
@@ -67,11 +67,11 @@
 
 **接口**　`parseOutflow(raw: unknown): OutflowCommand`，按角色和动作区分申请、方案、同意、审批、尝试、核实、调整、争议和返还。
 
-- [ ] 1. 写旧摘要固定值、同键改去向、重复来源、伪造审批人或余额、客户注入员工动作、裸凭证 URL 和非法数值测试。
-- [ ] 2. 运行 `node --experimental-strip-types --test tests/finance-outflow-protocol.test.ts`，确认上述缺口。
-- [ ] 3. 按设计 §7 绑定协议、身份域、原键、case 与对象版本、合同指纹、条款、来源数组、明细版本和有效期。签名区分动作与证明域，原生身份由服务端确定。只定义新协议，未接通动作仍拒绝。
-- [ ] 4. 复跑定点，逐字段变异均拒绝或摘要改变，原 F02 和格式 3 回执不变。
-- [ ] 5. 按执行约定检查并提交 `P3b-02 bind outflow intents and receipts`。
+- [x] 1. 写旧摘要固定值、同键改去向、重复来源、伪造审批人或余额、客户注入员工动作、裸凭证 URL 和非法数值测试。
+- [x] 2. 运行 `node --experimental-strip-types --test tests/finance-outflow-protocol.test.ts`，确认上述缺口。
+- [x] 3. 按设计 §7 绑定协议、身份域、原键、case 与对象版本、合同指纹、条款、来源数组、明细版本和有效期。签名区分动作与证明域，原生身份由服务端确定。只定义新协议，未接通动作仍拒绝。
+- [x] 4. 复跑定点，逐字段变异均拒绝或摘要改变，原 F02 和格式 3 回执不变。
+- [x] 5. 按执行约定检查并提交 `P3b-02 bind outflow intents and receipts`。
 
 ### Task 3: P3b-03 增量建账并阻止旧程序读新账
 
@@ -280,4 +280,4 @@
 
 按 [CI](../../../.github/workflows/ci.yml) 独立迁移库与安全前置运行 `npm run payload -- migrate`、`npm run build`、`npm run local:init`、`npm run test:business`、`npm run test:workflow`、`npm run test:reporting`、回环服务下 `npm run test:reporting:http`，最后单独 `npm run test:permissions:business`，避免停用夹具管理员影响后续测试。记录失败和复跑，不共用开发库。
 
-**决策点。** P3b-01 只做金额运算。由用户决定合并，核实该提交 main CI 全过后再做 P3b-02 协议。之后每批按执行约定独立放行。第 18 批完成并核实合并提交 CI 后，更新[第 13 章](../../planning/shanghai-first-orders/13-implementation-position.md)和第 18 章，另审 P3c。B01–B08、真实渠道与 P4 准入继续单列。
+**决策点。** P3b-02 只定义命令和安全回执。由用户决定合并，核实该提交 main CI 全过后再做 P3b-03 增量存储与版本保护。之后每批按执行约定独立放行。第 18 批完成并核实合并提交 CI 后，更新[第 13 章](../../planning/shanghai-first-orders/13-implementation-position.md)和第 18 章，另审 P3c。B01–B08、真实渠道与 P4 准入继续单列。

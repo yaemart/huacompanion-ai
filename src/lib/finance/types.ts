@@ -1,3 +1,4 @@
+import type { parseOutflow, parseOutflowReceipt, safeOutflowReceipt } from "./outflow-protocol.ts";
 import type {
   parseFinance,
   parseCustomerFunds,
@@ -23,3 +24,7 @@ export type Correction = Extract<
 export type TransferConsent = Extract<CustomerFundsCommand, { action: "authorize-transfer" }>;
 export type Transfer = Extract<FinanceCommand, { action: "transfer" }>;
 export type Reconcile = Extract<FinanceCommand, { action: "reconcile" }>;
+
+export type OutflowCommand = ReturnType<typeof parseOutflow>;
+export type OutflowReceipt = ReturnType<typeof parseOutflowReceipt>;
+export type SafeOutflowReceipt = ReturnType<typeof safeOutflowReceipt>;
