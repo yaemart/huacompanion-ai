@@ -10,7 +10,7 @@
 
 **Spec**　[已接受的 P3 设计，重点 §3–10](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [G2 出口](../../planning/shanghai-first-orders/18-release-roadmap.md) · [T 场景](../../planning/shanghai-first-orders/10-migration-acceptance.md) · [F20 来源清单](../../handoffs/shanghai-p3a-acceptance.md)。
 
-**2026-12-23 待审。** [#297](https://github.com/yaemart/huacompanion-ai/pull/297) 合入 `a0b5c5ff4142bfad8edbcb27f0301aefb2cf73df`，[main #1526](https://github.com/yaemart/huacompanion-ai/actions/runs/51305248017) 8/8。G1 完成隔离验收。本页提出 18 个串行评审批次，名称和文件划分是工程建议。所有复选框均待实施，合并计划不代表 G2 通过。
+**2026-12-23 已接受。** [#297](https://github.com/yaemart/huacompanion-ai/pull/297) 合入 `a0b5c5ff4142bfad8edbcb27f0301aefb2cf73df`，[main #1526](https://github.com/yaemart/huacompanion-ai/actions/runs/51305248017) 8/8。G1 完成隔离验收。[#298](https://github.com/yaemart/huacompanion-ai/pull/298) 合入 `058de2b`，[main CI #1529](https://github.com/yaemart/huacompanion-ai/actions/runs/51321051914) 8/8 通过。18 批依次实施，[P3b-01](../../handoffs/shanghai-p3b-01-settlement-math.md)在任务分支验证，暂未合并。G2 尚未通过。
 
 | 顺序      | 可验收的业务结果                     | 进入下一组前的限制                       |
 | --------- | ------------------------------------ | ---------------------------------------- |
@@ -55,11 +55,11 @@
 
 **接口**　`refundLimit(right: Right, parts: readonly Part[]): bigint`、`payableBalance(input: Due): { available: bigint, recovery: bigint }`。
 
-- [ ] 1. 写 SIM-02、100 退 30、代收 100 划 80、重叠争议、上限加一、重复费用、负余额和多币混入测试。
-- [ ] 2. 运行 `node --experimental-strip-types --test tests/finance-settlement-math.test.ts`，确认上述缺口。
-- [ ] 3. 权益上限取核实归属本金减签认可保留对价、合同允许且确证不可退的唯一费用、累计已退及占额。再逐来源限制，R 已退、H 退款占额、S 净划付、J 划付占额满足 R+H+S+J≤分配毛额 A。应付按到期核准加净调整减已付及占额与冻结的并集。负可结列追偿，负退款转差异。原分配已退本金不回到未分配余额，同一费用凭据不能重复扣减。
-- [ ] 4. 复跑定点，核对上限 550。义务 D 的缺口为 max(0,D−Σ(A−R−H))，可补为 max(0,D−Σ(A−R))。划付不减少覆盖。复跑 `npm test`。
-- [ ] 5. 按执行约定检查并提交 `P3b-01 separate refund and payable limits`。
+- [x] 1. 写 SIM-02、100 退 30、代收 100 划 80、重叠争议、上限加一、重复费用、负余额和多币混入测试。
+- [x] 2. 运行 `node --experimental-strip-types --test tests/finance-settlement-math.test.ts`，确认上述缺口。
+- [x] 3. 权益上限取核实归属本金减签认可保留对价、合同允许且确证不可退的唯一费用、累计已退及占额。再逐来源限制，R 已退、H 退款占额、S 净划付、J 划付占额满足 R+H+S+J≤分配毛额 A。应付按到期核准加净调整减已付及占额与冻结的并集。负可结列追偿，负退款转差异。原分配已退本金不回到未分配余额，同一费用凭据不能重复扣减。
+- [x] 4. 复跑定点，核对上限 550。义务 D 的缺口为 max(0,D−Σ(A−R−H))，可补为 max(0,D−Σ(A−R))。划付不减少覆盖。复跑 `npm test`。
+- [x] 5. 按执行约定检查并提交 `P3b-01 separate refund and payable limits`。
 
 ### Task 2: P3b-02 冻结命令与安全回执协议
 
@@ -280,4 +280,4 @@
 
 按 [CI](../../../.github/workflows/ci.yml) 独立迁移库与安全前置运行 `npm run payload -- migrate`、`npm run build`、`npm run local:init`、`npm run test:business`、`npm run test:workflow`、`npm run test:reporting`、回环服务下 `npm run test:reporting:http`，最后单独 `npm run test:permissions:business`，避免停用夹具管理员影响后续测试。记录失败和复跑，不共用开发库。
 
-**决策点。** 本轮只请审核拆分和执行次序。计划获批合并且 main 检查通过后，先做 P3b-01 纯运算，不改数据库。之后每批按执行约定独立放行。第 18 批完成并核实合并提交 CI 后，更新[第 13 章](../../planning/shanghai-first-orders/13-implementation-position.md)和第 18 章，另审 P3c。B01–B08、真实渠道与 P4 准入继续单列。
+**决策点。** P3b-01 只做金额运算。由用户决定合并，核实该提交 main CI 全过后再做 P3b-02 协议。之后每批按执行约定独立放行。第 18 批完成并核实合并提交 CI 后，更新[第 13 章](../../planning/shanghai-first-orders/13-implementation-position.md)和第 18 章，另审 P3c。B01–B08、真实渠道与 P4 准入继续单列。
