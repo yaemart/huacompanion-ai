@@ -37,7 +37,16 @@ export function hasOutflow(payment: Payment) {
 
 export function refreshCoverage(i: Installment) {
   const { assigned: A, R, H, S, J, frozen } = i;
-  Object.assign(i, coverage(i.amount, [{ A, R, H: H + frozen, S, J }]));
+  // Per-source limits are checked in apply(). Cumulative gross and refunds
+  // can each exceed the single-transaction cap after multiple top-ups.
+  const received = A - R;
+  const covered = received - H - frozen;
+  const free = covered - S - J;
+  if (free < 0n) return fail(503);
+  i.free = free;
+  i.transferable = free;
+  i.gap = i.amount > covered ? i.amount - covered : 0n;
+  i.topUp = i.amount > received ? i.amount - received : 0n;
 }
 
 function findSource(state: LedgerState, s: Source, amount: number) {
@@ -309,7 +318,16 @@ export function outflowReplay(ctx: DeliveryContext, state: LedgerState) {
         record.cmd.action !== "record-remittance-return" ||
         record.cmd.originalEventID !== cmd.originalEventID ||
         record.cmd.allocationKey !== cmd.allocationKey ||
+        record.cmd.allocationRevision !== cmd.allocationRevision ||
         record.cmd.amountMinor !== cmd.amountMinor ||
+        record.cmd.currency !== cmd.currency ||
+        record.cmd.channel !== cmd.channel ||
+        record.cmd.merchantAccountID !== cmd.merchantAccountID ||
+        record.cmd.reference !== cmd.reference ||
+        record.cmd.occurredAt !== cmd.occurredAt ||
+        record.objectID !== row.objectID ||
+        record.facts.header.object_key !== facts.header.object_key ||
+        slice.payment.details.get(slice.key)?.revision !== cmd.allocationRevision ||
         !same(record.cmd.evidence, cmd.evidence) ||
         slice.amount < BigInt(cmd.amountMinor) ||
         slice.payment.currency !== cmd.currency

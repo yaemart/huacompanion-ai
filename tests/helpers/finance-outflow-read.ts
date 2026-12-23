@@ -75,6 +75,7 @@ export async function refundHistory(
   let previous: number | null = null;
   let revision = 0;
   let approvalID = 0;
+  let originalEventID = 0;
   let recorded = "";
   const beneficiaryRef = randomUUID();
   let payableID = 0;
@@ -147,6 +148,33 @@ export async function refundHistory(
     return input;
   }
   return {
+    paymentKey,
+    returnRemittance: async (mismatch: boolean) => {
+      const evidence = { ...external.evidence, reference: randomUUID() };
+      const returned = {
+        ...external,
+        amountMinor: 20,
+        originalEventID,
+        allocationKey,
+        allocationRevision: 3,
+        reference: randomUUID().replaceAll("-", "").toUpperCase(),
+        evidence,
+      };
+      const recordDigest = await append("record-remittance-return", returned, async ({ query }) => {
+        await query(sql`INSERT INTO finance_payment_evidence(reference,case_id,source,content_digest)
+         VALUES(${evidence.reference},${caseID},'channel',${termsDigest})`);
+      });
+      if (mismatch) returned.reference = "WRONG1234";
+      await append(
+        "verify-remittance-return",
+        { ...returned, recordDigest },
+        async ({ query }, event) => {
+          await query(sql`INSERT INTO finance_outflow_transactions(event_id,case_id,currency,amount_minor,channel,merchant_account_id,
+          direction,normalized,normalization_version,evidence) VALUES(${event},${caseID},${first.currency},${returned.amountMinor},'fixture-bank',1,
+          'inbound',${returned.reference},1,${evidence.reference})`);
+        },
+      );
+    },
     remit: async () => {
       await append(
         "propose-payable",
@@ -228,6 +256,7 @@ export async function refundHistory(
         "verify-outflow",
         { ...attempt(), ...external, recordDigest: recorded },
         async ({ query }, event) => {
+          originalEventID = event;
           await query(sql`INSERT INTO finance_outflow_transactions(event_id,case_id,attempt_key,currency,amount_minor,channel,merchant_account_id,
  direction,normalized,normalization_version,evidence) VALUES(${event},${caseID},${attemptKey},${first.currency},${refund},'fixture-bank',1,
  'outbound',${reference},1,${proof})`);

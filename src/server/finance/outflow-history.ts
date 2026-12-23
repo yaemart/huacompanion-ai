@@ -160,3 +160,51 @@ export async function readOutflowParts(
   }
   return parts;
 }
+
+// A reassignment carries the payment revision across cases. As with transfers,
+// follow only changes to the shared roots, never another case's installments.
+export async function sharedOutflowVersions(
+  ctx: DeliveryContext,
+  caseID: number,
+  rootIDs: number[],
+) {
+  const ticks = new Map<number, { caseID: number; termsID: number; roots: Set<number> }>();
+  if (!rootIDs.length) return ticks;
+  const roots = new Set(rootIDs);
+  const { rows } = await ctx.query(sql`SELECT DISTINCT case_id FROM finance_outflow_sources
+   WHERE case_id<>${caseID} AND root_id=ANY(${"{" + rootIDs.join(",") + "}"}::integer[])`);
+  for (const owner of rows) {
+    const approvals = new Map<number, Source[]>();
+    const verified = new Map<number, Source[]>();
+    const key = (s: Source) => s.detail_id ?? s.credit_key ?? s.source_key;
+    for (const { event, cmd, facts } of await signedOutflows(ctx, Number(owner.case_id))) {
+      let sources: Source[];
+      if (cmd.action === "approve-refund" || cmd.action === "approve-settlement") {
+        sources =
+          cmd.action === "approve-refund"
+            ? (facts.refunds ?? fail(503)).map((r) => r.source)
+            : (facts.allocations ?? fail(503))
+                .filter((a) => a.payable.kind === "remittance")
+                .map((a) => a.source ?? fail(503));
+        approvals.set(event, sources);
+      } else if (
+        cmd.action === "cancel-outflow" ||
+        cmd.action === "fail-outflow" ||
+        cmd.action === "verify-outflow"
+      ) {
+        const hold = cmd.hold;
+        sources = approvals.get(hold.approvalID) ?? fail(503);
+        if (hold.kind === "refund") sources = sources.filter((s) => key(s) === hold.allocationKey);
+        if (cmd.action === "verify-outflow") verified.set(event, sources);
+      } else if (cmd.action === "verify-remittance-return") {
+        sources = (verified.get(cmd.originalEventID) ?? fail(503)).filter(
+          (s) => key(s) === cmd.allocationKey,
+        );
+      } else continue;
+      const affected = new Set(sources.map((s) => s.root_id).filter((id) => roots.has(id)));
+      if (affected.size)
+        ticks.set(event, { caseID: cmd.caseID, termsID: facts.header.terms_id, roots: affected });
+    }
+  }
+  return ticks;
+}

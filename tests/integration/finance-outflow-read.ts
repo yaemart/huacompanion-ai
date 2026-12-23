@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import pg from "pg";
 import { financePreflight } from "../helpers/finance-preflight.mjs";
@@ -160,6 +161,108 @@ try {
       { status: 503 },
     );
     console.log("PASS missing channel evidence cannot release unknown holds");
+    const failures: string[] = [];
+    async function boundary(name: string, run: () => Promise<void>) {
+      try {
+        await run();
+      } catch (error) {
+        failures.push(name + ": " + (error instanceof Error ? error.message : "error"));
+      }
+    }
+    await boundary("cumulative", async () => {
+      const { refreshCoverage } = await import("../../src/server/finance/outflow-balance");
+      const large = { ...i, amount: 1000000000n, assigned: 1000000001n, R: 1n };
+      refreshCoverage(large);
+      assert.deepEqual([large.free, large.gap, large.topUp], [1000000000n, 0n, 0n]);
+    });
+    await boundary("return", async () => {
+      await remit.returnRemittance(false);
+      const returned = await collected();
+      assert.deepEqual([returned.gap, returned.S, returned.free], [before, 60n, 40n]);
+      await remit.returnRemittance(true);
+      await assert.rejects(collected(), { status: 503 });
+    });
+    await boundary("move", async () => {
+      const z = await amendmentFixture(p, db);
+      const proposal = await z.prepare();
+      await proposal.approve();
+      await proposal.send();
+      await proposal.confirm(await proposal.command());
+      const reserved = await refundHistory(p, z.a, z.original, 10000);
+      await reserved.approve();
+      await reserved.begin();
+      await reserved.unknown();
+      const s = await z.balances();
+      const target = s.installments.at(-1)!;
+      const { parseCustomerFunds } = await import("../../src/lib/finance/protocol");
+      const { move } = await import("../../src/server/finance/transfer-balance");
+      const payer = z.a.f.body.expectedCustomerID;
+      const cmd = parseCustomerFunds({
+        protocol: "finance-v1",
+        action: "authorize-transfer",
+        expectedCustomerID: payer,
+        payerCustomerID: payer,
+        caseID: z.a.f.caseID,
+        expectedCaseRevision: s.source.caseRevision,
+        termsVersion: s.source.version,
+        termsDigest: s.source.digest,
+        effectiveFingerprint: s.source.plan.effectiveFingerprint,
+        operationKey: randomUUID(),
+        expiresAt: z.a.f.x.f.at(1),
+        objectID: null,
+        expectedRevision: 0,
+        agree: true,
+        entries: [
+          {
+            paymentKey: reserved.paymentKey,
+            allocationKey: z.original.entries[0].sourceDetailID,
+            allocationRevision: 3,
+            balanceRevision: s.payments[0].revision,
+            amountMinor: 60000,
+            sourceVersion: target.sourceVersion,
+            lineId: target.lineId,
+            lineRevision: target.lineRevision,
+            installmentID: target.installmentID,
+            installmentRevision: target.installmentRevision,
+            purpose: target.purpose,
+            payee: target.payee,
+            beneficiary: target.beneficiary,
+            currency: target.currency,
+          },
+        ],
+      });
+      assert.equal(cmd.action, "authorize-transfer");
+      await assert.rejects(
+        financeStorage(p, true, (ctx) => move(ctx, s, cmd)),
+        { status: 409 },
+      );
+    });
+    await boundary("ownership", async () => {
+      const previous = await allocationFixture(p, db);
+      const next = await allocationFixture(p, db, false, previous.f.x.f.team);
+      const { correctionFixture } = await import("../helpers/finance-corrections-fixture");
+      const cross = correctionFixture(p, db, previous, next);
+      for (const t of [previous, next]) {
+        await cross.grant(cross.applicant, t, "request-correction");
+        await cross.grant(cross.reviewer, t, "review-correction");
+      }
+      const cmd = await previous.command(await previous.pay(100), previous.part(0, 0, 100));
+      await previous.send(cmd);
+      const hold = await refundHistory(p, previous, cmd);
+      await hold.approve();
+      await hold.cancel();
+      const request = await cross.request(previous, { objectID: cmd.objectID, revision: 5 }, next);
+      await cross.send(request);
+      const result = await cross.review(request);
+      const projected = await financeStorage(p, true, (ctx) => readBalances(ctx, next.f.caseID));
+      assert.equal(projected.payments[0].revision, result.revision);
+      assert.equal(projected.payments[0].unallocated, 100n);
+      assert.equal(projected.installments[0].assigned, 0n);
+    });
+    assert.deepEqual(failures, []);
+    console.log(
+      "PASS cumulative gross, return reference, unknown transfer block, reassigned payment versions",
+    );
   } finally {
     await p.destroy();
   }

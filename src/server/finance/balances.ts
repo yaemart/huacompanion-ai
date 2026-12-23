@@ -1,4 +1,4 @@
-import { signedOutflows } from "./outflow-history";
+import { signedOutflows, sharedOutflowVersions } from "./outflow-history";
 import { outflowReplay, emptyOutflow, refreshCoverage, hasOutflow } from "./outflow-balance";
 import { dayHolds } from "./day-receipts";
 import { movementEvent } from "./transfer-events";
@@ -316,6 +316,11 @@ async function replay(
  OR (t.event_id IS NULL AND e.action IN ('transfer','authorize-transfer','revoke-transfer')))
  ORDER BY e.id`);
   const outgoing = await signedOutflows(ctx, source.plan.caseID).catch(() => fail(503));
+  const foreign = await sharedOutflowVersions(
+    ctx,
+    source.plan.caseID,
+    payments.map((p) => p.rootID),
+  ).catch(() => fail(503));
   const apply = outflowReplay(ctx, { source, payments, installments });
   if (!payments.length && !transfers.rows.length && !outgoing.length) return;
   // Both directions are needed: missing receipts must never free principal, and
@@ -335,8 +340,20 @@ async function replay(
   }
   for (const outflow of outgoing)
     rows.push({ event_id: outflow.event, action: "outflow", outflow });
+  for (const event of foreign.keys()) rows.push({ event_id: event, action: "foreign-outflow" });
   rows.sort((a, b) => Number(a.event_id) - Number(b.event_id));
   for (const row of rows) {
+    if (row.action === "foreign-outflow") {
+      const tick = foreign.get(Number(row.event_id));
+      if (!tick) return fail(503);
+      for (const payment of payments) {
+        if (!tick.roots.has(payment.rootID)) continue;
+        if (payment.owner !== tick.caseID || payment.termsID !== tick.termsID || payment.pending)
+          return fail(503);
+        payment.revision++;
+      }
+      continue;
+    }
     if (row.action === "outflow") {
       await apply(row.outflow as (typeof outgoing)[number]).catch(() => fail(503));
       continue;

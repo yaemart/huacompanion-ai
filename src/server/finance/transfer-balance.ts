@@ -108,6 +108,9 @@ export async function move(
           target.blocked ||
           source.closed.has(target.installmentID) ||
           source.blocked.has(pos.itemID))) ||
+      installments.some(
+        (i) => (i.lineId === old.lineId || i.lineId === target.lineId) && i.H > 0n,
+      ) ||
       amount > target.topUp ||
       amount > available(payment, e.allocationKey, origin.revision, BigInt(origin.retained))
     )
