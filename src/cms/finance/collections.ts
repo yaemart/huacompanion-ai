@@ -33,6 +33,20 @@ function hidden(slug: CollectionSlug, fields: Field[]): CollectionConfig {
   };
 }
 export const financeCollections = [
+  // Only the journal header is mapped. Detail and evidence tables have no CMS routes.
+  hidden("finance-outflows", [
+    {
+      name: "event",
+      type: "relationship",
+      relationTo: "finance-events",
+      required: true,
+      unique: true,
+    },
+    number("caseID"),
+    text("objectKey"),
+    number("revision"),
+    text("action"),
+  ]),
   hidden("finance-staff-bindings", [
     { name: "staff", type: "relationship", relationTo: "staff", required: true, unique: true },
     text("personID"),

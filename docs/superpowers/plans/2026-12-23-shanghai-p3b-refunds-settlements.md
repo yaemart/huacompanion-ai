@@ -10,7 +10,7 @@
 
 **Spec**　[已接受的 P3 设计，重点 §3–10](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [G2 出口](../../planning/shanghai-first-orders/18-release-roadmap.md) · [T 场景](../../planning/shanghai-first-orders/10-migration-acceptance.md) · [F20 来源清单](../../handoffs/shanghai-p3a-acceptance.md)。
 
-**2026-12-23 已接受。** [#297](https://github.com/yaemart/huacompanion-ai/pull/297) 合入 `a0b5c5ff4142bfad8edbcb27f0301aefb2cf73df`，[main #1526](https://github.com/yaemart/huacompanion-ai/actions/runs/51305248017) 8/8。G1 完成隔离验收。[#298](https://github.com/yaemart/huacompanion-ai/pull/298) 合入 `058de2b`，[main CI #1529](https://github.com/yaemart/huacompanion-ai/actions/runs/51321051914) 8/8 通过。18 批依次实施，[P3b-01](../../handoffs/shanghai-p3b-01-settlement-math.md)随 [#299](https://github.com/yaemart/huacompanion-ai/pull/299) 合入 `636dedf`，[main CI #1534](https://github.com/yaemart/huacompanion-ai/actions/runs/51334564858) 8/8 通过。[P3b-02](../../handoffs/shanghai-p3b-02-outflow-protocol.md)在任务分支验证，待合并。G2 尚未通过。
+**2026-12-23 已接受。** [#297](https://github.com/yaemart/huacompanion-ai/pull/297) 合入 `a0b5c5ff4142bfad8edbcb27f0301aefb2cf73df`，[main #1526](https://github.com/yaemart/huacompanion-ai/actions/runs/51305248017) 8/8。G1 完成隔离验收。[#298](https://github.com/yaemart/huacompanion-ai/pull/298) 合入 `058de2b`，[main CI #1529](https://github.com/yaemart/huacompanion-ai/actions/runs/51321051914) 8/8 通过。18 批依次实施，[P3b-01](../../handoffs/shanghai-p3b-01-settlement-math.md)随 [#299](https://github.com/yaemart/huacompanion-ai/pull/299) 合入 `636dedf`，[main CI #1534](https://github.com/yaemart/huacompanion-ai/actions/runs/51334564858) 8/8 通过。[P3b-02](../../handoffs/shanghai-p3b-02-outflow-protocol.md)随 [#300](https://github.com/yaemart/huacompanion-ai/pull/300) 合入 `67be5a0`，[main CI #1537](https://github.com/yaemart/huacompanion-ai/actions/runs/51347193428) 8/8 通过。[P3b-03 退付存储](../../handoffs/shanghai-p3b-03-outflow-storage.md)待合并。G2 尚未通过。
 
 | 顺序      | 可验收的业务结果                     | 进入下一组前的限制                       |
 | --------- | ------------------------------------ | ---------------------------------------- |
@@ -79,11 +79,11 @@
 
 **接口**　`assertLedgerVersion(ctx: DeliveryContext): Promise<void>`，与 `assertFinanceOwner` 同验。
 
-- [ ] 1. 先测前版程序读取新库、错库、旧夹具、缺表、越权 CMS、改删历史、非空降级和重复升级。
-- [ ] 2. 运行 `node scripts/test-crm.mjs finance-outflow-storage`，确认上述缺口。
-- [ ] 3. 按设计 §4 建权益、售后、分项与尝试、分段证据、应付调整、结算分配和待核来源表，复用事件、回执与交易唯一根。复合外键 RESTRICT、正金额约束、唯一前序和延迟完整性检查。升级切换库端版本条件，使旧调用缺版本即拒绝，新调用显式匹配。本批业务写入口关闭。
-- [ ] 4. 复跑定点，空库与含 F20 回执、争议的旧库各升两次，历史不复制、无自动补账。复跑 `finance-storage`、`finance-restore`，验证旧程序不能按零放行。
-- [ ] 5. 按执行约定检查并提交 `P3b-03 guard versioned outflow storage`。
+- [x] 1. 先测前版程序读取新库、错库、旧夹具、缺表、越权 CMS、改删历史、非空降级和重复升级。
+- [x] 2. 运行 `node scripts/test-crm.mjs finance-outflow-storage`，确认上述缺口。
+- [x] 3. 按设计 §4 建权益、售后、分项与尝试、分段证据、应付调整、结算分配和待核来源表，复用事件、回执与交易唯一根。复合外键 RESTRICT、正金额约束、唯一前序和延迟完整性检查。升级切换库端版本条件，使旧调用缺版本即拒绝，新调用显式匹配。本批业务写入口关闭。
+- [x] 4. 复跑定点，空库与含 F20 回执、争议的旧库各升两次，历史不复制、无自动补账。复跑 `finance-storage`、`finance-restore`，验证旧程序不能按零放行。
+- [x] 5. 按执行约定检查并提交 `P3b-03 guard versioned outflow storage`。
 
 ### Task 4: P3b-04 在首笔写入前切换所有余额读取
 
@@ -280,4 +280,4 @@
 
 按 [CI](../../../.github/workflows/ci.yml) 独立迁移库与安全前置运行 `npm run payload -- migrate`、`npm run build`、`npm run local:init`、`npm run test:business`、`npm run test:workflow`、`npm run test:reporting`、回环服务下 `npm run test:reporting:http`，最后单独 `npm run test:permissions:business`，避免停用夹具管理员影响后续测试。记录失败和复跑，不共用开发库。
 
-**决策点。** P3b-02 只定义命令和安全回执。由用户决定合并，核实该提交 main CI 全过后再做 P3b-03 增量存储与版本保护。之后每批按执行约定独立放行。第 18 批完成并核实合并提交 CI 后，更新[第 13 章](../../planning/shanghai-first-orders/13-implementation-position.md)和第 18 章，另审 P3c。B01–B08、真实渠道与 P4 准入继续单列。
+**决策点。** P3b-03 升级存储，遇到未回放的退付事实先阻断。由用户决定合并，核实该提交 main CI 全过后再做 P3b-04 逐笔回放与余额读取。之后每批按执行约定独立放行。第 18 批完成并核实合并提交 CI 后，更新[第 13 章](../../planning/shanghai-first-orders/13-implementation-position.md)和第 18 章，另审 P3c。B01–B08、真实渠道与 P4 准入继续单列。

@@ -17,7 +17,7 @@ await db.connect();
 try {
   const identity = async () => {
     const { rows } = await db.query(
-      `SELECT d.oid::integer oid,delivery_storage_owner($1) AS delivery,finance_storage_owner($1) AS finance,
+      `SELECT d.oid::integer oid,delivery_storage_owner($1) AS delivery,finance_storage_owner($1,2) AS finance,
  current_setting('transaction_read_only') AS ro, (SELECT max(id) FROM finance_events) cutoff,
  NOT EXISTS (SELECT 1 FROM pg_db_role_setting s, unnest(s.setconfig) setting
  WHERE s.setdatabase=d.oid AND starts_with(setting,'hua.finance_owner=')) AS locked

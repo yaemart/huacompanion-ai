@@ -66,6 +66,7 @@ try {
   try {
     const { sql } = await import("@payloadcms/db-postgres");
     const { financeStorage } = await import("../../src/server/finance/storage");
+    const { outflowTables } = await import("../../src/migrations/20261223_210000_finance_outflows");
     const { upgrade, downgrade, restore } = await import("../helpers/finance-storage-fixture");
     const { confirmedOrigin } = await import("../helpers/delivery-storage-fixture");
     const { digestCommand, digestReceipt } = await import("../../src/lib/finance/digest");
@@ -172,7 +173,8 @@ try {
         "TRUNCATE finance_events,finance_receipts,finance_grant_audits,finance_term_approvals,finance_supplements,finance_term_bindings," +
           "finance_payments,finance_payment_reviews,finance_payment_roots,finance_payment_assignments,finance_allocation_batches,finance_allocations," +
           "finance_adjustments,finance_adjustment_audits,finance_adjustment_blocks,finance_amendments,finance_amendment_approvals," +
-          "finance_transfer_pairs,finance_transfer_events,finance_payer_proofs,finance_reconciliations,finance_evidence_reads",
+          "finance_transfer_pairs,finance_transfer_events,finance_payer_proofs,finance_reconciliations,finance_evidence_reads," +
+          outflowTables.join(","),
       ),
       pgError("42501"),
     );

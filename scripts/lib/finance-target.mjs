@@ -18,6 +18,7 @@ export const financeModes = Object.freeze([
   "finance-customer-ui",
   "finance-restore",
   "finance-acceptance",
+  "finance-outflow-storage",
 ]);
 
 export function financeRunID() {
