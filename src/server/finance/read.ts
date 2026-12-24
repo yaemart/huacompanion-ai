@@ -30,6 +30,7 @@ export function line(part: Part, state: Ledger) {
   const review =
     part.blocked ||
     part.frozen > 0n ||
+    part.H > 0n ||
     state.payments.some(
       (p) => p.reconciliationHold && (p.amounts.get(part.installmentID) ?? 0n) > 0n,
     );

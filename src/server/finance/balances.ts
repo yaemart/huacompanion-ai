@@ -1,3 +1,5 @@
+import { signedOutflows, sharedOutflowVersions } from "./outflow-history";
+import { outflowReplay, emptyOutflow, refreshCoverage, hasOutflow } from "./outflow-balance";
 import { dayHolds } from "./day-receipts";
 import { movementEvent } from "./transfer-events";
 import { move } from "./transfer-balance";
@@ -15,12 +17,6 @@ import { fail } from "./receipts";
 
 type Source = NonNullable<Awaited<ReturnType<typeof allocationSource>>>;
 type Payments = Awaited<ReturnType<typeof verifiedPayments>>;
-
-// P3a has no refund, remittance or hold writers. Reject later ledger versions until
-// these facts can be read from their own authenticated sources in the same transaction.
-function covered(amount: bigint, assigned: bigint) {
-  return coverage(amount, [{ A: assigned, R: 0n, H: 0n, S: 0n, J: 0n }]);
-}
 
 function schedule(source: Source) {
   const { items, blocked, now } = source;
@@ -54,7 +50,8 @@ function schedule(source: Source) {
           dueAtSchedule: due.has(part),
           node: part.node,
           deadline: part.deadline,
-          ...covered(amount, 0n),
+          ...emptyOutflow(),
+          ...coverage(amount, []),
         };
       });
     }),
@@ -119,12 +116,13 @@ export function applyBatch(state: LedgerState, cmd: Allocate, historical = false
       revision: payment.revision + 1,
       amount,
       moved: 0n,
+      outflow: emptyOutflow(),
     });
     payment.unallocated -= amount;
     payment.assigned += amount;
     part.assigned += amount;
     payment.amounts.set(e.installmentID, (payment.amounts.get(e.installmentID) ?? 0n) + amount);
-    Object.assign(part, covered(part.amount, part.assigned));
+    refreshCoverage(part);
     touched.add(part);
     lines.add(part.lineId);
     return part.itemID;
@@ -149,11 +147,13 @@ function summarize(plan: Terms, payments: Payments, parts: Schedule) {
     const verified = incoming.reduce((s, p) => s + p.principal, 0n);
     const gap = rows.reduce((s, r) => s + r.gap, 0n);
     const frozen = rows.reduce((s, r) => s + r.frozen, 0n);
-    const assigned = verified - unallocated - frozen;
+    const assigned = rows.reduce((n, r) => n + r.assigned - r.frozen - r.R - r.H, 0n);
     const excess = unallocated + frozen > gap ? unallocated + frozen - gap : 0n;
     const status = gap > 0n ? (assigned ? "partial" : "unpaid") : excess ? "overpaid" : "paid";
     const total = (purpose: Schedule[number]["purpose"]) =>
-      rows.filter((r) => r.purpose === purpose).reduce((s, r) => s + r.assigned - r.frozen, 0n);
+      rows
+        .filter((r) => r.purpose === purpose)
+        .reduce((s, r) => s + r.assigned - r.frozen - r.R - r.H, 0n);
     return {
       payee,
       currency,
@@ -173,9 +173,54 @@ function summarize(plan: Terms, payments: Payments, parts: Schedule) {
   });
 }
 
+// A signed amendment keeps the original gross amounts. A subsequent refund
+// consumes the same source's pending remainder first, never another payment's.
+function closeInstallment(
+  part: Schedule[number],
+  pos: import("./amendment-history").Position,
+  payments: Payments,
+) {
+  if (part.itemID !== pos.itemID || part.lineId !== pos.lineId) return fail(503);
+  let original = 0n;
+  for (const entry of pos.sources) {
+    const p = payments.find((p) => p.id === entry.paymentID && p.rootID === entry.rootID);
+    if (!p) return fail(503);
+    const moved = p.moved.get(part.installmentID) ?? 0n;
+    const assigned = BigInt(entry.assigned);
+    const remainder = assigned - BigInt(entry.retained) - moved;
+    if (remainder < 0n || (p.amounts.get(part.installmentID) ?? 0n) + moved < assigned)
+      return fail(503);
+    original += assigned;
+    let refunded = 0n;
+    let held = 0n;
+    for (const d of p.details.values()) {
+      if (d.installmentID !== part.installmentID || d.revision > entry.revision) continue;
+      refunded += d.outflow.R;
+      held += d.outflow.H;
+    }
+    const pending = remainder > refunded ? remainder - refunded : 0n;
+    part.pendingReview += pending;
+    // Either lock already reduces coverage. Do not deduct the same amount twice.
+    if (!p.pending && pending > held) part.frozen += pending - held;
+  }
+  if (original !== BigInt(pos.retained) + BigInt(pos.pendingReview)) return fail(503);
+  part.retained = part.assigned - part.R - part.pendingReview;
+  if (part.retained < 0n || part.retained > part.amount) return fail(503);
+  part.topUp = part.amount - part.retained;
+  part.gap = part.amount - (part.assigned - part.R - part.H - part.frozen);
+  part.blocked ||= part.topUp === 0n;
+}
+
 export async function readBalances(ctx: DeliveryContext, caseID: number, termsID?: number) {
   const source = await allocationSource(ctx, caseID);
-  if (!source) return { status: "unknown" as const, groups: [], payments: [], installments: [] };
+  if (!source) {
+    if (
+      (await ctx.query(sql`SELECT 1 FROM finance_outflows WHERE case_id=${caseID} LIMIT 1`)).rows
+        .length
+    )
+      return fail(503);
+    return { status: "unknown" as const, groups: [], payments: [], installments: [] };
+  }
   if (termsID !== undefined && source.termsID !== termsID) return fail(409);
   const version = await ctx.query(
     sql`SELECT name,
@@ -193,7 +238,7 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
          AND to_regclass('public.finance_amendments') IS NOT NULL
          AND to_regclass('public.finance_amendment_approvals') IS NOT NULL
          AND to_regclass('public.finance_payment_evidence') IS NOT NULL
-         AND NOT EXISTS(SELECT FROM public.finance_outflows) AS ready
+         AS ready
        FROM payload_migrations WHERE name LIKE '%\\_finance\\_%' ORDER BY name DESC LIMIT 1`,
   );
   if (
@@ -218,40 +263,7 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
     // Seal only the cancelled remainder. Later allocations may still satisfy
     // the signed retained obligation, including deferred or partial payments.
     part.amount = BigInt(pos.amount);
-    part.pendingReview =
-      BigInt(pos.pendingReview) -
-      payments.reduce((total, p) => total + (p.moved.get(part.installmentID) ?? 0n), 0n);
-    if (part.pendingReview < 0n) return fail(503);
-    part.retained = part.assigned - part.pendingReview;
-    if (
-      part.itemID !== pos.itemID ||
-      part.lineId !== pos.lineId ||
-      part.retained < BigInt(pos.retained) ||
-      part.retained > part.amount
-    )
-      return fail(503);
-    let pendingFrozen = 0n;
-    for (const entry of pos.sources) {
-      const payment = payments.find((p) => p.id === entry.paymentID);
-      if (
-        !payment ||
-        payment.rootID !== entry.rootID ||
-        (payment.amounts.get(part.installmentID) ?? 0n) +
-          (payment.moved.get(part.installmentID) ?? 0n) <
-          BigInt(entry.assigned)
-      )
-        return fail(503);
-      if (payment.pending)
-        pendingFrozen +=
-          BigInt(entry.assigned) -
-          BigInt(entry.retained) -
-          (payment.moved.get(part.installmentID) ?? 0n);
-    }
-    // replay() already froze the whole of each payment under correction.
-    part.frozen += part.pendingReview - pendingFrozen;
-    part.topUp = part.amount - part.retained;
-    part.blocked ||= part.topUp === 0n;
-    part.gap = part.amount - (part.assigned - part.frozen);
+    closeInstallment(part, pos, payments);
     part.free = 0n;
     part.transferable = 0n;
   }
@@ -279,7 +291,7 @@ function release(payment: Payments[number], parts: Schedule) {
     part.assigned -= amount;
     part.installmentRevision++;
     touched.add(part.lineId);
-    Object.assign(part, covered(part.amount, part.assigned));
+    refreshCoverage(part);
   }
   for (const part of parts) if (touched.has(part.lineId)) part.lineRevision++;
   payment.details.clear();
@@ -303,7 +315,14 @@ async function replay(
  WHERE x.event_id=t.event_id AND p.payment_id=ANY(${ids}::integer[]))
  OR (t.event_id IS NULL AND e.action IN ('transfer','authorize-transfer','revoke-transfer')))
  ORDER BY e.id`);
-  if (!payments.length && !transfers.rows.length) return;
+  const outgoing = await signedOutflows(ctx, source.plan.caseID).catch(() => fail(503));
+  const foreign = await sharedOutflowVersions(
+    ctx,
+    source.plan.caseID,
+    payments.map((p) => p.rootID),
+  ).catch(() => fail(503));
+  const apply = outflowReplay(ctx, { source, payments, installments });
+  if (!payments.length && !transfers.rows.length && !outgoing.length) return;
   // Both directions are needed: missing receipts must never free principal, and
   // a missing fact must never turn a completed correction into a pending one.
   const { rows } = await ctx.query(sql`WITH receipts AS (
@@ -319,8 +338,26 @@ async function replay(
     if (!t.event_id || !t.id) return fail(503);
     rows.push({ event_id: t.id, action: "movement" });
   }
+  for (const outflow of outgoing)
+    rows.push({ event_id: outflow.event, action: "outflow", outflow });
+  for (const event of foreign.keys()) rows.push({ event_id: event, action: "foreign-outflow" });
   rows.sort((a, b) => Number(a.event_id) - Number(b.event_id));
   for (const row of rows) {
+    if (row.action === "foreign-outflow") {
+      const tick = foreign.get(Number(row.event_id));
+      if (!tick) return fail(503);
+      for (const payment of payments) {
+        if (!tick.roots.has(payment.rootID)) continue;
+        if (payment.owner !== tick.caseID || payment.termsID !== tick.termsID || payment.pending)
+          return fail(503);
+        payment.revision++;
+      }
+      continue;
+    }
+    if (row.action === "outflow") {
+      await apply(row.outflow as (typeof outgoing)[number]).catch(() => fail(503));
+      continue;
+    }
     if (row.action === "movement") {
       const { cmd, terms, snapshot } = await movementEvent(ctx, Number(row.event_id));
       if (cmd.action === "transfer" && cmd.caseID !== source.plan.caseID) {
@@ -402,7 +439,8 @@ async function replay(
       return fail(503);
     payment.revision++;
     if (cmd.action === "request-correction") {
-      if (payment.pending || cmd.originalEventID !== payment.originalEventID) return fail(503);
+      if (hasOutflow(payment) || payment.pending || cmd.originalEventID !== payment.originalEventID)
+        return fail(503);
       payment.pending = event;
       requests.set(event, cmd);
       continue;
@@ -445,10 +483,7 @@ async function replay(
     if (!p.pending || p.owner !== source.plan.caseID || p.termsID !== source.termsID) continue;
     for (const part of installments) {
       part.frozen += p.amounts.get(part.installmentID) ?? 0n;
-      Object.assign(
-        part,
-        coverage(part.amount, [{ A: part.assigned, H: part.frozen, R: 0n, S: 0n, J: 0n }]),
-      );
+      refreshCoverage(part);
     }
   }
 }

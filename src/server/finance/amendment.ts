@@ -43,7 +43,15 @@ export async function prepareAmendment(
   const approved = approval.terms.lines.flatMap((l) => l.installments);
   for (const part of state.installments) {
     if (!finance.affected.includes(part.lineId)) continue;
-    if (!part.itemID || !part.blocked || part.frozen || state.source.closed.has(part.installmentID))
+    if (
+      !part.itemID ||
+      !part.blocked ||
+      part.frozen ||
+      part.H ||
+      part.J ||
+      part.S ||
+      state.source.closed.has(part.installmentID)
+    )
       return fail(409);
     const amount = BigInt(
       approved.find((i) => i.installmentID === part.installmentID)?.amountMinor ?? 0,
@@ -57,7 +65,12 @@ export async function prepareAmendment(
         sql`SELECT 1 FROM finance_adjustment_blocks WHERE root_id=${p.rootID} LIMIT 1`,
       );
       if (p.pending || p.reconciliationHold || blocks.rows.length) return fail(409);
-      const retained = left < assigned ? left : assigned;
+      const returned = Array.from(p.details.values()).reduce(
+        (sum, d) => (d.installmentID === part.installmentID ? sum + d.outflow.R : sum),
+        0n,
+      );
+      const net = assigned - returned;
+      const retained = left < net ? left : net;
       left -= retained;
       sources.push({
         paymentID: p.id,

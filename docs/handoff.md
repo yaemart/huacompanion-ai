@@ -1,6 +1,9 @@
 # 当前交接索引
 
-- 2026-12-23 [P3b-03 退付存储小结](shanghai-p3b-03-outflow-storage-summary.md) · [交接](handoffs/shanghai-p3b-03-outflow-storage.md)。增量迁移与版本保护待合并，退付写入关闭。
+- 2026-12-24 [P3b-04 退付回放小结](shanghai-p3b-04-outflow-read-summary.md) · [交接](handoffs/shanghai-p3b-04-outflow-read.md)。余额读取待合并，业务写入仍关闭。
+- 2026-12-24 [上线排期与验收分工交接](https://github.com/yaemart/huacompanion-ai/blob/af8da217613211ee901c8b4a6f80fc6432058e18/docs/handoffs/shanghai-release-calendar-1224.md) · [并行文档 #302](https://github.com/yaemart/huacompanion-ai/pull/302)，在 P3b-04 后复核。
+
+- 2026-12-23 [P3b-03 退付存储小结](shanghai-p3b-03-outflow-storage-summary.md) · [交接](handoffs/shanghai-p3b-03-outflow-storage.md)。#301 已合并，main #1544 通过。
 - 2026-12-23 [P3b-02 退付协议小结](shanghai-p3b-02-outflow-protocol-summary.md) · [交接](handoffs/shanghai-p3b-02-outflow-protocol.md)。#300 已合并，main #1537 通过。
 
 - 2026-12-23 [P3b-01 金额计算小结](shanghai-p3b-01-settlement-math-summary.md) · [交接](handoffs/shanghai-p3b-01-settlement-math.md)。纯计算随 #299 合入 `636dedf`，main #1534 通过。

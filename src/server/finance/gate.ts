@@ -98,6 +98,9 @@ export async function fundsGate(
         item.lineRevision,
         item.installmentRevision,
         String(item.assigned),
+        ...(item.R || item.H || item.S || item.J
+          ? [String(item.R), String(item.H), String(item.S), String(item.J)]
+          : []),
         matches.map((p) => [
           p.rootID,
           p.revision,
