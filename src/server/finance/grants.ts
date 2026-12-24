@@ -1,5 +1,5 @@
 import { sql } from "@payloadcms/db-postgres";
-import { isAdmin, isFinance, isOperator, relationID } from "../../cms/access";
+import { isAdmin, isFinance, isManager, isOperator, relationID } from "../../cms/access";
 import { recheckNativeStaff, type CrmActor } from "../crm/access";
 import { currentQuoteV3Customer, type QuoteV3CustomerPrincipal } from "../customer/quote-v3-auth";
 import { currentCaseViewSources } from "../customer/access-auth";
@@ -15,12 +15,36 @@ type StaffScope = Pick<
 type CustomerAction = Extract<GrantCommand, { action: "grant-customer" }>["capability"];
 type Context = DeliveryContext;
 
-async function service(ctx: Context, id: number, team?: number) {
+export function eligibleForGrant(
+  actor: Parameters<typeof isFinance>[0],
+  capability: StaffScope["capability"],
+) {
+  if (capability === "register-payment" || capability === "request-refund-for-case")
+    return isOperator(actor);
+  if (
+    [
+      "approve-refund",
+      "reject-refund",
+      "approve-payable",
+      "approve-settlement",
+      "review-outflow-reversal",
+      "resolve-dispute",
+    ].includes(capability)
+  )
+    return isManager(actor);
+  return isFinance(actor);
+}
+
+export async function service(ctx: Context, id: number, team?: number) {
   const { rows } =
-    await ctx.query(sql`SELECT c.revision,i.team_id FROM service_cases c JOIN inquiries i ON i.id=c.inquiry_id
+    await ctx.query(sql`SELECT c.revision,i.team_id,i.owner_id FROM service_cases c JOIN inquiries i ON i.id=c.inquiry_id
    WHERE c.id=${id} ${ctx.readOnly ? sql`` : sql`FOR UPDATE OF c,i`}`);
   if (!rows[0]?.team_id || (team !== undefined && team !== rows[0].team_id)) return fail(404);
-  return { team: Number(rows[0].team_id), revision: Number(rows[0].revision) };
+  return {
+    owner: rows[0].owner_id,
+    team: Number(rows[0].team_id),
+    revision: Number(rows[0].revision),
+  };
 }
 
 async function roster(ctx: Context, id: number, revoking = false) {
@@ -141,7 +165,20 @@ export async function reviewPayees(
   await assertFinanceOwner(ctx);
   const actor = await recheckNativeStaff(ctx.p, user, ctx.req);
   if (!isFinance(actor) || relationID(actor.team) !== teamID) return fail(404);
-  const member = await roster(ctx, actor.id);
+  const ids = await staffPayees(ctx, Number(actor.id), teamID, caseID, capability);
+  if (!ids.length) return fail(404);
+  return ids;
+}
+
+export async function staffPayees(
+  ctx: Context,
+  staffID: number,
+  teamID: number,
+  caseID: number,
+  capability: StaffScope["capability"],
+) {
+  await assertFinanceOwner(ctx);
+  const member = await roster(ctx, staffID);
   if (!member?.binding || member.team_id !== teamID) return fail(404);
   const { rows } = await ctx.query(sql`SELECT g.id FROM finance_grants g
     WHERE g.binding_id=${member.binding} AND g.case_id=${caseID} AND g.team_id=${teamID}
@@ -152,7 +189,6 @@ export async function reviewPayees(
     const grant = await verifyGrant(ctx, Number(row.id));
     if (grant.active) ids.add(Number(grant.provider ?? 0));
   }
-  if (!ids.size) return fail(404);
   return [...ids];
 }
 
@@ -280,8 +316,7 @@ export async function appendGrant(
         depth: 0,
         req: ctx.req,
       });
-      if (cmd.capability === "register-payment" ? !isOperator(target) : !isFinance(target))
-        return fail(403);
+      if (!eligibleForGrant(target, cmd.capability)) return fail(403);
     }
   }
   const { rows } =

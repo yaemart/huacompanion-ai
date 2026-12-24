@@ -139,7 +139,14 @@ export async function signedOutflows(ctx: DeliveryContext, caseID: number) {
     )
       return fail(503);
     previous.set(h.object_key, h.id);
-    result.push({ event, cmd, facts, input: row.input_digest, objectID: receipt.objectID });
+    result.push({
+      event,
+      cmd,
+      facts,
+      receipt,
+      input: row.input_digest,
+      objectID: receipt.objectID,
+    });
   }
   return result;
 }

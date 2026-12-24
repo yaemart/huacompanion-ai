@@ -17,7 +17,7 @@ export async function refundHistory(
 ) {
   const { caseID, termsVersion, termsDigest, effectiveFingerprint, expectedCaseRevision } =
     original;
-  const actor = Number(a.f.independent.id);
+  let actor = Number(a.f.independent.id);
   const first = original.entries[0];
   const objectKey = randomUUID();
   const paymentKey = randomUUID();
@@ -31,7 +31,6 @@ export async function refundHistory(
   const amount = { amountMinor: refund, currency: first.currency };
   const base = {
     protocol: "finance-outflow-v1",
-    expectedActorID: actor,
     caseID,
     termsVersion,
     termsDigest,
@@ -96,12 +95,19 @@ export async function refundHistory(
     bad = false,
   ) {
     const operationKey = randomUUID();
+    const customer = action === "agree-refund" ? a.f.body.expectedCustomerID : null;
+    const kind = customer ? "customer" : "staff";
+    const idForEvent = customer ?? actor;
     const cmd = parseOutflow({
       ...base,
       operationKey,
+      ...(customer ? { expectedCustomerID: customer } : { expectedActorID: actor }),
       action,
-      objectID: action === "propose-payable" ? null : 1,
-      expectedRevision: action === "propose-payable" ? 0 : revision + 1,
+      objectID: action === "propose-payable" || action === "request-refund-for-case" ? null : 1,
+      expectedRevision:
+        action === "propose-payable" || action === "request-refund-for-case"
+          ? 0
+          : Math.max(1, revision),
       ...fields,
     });
     const result = parseOutflowReceipt({
@@ -117,8 +123,8 @@ export async function refundHistory(
       const { query } = ctx;
       const event = Number(
         (
-          await query(sql`INSERT INTO finance_events(actor_kind,actor_id,staff_id,operation_key,action,input_digest,fact_digest)
- VALUES('staff',${actor},${actor},${operationKey},${action},${input},${termsDigest}) RETURNING id`)
+          await query(sql`INSERT INTO finance_events(actor_kind,actor_id,staff_id,customer_id,operation_key,action,input_digest,fact_digest)
+ VALUES(${kind},${idForEvent},${customer ? null : actor},${customer},${operationKey},${action},${input},${termsDigest}) RETURNING id`)
         ).rows[0].id,
       );
       const id = Number(
@@ -131,8 +137,8 @@ export async function refundHistory(
       const signature = createHmac("sha256", p.secret)
         .update(
           JSON.stringify([
-            "finance-outflow-v1/staff",
-            actor,
+            "finance-outflow-v1/" + kind,
+            idForEvent,
             event,
             digestOutflowReceipt(cmd, result, termsDigest),
             await outflowFacts(ctx, event),
@@ -140,15 +146,44 @@ export async function refundHistory(
         )
         .digest("hex");
       await query(sql`INSERT INTO finance_receipts(event_id,actor_kind,actor_id,operation_key,action,input_digest,fact_digest,object_id,revision,result_code,signature)
- VALUES(${event},'staff',${actor},${operationKey},${action},${input},${termsDigest},1,${result.revision},'recorded',${bad ? "0".repeat(64) : signature})`);
+ VALUES(${event},${kind},${idForEvent},${operationKey},${action},${input},${termsDigest},1,${result.revision},'recorded',${bad ? "0".repeat(64) : signature})`);
       return id;
     });
     previous = next;
     revision++;
     return input;
   }
+  function refundStep(action: string, fields: object, proofExists = true) {
+    return append(action, fields, async ({ query }, event) => {
+      if (action === "approve-refund") approvalID = event;
+      if (!proofExists)
+        await query(sql`INSERT INTO finance_payer_proofs(payment_key,root_id,payment_id,payer_ref,evidence_event,customer_id)
+ SELECT ${paymentKey},r.id,r.payment_id,(p.command->>'payerRef')::uuid,v.event_id,${a.f.body.expectedCustomerID}
+ FROM finance_payment_roots r JOIN finance_payments p ON p.id=r.payment_id
+ JOIN finance_payment_reviews v ON v.payment_id=p.id AND v.verified WHERE r.payment_id=${original.objectID}`);
+      if (previous === null) {
+        await query(sql`INSERT INTO finance_refund_rights(event_id,case_id,right_key,origin_line,matter_key,currency)
+ VALUES(${event},${caseID},${right},${first.lineId},${aftercareKey},${first.currency})`);
+        await query(sql`INSERT INTO finance_outflow_sources(event_id,case_id,source_key,root_id,currency,detail_id,batch_id,surplus)
+ SELECT ${event},${caseID},${allocationKey},root_id,${first.currency},${allocationKey},id,false FROM finance_allocation_batches WHERE batch_key=${original.batchKey}`);
+      }
+      await query(sql`INSERT INTO finance_refunds(event_id,case_id,aftercare_key,basis_digest,currency,amount_minor)
+ VALUES(${event},${caseID},${aftercareKey},${termsDigest},${first.currency},${refund})`);
+      await query(sql`INSERT INTO finance_refund_parts(event_id,case_id,currency,amount_minor,right_key,source_key,source_revision,destination_ref)
+ VALUES(${event},${caseID},${first.currency},${refund},${right},${allocationKey},3,${destinationRef})`);
+    });
+  }
   return {
     paymentKey,
+    approval,
+    base,
+    attempt,
+    external,
+    refundStep,
+    asStaff: (id: number) => {
+      actor = id;
+    },
+    recordDigest: () => recorded,
     returnRemittance: async (mismatch: boolean) => {
       const evidence = { ...external.evidence, reference: randomUUID() };
       const returned = {
@@ -210,22 +245,7 @@ export async function refundHistory(
         },
       );
     },
-    approve: () =>
-      append("approve-refund", approval, async ({ query }, event) => {
-        approvalID = event;
-        await query(sql`INSERT INTO finance_payer_proofs(payment_key,root_id,payment_id,payer_ref,evidence_event,customer_id)
- SELECT ${paymentKey},r.id,r.payment_id,(p.command->>'payerRef')::uuid,v.event_id,${a.f.body.expectedCustomerID}
- FROM finance_payment_roots r JOIN finance_payments p ON p.id=r.payment_id
- JOIN finance_payment_reviews v ON v.payment_id=p.id AND v.verified WHERE r.payment_id=${original.objectID}`);
-        await query(sql`INSERT INTO finance_refund_rights(event_id,case_id,right_key,origin_line,matter_key,currency)
- VALUES(${event},${caseID},${right},${first.lineId},${aftercareKey},${first.currency})`);
-        await query(sql`INSERT INTO finance_outflow_sources(event_id,case_id,source_key,root_id,currency,detail_id,batch_id,surplus)
- SELECT ${event},${caseID},${allocationKey},root_id,${first.currency},${allocationKey},id,false FROM finance_allocation_batches WHERE batch_key=${original.batchKey}`);
-        await query(sql`INSERT INTO finance_refunds(event_id,case_id,aftercare_key,basis_digest,currency,amount_minor)
- VALUES(${event},${caseID},${aftercareKey},${termsDigest},${first.currency},${refund})`);
-        await query(sql`INSERT INTO finance_refund_parts(event_id,case_id,currency,amount_minor,right_key,source_key,source_revision,destination_ref)
- VALUES(${event},${caseID},${first.currency},${refund},${right},${allocationKey},3,${destinationRef})`);
-      }),
+    approve: (proofExists = false) => refundStep("approve-refund", approval, proofExists),
     cancel: (bad = false) =>
       append("cancel-outflow", { hold: hold(), reason: "Fictional cancellation" }, undefined, bad),
     begin: () =>

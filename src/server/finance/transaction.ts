@@ -1,3 +1,7 @@
+import { authorizeOutflowReceipt } from "./outflow-access";
+import { paymentActor } from "./payment-scope";
+import type { FinancePrincipal } from "./commands";
+import { safeOutflowReceipt } from "../../lib/finance/outflow-protocol";
 import { financeRunID } from "../../../scripts/lib/finance-target.mjs";
 import { deliveryEnvironmentMatches } from "../delivery/transaction";
 import { sql } from "@payloadcms/db-postgres";
@@ -107,4 +111,29 @@ export async function submitGrant(p: Payload, user: CrmActor, cmd: GrantCommand)
     // Post-commit read failures cannot authorize another write.
   }
   throw new FinanceCommitUnknown();
+}
+
+export async function existingOutflow(
+  ctx: DeliveryContext,
+  principal: FinancePrincipal,
+  key: string,
+) {
+  try {
+    const id = await paymentActor(ctx, principal);
+    const { rows } =
+      await ctx.query(sql`SELECT o.case_id,o.event_id FROM finance_events e JOIN finance_outflows o ON e.id=o.event_id
+      WHERE e.actor_kind=${principal.kind} AND e.actor_id=${id} AND e.operation_key=${key}`);
+    if (rows.length !== 1) return fail(404);
+    const receipt = await authorizeOutflowReceipt(
+      ctx,
+      principal,
+      Number(rows[0].case_id),
+      Number(rows[0].event_id),
+    );
+    return safeOutflowReceipt(receipt);
+  } catch (error) {
+    if (error instanceof CrmError && (error.status === 403 || error.status === 409))
+      return fail(404);
+    throw error;
+  }
 }

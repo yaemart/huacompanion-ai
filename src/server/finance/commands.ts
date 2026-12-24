@@ -21,7 +21,7 @@ import type { QuoteV3CustomerPrincipal } from "../customer/quote-v3-auth";
 import { financeStorage } from "./storage";
 
 import { fail } from "./receipts";
-import { existingGrant, submitGrant, protectedFinance } from "./transaction";
+import { existingOutflow, existingGrant, submitGrant, protectedFinance } from "./transaction";
 
 export type FinancePrincipal =
   { kind: "staff"; user: CrmActor } | { kind: "customer"; customer: QuoteV3CustomerPrincipal };
@@ -111,5 +111,13 @@ export async function readFinanceReceipt(
         fail(404)
       );
     }),
+  );
+}
+
+// Internal receipt lookup only. Outflow mutations remain outside the legacy dispatchers.
+export async function readOutflowReceipt(p: Payload, principal: FinancePrincipal, key: string) {
+  const operationKey = parse(quoteV3UUID, key);
+  return protectedFinance(() =>
+    financeStorage(p, true, (ctx) => existingOutflow(ctx, principal, operationKey)),
   );
 }
