@@ -11,6 +11,7 @@ import { customerOwnsInquiry } from "../customer/service";
 import { effectiveContract } from "../delivery/effective-contract";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import { readBalances, acceptsPayment } from "./balances";
+import { customerRefunds } from "./refund-plan";
 import { customerTransfers } from "./customer-transfers";
 import { requireCustomerGrant } from "./grants";
 import { line } from "./read";
@@ -163,6 +164,7 @@ FROM service_quotes q WHERE service_case_id=${caseID} AND line_format=3 AND stat
             .filter((i) => activeParts.has(i.installmentID))
             .map((i) => line(i, state)),
         }),
+      ...(state && a.read && { refunds: await customerRefunds(ctx, caseID, customerID) }),
       ...(state && a.transfer && { transfers: await customerTransfers(ctx, state, customerID) }),
     };
     if (JSON.stringify(a) !== JSON.stringify(await access(ctx, principal, caseID, customerID)))

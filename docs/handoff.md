@@ -1,6 +1,7 @@
 # 当前交接索引
 
-- 2026-12-24 [P3b-05 逐动作授权小结](shanghai-p3b-05-outflow-access-summary.md) · [交接](handoffs/shanghai-p3b-05-outflow-access.md)。待合并，退付写入仍关闭。
+- 2026-12-24 [P3b-06 退款方案小结](shanghai-p3b-06-refund-plan-summary.md) · [交接](handoffs/shanghai-p3b-06-refund-plan.md)。隔离库申请、方案与同意待合并，未启用审批占额。
+- 2026-12-24 [P3b-05 逐动作授权小结](shanghai-p3b-05-outflow-access-summary.md) · [交接](handoffs/shanghai-p3b-05-outflow-access.md)。#304 已合并，main #1559 通过。
 - 2026-12-24 [上线排期与验收分工](handoffs/shanghai-release-calendar-1224.md)。#302 已合并，main #1554 重跑后通过。
 - 2026-12-24 [P3b-04 退付回放小结](shanghai-p3b-04-outflow-read-summary.md) · [交接](handoffs/shanghai-p3b-04-outflow-read.md)。#303 已合并，main #1551 通过。
 
