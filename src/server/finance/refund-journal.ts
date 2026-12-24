@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "@payloadcms/db-postgres";
 import { digestOutflow } from "../../lib/finance/digest";
-import { parseOutflowReceipt } from "../../lib/finance/outflow-protocol";
+import { appendOutflow } from "./outflow-journal";
 import { decisionSeal } from "../delivery/decision-transaction";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import type { OutflowScope } from "./outflow-access";
-import { outflowFacts, signOutflow, type SignedOutflow } from "./outflow-history";
+import type { SignedOutflow } from "./outflow-history";
 import type { RefundCommand, RefundBasis } from "./refund-basis";
 import { fail } from "./receipts";
 import type { HoldCommand } from "./refund-holds";
@@ -85,43 +85,17 @@ export async function appendRefund(
   plan: RefundPlan,
   previous?: SignedOutflow,
 ) {
-  if (ctx.readOnly || scope.caseID !== cmd.caseID || scope.action !== cmd.action) return fail(403);
-  const { caseID, termsID, actorID, kind } = scope;
-  const { operationKey, action } = cmd;
   const record = JSON.stringify(plan);
-  const input = digestOutflow(cmd);
-  const fact = decisionSeal(ctx.p, "refund-record-v1", [input, record]);
-  const { query } = ctx;
-  const event = Number(
-    (
-      await query(sql`INSERT INTO finance_events(actor_kind,actor_id,staff_id,customer_id,operation_key,action,input_digest,fact_digest)
- VALUES(${kind},${actorID},${kind === "staff" ? actorID : null},${kind === "customer" ? actorID : null},${operationKey},${action},${input},${fact}) RETURNING id`)
-    ).rows[0].id,
+  const fact = decisionSeal(ctx.p, "refund-record-v1", [digestOutflow(cmd), record]);
+  return appendOutflow(
+    ctx,
+    scope,
+    cmd,
+    previous,
+    fact,
+    cmd.action === "cancel-outflow" ? {} : { refundRecord: record },
+    async (event) => {
+      if (cmd.action !== "cancel-outflow") await appendParts(ctx, event, cmd, plan);
+    },
   );
-  const prior = previous?.facts.header;
-  const revision = cmd.expectedRevision + 1;
-  const result = parseOutflowReceipt({
-    protocol: cmd.protocol,
-    action,
-    operationKey,
-    objectID: cmd.objectID ?? event,
-    revision,
-    resultCode: "recorded",
-  });
-  const stored = JSON.stringify(
-    action === "cancel-outflow" ? cmd : { ...cmd, refundRecord: record },
-  );
-  await query(sql`INSERT INTO finance_outflows(event_id,action,case_id,terms_id,object_key,revision,previous_id,command)
- VALUES(${event},${action},${caseID},${termsID},${prior?.object_key ?? randomUUID()},${revision},${prior?.id ?? null},${stored}::jsonb)`);
-  if (action !== "cancel-outflow") await appendParts(ctx, event, cmd, plan);
-  const signature = signOutflow(ctx, cmd, result, event, fact, await outflowFacts(ctx, event));
-  const valid =
-    action === "propose-refund" || action === "agree-refund" || action === "approve-refund"
-      ? sql`clock_timestamp()<${cmd.expiresAt}::timestamptz`
-      : sql`true`;
-  const receipt =
-    await query(sql`INSERT INTO finance_receipts(event_id,actor_kind,actor_id,operation_key,action,input_digest,fact_digest,object_id,revision,result_code,signature)
- SELECT ${event},${kind},${actorID},${operationKey},${action},${input},${fact},${result.objectID},${revision},'recorded',${signature} WHERE ${valid} RETURNING id`);
-  if (!receipt.rows.length) return fail(409);
-  return result;
 }

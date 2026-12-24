@@ -5,7 +5,12 @@ import { safeOutflowReceipt } from "../../lib/finance/outflow-protocol";
 import { decisionSeal } from "../delivery/decision-transaction";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import type { OutflowScope } from "./outflow-access";
-import { signedOutflows, type SignedOutflow } from "./outflow-history";
+import {
+  signedOutflows,
+  type SignedOutflow,
+  refundStages,
+  type PartStage,
+} from "./outflow-history";
 import { refundBasis, type RefundBasis, type RefundCommand } from "./refund-basis";
 import { disclosedLines, type Assessment } from "./refund-assessment";
 import { appendRefund } from "./refund-journal";
@@ -188,16 +193,10 @@ export async function recordRefund(
 
 export async function customerRefunds(ctx: DeliveryContext, caseID: number, customerID: number) {
   const latest = new Map<number, SignedOutflow>();
-  const cancelled = new Map<number, Set<string>>();
   const revisions = new Map<number, number>();
-  for (const row of await signedOutflows(ctx, caseID)) {
-    if (row.cmd.action === "cancel-outflow" && row.cmd.hold.kind === "refund") {
-      const h = row.cmd.hold;
-      const keys = cancelled.get(h.approvalID) ?? new Set<string>();
-      keys.add(h.allocationKey);
-      cancelled.set(h.approvalID, keys);
-      revisions.set(row.objectID, row.receipt.revision);
-    }
+  const rows = await signedOutflows(ctx, caseID);
+  for (const row of rows) {
+    revisions.set(row.objectID, row.receipt.revision);
     if (row.refundRecord) latest.set(row.objectID, row);
   }
   const result = [];
@@ -206,17 +205,25 @@ export async function customerRefunds(ctx: DeliveryContext, caseID: number, cust
     if (plan.basis.customerID !== customerID) continue;
     const { cmd } = row;
     if (!("aftercareKey" in cmd)) continue;
-    const released = cancelled.get(row.event);
     const approved = cmd.action === "approve-refund";
+    const stages = refundStages(rows, row.event);
+    const stage = (key: string): PartStage => stages.get(key) ?? "approved";
     let status:
       | RefundPlan["status"]
+      | PartStage
       | "expired"
       | "changed"
       | "pending"
-      | "cancelled"
-      | "partially-cancelled" = plan.status;
-    if (approved && released)
-      status = released.size === cmd.entries.length ? "cancelled" : "partially-cancelled";
+      | "partially-cancelled"
+      | "mixed" = plan.status;
+    if (approved) {
+      const active = new Set(cmd.entries.map((e) => stage(e.allocationKey)));
+      if (active.size === 1) status = stage(cmd.entries[0].allocationKey);
+      else if (active.has("unknown")) status = "unknown";
+      else if (active.size === 2 && active.has("approved") && active.has("cancelled"))
+        status = "partially-cancelled";
+      else status = "mixed";
+    }
     if (plan.status === "proposed" || plan.status === "agreed") {
       if (plan.review?.assessment.pending || plan.lines.some((l) => l.disputed)) status = "pending";
       if (
@@ -242,7 +249,14 @@ export async function customerRefunds(ctx: DeliveryContext, caseID: number, cust
       expiresAt: plan.expiresAt,
       destinations: cmd.entries.map((e, index) => ({
         lineIndex: plan.basis.lines.findIndex((l) => l.origin === plan.basis.sources[index].origin),
-        ...(approved ? { heldMinor: released?.has(e.allocationKey) ? 0 : e.amountMinor } : {}),
+        status: approved ? stage(e.allocationKey) : status,
+        ...(approved
+          ? {
+              heldMinor: ["cancelled", "verified", "failed"].includes(stage(e.allocationKey))
+                ? 0
+                : e.amountMinor,
+            }
+          : {}),
         amountMinor: e.amountMinor,
         currency: e.currency,
         route: plan.review ? ("original" as const) : ("pending" as const),

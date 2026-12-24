@@ -107,6 +107,28 @@ function excess(payment: Payment, entry: Entry) {
   ];
 }
 
+export async function checkedRefundSources(
+  ctx: DeliveryContext,
+  state: LedgerState,
+  origin: string,
+  rootID: number,
+  entry: Entry,
+) {
+  const payment = state.payments.find((p) => p.rootID === rootID) ?? fail(409);
+  const surplus = entry.kind === "overpayment";
+  const parts = surplus ? excess(payment, entry) : lineBalance(state, origin);
+  // Pending corrections and unresolved evidence on a sibling payment also
+  // affect the principal behind this shared entitlement.
+  const roots = new Set(parts.map((p) => p.rootID));
+  if (state.payments.some((p) => roots.has(p.rootID) && (p.pending || p.reconciliationHold)))
+    return fail(409);
+  const blocks = await ctx.query(sql`SELECT 1 FROM finance_adjustment_blocks
+      WHERE root_id=ANY(${"{" + [...roots].join(",") + "}"}::integer[]) LIMIT 1`);
+  if (blocks.rows.length) return fail(409);
+  if (!roots.has(rootID)) return fail(409);
+  return parts;
+}
+
 export async function refundBasis(ctx: DeliveryContext, cmd: RefundCommand) {
   const state = await readBalances(ctx, cmd.caseID);
   if (state.status !== "known") return fail(503);
@@ -129,7 +151,6 @@ export async function refundBasis(ctx: DeliveryContext, cmd: RefundCommand) {
     const selected = sources.filter((s) => s.origin === origin);
     const { entry, rootID } = selected[0];
     const surplus = entry.kind === "overpayment";
-    const payment = state.payments.find((p) => p.rootID === rootID)!;
     const planLine = source.versions.flatMap((v) => v.plan.lines).find((l) => l.lineId === origin);
     const itemID =
       source.items.get(origin) ??
@@ -156,15 +177,7 @@ export async function refundBasis(ctx: DeliveryContext, cmd: RefundCommand) {
       )
         return fail(409);
     }
-    const parts = surplus ? excess(payment, entry) : lineBalance(state, origin);
-    // Pending corrections and unresolved evidence on a sibling payment also
-    // affect the principal behind this shared entitlement.
-    const roots = new Set(parts.map((p) => p.rootID));
-    if (state.payments.some((p) => roots.has(p.rootID) && (p.pending || p.reconciliationHold)))
-      return fail(409);
-    const blocks = await ctx.query(sql`SELECT 1 FROM finance_adjustment_blocks
-      WHERE root_id=ANY(${"{" + [...roots].join(",") + "}"}::integer[]) LIMIT 1`);
-    if (blocks.rows.length) return fail(409);
+    const parts = await checkedRefundSources(ctx, state, origin, rootID, entry);
     const asText = parts
       .map((p) => ({
         sourceDetailID: p.sourceDetailID,

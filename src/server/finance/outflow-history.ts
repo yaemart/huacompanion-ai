@@ -10,7 +10,7 @@ import { fail } from "./receipts";
 // Immutable projection. Use the same PG15 JSONB text for signing and reading.
 // No mutable balance, later outcome or session-dependent timestamp enters this seal.
 export async function outflowFacts(ctx: DeliveryContext, event: number) {
-  const { rows } = await ctx.query(sql`SELECT jsonb_build_object(
+  const { rows } = await ctx.query(sql`SELECT (jsonb_build_object(
  'header',to_jsonb(o),'refund',to_jsonb(r),'attempt',to_jsonb(a),'transaction',to_jsonb(t),
  'evidence',to_jsonb(e),'settlement',to_jsonb(s),
  'refunds',(SELECT jsonb_agg(jsonb_build_object('part',to_jsonb(p),'source',to_jsonb(f),'right',to_jsonb(b)) ORDER BY p.source_key)
@@ -19,7 +19,8 @@ export async function outflowFacts(ctx: DeliveryContext, event: number) {
  'allocations',(SELECT jsonb_agg(jsonb_build_object('part',to_jsonb(p),'payable',to_jsonb(y)-'due_at','source',to_jsonb(f)) ORDER BY p.payable_id)
  FROM finance_settlement_allocations p LEFT JOIN finance_payables y USING(payable_id)
  LEFT JOIN finance_outflow_sources f ON f.source_key=y.collection_key WHERE p.event_id=o.event_id)
- )::text AS body FROM finance_outflows o
+ ) || coalesce((SELECT jsonb_build_object('pending',jsonb_agg(to_jsonb(p) ORDER BY p.purpose,p.source_key,p.rule_version))
+    FROM finance_outflow_pending p WHERE p.event_id=o.event_id HAVING count(*)>0),'{}'::jsonb))::text AS body FROM finance_outflows o
  LEFT JOIN finance_refunds r ON r.event_id=o.event_id
  LEFT JOIN finance_settlements s ON s.event_id=o.event_id
  LEFT JOIN finance_outflow_attempts a ON a.event_id=o.event_id
@@ -120,11 +121,26 @@ export async function signedOutflows(ctx: DeliveryContext, caseID: number) {
     const facts: Facts = JSON.parse(body);
     const h = facts.header;
     // Storage-only metadata is sealed with the immutable row. The input protocol stays closed.
-    const { refundRecord, ...intent } = h.command as Record<string, unknown>;
+    const { refundRecord, startedAt, refundImpact, ...intent } = h.command as Record<
+      string,
+      unknown
+    >;
     const cmd = parseOutflow(intent);
     if (
       refundRecord !== undefined &&
       (typeof refundRecord !== "string" || !("aftercareKey" in cmd))
+    )
+      return fail(503);
+    if (
+      startedAt !== undefined &&
+      (cmd.action !== "start-outflow" ||
+        typeof startedAt !== "string" ||
+        !Number.isFinite(Date.parse(startedAt)))
+    )
+      return fail(503);
+    if (
+      refundImpact !== undefined &&
+      (cmd.action !== "verify-outflow" || cmd.hold.kind !== "refund")
     )
       return fail(503);
     const customer = "expectedCustomerID" in cmd;
@@ -162,6 +178,8 @@ export async function signedOutflows(ctx: DeliveryContext, caseID: number) {
     previous.set(h.object_key, h.id);
     result.push({
       refundRecord,
+      startedAt,
+      refundImpact,
       event,
       cmd,
       facts,
@@ -236,4 +254,23 @@ export async function sharedOutflowVersions(
     }
   }
   return ticks;
+}
+
+const stages = {
+  "cancel-outflow": "cancelled",
+  "start-outflow": "processing",
+  "mark-outflow-unknown": "unknown",
+  "record-outflow": "recorded",
+  "verify-outflow": "verified",
+  "fail-outflow": "failed",
+} as const;
+export type PartStage = "approved" | (typeof stages)[keyof typeof stages];
+
+export function refundStages(rows: SignedOutflow[], approvalID: number) {
+  const result = new Map<string, PartStage>();
+  for (const { cmd } of rows) {
+    if ("hold" in cmd && cmd.hold.kind === "refund" && cmd.hold.approvalID === approvalID)
+      result.set(cmd.hold.allocationKey, stages[cmd.action]);
+  }
+  return result;
 }

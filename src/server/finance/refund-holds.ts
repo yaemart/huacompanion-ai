@@ -100,7 +100,10 @@ export async function reserveRefund(ctx: DeliveryContext, scope: OutflowScope, c
   );
 }
 
-export async function cancelRefund(ctx: DeliveryContext, scope: OutflowScope, cmd: Cancel) {
+export async function refundHoldChain(
+  ctx: DeliveryContext,
+  cmd: Extract<OutflowCommand, { hold: unknown }>,
+) {
   const h = cmd.hold;
   if (h.kind !== "refund") return fail(403);
   const chain = (await signedOutflows(ctx, cmd.caseID)).filter((r) => r.objectID === cmd.objectID);
@@ -119,15 +122,27 @@ export async function cancelRefund(ctx: DeliveryContext, scope: OutflowScope, cm
     plan.status !== "approved" ||
     plan.holdKeys?.[index] !== h.holdKey ||
     h.holdRevision !== 1 ||
-    approval.cmd.entries[index]?.allocationRevision !== h.allocationRevision ||
-    chain.some(
-      ({ cmd: c }) =>
-        "hold" in c &&
-        c.hold.kind === "refund" &&
-        c.hold.approvalID === h.approvalID &&
-        c.hold.allocationKey === h.allocationKey,
-    )
+    approval.cmd.entries[index]?.allocationRevision !== h.allocationRevision
   )
     return fail(409);
+  const steps = chain.filter(
+    ({ cmd: c }) =>
+      "hold" in c &&
+      c.hold.kind === "refund" &&
+      c.hold.approvalID === h.approvalID &&
+      c.hold.allocationKey === h.allocationKey,
+  );
+  return {
+    latest,
+    plan,
+    steps,
+    approverID: approval.cmd.expectedActorID,
+    source: plan.basis.sources[index],
+  };
+}
+
+export async function cancelRefund(ctx: DeliveryContext, scope: OutflowScope, cmd: Cancel) {
+  const { latest, plan, steps } = await refundHoldChain(ctx, cmd);
+  if (steps.length) return fail(409);
   return appendRefund(ctx, scope, cmd, plan, latest);
 }
