@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual as same } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
-import { coverage } from "../../lib/finance/coverage";
+import { emptyOutflow, refreshCoverage } from "./outflow-balance";
 import type { Transfer, TransferConsent } from "../../lib/finance/types";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import type { LedgerState } from "./balances";
@@ -19,8 +19,13 @@ export function available(
   for (const [id, d] of payment.details) {
     if (d.installmentID !== payment.details.get(key)?.installmentID || d.revision > revision)
       continue;
-    const reserved = retain < d.amount ? retain : d.amount;
-    if (id === key) return d.amount - reserved - d.moved;
+    const net = d.amount - d.outflow.R;
+    const reserved = retain < net ? retain : net;
+    if (id === key) {
+      const { R, H, S, J } = d.outflow;
+      const free = d.amount - reserved - d.moved - R - H - S - J;
+      return free > 0n ? free : 0n;
+    }
     retain -= reserved;
   }
   return 0n;
@@ -103,6 +108,9 @@ export async function move(
           target.blocked ||
           source.closed.has(target.installmentID) ||
           source.blocked.has(pos.itemID))) ||
+      installments.some(
+        (i) => (i.lineId === old.lineId || i.lineId === target.lineId) && i.H > 0n,
+      ) ||
       amount > target.topUp ||
       amount > available(payment, e.allocationKey, origin.revision, BigInt(origin.retained))
     )
@@ -127,15 +135,20 @@ export async function move(
       moved: 0n,
       revision: payment.revision + 1,
       transferred: true,
+      outflow: emptyOutflow(),
     });
+    // In a live projection this pending remainder is already frozen. Historical
+    // replay applies the amendment cut after all transfers have been rebuilt.
+    if (!historical) {
+      if (old.pendingReview < amount || old.frozen < amount) return fail(conflict);
+      old.pendingReview -= amount;
+      old.frozen -= amount;
+    }
     old.assigned -= amount;
     target.assigned += amount;
     for (const part of [old, target]) {
       touched.add(part);
-      Object.assign(
-        part,
-        coverage(part.amount, [{ A: part.assigned, R: 0n, H: 0n, S: 0n, J: 0n }]),
-      );
+      refreshCoverage(part);
     }
     changed.add(payment);
     pairs.push({

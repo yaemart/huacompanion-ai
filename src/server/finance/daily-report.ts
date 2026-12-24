@@ -167,6 +167,13 @@ export async function dailyReport(ctx: DeliveryContext, caseID: number, d: Day, 
     if (line && (BigInt(line.amountMinor) !== amount || line.utc !== cmd.occurredAt))
       issues.push("mismatch");
     const hold = issues.length > 0;
+    if (
+      p &&
+      [...Array.from(p.details.values(), (d) => d.outflow), ...p.surplus.values()].some(
+        (o) => o.H || o.J,
+      )
+    )
+      issues.push("outflow-pending");
     if (p?.pending) issues.push("correction-pending");
     if (p?.unallocated) issues.push("unallocated");
     const bookedUTC = new Date(String(r.occurred_at)).toISOString();

@@ -1,3 +1,4 @@
+import { hasOutflow } from "./outflow-balance";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual as same } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
@@ -120,6 +121,7 @@ export async function impactState(
   const p = state.payments.find((x) => x.id === objectID);
   if (!p) return fail(404);
   if (
+    hasOutflow(p) ||
     p.originalEventID !== request.originalEventID ||
     p.revision !== request.expectedRevision + (pending ? 1 : 0) ||
     p.pending !== pending ||

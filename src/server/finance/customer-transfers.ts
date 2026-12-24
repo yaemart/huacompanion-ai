@@ -69,6 +69,12 @@ WHERE payment_id=${payment.id} AND customer_id=${payerCustomerID}`)
       const free = available(payment, allocationKey, origin.revision, BigInt(origin.retained));
       for (const target of installments) {
         if (source.replacements.get(old.lineId) !== target.lineId) continue;
+        if (
+          installments.some(
+            (i) => (i.lineId === old.lineId || i.lineId === target.lineId) && i.H > 0n,
+          )
+        )
+          continue;
         const max = [free, remainder, target.topUp, 1000000000n].reduce((a, b) => (a < b ? a : b));
         if (max <= 0n) continue;
         const {

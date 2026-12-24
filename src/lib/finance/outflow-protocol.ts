@@ -196,6 +196,8 @@ const actions = {
   },
 };
 
+export const outflowActions = Object.freeze(Object.keys(actions));
+
 export function parseOutflow(raw: unknown) {
   const cmd = parseAction(actions, raw);
   if (
