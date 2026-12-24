@@ -10,7 +10,7 @@
 
 **Spec**　[已接受的 P3 设计，重点 §3–10](../specs/2026-12-18-shanghai-p3-finance-design.md) · [总计划](2026-12-01-shanghai-first-orders.md) · [G2 出口](../../planning/shanghai-first-orders/18-release-roadmap.md) · [T 场景](../../planning/shanghai-first-orders/10-migration-acceptance.md) · [F20 来源清单](../../handoffs/shanghai-p3a-acceptance.md)。
 
-**2026-12-23 已接受。** [#297](https://github.com/yaemart/huacompanion-ai/pull/297) 合入 `a0b5c5ff4142bfad8edbcb27f0301aefb2cf73df`，[main #1526](https://github.com/yaemart/huacompanion-ai/actions/runs/51305248017) 8/8。G1 完成隔离验收。[#298](https://github.com/yaemart/huacompanion-ai/pull/298) 合入 `058de2b`，[main CI #1529](https://github.com/yaemart/huacompanion-ai/actions/runs/51321051914) 8/8 通过。18 批依次实施，[P3b-01](../../handoffs/shanghai-p3b-01-settlement-math.md)随 [#299](https://github.com/yaemart/huacompanion-ai/pull/299) 合入 `636dedf`，[main CI #1534](https://github.com/yaemart/huacompanion-ai/actions/runs/51334564858) 8/8 通过。[P3b-02](../../handoffs/shanghai-p3b-02-outflow-protocol.md)随 [#300](https://github.com/yaemart/huacompanion-ai/pull/300) 合入 `67be5a0`，[main CI #1537](https://github.com/yaemart/huacompanion-ai/actions/runs/51347193428) 8/8 通过。[P3b-03 退付存储](../../handoffs/shanghai-p3b-03-outflow-storage.md)随 [#301](https://github.com/yaemart/huacompanion-ai/pull/301) 合入 `5ecdc49`，[main CI #1544](https://github.com/yaemart/huacompanion-ai/actions/runs/51443722752) 8/8 通过。[P3b-04 退付回放](../../handoffs/shanghai-p3b-04-outflow-read.md)待合并。G2 尚未通过。
+**2026-12-23 已接受。** [#297](https://github.com/yaemart/huacompanion-ai/pull/297) 合入 `a0b5c5ff4142bfad8edbcb27f0301aefb2cf73df`，[main #1526](https://github.com/yaemart/huacompanion-ai/actions/runs/51305248017) 8/8。G1 完成隔离验收。[#298](https://github.com/yaemart/huacompanion-ai/pull/298) 合入 `058de2b`，[main CI #1529](https://github.com/yaemart/huacompanion-ai/actions/runs/51321051914) 8/8 通过。18 批依次实施，[P3b-01](../../handoffs/shanghai-p3b-01-settlement-math.md)随 [#299](https://github.com/yaemart/huacompanion-ai/pull/299) 合入 `636dedf`，[main CI #1534](https://github.com/yaemart/huacompanion-ai/actions/runs/51334564858) 8/8 通过。[P3b-02](../../handoffs/shanghai-p3b-02-outflow-protocol.md)随 [#300](https://github.com/yaemart/huacompanion-ai/pull/300) 合入 `67be5a0`，[main CI #1537](https://github.com/yaemart/huacompanion-ai/actions/runs/51347193428) 8/8 通过。[P3b-03 退付存储](../../handoffs/shanghai-p3b-03-outflow-storage.md)随 [#301](https://github.com/yaemart/huacompanion-ai/pull/301) 合入 `5ecdc49`，[main CI #1544](https://github.com/yaemart/huacompanion-ai/actions/runs/51443722752) 8/8 通过。[P3b-04 退付回放](../../handoffs/shanghai-p3b-04-outflow-read.md)随 [#303](https://github.com/yaemart/huacompanion-ai/pull/303) 合入 `ba349e5`，[main CI #1551](https://github.com/yaemart/huacompanion-ai/actions/runs/51565687216) 8/8 通过。排期复核 [#302](https://github.com/yaemart/huacompanion-ai/pull/302) 合入 `9adf5a1`，[main CI #1554](https://github.com/yaemart/huacompanion-ai/actions/runs/51577218419) 报价快照重跑后 8/8 通过。[P3b-05 逐动作授权](../../handoffs/shanghai-p3b-05-outflow-access.md)待合并。G2 尚未通过。
 
 | 顺序      | 可验收的业务结果                     | 进入下一组前的限制                       |
 | --------- | ------------------------------------ | ---------------------------------------- |
@@ -103,11 +103,11 @@
 
 **接口**　`authorizeOutflow(ctx, principal: FinancePrincipal, cmd: OutflowCommand): Promise<OutflowScope>`。
 
-- [ ] 1. 同一 personID 换账号、自授、过期、转交、双团队、第三方代付、报价确认权冒充退款同意分别负测。
-- [ ] 2. 运行 `node scripts/test-crm.mjs finance-outflow-access`，确认上述缺口。
-- [ ] 3. 客户基础查看和对象授权外分别验 `request-refund`、`agree-refund`。员工按团队、服务单、主体、有效期和动作取交集。申请人不可批或核，审批人不可执行，执行人不可核。授权员工可兼申请与执行，独立审批人另有核实权才可兼核实。管理员同样受限，缺合格人员留待办。
-- [ ] 4. 复跑定点，复跑 `finance-identity`、`finance-grants`，证明撤权先到零写入，后到保留历史但撤销读取，旧键不泄露。
-- [ ] 5. 按执行约定检查并提交 `P3b-05 enforce independent outflow roles`。
+- [x] 1. 同一 personID 换账号、自授、过期、转交、双团队、第三方代付、报价确认权冒充退款同意分别负测。
+- [x] 2. 运行 `node scripts/test-crm.mjs finance-outflow-access`，确认上述缺口。
+- [x] 3. 客户基础查看和对象授权外分别验 `request-refund`、`agree-refund`。员工按团队、服务单、主体、有效期和动作取交集。申请人不可批或核，审批人不可执行，执行人不可核。授权员工可兼申请与执行，独立审批人另有核实权才可兼核实。管理员同样受限，缺合格人员留待办。
+- [x] 4. 复跑定点，复跑 `finance-identity`、`finance-grants`，证明撤权先到零写入，后到保留历史但撤销读取，旧键不泄露。
+- [x] 5. 按执行约定检查并提交 `P3b-05 enforce independent outflow roles`。
 
 ### Task 6: P3b-06 售后申请、方案和客户同意
 
@@ -280,4 +280,4 @@
 
 按 [CI](../../../.github/workflows/ci.yml) 独立迁移库与安全前置运行 `npm run payload -- migrate`、`npm run build`、`npm run local:init`、`npm run test:business`、`npm run test:workflow`、`npm run test:reporting`、回环服务下 `npm run test:reporting:http`，最后单独 `npm run test:permissions:business`，避免停用夹具管理员影响后续测试。记录失败和复跑，不共用开发库。
 
-**决策点。** P3b-04 接入逐笔退付回放，业务写入仍关闭。由用户决定合并并核实该提交 main CI 全过后再做 P3b-05 逐动作授权及复核人隔离。之后每批按执行约定独立放行。第 18 批完成并核实合并提交 CI 后，更新[第 13 章](../../planning/shanghai-first-orders/13-implementation-position.md)和第 18 章，另审 P3c。B01–B08、真实渠道与 P4 准入继续单列。
+**决策点。** P3b-05 逐动作授权及复核人隔离待合并，业务写入仍关闭。由用户决定合并并核实该提交 main CI 全过后再做 P3b-06 售后申请、方案和客户同意。之后每批按执行约定独立放行。第 18 批完成并核实合并提交 CI 后，更新[第 13 章](../../planning/shanghai-first-orders/13-implementation-position.md)和第 18 章，另审 P3c。B01–B08、真实渠道与 P4 准入继续单列。
