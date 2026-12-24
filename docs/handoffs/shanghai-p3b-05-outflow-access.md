@@ -24,4 +24,6 @@ Node 24.22.1。首次 `node scripts/test-crm.mjs finance-outflow-access` 退出 
 | `node scripts/test-crm.mjs finance-outflow-read`   | 0      | 原回放、未知占额、代收退回、转用和更正                                                         |
 | `node scripts/test-crm.mjs finance-acceptance`     | 0      | F20 整单、重复请求、恢复前后指纹一致                                                           |
 
+独立复核补测先复现三项偏差。失败确认会释放占额，改为由另获该动作授权的独立人员核实，关联已签尝试。溢款后来分配完毕不影响仍有权人员取旧回执，转交后依然拒绝。仅具机构授权时查询公司对象先返回 404，不回报其版本。
+
 五组 PG15 运行后各自剩余数据库均为 0。本机忽略目录保留日志，未上传原始报告或截图。新分支及草稿 PR 的两轮 CI 以 GitHub 对应提交为准。待用户决定合并且 main 全绿后，另开 P3b-06。

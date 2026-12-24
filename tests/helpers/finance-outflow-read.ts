@@ -14,6 +14,7 @@ export async function refundHistory(
   a: Fixture,
   original: Awaited<ReturnType<Fixture["command"]>>,
   refund = 30,
+  surplus = false,
 ) {
   const { caseID, termsVersion, termsDigest, effectiveFingerprint, expectedCaseRevision } =
     original;
@@ -27,7 +28,7 @@ export async function refundHistory(
   const aftercareKey = randomUUID();
   const destinationRef = randomUUID();
   const proof = randomUUID();
-  const allocationKey = first.sourceDetailID;
+  const allocationKey = surplus ? randomUUID() : first.sourceDetailID;
   const amount = { amountMinor: refund, currency: first.currency };
   const base = {
     protocol: "finance-outflow-v1",
@@ -114,7 +115,7 @@ export async function refundHistory(
       protocol: base.protocol,
       action,
       operationKey,
-      objectID: 1,
+      objectID: surplus ? 2 : 1,
       revision: cmd.expectedRevision + 1,
       resultCode: "recorded",
     });
@@ -146,7 +147,7 @@ export async function refundHistory(
         )
         .digest("hex");
       await query(sql`INSERT INTO finance_receipts(event_id,actor_kind,actor_id,operation_key,action,input_digest,fact_digest,object_id,revision,result_code,signature)
- VALUES(${event},${kind},${idForEvent},${operationKey},${action},${input},${termsDigest},1,${result.revision},'recorded',${bad ? "0".repeat(64) : signature})`);
+ VALUES(${event},${kind},${idForEvent},${operationKey},${action},${input},${termsDigest},${result.objectID},${result.revision},'recorded',${bad ? "0".repeat(64) : signature})`);
       return id;
     });
     previous = next;
@@ -161,7 +162,12 @@ export async function refundHistory(
  SELECT ${paymentKey},r.id,r.payment_id,(p.command->>'payerRef')::uuid,v.event_id,${a.f.body.expectedCustomerID}
  FROM finance_payment_roots r JOIN finance_payments p ON p.id=r.payment_id
  JOIN finance_payment_reviews v ON v.payment_id=p.id AND v.verified WHERE r.payment_id=${original.objectID}`);
-      if (previous === null) {
+      if (previous === null && surplus) {
+        await query(sql`INSERT INTO finance_refund_rights(event_id,case_id,right_key,surplus_root_id,matter_key,currency)
+ SELECT ${event},${caseID},${right},root_id,${aftercareKey},${first.currency} FROM finance_payer_proofs WHERE payment_key=${paymentKey}`);
+        await query(sql`INSERT INTO finance_outflow_sources(event_id,case_id,source_key,root_id,currency,surplus)
+ SELECT ${event},${caseID},${allocationKey},root_id,${first.currency},true FROM finance_payer_proofs WHERE payment_key=${paymentKey}`);
+      } else if (previous === null) {
         await query(sql`INSERT INTO finance_refund_rights(event_id,case_id,right_key,origin_line,matter_key,currency)
  VALUES(${event},${caseID},${right},${first.lineId},${aftercareKey},${first.currency})`);
         await query(sql`INSERT INTO finance_outflow_sources(event_id,case_id,source_key,root_id,currency,detail_id,batch_id,surplus)
@@ -180,6 +186,14 @@ export async function refundHistory(
     attempt,
     external,
     refundStep,
+    surplusRequest: {
+      aftercareKey,
+      aftercareRevision: 1,
+      basisDigest: termsDigest,
+      refundTermsVersion: 1,
+      reason: "Fictional surplus",
+      entries: [{ ...source, kind: "overpayment", balanceRevision: 2 }],
+    },
     asStaff: (id: number) => {
       actor = id;
     },

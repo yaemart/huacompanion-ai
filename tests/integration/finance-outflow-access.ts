@@ -29,6 +29,7 @@ try {
       expectedCustomerID,
       alias,
       owner,
+      providerReviewer,
       actor,
     } = await accessFixture(p, db);
     const { denied, independent, boss, x } = a.f;
@@ -240,6 +241,29 @@ try {
       expiresAt: x.f.at(1),
     };
     await denied(() => staff(independent, "propose-settlement", settlement), 404);
+    const confirmFailure = (user: CrmActor, attemptKey = history.attempt().attemptKey) =>
+      staff(user, "fail-outflow", {
+        ...existing,
+        expectedRevision: 6,
+        ...history.attempt(),
+        attemptKey,
+        reason: "Confirmed failure",
+        evidence: history.external.evidence,
+      });
+    await denied(() => confirmFailure(independent), 403);
+    await a.grant(Number(executor.id), "fail-outflow", 3);
+    await denied(() => confirmFailure(executor), 403);
+    const otherExecutorLogin = await alias(Number(executor.id));
+    await a.grant(Number(otherExecutorLogin.id), "fail-outflow", 1);
+    await denied(() => confirmFailure(otherExecutorLogin), 403);
+    await a.grant(Number(proposer.id), "fail-outflow", 4);
+    await denied(() => confirmFailure(proposer), 403);
+    await a.grant(Number(independent.id), "fail-outflow", 6);
+    await confirmFailure(independent);
+    await denied(() => confirmFailure(independent, randomUUID()), 404);
+    console.log(
+      "PASS failure confirmation requires separate verification authority and the signed attempt",
+    );
     console.log("PASS person-bound applicant, approver, executor and independent verification");
 
     const key = (
@@ -267,7 +291,7 @@ try {
         action: "revoke-staff",
         targetStaffID: proposer.id,
         personID: row.command.personID,
-        grantRevision: 4,
+        grantRevision: 5,
         grantID: row.id,
         reason: "Fictional withdrawal",
       });
@@ -280,6 +304,32 @@ try {
         .rows[0].n,
       1,
     );
+    const { refundHistory } = await import("../helpers/finance-outflow-read");
+    const distribution = await a.command(await a.pay(1), a.part(1, 0, 1));
+    const surplus = await refundHistory(p, a, distribution, 1, true);
+    surplus.asStaff(Number(actor.id));
+    await surplus.refundStep("request-refund-for-case", surplus.surplusRequest, false);
+    const surplusKey = (
+      await db.query(
+        "SELECT operation_key FROM finance_receipts WHERE action='request-refund-for-case' AND object_id=2",
+      )
+    ).rows[0].operation_key;
+    assert.equal((await read(actor, surplusKey)).action, "request-refund-for-case");
+    await a.send(distribution);
+    assert.equal((await read(actor, surplusKey)).action, "request-refund-for-case");
+    await owner(Number(independent.id));
+    await denied(() => read(actor, surplusKey), 404);
+    console.log("PASS old surplus receipt after allocation, then denied on owner change");
+    const restricted = await providerReviewer();
+    await denied(
+      () => staff(restricted, "propose-refund", { ...existing, ...proposal, expectedRevision: 6 }),
+      404,
+    );
+    await denied(
+      () => staff(restricted, "propose-refund", { ...existing, ...proposal, termsVersion: 99 }),
+      404,
+    );
+    console.log("PASS provider-only grant cannot select company refund or its version");
     console.log("PASS revoked grant denies new work and old key, original receipt preserved");
   } finally {
     await p.destroy();

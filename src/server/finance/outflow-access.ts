@@ -58,6 +58,7 @@ async function sourcePayee(
   state: LedgerState,
   cmd: OutflowCommand,
   chain: SignedOutflow[],
+  replay: boolean,
 ) {
   const refund =
     "aftercareKey" in cmd ? cmd : chain.find((r) => r.cmd.action === "approve-refund")?.cmd;
@@ -99,7 +100,7 @@ async function sourcePayee(
         return fail(404);
     } else if (
       payment.details.has(entry.allocationKey) ||
-      (!payment.surplus.has(entry.allocationKey) && payment.unallocated <= 0n)
+      (!replay && !payment.surplus.has(entry.allocationKey) && payment.unallocated <= 0n)
     )
       return fail(404);
     const source = payment.payee;
@@ -121,7 +122,7 @@ async function authority(ctx: DeliveryContext, principal: FinancePrincipal, cmd:
     const user = await requireCustomerGrant(ctx, principal.customer, cmd.caseID, "view-funds");
     if (user.id !== cmd.expectedCustomerID) return fail(403);
     await customerGrant(ctx, user.id, cmd.caseID, cmd.action);
-    return service(ctx, cmd.caseID);
+    return { ...(await service(ctx, cmd.caseID)), payees: null };
   }
   if (principal.kind !== "staff") return fail(403);
   const user = await recheckNativeStaff(ctx.p, principal.user, ctx.req);
@@ -134,9 +135,9 @@ async function authority(ctx: DeliveryContext, principal: FinancePrincipal, cmd:
     (cmd.action === "request-refund-for-case" && scope.owner !== user.id)
   )
     return fail(403);
-  if (!(await staffPayees(ctx, Number(user.id), team, cmd.caseID, cmd.action)).length)
-    return fail(403);
-  return scope;
+  const payees = await staffPayees(ctx, Number(user.id), team, cmd.caseID, cmd.action);
+  if (!payees.length) return fail(403);
+  return { ...scope, payees };
 }
 
 // A receipt is authorized against the history preceding its own event, with today's grants.
@@ -146,11 +147,18 @@ async function resolve(
   cmd: OutflowCommand,
   prior?: SignedOutflow[],
 ) {
-  const { team, revision } = await authority(ctx, principal, cmd);
+  const { team, revision, payees } = await authority(ctx, principal, cmd);
   const { caseID, action } = cmd;
   const state = await readBalances(ctx, caseID);
   if (state.status !== "known") return fail(503);
   const { source } = state;
+  const rows = prior ?? (await signedOutflows(ctx, caseID));
+  const chain = outflowChain(rows, cmd, source.termsID);
+  await settlementScope(ctx, cmd, rows, source.termsID);
+  const payee = await sourcePayee(ctx, state, cmd, chain, prior !== undefined);
+  if (payees && !payees.includes(payee.kind === "company" ? 0 : payee.id)) return fail(404);
+  if (cmd.objectID !== null && chain.at(-1)?.facts.header.revision !== cmd.expectedRevision)
+    return fail(409);
   const version = prior ? source.versions.find((v) => v.version === cmd.termsVersion) : source;
   if (
     !version ||
@@ -160,10 +168,6 @@ async function resolve(
     (!prior && revision !== cmd.expectedCaseRevision)
   )
     return fail(409);
-  const rows = prior ?? (await signedOutflows(ctx, caseID));
-  const chain = outflowChain(rows, cmd, source.termsID);
-  await settlementScope(ctx, cmd, rows, source.termsID);
-  const payee = await sourcePayee(ctx, state, cmd, chain);
   if ("expectedActorID" in cmd) {
     await requireBoundGrant(ctx, cmd.expectedActorID, {
       caseID,

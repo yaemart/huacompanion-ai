@@ -24,7 +24,7 @@ const roles: Record<OutflowCommand["action"], Role> = {
   "record-outflow": "execute",
   "mark-outflow-unknown": "execute",
   "cancel-outflow": "execute",
-  "fail-outflow": "execute",
+  "fail-outflow": "verify",
   "verify-outflow": "verify",
   "record-remittance-return": "execute",
   "verify-remittance-return": "verify",
@@ -45,7 +45,6 @@ export function outflowChain(rows: SignedOutflow[], cmd: OutflowCommand, termsID
     rows.some((r) => r.facts.header.object_key === last.object_key && r.objectID !== cmd.objectID)
   )
     return fail(404);
-  if (last.revision !== cmd.expectedRevision) return fail(409);
   const prior = chain.map((r) => r.cmd);
   if (
     "aftercareKey" in cmd &&
@@ -85,6 +84,17 @@ export function outflowChain(rows: SignedOutflow[], cmd: OutflowCommand, termsID
       approval.beneficiaryRef !== h.beneficiaryRef ||
       approval.destinationRef !== h.destinationRef ||
       !same(approval.entries, h.entries)
+    )
+      return fail(404);
+    if (
+      "attemptKey" in cmd &&
+      cmd.action !== "start-outflow" &&
+      !chain.some(
+        (r) =>
+          r.cmd.action === "start-outflow" &&
+          r.cmd.attemptKey === cmd.attemptKey &&
+          same(r.cmd.hold, h),
+      )
     )
       return fail(404);
     if (
