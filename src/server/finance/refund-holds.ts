@@ -22,6 +22,16 @@ function checkDeductions(rows: SignedOutflow[], plan: RefundPlan) {
     if (row.cmd.action !== "approve-refund" || !row.refundRecord) continue;
     const previous = refundRecord(row).review?.assessment.items ?? fail(503);
     for (const item of plan.review!.assessment.items) {
+      if (
+        item.nonRefundableFeeMinor &&
+        previous.some(
+          (p) =>
+            p.nonRefundableFeeMinor > 0 &&
+            p.evidenceRef === item.evidenceRef &&
+            p.origin !== item.origin,
+        )
+      )
+        return fail(409);
       const prior = previous.find((p) => p.origin === item.origin);
       if (!prior) continue;
       if (

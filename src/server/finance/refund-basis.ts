@@ -178,14 +178,22 @@ export async function refundBasis(ctx: DeliveryContext, cmd: RefundCommand) {
     const retained = [...source.closed.values()]
       .filter((c) => c.lineId === origin)
       .reduce((n, c) => n + BigInt(c.amount), 0n);
+    // Replenishing a refunded installment cannot draw on an unpaid sibling's face value.
+    // Use the signed original schedule even after an amendment reduces the obligation.
+    const originalMinor = planLine?.installments.reduce((total, term) => {
+      const part = state.installments.find(
+        (i) => i.lineId === origin && i.installmentID === term.installmentID,
+      );
+      if (!part) return fail(503);
+      const face = BigInt(term.amountMinor);
+      return total + (part.assigned < face ? part.assigned : face);
+    }, 0n);
     lines.push({
       origin,
       surplus,
       shared: parts.some((p) => !selected.some((s) => s.rootID === p.rootID)),
       parts: asText,
-      // A later receipt can restore performance coverage without increasing the
-      // face value of this original refund right. Surplus has its own payment root.
-      ...(!surplus && planLine ? { originalMinor: planLine.amountMinor } : {}),
+      ...(!surplus && originalMinor !== undefined ? { originalMinor: String(originalMinor) } : {}),
       retainedFloor: String(retained),
       unit: quantity.unit,
       done,

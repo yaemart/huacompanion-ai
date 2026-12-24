@@ -193,6 +193,27 @@ try {
     await assert.rejects(blocked.send(), { status: 409 });
     assert.equal((await state()).installments[0].H, 0n);
     console.log("PASS hold conflicting sibling blocked");
+    const staged = await holdFixture(p, db, "split");
+    const used = await staged.prepare(25000, 0);
+    await used.send();
+    const [, paid] = (await staged.state()).installments;
+    const topUp = await staged.a.command(
+      await staged.a.pay(15000),
+      staged.a.part(0, 1, 15000, paid.lineRevision, paid.installmentRevision),
+    );
+    await staged.a.send(topUp);
+    await assert.rejects(staged.prepare(0, 1), { status: 409 });
+    const siblings = await holdFixture(p, db, "siblings");
+    await (await siblings.prepare(1, 0, false, 0)).send();
+    const duplicate = await siblings.prepare(0, 1, false, 0);
+    await assert.rejects(duplicate.send(), { status: 409 });
+    const distinct = await siblings.prepare(0, 1, false, 0, randomUUID());
+    await distinct.send();
+    assert.deepEqual(
+      (await siblings.state()).installments.map((i) => i.H),
+      [1n, 1n],
+    );
+    console.log("PASS hold installment replenishment and fee evidence across lines");
   } finally {
     await p.destroy();
   }

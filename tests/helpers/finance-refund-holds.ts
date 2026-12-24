@@ -15,18 +15,35 @@ import { decisionSeal } from "../../src/server/delivery/decision-transaction";
 import { parseOutflow } from "../../src/lib/finance/outflow-protocol";
 import { digestOutflow } from "../../src/lib/finance/digest";
 
-export async function holdFixture(p: Payload, db: pg.Client) {
-  const a = await allocationFixture(p, db, false, undefined, "single");
+export async function holdFixture(
+  p: Payload,
+  db: pg.Client,
+  mode: "single" | "split" | "siblings" = "single",
+) {
+  const siblings = mode === "siblings";
+  const split = mode === "split";
+  const a = await allocationFixture(
+    p,
+    db,
+    false,
+    undefined,
+    siblings ? "siblings" : "single",
+    split ? "split" : undefined,
+  );
+  const installment = split ? 1 : 0;
   const { caseID, body, independent, boss, principal, x } = a.f;
   const expectedCustomerID = body.expectedCustomerID;
-  const first = await a.command(await a.pay(60000), a.part(0, 0, 60000));
+  const first = await a.command(await a.pay(60000), a.part(0, installment, 60000));
   await a.send(first);
   const past = await refundHistory(p, a, first, 15000);
   await past.approve();
   await past.begin();
   await past.record();
   await past.verify();
-  const second = await a.command(await a.pay(50000), a.part(0, 0, 40000, 2, 2));
+  const second = await a.command(
+    await a.pay(50000),
+    siblings ? a.part(1, 0, 10) : a.part(0, installment, split ? 10000 : 40000, 2, 2),
+  );
   await a.send(second);
   const other = await refundHistory(p, a, second);
   await financeStorage(p, false, async ({ query }) => {
@@ -91,12 +108,16 @@ export async function holdFixture(p: Payload, db: pg.Client) {
       (r) => r.objectID === id,
     )!;
   const surplusKey = randomUUID();
-  const evidenceRef = randomUUID();
-  const prepare = async (left: number, right: number, surplus = false, retainedMinor = 20000) => {
-    const {
-      payments,
-      installments: [line],
-    } = await state();
+  const defaultEvidence = randomUUID();
+  const prepare = async (
+    left: number,
+    right: number,
+    surplus = false,
+    retainedMinor = 20000,
+    evidenceRef = defaultEvidence,
+  ) => {
+    const { payments, installments } = await state();
+    const line = installments[siblings && right ? 1 : installment];
     const entries = [past, other].flatMap((h, i) => {
       const amountMinor = i ? right : left;
       if (!amountMinor) return [];
@@ -168,7 +189,7 @@ export async function holdFixture(p: Payload, db: pg.Client) {
           origin: surplus ? other.paymentKey : line.lineId,
           retainedMinor: surplus ? 0 : retainedMinor,
           refundableFeeMinor: 0,
-          nonRefundableFeeMinor: surplus ? 0 : 10000,
+          nonRefundableFeeMinor: surplus ? 0 : siblings ? 1 : 10000,
           evidenceRef,
         },
       ],
