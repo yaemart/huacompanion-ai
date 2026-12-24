@@ -260,10 +260,15 @@ try {
     await denied(() => send(customer, pending));
     await denied(() => send(customer, { ...agree, operationKey: randomUUID() }));
     assert.deepEqual(await send(customer, agree), accepted);
+    const { retainedSupplement } = await import("../helpers/finance-refund-plan");
+    await retainedSupplement(p, db);
     const replacement = await change(4, 3, "reschedule");
+    const priorConsent = await send(customer, replacement);
+    assert.equal((await overview())[0].status, "agreed");
     const reject = {
       ...replacement,
       action: "reject-refund",
+      expectedRevision: 6,
       reason: "Customer declined, reopen on evidence",
       operationKey: randomUUID(),
       expectedActorID: reviewer.id,
@@ -271,10 +276,14 @@ try {
     const { agree: unused, expectedCustomerID: unusedID, ...rejection } = reject;
     assert.ok(unused && unusedID);
     await send({ kind: "staff", user: reviewer }, rejection);
-    await denied(() => send(customer, replacement));
+    assert.deepEqual(await send(customer, replacement), priorConsent);
+    await denied(() =>
+      send(customer, { ...replacement, operationKey: randomUUID(), expectedRevision: 7 }),
+    );
+    await noHold();
     assert.equal((await overview())[0].status, "rejected");
     const expiry = new Date(Date.now() + 4000).toISOString();
-    const reopened = await change(6, 4, "provider-exit", null, 2, expiry);
+    const reopened = await change(7, 4, "provider-exit", null, 2, expiry);
     await db.query(
       "SELECT pg_sleep(greatest(0,extract(epoch FROM $1::timestamptz-clock_timestamp())))",
       [expiry],
@@ -344,7 +353,8 @@ try {
     await denied(() => send(customer, request), 404);
     assert.equal(await overview(), undefined);
     console.log("PASS refund commit-unknown recovered once, view withdrawal hides history");
-    const { partialRefund } = await import("../helpers/finance-refund-plan");
+    const { partialRefund, splitRefund } = await import("../helpers/finance-refund-plan");
+    await splitRefund(p, db);
     await partialRefund(p, db);
     console.log(
       "PASS refund replacement, dispute, rejection, reopening, expiry, stable right, third-party payer",

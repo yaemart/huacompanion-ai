@@ -106,6 +106,7 @@ export function disclosedLines(basis: RefundBasis, scope: OutflowScope, review: 
       if (BigInt(line.requestedMinor) > BigInt(limitMinor)) return fail(409);
     }
     return {
+      lineId: line.surplus ? null : line.origin,
       unit: line.unit,
       done: line.done,
       remaining: line.remaining,

@@ -114,8 +114,12 @@ export async function proposeRefund(
 async function decide(ctx: DeliveryContext, scope: OutflowScope, cmd: Decision) {
   const { row, prior } = await current(ctx, cmd);
   if (
-    prior.status !== "proposed" ||
-    row.cmd.action !== "propose-refund" ||
+    !(
+      (prior.status === "proposed" && row.cmd.action === "propose-refund") ||
+      (cmd.action === "reject-refund" &&
+        prior.status === "agreed" &&
+        row.cmd.action === "agree-refund")
+    ) ||
     !prior.review ||
     prior.planDigest !== cmd.planDigest ||
     prior.planVersion !== cmd.planVersion ||
@@ -201,7 +205,8 @@ export async function customerRefunds(ctx: DeliveryContext, caseID: number, cust
       planDigest: plan.planDigest,
       refundTermsVersion: cmd.refundTermsVersion,
       expiresAt: plan.expiresAt,
-      destinations: cmd.entries.map((e) => ({
+      destinations: cmd.entries.map((e, index) => ({
+        lineIndex: plan.basis.lines.findIndex((l) => l.origin === plan.basis.sources[index].origin),
         amountMinor: e.amountMinor,
         currency: e.currency,
         route: plan.review ? ("original" as const) : ("pending" as const),

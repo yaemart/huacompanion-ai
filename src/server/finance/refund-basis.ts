@@ -10,6 +10,7 @@ import type { DeliveryContext } from "../delivery/resource-transaction";
 import { latest } from "../delivery/resources";
 import { readBalances, type LedgerState } from "./balances";
 import { fail } from "./receipts";
+import { available } from "./transfer-balance";
 
 export type RefundCommand = Extract<
   OutflowCommand,
@@ -37,6 +38,18 @@ async function paymentSource(ctx: DeliveryContext, state: LedgerState, e: Entry)
     return fail(409);
   const d = payment.details.get(e.allocationKey);
   if (e.kind === "installment") {
+    const closed = state.source.closed.get(e.installmentID);
+    if (closed) {
+      const origin = closed.sources.find(
+        (s) => s.paymentID === payment.id && s.rootID === payment.rootID,
+      );
+      if (
+        !origin ||
+        available(payment, e.allocationKey, origin.revision, BigInt(origin.retained)) <
+          BigInt(e.amountMinor)
+      )
+        return fail(409);
+    }
     const part = state.installments.find((i) => i.installmentID === e.installmentID);
     if (
       !d ||
@@ -156,7 +169,7 @@ export async function refundBasis(ctx: DeliveryContext, cmd: RefundCommand) {
       .sort((a, b) => a.sourceDetailID.localeCompare(b.sourceDetailID));
     const retained = [...source.closed.values()]
       .filter((c) => c.lineId === origin)
-      .reduce((n, c) => n + BigInt(c.retained), 0n);
+      .reduce((n, c) => n + BigInt(c.amount), 0n);
     lines.push({
       origin,
       surplus,

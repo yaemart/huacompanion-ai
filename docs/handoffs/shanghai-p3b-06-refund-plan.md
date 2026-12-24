@@ -19,7 +19,11 @@ Node 24.22.1。首次 `node scripts/test-crm.mjs finance-refund-plan` 退出 1�
 - 取消、迟到、改期、退出、驳回、重开、过期、第三方代付、变更金额／去向／合同指纹／版本及过期同意分别核对。实际交付夹具从 30 分钟增加到 60 分钟后原方案失效，客户通过交付入口提出争议后不能同意。仅验证虚构情形，未签认真实 B02–B05 资料。
 
 - `npm run check` 退出 0，ESLint 0 错误、437 条既有警告，格式、行长、类型通过，单测 1619/1619。
-- 按 `node scripts/test-crm.mjs <模式>` 分别执行 finance-refund-plan、finance-outflow-access、finance-outflow-read、finance-grants、finance-customer-ui、finance-acceptance，退出码均为 0，六组各自剩余数据库均为 0。整单验收备份与恢复指纹相同。
+- 按 `node scripts/test-crm.mjs <模式>` 分别执行 finance-refund-plan、finance-outflow-access、finance-outflow-read、finance-grants、finance-customer-ui、finance-acceptance、finance-amendment，复核修正后退出码均为 0，七组各自剩余数据库均为 0。整单验收备份与恢复指纹相同。
+
+## 独立复核
+
+三个场景均先复现再修正。改约签认保留 300、当时实付 100、后补 200 时，按签认保留金额和原分配逐笔核对，不能用后来补缴的 200 提报退款。客户同意后、审批前仍允许独立驳回，原键只回放回执，新键不能再沿用旧同意。相同金额按 A、B、A 三笔交错申请时，客户可按公开合同行和行序号逐笔核对，溢款不公开付款键。
 
 ## 后续
 
