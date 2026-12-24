@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql } from "@payloadcms/db-postgres";
+import type { OutflowCommand, OutflowReceipt } from "../../lib/finance/types";
 import type { Part } from "../../lib/finance/coverage";
 import { digestOutflow, digestOutflowReceipt } from "../../lib/finance/digest";
 import { parseOutflow, parseOutflowReceipt } from "../../lib/finance/outflow-protocol";
@@ -81,6 +82,29 @@ type Facts = {
   evidence: { reference: string; content_digest: string; source: string } | null;
 };
 
+export function signOutflow(
+  ctx: DeliveryContext,
+  cmd: OutflowCommand,
+  receipt: OutflowReceipt,
+  event: number,
+  fact: string,
+  body: string,
+) {
+  const customer = "expectedCustomerID" in cmd;
+  const kind = customer ? "customer" : "staff";
+  const actor = customer ? cmd.expectedCustomerID : cmd.expectedActorID;
+  return createHmac("sha256", ctx.p.secret)
+    .update(
+      JSON.stringify([
+        cmd.protocol + "/" + kind,
+        actor,
+        event,
+        digestOutflowReceipt(cmd, receipt, fact),
+        body,
+      ]),
+    )
+    .digest("hex");
+}
 export async function signedOutflows(ctx: DeliveryContext, caseID: number) {
   const { rows } =
     await ctx.query(sql`SELECT o.event_id,e.actor_kind,e.actor_id,e.operation_key,e.action,e.input_digest,e.fact_digest,
@@ -95,7 +119,14 @@ export async function signedOutflows(ctx: DeliveryContext, caseID: number) {
     const body = await outflowFacts(ctx, event);
     const facts: Facts = JSON.parse(body);
     const h = facts.header;
-    const cmd = parseOutflow(h.command);
+    // Storage-only metadata is sealed with the immutable row. The input protocol stays closed.
+    const { refundRecord, ...intent } = h.command as Record<string, unknown>;
+    const cmd = parseOutflow(intent);
+    if (
+      refundRecord !== undefined &&
+      (typeof refundRecord !== "string" || !("aftercareKey" in cmd))
+    )
+      return fail(503);
     const customer = "expectedCustomerID" in cmd;
     const actor = customer ? cmd.expectedCustomerID : cmd.expectedActorID;
     const kind = customer ? "customer" : "staff";
@@ -122,17 +153,7 @@ export async function signedOutflows(ctx: DeliveryContext, caseID: number) {
       typeof row.fact_digest !== "string"
     )
       return fail(503);
-    const expected = createHmac("sha256", ctx.p.secret)
-      .update(
-        JSON.stringify([
-          cmd.protocol + "/" + kind,
-          actor,
-          event,
-          digestOutflowReceipt(cmd, receipt, row.fact_digest),
-          body,
-        ]),
-      )
-      .digest("hex");
+    const expected = signOutflow(ctx, cmd, receipt, event, row.fact_digest, body);
     if (
       expected.length !== row.signature.length ||
       !timingSafeEqual(Buffer.from(expected), Buffer.from(row.signature))
@@ -140,6 +161,7 @@ export async function signedOutflows(ctx: DeliveryContext, caseID: number) {
       return fail(503);
     previous.set(h.object_key, h.id);
     result.push({
+      refundRecord,
       event,
       cmd,
       facts,

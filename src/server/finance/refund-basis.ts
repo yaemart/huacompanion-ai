@@ -1,0 +1,206 @@
+import { sql } from "@payloadcms/db-postgres";
+import { coverage } from "../../lib/finance/coverage";
+import type { OutflowCommand } from "../../lib/finance/types";
+import { readQuoteV3Stored } from "../business/quote-v3-storage";
+import { nativeDecisions } from "../delivery/decision-evidence";
+import { decisionSeal } from "../delivery/decision-transaction";
+import { effectiveContract } from "../delivery/effective-contract";
+import { measure, workHistory } from "../delivery/execution";
+import type { DeliveryContext } from "../delivery/resource-transaction";
+import { latest } from "../delivery/resources";
+import { readBalances, type LedgerState } from "./balances";
+import { fail } from "./receipts";
+import { available } from "./transfer-balance";
+
+export type RefundCommand = Extract<
+  OutflowCommand,
+  {
+    action:
+      | "request-refund"
+      | "request-refund-for-case"
+      | "propose-refund"
+      | "agree-refund"
+      | "reject-refund";
+  }
+>;
+type Entry = RefundCommand["entries"][number];
+type Payment = LedgerState["payments"][number];
+
+async function paymentSource(ctx: DeliveryContext, state: LedgerState, e: Entry) {
+  const proof = (
+    await ctx.query(
+      sql`SELECT root_id,customer_id FROM finance_payer_proofs WHERE payment_key=${e.paymentKey}`,
+    )
+  ).rows[0];
+  const payment = state.payments.find((p) => p.rootID === proof?.root_id);
+  if (!payment) return fail(404);
+  if (payment.revision !== e.balanceRevision || payment.pending || payment.reconciliationHold)
+    return fail(409);
+  const d = payment.details.get(e.allocationKey);
+  if (e.kind === "installment") {
+    const closed = state.source.closed.get(e.installmentID);
+    if (closed) {
+      const origin = closed.sources.find(
+        (s) => s.paymentID === payment.id && s.rootID === payment.rootID,
+      );
+      if (
+        !origin ||
+        available(payment, e.allocationKey, origin.revision, BigInt(origin.retained)) <
+          BigInt(e.amountMinor)
+      )
+        return fail(409);
+    }
+    const part = state.installments.find((i) => i.installmentID === e.installmentID);
+    if (
+      !d ||
+      !part ||
+      d.installmentID !== part.installmentID ||
+      d.revision !== e.allocationRevision ||
+      part.lineRevision !== e.lineRevision ||
+      part.installmentRevision !== e.installmentRevision ||
+      part.sourceVersion !== e.sourceVersion ||
+      part.lineId !== e.lineId ||
+      coverage(0n, [{ A: d.amount - d.moved, ...d.outflow }]).free < BigInt(e.amountMinor)
+    )
+      return fail(409);
+  } else if (
+    e.allocationRevision !== payment.revision ||
+    BigInt(e.amountMinor) > payment.unallocated
+  )
+    return fail(409);
+  return {
+    rootID: payment.rootID,
+    customerID: Number(proof.customer_id),
+    transferred: !!d?.transferred,
+    origin: e.kind === "installment" ? e.lineId : e.paymentKey,
+    entry: e,
+  };
+}
+
+// Count all installments on the original line even if this proposal selects a subset.
+function lineBalance(state: LedgerState, origin: string) {
+  const ids = new Set(
+    state.installments.filter((i) => i.lineId === origin).map((i) => i.installmentID),
+  );
+  const parts = state.payments.flatMap((p) =>
+    [...p.details].flatMap(([key, d]) =>
+      ids.has(d.installmentID)
+        ? [{ rootID: p.rootID, sourceDetailID: key, A: d.amount - d.moved, ...d.outflow }]
+        : [],
+    ),
+  );
+  return parts;
+}
+
+function excess(payment: Payment, entry: Entry) {
+  const held = [...payment.surplus.values()];
+  return [
+    {
+      rootID: payment.rootID,
+      sourceDetailID: entry.allocationKey,
+      A: payment.unallocated + held.reduce((v, p) => v + p.A, 0n),
+      R: held.reduce((v, p) => v + p.R, 0n),
+      H: held.reduce((v, p) => v + p.H, 0n),
+      S: 0n,
+      J: 0n,
+    },
+  ];
+}
+
+export async function refundBasis(ctx: DeliveryContext, cmd: RefundCommand) {
+  const state = await readBalances(ctx, cmd.caseID);
+  if (state.status !== "known") return fail(503);
+  const { source } = state;
+  const quote = await readQuoteV3Stored(ctx.p, ctx.req, source.plan.quoteID);
+  const contract = await effectiveContract(ctx, quote);
+  const decisions = await nativeDecisions(ctx, cmd.caseID);
+  const owner = (
+    await ctx.query(
+      sql`SELECT i.owner_id FROM service_cases c JOIN inquiries i ON i.id=c.inquiry_id WHERE c.id=${cmd.caseID}`,
+    )
+  ).rows[0]?.owner_id;
+  if (!owner || contract.fingerprint !== cmd.effectiveFingerprint) return fail(409);
+  const sources = [];
+  for (const entry of cmd.entries) sources.push(await paymentSource(ctx, state, entry));
+  const customerID = sources[0].customerID;
+  if (sources.some((s) => s.customerID !== customerID)) return fail(409);
+  const lines = [];
+  for (const origin of new Set(sources.map((s) => s.origin))) {
+    const selected = sources.filter((s) => s.origin === origin);
+    const { entry, rootID } = selected[0];
+    const surplus = entry.kind === "overpayment";
+    const payment = state.payments.find((p) => p.rootID === rootID)!;
+    const planLine = source.versions.flatMap((v) => v.plan.lines).find((l) => l.lineId === origin);
+    const itemID =
+      source.items.get(origin) ??
+      source.closed.get(entry.kind === "installment" ? entry.installmentID : "")?.itemID;
+    const frozen =
+      (itemID && contract.lines.get(itemID)) || quote.lines.find((l) => l.lineId === origin);
+    if (
+      !surplus &&
+      (!planLine || !frozen || planLine.refundTermsVersion !== cmd.refundTermsVersion)
+    )
+      return fail(409);
+    if (surplus && (selected.length !== 1 || cmd.refundTermsVersion !== source.version))
+      return fail(409);
+    const position = itemID ? await latest(ctx, itemID) : null;
+    const decision = itemID ? decisions.get(itemID) : undefined;
+    const work = itemID && frozen ? await workHistory(ctx, itemID, frozen) : null;
+    const quantity = frozen ? measure(frozen) : { unit: "payment", total: 1 };
+    const done = work?.done ?? 0;
+    const revision = itemID ? (position?.revision ?? 1) : null;
+    for (const { entry: e } of selected) {
+      if (
+        e.kind === "installment" &&
+        (e.itemKey !== (itemID ? origin : null) || e.itemRevision !== revision)
+      )
+        return fail(409);
+    }
+    const parts = surplus ? excess(payment, entry) : lineBalance(state, origin);
+    const asText = parts
+      .map((p) => ({
+        sourceDetailID: p.sourceDetailID,
+        A: String(p.A),
+        R: String(p.R),
+        H: String(p.H),
+        S: String(p.S),
+        J: String(p.J),
+      }))
+      .sort((a, b) => a.sourceDetailID.localeCompare(b.sourceDetailID));
+    const retained = [...source.closed.values()]
+      .filter((c) => c.lineId === origin)
+      .reduce((n, c) => n + BigInt(c.amount), 0n);
+    lines.push({
+      origin,
+      surplus,
+      shared: parts.some((p) => !selected.some((s) => s.rootID === p.rootID)),
+      parts: asText,
+      retainedFloor: String(retained),
+      unit: quantity.unit,
+      done,
+      remaining: quantity.total - done,
+      disputed: decision?.kind === "dispute" || !!(itemID && contract.paused.has(itemID)),
+      decision: decision?.kind ?? null,
+      decisionVersion: decision?.sequence ?? 0,
+      revision,
+      publicNote: planLine?.publicNote ?? "Original overpayment",
+      requestedMinor: String(selected.reduce((n, s) => n + BigInt(s.entry.amountMinor), 0n)),
+    });
+  }
+  const basis = {
+    owner: Number(owner),
+    customerID,
+    caseID: cmd.caseID,
+    caseRevision: source.caseRevision,
+    termsDigest: source.digest,
+    fingerprint: contract.fingerprint,
+    refundTermsVersion: cmd.refundTermsVersion,
+    aftercareKey: cmd.aftercareKey,
+    aftercareRevision: cmd.aftercareRevision,
+    sources,
+    lines,
+  };
+  return { ...basis, digest: decisionSeal(ctx.p, "refund-basis-v1", [basis]) };
+}
+
+export type RefundBasis = Awaited<ReturnType<typeof refundBasis>>;
