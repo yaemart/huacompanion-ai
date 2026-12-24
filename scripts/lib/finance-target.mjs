@@ -22,6 +22,7 @@ export const financeModes = Object.freeze([
   "finance-outflow-read",
   "finance-outflow-access",
   "finance-refund-plan",
+  "finance-refund-holds",
 ]);
 
 export function financeRunID() {
