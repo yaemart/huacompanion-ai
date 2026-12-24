@@ -9,8 +9,12 @@ import { refundCommand } from "../../src/server/finance/commands";
 import { digestOutflow } from "../../src/lib/finance/digest";
 import { parseOutflow } from "../../src/lib/finance/outflow-protocol";
 
-export async function attemptFixture(p: Payload, db: pg.Client) {
-  const f = await holdFixture(p, db);
+export async function attemptFixture(
+  p: Payload,
+  db: pg.Client,
+  mode: "single" | "amended" | "working" = "single",
+) {
+  const f = await holdFixture(p, db, mode);
   const { a, proposer, approver } = f;
   const executor = Number(proposer.user.id);
   const reviewer = Number(approver.user.id);

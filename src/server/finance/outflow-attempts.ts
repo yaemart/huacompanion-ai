@@ -2,7 +2,6 @@ import { isDeepStrictEqual as same } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
 import { digestOutflow } from "../../lib/finance/digest";
 import type { OutflowCommand } from "../../lib/finance/types";
-import { nativeDecisions } from "../delivery/decision-evidence";
 import { decisionSeal } from "../delivery/decision-transaction";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import { readBalances } from "./balances";
@@ -10,7 +9,7 @@ import { requireBoundGrant } from "./grants";
 import type { OutflowScope } from "./outflow-access";
 import { appendOutflow } from "./outflow-journal";
 import { fail } from "./receipts";
-import { checkedRefundSources } from "./refund-basis";
+import { recheckRefundStart } from "./refund-basis";
 import { refundHoldChain } from "./refund-holds";
 import { consentRights } from "./refund-plan";
 import { postRefund, refundEvidence, refundImpact } from "./refund-verification";
@@ -38,17 +37,14 @@ async function startable(ctx: DeliveryContext, scope: OutflowScope, cmd: Start) 
   });
   const ledger = await readBalances(ctx, caseID);
   if (ledger.status !== "known") return fail(503);
-  const { entry, rootID } = source;
-  await checkedRefundSources(ctx, ledger, source.origin, rootID, entry);
-  if (entry.kind === "installment") {
-    const part = ledger.installments.find((i) => i.installmentID === entry.installmentID);
-    if (
-      !part ||
-      part.blocked ||
-      (part.itemID && (await nativeDecisions(ctx, caseID)).get(part.itemID)?.kind === "dispute")
-    )
-      return fail(409);
-  }
+  const fee = plan.review?.assessment.items.find((i) => i.origin === source.origin) ?? fail(503);
+  await recheckRefundStart(
+    ctx,
+    ledger,
+    basis,
+    source,
+    BigInt(fee.retainedMinor) + BigInt(fee.nonRefundableFeeMinor),
+  );
   return latest;
 }
 

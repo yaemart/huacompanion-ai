@@ -129,13 +129,87 @@ export async function checkedRefundSources(
   return parts;
 }
 
+async function refundContext(ctx: DeliveryContext, state: LedgerState) {
+  const { source } = state;
+  const quote = await readQuoteV3Stored(ctx.p, ctx.req, source.plan.quoteID);
+  const contract = await effectiveContract(ctx, quote);
+  const decisions = await nativeDecisions(ctx, source.plan.caseID);
+  return { quote, contract, decisions };
+}
+
+async function liveLine(
+  ctx: DeliveryContext,
+  state: LedgerState,
+  context: Awaited<ReturnType<typeof refundContext>>,
+  entry: Entry,
+  origin: string,
+  termsVersion: number,
+) {
+  const { quote, contract, decisions } = context;
+  const { source } = state;
+  const surplus = entry.kind === "overpayment";
+  if (surplus && termsVersion !== source.version) return fail(409);
+  const planLine = source.versions.flatMap((v) => v.plan.lines).find((l) => l.lineId === origin);
+  const itemID =
+    source.items.get(origin) ??
+    source.closed.get(entry.kind === "installment" ? entry.installmentID : "")?.itemID;
+  const frozen =
+    (itemID && contract.lines.get(itemID)) || quote.lines.find((l) => l.lineId === origin);
+  if (!surplus && (!planLine || !frozen || planLine.refundTermsVersion !== termsVersion))
+    return fail(409);
+  const position = itemID ? await latest(ctx, itemID) : null;
+  const decision = itemID ? decisions.get(itemID) : undefined;
+  const work = itemID && frozen ? await workHistory(ctx, itemID, frozen) : null;
+  const quantity = frozen ? measure(frozen) : { unit: "payment", total: 1 };
+  const done = work?.done ?? 0;
+  const revision = itemID ? (position?.revision ?? 1) : null;
+  // Replenishing a refunded installment cannot draw on an unpaid sibling's face value.
+  // Use the signed original schedule even after an amendment reduces the obligation.
+  const originalMinor = planLine?.installments.reduce((total, term) => {
+    const part = state.installments.find(
+      (i) => i.lineId === origin && i.installmentID === term.installmentID,
+    );
+    if (!part) return fail(503);
+    const face = BigInt(term.amountMinor);
+    return total + (part.assigned < face ? part.assigned : face);
+  }, 0n);
+  return { planLine, itemID, decision, quantity, done, revision, originalMinor };
+}
+
+// H already includes this approved part. Check the entire remaining entitlement
+// without charging this part a second time. A closed installment can still owe a refund.
+export async function recheckRefundStart(
+  ctx: DeliveryContext,
+  state: LedgerState,
+  basis: RefundBasis,
+  source: RefundBasis["sources"][number],
+  deductions: bigint,
+) {
+  const { origin, rootID, entry } = source;
+  const parts = await checkedRefundSources(ctx, state, origin, rootID, entry);
+  const context = await refundContext(ctx, state);
+  const live = await liveLine(ctx, state, context, entry, origin, basis.refundTermsVersion);
+  const approved = basis.lines.find((l) => l.origin === origin) ?? fail(503);
+  if (
+    live.decision?.kind === "dispute" ||
+    (live.itemID && context.contract.paused.has(live.itemID)) ||
+    live.done !== approved.done ||
+    live.quantity.unit !== approved.unit ||
+    live.quantity.total - live.done !== approved.remaining
+  )
+    return fail(409);
+  const gross = parts.reduce((n, p) => n + p.A, 0n);
+  const used = parts.reduce((n, p) => n + p.R + p.H, deductions);
+  if (used > gross || (live.originalMinor !== undefined && used > live.originalMinor))
+    return fail(409);
+}
+
 export async function refundBasis(ctx: DeliveryContext, cmd: RefundCommand) {
   const state = await readBalances(ctx, cmd.caseID);
   if (state.status !== "known") return fail(503);
   const { source } = state;
-  const quote = await readQuoteV3Stored(ctx.p, ctx.req, source.plan.quoteID);
-  const contract = await effectiveContract(ctx, quote);
-  const decisions = await nativeDecisions(ctx, cmd.caseID);
+  const context = await refundContext(ctx, state);
+  const { contract } = context;
   const owner = (
     await ctx.query(
       sql`SELECT i.owner_id FROM service_cases c JOIN inquiries i ON i.id=c.inquiry_id WHERE c.id=${cmd.caseID}`,
@@ -151,25 +225,15 @@ export async function refundBasis(ctx: DeliveryContext, cmd: RefundCommand) {
     const selected = sources.filter((s) => s.origin === origin);
     const { entry, rootID } = selected[0];
     const surplus = entry.kind === "overpayment";
-    const planLine = source.versions.flatMap((v) => v.plan.lines).find((l) => l.lineId === origin);
-    const itemID =
-      source.items.get(origin) ??
-      source.closed.get(entry.kind === "installment" ? entry.installmentID : "")?.itemID;
-    const frozen =
-      (itemID && contract.lines.get(itemID)) || quote.lines.find((l) => l.lineId === origin);
-    if (
-      !surplus &&
-      (!planLine || !frozen || planLine.refundTermsVersion !== cmd.refundTermsVersion)
-    )
-      return fail(409);
-    if (surplus && (selected.length !== 1 || cmd.refundTermsVersion !== source.version))
-      return fail(409);
-    const position = itemID ? await latest(ctx, itemID) : null;
-    const decision = itemID ? decisions.get(itemID) : undefined;
-    const work = itemID && frozen ? await workHistory(ctx, itemID, frozen) : null;
-    const quantity = frozen ? measure(frozen) : { unit: "payment", total: 1 };
-    const done = work?.done ?? 0;
-    const revision = itemID ? (position?.revision ?? 1) : null;
+    if (surplus && selected.length !== 1) return fail(409);
+    const { planLine, itemID, decision, quantity, done, revision, originalMinor } = await liveLine(
+      ctx,
+      state,
+      context,
+      entry,
+      origin,
+      cmd.refundTermsVersion,
+    );
     for (const { entry: e } of selected) {
       if (
         e.kind === "installment" &&
@@ -191,16 +255,6 @@ export async function refundBasis(ctx: DeliveryContext, cmd: RefundCommand) {
     const retained = [...source.closed.values()]
       .filter((c) => c.lineId === origin)
       .reduce((n, c) => n + BigInt(c.amount), 0n);
-    // Replenishing a refunded installment cannot draw on an unpaid sibling's face value.
-    // Use the signed original schedule even after an amendment reduces the obligation.
-    const originalMinor = planLine?.installments.reduce((total, term) => {
-      const part = state.installments.find(
-        (i) => i.lineId === origin && i.installmentID === term.installmentID,
-      );
-      if (!part) return fail(503);
-      const face = BigInt(term.amountMinor);
-      return total + (part.assigned < face ? part.assigned : face);
-    }, 0n);
     lines.push({
       origin,
       surplus,

@@ -27,6 +27,78 @@ try {
     (SELECT count(*) FROM finance_outflow_transactions) transactions,
     (SELECT count(*) FROM finance_outflow_pending) pending`)
       ).rows[0];
+    const working = await attemptFixture(p, db, "working");
+    const oldPlan = await working.approve(40000, 0);
+    const beforeWork = await oldPlan.part(0);
+    const { recordWork } = await import("../../src/server/delivery/execution");
+    await recordWork(p, working.a.f.actor, {
+      ...working.gate!.execution(4),
+      unit: "minute",
+      amount: 30,
+      performedAt: new Date().toISOString(),
+      goal: "unknown",
+      summary: "Partial delivery",
+      complete: false,
+      actionTaken: "Fictional work",
+      evidence: "Private work report",
+    });
+    await assert.rejects(working.execute(beforeWork.start(4)), { status: 409 });
+
+    const adjusted = await attemptFixture(p, db);
+    const plan = await adjusted.approve(40000, 0);
+    const priorPart = await plan.part(0);
+    const { correctionFixture } = await import("../helpers/finance-corrections-fixture");
+    const { allocationFixture } = await import("../helpers/finance-allocate-fixture");
+    const peer = await allocationFixture(p, db, false, adjusted.a.f.x.f.team);
+    const fix = correctionFixture(p, db, adjusted.a, peer);
+    await fix.grant(fix.applicant, adjusted.a, "request-correction");
+    await fix.grant(fix.reviewer, adjusted.a, "review-correction");
+    const sibling = (await adjusted.state()).payments.find((v) => v.unallocated === 10000n)!;
+    const debit = await fix.request(
+      adjusted.a,
+      { objectID: sibling.id, revision: sibling.revision },
+      50000,
+    );
+    await fix.send(debit);
+    await assert.rejects(adjusted.execute(priorPart.start(4)), { status: 409 });
+    await fix.review(debit);
+    await assert.rejects(adjusted.execute(priorPart.start(4)), { status: 409 });
+    console.log("PASS attempt rechecks work and principal after sibling reversal");
+    const amended = await attemptFixture(p, db, "amended");
+    const refund = await amended.approve(70000, 0);
+    const remainder = await refund.part(0);
+    const beforeStart = (await amended.state()).installments[0];
+    assert.equal(beforeStart.retained, 30000n);
+    assert.equal(beforeStart.blocked, true);
+    await amended.execute(remainder.start(4));
+
+    const combo = await attemptFixture(p, db);
+    const combined = await combo.approve(40000, 10000, true);
+    const linePart = await combined.part(0);
+    await combo.execute(linePart.start(4));
+    await combo.execute(linePart.unknown(5));
+    await combo.execute(await combined.cancel(1, 6));
+    const ledger = await combo.state();
+    const released = ledger.payments.find((v) => v.unallocated === 10000n)!;
+    const line = ledger.installments[0];
+    const allocate = await combo.a.command(
+      { objectID: released.id, revision: released.revision },
+      combo.a.part(0, 0, 10000, line.lineRevision, line.installmentRevision),
+    );
+    await combo.a.send(allocate);
+    const proof = await linePart.evidence(7);
+    await combo.execute(proof.record);
+    await combo.review(proof.verify);
+    assert.equal((await combo.state()).installments[0].R, 55000n);
+    const returnProof = await remainder.evidence(5);
+    await amended.execute(returnProof.record);
+    await amended.review(returnProof.verify);
+    const originalLine = (await amended.state()).installments[0];
+    assert.deepEqual(
+      [originalLine.retained, originalLine.pendingReview, originalLine.R, originalLine.topUp],
+      [30000n, 0n, 70000n, 0n],
+    );
+    console.log("PASS attempt C11 700 returned on closed installment and other surplus reused");
     const f = await attemptFixture(p, db);
     const { approve, execute, review, check } = f;
     const batch = await approve(40000, 15000);
