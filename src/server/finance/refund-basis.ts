@@ -157,6 +157,14 @@ export async function refundBasis(ctx: DeliveryContext, cmd: RefundCommand) {
         return fail(409);
     }
     const parts = surplus ? excess(payment, entry) : lineBalance(state, origin);
+    // Pending corrections and unresolved evidence on a sibling payment also
+    // affect the principal behind this shared entitlement.
+    const roots = new Set(parts.map((p) => p.rootID));
+    if (state.payments.some((p) => roots.has(p.rootID) && (p.pending || p.reconciliationHold)))
+      return fail(409);
+    const blocks = await ctx.query(sql`SELECT 1 FROM finance_adjustment_blocks
+      WHERE root_id=ANY(${"{" + [...roots].join(",") + "}"}::integer[]) LIMIT 1`);
+    if (blocks.rows.length) return fail(409);
     const asText = parts
       .map((p) => ({
         sourceDetailID: p.sourceDetailID,
@@ -170,11 +178,22 @@ export async function refundBasis(ctx: DeliveryContext, cmd: RefundCommand) {
     const retained = [...source.closed.values()]
       .filter((c) => c.lineId === origin)
       .reduce((n, c) => n + BigInt(c.amount), 0n);
+    // Replenishing a refunded installment cannot draw on an unpaid sibling's face value.
+    // Use the signed original schedule even after an amendment reduces the obligation.
+    const originalMinor = planLine?.installments.reduce((total, term) => {
+      const part = state.installments.find(
+        (i) => i.lineId === origin && i.installmentID === term.installmentID,
+      );
+      if (!part) return fail(503);
+      const face = BigInt(term.amountMinor);
+      return total + (part.assigned < face ? part.assigned : face);
+    }, 0n);
     lines.push({
       origin,
       surplus,
       shared: parts.some((p) => !selected.some((s) => s.rootID === p.rootID)),
       parts: asText,
+      ...(!surplus && originalMinor !== undefined ? { originalMinor: String(originalMinor) } : {}),
       retainedFloor: String(retained),
       unit: quantity.unit,
       done,

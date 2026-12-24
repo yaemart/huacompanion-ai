@@ -10,9 +10,18 @@ import { refundBasis, type RefundBasis, type RefundCommand } from "./refund-basi
 import { disclosedLines, type Assessment } from "./refund-assessment";
 import { appendRefund } from "./refund-journal";
 import { fail } from "./receipts";
+import { customerGrant } from "./grants";
+
+export async function consentRights(ctx: DeliveryContext, id: number, caseID: number) {
+  const view = await customerGrant(ctx, id, caseID, "view-funds");
+  const consent = await customerGrant(ctx, id, caseID, "agree-refund");
+  return [view.id, consent.id, ...view.sources];
+}
 
 export type RefundPlan = {
-  status: "requested" | "proposed" | "agreed" | "rejected";
+  rights?: number[];
+  holdKeys?: string[];
+  status: "requested" | "proposed" | "agreed" | "rejected" | "approved";
   basis: RefundBasis;
   lines: ReturnType<typeof disclosedLines>;
   review: Assessment | null;
@@ -88,6 +97,7 @@ export async function proposeRefund(
   review: Assessment,
 ): Promise<RefundPlan> {
   const { prior } = await current(ctx, cmd);
+  if (prior.status === "approved") return fail(409);
   const reopened = prior.status === "rejected";
   const basis = await checked(ctx, cmd);
   if (
@@ -143,7 +153,13 @@ async function decide(ctx: DeliveryContext, scope: OutflowScope, cmd: Decision) 
     ctx,
     scope,
     cmd,
-    { ...prior, status: cmd.action === "agree-refund" ? "agreed" : "rejected" },
+    cmd.action === "agree-refund"
+      ? {
+          ...prior,
+          status: "agreed",
+          rights: await consentRights(ctx, cmd.expectedCustomerID, cmd.caseID),
+        }
+      : { ...prior, status: "rejected" },
     row,
   );
 }
@@ -172,7 +188,16 @@ export async function recordRefund(
 
 export async function customerRefunds(ctx: DeliveryContext, caseID: number, customerID: number) {
   const latest = new Map<number, SignedOutflow>();
+  const cancelled = new Map<number, Set<string>>();
+  const revisions = new Map<number, number>();
   for (const row of await signedOutflows(ctx, caseID)) {
+    if (row.cmd.action === "cancel-outflow" && row.cmd.hold.kind === "refund") {
+      const h = row.cmd.hold;
+      const keys = cancelled.get(h.approvalID) ?? new Set<string>();
+      keys.add(h.allocationKey);
+      cancelled.set(h.approvalID, keys);
+      revisions.set(row.objectID, row.receipt.revision);
+    }
     if (row.refundRecord) latest.set(row.objectID, row);
   }
   const result = [];
@@ -180,8 +205,18 @@ export async function customerRefunds(ctx: DeliveryContext, caseID: number, cust
     const plan = refundRecord(row);
     if (plan.basis.customerID !== customerID) continue;
     const { cmd } = row;
-    if (!("aftercareKey" in cmd) || cmd.action === "approve-refund") continue;
-    let status: RefundPlan["status"] | "expired" | "changed" | "pending" = plan.status;
+    if (!("aftercareKey" in cmd)) continue;
+    const released = cancelled.get(row.event);
+    const approved = cmd.action === "approve-refund";
+    let status:
+      | RefundPlan["status"]
+      | "expired"
+      | "changed"
+      | "pending"
+      | "cancelled"
+      | "partially-cancelled" = plan.status;
+    if (approved && released)
+      status = released.size === cmd.entries.length ? "cancelled" : "partially-cancelled";
     if (plan.status === "proposed" || plan.status === "agreed") {
       if (plan.review?.assessment.pending || plan.lines.some((l) => l.disputed)) status = "pending";
       if (
@@ -189,11 +224,11 @@ export async function customerRefunds(ctx: DeliveryContext, caseID: number, cust
           .rows[0].expired
       )
         status = "expired";
-      if (!(await unchanged(ctx, cmd))) status = "changed";
+      if (!approved && !(await unchanged(ctx, cmd))) status = "changed";
     }
     result.push({
       objectID: row.objectID,
-      revision: row.receipt.revision,
+      revision: revisions.get(row.objectID) ?? row.receipt.revision,
       status,
       reason: plan.review?.assessment.reason ?? null,
       lines: plan.lines.map((line, index) =>
@@ -207,6 +242,7 @@ export async function customerRefunds(ctx: DeliveryContext, caseID: number, cust
       expiresAt: plan.expiresAt,
       destinations: cmd.entries.map((e, index) => ({
         lineIndex: plan.basis.lines.findIndex((l) => l.origin === plan.basis.sources[index].origin),
+        ...(approved ? { heldMinor: released?.has(e.allocationKey) ? 0 : e.amountMinor } : {}),
         amountMinor: e.amountMinor,
         currency: e.currency,
         route: plan.review ? ("original" as const) : ("pending" as const),

@@ -15,11 +15,13 @@ import { recordRefund, refundRecord } from "./refund-plan";
 import { financeStorage } from "./storage";
 import { withTermReceipt } from "./term-receipts";
 import { existingOutflow, prepareFinanceWrite, protectedFinance } from "./transaction";
+import { reserveRefund, cancelRefund, type HoldCommand } from "./refund-holds";
 
-function parse(raw: unknown): RefundCommand {
+function parse(raw: unknown): RefundCommand | HoldCommand {
   try {
     const cmd = parseOutflow(raw);
-    if ("aftercareKey" in cmd && cmd.action !== "approve-refund") return cmd;
+    if ("aftercareKey" in cmd || (cmd.action === "cancel-outflow" && cmd.hold.kind === "refund"))
+      return cmd;
   } catch {
     throw new CrmError("退款请求无效", 400);
   }
@@ -28,6 +30,7 @@ function parse(raw: unknown): RefundCommand {
 
 export async function previewRefund(p: Payload, principal: FinancePrincipal, raw: unknown) {
   const cmd = parse(raw);
+  if (cmd.action === "cancel-outflow" || cmd.action === "approve-refund") return fail(403);
   return protectedFinance(() =>
     financeStorage(p, true, async (ctx) => {
       await authorizeOutflow(ctx, principal, cmd);
@@ -63,7 +66,12 @@ export async function refundCommand(
       await prepareFinanceWrite(ctx);
       const scope = await authorizeOutflow(ctx, principal, cmd);
       const review = readAssessment(ctx, cmd, evidence);
-      const result = await recordRefund(ctx, scope, cmd, review);
+      const result =
+        cmd.action === "approve-refund"
+          ? await reserveRefund(ctx, scope, cmd)
+          : cmd.action === "cancel-outflow"
+            ? await cancelRefund(ctx, scope, cmd)
+            : await recordRefund(ctx, scope, cmd, review);
       // Check the sealed write and live permissions once more before committing this session.
       const verified = await read(ctx);
       if (!verified || JSON.stringify(result) !== JSON.stringify(verified)) return fail(503);

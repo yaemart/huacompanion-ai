@@ -246,7 +246,20 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
     version.rows[0].ready !== true
   )
     return fail(503);
+  // The locked terms are the parent for a not-yet-created entitlement.
+  if (!ctx.readOnly) {
+    await ctx.query(sql`SELECT right_key FROM finance_refund_rights
+      WHERE case_id=${caseID} ORDER BY right_key FOR UPDATE`);
+  }
   const history = await verifiedPayments(ctx, caseID);
+  if (!ctx.readOnly) {
+    await ctx.query(sql`SELECT a.source_detail_id FROM finance_allocations a
+      JOIN finance_allocation_batches b ON b.id=a.batch_id WHERE b.case_id=${caseID}
+      ORDER BY a.source_detail_id FOR UPDATE OF a`);
+    await ctx.query(
+      sql`SELECT id FROM finance_outflows WHERE case_id=${caseID} ORDER BY id FOR UPDATE`,
+    );
+  }
   const holds = await dayHolds(ctx, caseID);
   for (const payment of history) payment.reconciliationHold = holds.has(payment.id);
   const installments = schedule(source);

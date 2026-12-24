@@ -5,7 +5,8 @@ import { digestOutflow } from "../../lib/finance/digest";
 import { decisionSeal } from "../delivery/decision-transaction";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import type { OutflowScope } from "./outflow-access";
-import type { RefundBasis, RefundCommand } from "./refund-basis";
+import type { OutflowCommand } from "../../lib/finance/types";
+import type { RefundBasis } from "./refund-basis";
 import { fail } from "./receipts";
 
 const fee = shape({
@@ -37,7 +38,7 @@ export type Assessment = ReturnType<typeof proof>;
 
 // Server-side attestation covers the exact sources, original destinations, assessment and proposal.
 // No browser command can issue it. The isolated fixture supplies fictional evidence only.
-export function readAssessment(ctx: DeliveryContext, cmd: RefundCommand, raw: unknown) {
+export function readAssessment(ctx: DeliveryContext, cmd: OutflowCommand, raw: unknown) {
   if (cmd.action !== "propose-refund") {
     if (raw !== undefined) return fail(400);
     return null;
@@ -102,6 +103,15 @@ export function disclosedLines(basis: RefundBasis, scope: OutflowScope, review: 
         );
       } catch {
         return fail(409);
+      }
+      if (line.originalMinor !== undefined) {
+        const ceiling =
+          BigInt(line.originalMinor) -
+          retained -
+          BigInt(fee.nonRefundableFeeMinor) -
+          refunded -
+          held;
+        if (ceiling < BigInt(limitMinor)) limitMinor = String(ceiling);
       }
       if (BigInt(line.requestedMinor) > BigInt(limitMinor)) return fail(409);
     }
