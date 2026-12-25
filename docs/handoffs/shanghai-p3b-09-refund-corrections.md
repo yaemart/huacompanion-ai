@@ -24,6 +24,10 @@ Node 24.22.1。定点命令 `node scripts/test-crm.mjs finance-refund-reversal` 
 - 经 `node scripts/test-crm.mjs <模式>` 逐项串行跑完 18 组，均退出 0。16 组财务测试逐组报告自有数据库剩余 0，另两组报告已回收。部分既有测试仍有 pg 并发查询弃用警告。
 - 模式包括 `finance-refund-reversal`、`finance-refund-attempts`、`finance-refund-holds`、`finance-refund-plan`、`finance-outflow-access`、`finance-outflow-read`、`finance-outflow-storage`、`finance-payments`、`finance-allocate`、`finance-corrections`、`finance-amendment`、`finance-transfer`、`finance-gate`、`finance-read`、`finance-acceptance`、`finance-storage`、`delivery-storage`、`quote-snapshot-acceptance`。
 
+## 独立复核
+
+在 `ad5013e` 上新增客户分项占额断言，复现原退款冲正后账本已无占额、客户分项仍显示占用 3,000 分。改为只统计批准待办、处理中、结果未知、登记待核四种状态。普通退款和溢款退款冲正后均验证占用为零。修正后上述 18 组集成全部重跑通过。
+
 ## 后续
 
 仅在隔离测试库验证。部分追回、无法证实的跨渠道差异需人工核对，未启用主动催收、真实支付或 HTTP 操作。未上传原始报告、截图或凭据。待用户决定合并并确认合并提交 main CI 全部通过后进入 P3b-10。G2 与营业验收另行核对。

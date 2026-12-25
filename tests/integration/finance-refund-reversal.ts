@@ -136,7 +136,9 @@ try {
       ],
       ["overpaid", 3000n, 10000n, 3000n, 0n],
     );
-    assert.equal((await f.overview(part.objectID)).status, "reversed");
+    const reversed = await f.overview(part.objectID);
+    assert.equal(reversed.status, "reversed");
+    assert.equal(reversed.destinations[0].heldMinor, 0);
     await assert.rejects(r.proof({}, 9), { status: 409 });
     assert.equal(
       (
@@ -176,6 +178,7 @@ try {
     await surplus.execute(actual.request);
     const restored = await surplus.review(actual.review);
     await surplus.check(0);
+    assert.equal((await surplus.overview(extra.objectID)).destinations[0].heldMinor, 0);
     assert.deepEqual(await surplus.review(actual.review), restored);
     console.log(
       "PASS rejected recovery leaves surplus unchanged and a new proof only restores the original surplus",
