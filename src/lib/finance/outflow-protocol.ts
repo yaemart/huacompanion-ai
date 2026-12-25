@@ -106,11 +106,24 @@ const request = {
 const proposal = { ...request, planVersion: revision, expiresAt: instant };
 const plan = { ...proposal, planDigest: digest };
 
+export const remittanceAgreement = shape({
+  agreementRef: uuid,
+  providerID: id,
+  destinationRef: uuid,
+  validFrom: instant,
+  validUntil: instant,
+});
+
 function payableBasis(raw: unknown) {
   const kind = record(raw).kind;
   if (kind === "service")
     return shape({ kind: literal(kind), segmentKey: uuid, ...item, acceptanceDigest: digest })(raw);
-  if (kind === "remittance") return shape({ kind: literal(kind), ...payment })(raw);
+  if (kind === "remittance") {
+    const source = { kind: literal(kind), ...payment };
+    // Legacy read-only facts have no authority to create a new payable.
+    if (!Object.hasOwn(record(raw), "agreement")) return shape(source)(raw);
+    return shape({ ...source, agreement: remittanceAgreement })(raw);
+  }
   return shape({
     kind: literal("commission"),
     attributionKey: uuid,

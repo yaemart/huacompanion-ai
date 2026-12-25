@@ -28,7 +28,16 @@ async function right(ctx: DeliveryContext, event: number, caseID: number, source
   return key;
 }
 
-async function registerSource(ctx: DeliveryContext, event: number, caseID: number, source: Source) {
+export async function registerSource(
+  ctx: DeliveryContext,
+  event: number,
+  caseID: number,
+  source: {
+    rootID: number;
+    transferred: boolean;
+    entry: Pick<Source["entry"], "kind" | "allocationKey" | "paymentKey" | "currency">;
+  },
+) {
   const { entry: e, rootID, transferred } = source;
   const key = e.allocationKey;
   const surplus = e.kind === "overpayment";

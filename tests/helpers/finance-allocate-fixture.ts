@@ -21,7 +21,15 @@ export async function allocationFixture(
   direct = false,
   sharedTeam?: Team,
   hourly?: "single" | "siblings" | "supplier",
-  gate?: "replacement" | "hundred" | "split" | "waived" | "deadline" | "zero",
+  gate?:
+    | "direct-deposit"
+    | "collection"
+    | "replacement"
+    | "hundred"
+    | "split"
+    | "waived"
+    | "deadline"
+    | "zero",
   supplierID?: number,
 ) {
   const f = await financeTermsFixture(p, db, false, sharedTeam, !!hourly, hourly === "supplier");
@@ -95,12 +103,15 @@ export async function allocationFixture(
       duty: "Provider receives own fee",
     };
     second.paymentArrangement.kind = "pay-third-party";
+    if (gate === "direct-deposit")
+      second.paymentArrangement.depositNote = "Rental agency collects the deposit directly";
     Object.assign(lines[1], { direction: "pay-third-party", purpose: "direct", payee: provider });
   } else {
     x.body.quote.lines[1].paymentArrangement.depositNote = "Separately agreed deposit";
     lines[1].purpose = "deposit";
   }
   const last = x.body.quote.lines[2];
+  if (gate === "collection") last.quantity = 20;
   last.adjustment = {
     unitMinor: 500,
     reason: "Fictional collection",
@@ -160,7 +171,7 @@ export async function allocationFixture(
       amountMinor: 10000,
       installments: [{ ...first, amountMinor: 10000 }],
     });
-  } else if (gate) {
+  } else if (gate && gate !== "collection" && gate !== "direct-deposit") {
     await p.update({
       collection: "provider-capabilities",
       id: x.f.alternative.id,

@@ -10,6 +10,7 @@ import type { OutflowScope } from "./outflow-access";
 import { appendOutflow } from "./outflow-journal";
 import { fail } from "./receipts";
 import { recheckRefundStart } from "./refund-basis";
+import { remittanceChain } from "./remittances";
 import { refundHoldChain } from "./refund-holds";
 import { consentRights } from "./refund-plan";
 import { postRefund, refundEvidence, refundImpact } from "./refund-verification";
@@ -50,7 +51,10 @@ async function startable(ctx: DeliveryContext, scope: OutflowScope, cmd: Start) 
 
 // Only the durable start grants a processing slot. Never call a channel here.
 export async function startAttempt(ctx: DeliveryContext, scope: OutflowScope, cmd: Start) {
-  const latest = await startable(ctx, scope, cmd);
+  const latest =
+    cmd.hold.kind === "settlement"
+      ? (await remittanceChain(ctx, scope, cmd)).latest
+      : await startable(ctx, scope, cmd);
   const { hold: h, caseID, attemptKey } = cmd;
   const now = await ctx.query(sql`SELECT extract(epoch FROM clock_timestamp())*1000 AS ms`);
   const metadata = { startedAt: new Date(Number(now.rows[0].ms)).toISOString() };
@@ -64,7 +68,10 @@ export async function startAttempt(ctx: DeliveryContext, scope: OutflowScope, cm
 }
 
 export async function resolveAttempt(ctx: DeliveryContext, scope: OutflowScope, cmd: Resolution) {
-  const { latest, steps, source } = await refundHoldChain(ctx, cmd);
+  const { latest, steps, source } =
+    cmd.hold.kind === "settlement"
+      ? await remittanceChain(ctx, scope, cmd)
+      : await refundHoldChain(ctx, cmd);
   const first = steps[0];
   const last = steps.at(-1);
   if (
@@ -99,7 +106,7 @@ export async function resolveAttempt(ctx: DeliveryContext, scope: OutflowScope, 
       ? null
       : await refundEvidence(ctx, scope, cmd, first.startedAt);
   const metadata: { refundImpact?: ReturnType<typeof refundImpact> } = {};
-  if (cmd.action === "verify-outflow") {
+  if (cmd.action === "verify-outflow" && source) {
     const state = await readBalances(ctx, cmd.caseID);
     if (state.status !== "known") return fail(503);
     const entry = source.entry;

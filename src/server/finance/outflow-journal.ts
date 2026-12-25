@@ -45,7 +45,11 @@ export async function appendOutflow(
   await writeParts(event);
   const signature = signOutflow(ctx, cmd, result, event, fact, await outflowFacts(ctx, event));
   const valid =
-    action === "propose-refund" || action === "agree-refund" || action === "approve-refund"
+    action === "propose-refund" ||
+    action === "agree-refund" ||
+    action === "approve-refund" ||
+    action === "propose-settlement" ||
+    action === "approve-settlement"
       ? sql`clock_timestamp()<${cmd.expiresAt}::timestamptz`
       : sql`true`;
   const receipt =
