@@ -10,7 +10,7 @@
 
 **当前基线。** [#306](https://github.com/yaemart/huacompanion-ai/pull/306) 合入 `76cd2ba`，[main CI #1569](https://github.com/yaemart/huacompanion-ai/actions/runs/51676819222) 8/8 通过。排期 #302 已合并。P2a–P2c 已有隔离技术验收，P3a F01–F20 已合并。手机 M01–M04 已合并，M05／PR291 待验；售前原 50 题已受控离线回归，不能称真实模型验收。[实施位置与合并证据](../../planning/shanghai-first-orders/13-implementation-position.md)
 
-**下一步。** [F20 整单验收](../../handoffs/shanghai-p3a-acceptance.md)已整合 #295 路线图。[P3b 分批计划](2026-12-23-shanghai-p3b-refunds-settlements.md)已合并。[P3b-01 金额计算](../../handoffs/shanghai-p3b-01-settlement-math.md)已合并。[P3b-02 退付协议](../../handoffs/shanghai-p3b-02-outflow-protocol.md)随 #300 合并。[P3b-03 退付存储](../../handoffs/shanghai-p3b-03-outflow-storage.md)随 #301 合并。[P3b-04 退付回放](../../handoffs/shanghai-p3b-04-outflow-read.md)随 #303 合并。[P3b-05 逐动作授权](../../handoffs/shanghai-p3b-05-outflow-access.md)随 #304 合并。[P3b-06 售后申请与同意](../../handoffs/shanghai-p3b-06-refund-plan.md)随 #305 合并。[P3b-07 独立审批和逐笔占额](../../handoffs/shanghai-p3b-07-refund-holds.md)随 #306 合并。[P3b-08 原路退付尝试与核实](../../handoffs/shanghai-p3b-08-refund-attempts.md)随 #307 合并。[P3b-09 核退后补款与冲正](../../handoffs/shanghai-p3b-09-refund-corrections.md)待用户决定合并并核实该提交 main CI 后接续 P3b-10，G2 后再接 P3c 工时贡献和 P4。企业／个人自费／复订、供应商外包及治理、AI 原生接手和手机真机的适用验收依第 18 章分配到原阶段，不全部后置，也不全部设为首单前置。不部署，不改变营业开关。
+**下一步。** [F20 整单验收](../../handoffs/shanghai-p3a-acceptance.md)已整合 #295 路线图。[P3b 分批计划](2026-12-23-shanghai-p3b-refunds-settlements.md)已合并。[P3b-01 金额计算](../../handoffs/shanghai-p3b-01-settlement-math.md)已合并。[P3b-02 退付协议](../../handoffs/shanghai-p3b-02-outflow-protocol.md)随 #300 合并。[P3b-03 退付存储](../../handoffs/shanghai-p3b-03-outflow-storage.md)随 #301 合并。[P3b-04 退付回放](../../handoffs/shanghai-p3b-04-outflow-read.md)随 #303 合并。[P3b-05 逐动作授权](../../handoffs/shanghai-p3b-05-outflow-access.md)随 #304 合并。[P3b-06 售后申请与同意](../../handoffs/shanghai-p3b-06-refund-plan.md)随 #305 合并。[P3b-07 独立审批和逐笔占额](../../handoffs/shanghai-p3b-07-refund-holds.md)随 #306 合并。[P3b-08 原路退付尝试与核实](../../handoffs/shanghai-p3b-08-refund-attempts.md)随 #307 合并。[P3b-09 核退后补款与冲正](../../handoffs/shanghai-p3b-09-refund-corrections.md)随 #308 合并。[P3b-10 分段供应应付](../../handoffs/shanghai-p3b-10-supplier-payable.md)待用户决定合并并核实该提交 main CI 后接续 P3b-11，G2 后再接 P3c 工时贡献和 P4。企业／个人自费／复订、供应商外包及治理、AI 原生接手和手机真机的适用验收依第 18 章分配到原阶段，不全部后置，也不全部设为首单前置。不部署，不改变营业开关。
 
 ## 平台化如何接入首单
 
@@ -46,7 +46,7 @@
 
 | 工作线    | 负责角色与近期交付                                                                                                                                                                                  | 何时合并或停止                                                                                         |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 资金开发  | 财务开发依[已接受的 P3 设计](../specs/2026-12-18-shanghai-p3-finance-design.md)和[P3a 分批计划](2026-12-18-shanghai-p3a-funds.md)接续[P3b 分批计划](2026-12-23-shanghai-p3b-refunds-settlements.md) | 一批一个 PR。F01–F20 已合并，P3b-01 至 08 已合并，P3b-09 补款与冲正待合并                              |
+| 资金开发  | 财务开发依[已接受的 P3 设计](../specs/2026-12-18-shanghai-p3-finance-design.md)和[P3a 分批计划](2026-12-18-shanghai-p3a-funds.md)接续[P3b 分批计划](2026-12-23-shanghai-p3b-refunds-settlements.md) | 一批一个 PR。F01–F20 已合并，P3b-01 至 09 已合并，P3b-10 分段供应应付待合并                            |
 | 客户与 AI | 客服、内容审核和 CRM 负责人按[客户经营方案](../specs/2026-12-18-shanghai-customer-ai-design.md)复核 33、42 题，准备陌生问法与企业演练                                                               | 可并行准备虚构资料、独立测试和差异清单。产品改动另审，权限、报价、客户资料和资金写入由对应主线串行整合 |
 | 经营准备  | 经营负责人按[经营手册 B01–B08](../../planning/shanghai-first-orders/12-operating-manual-working.md)登记核实人、适用产品、依据、批准日期和未决项                                                     | 可并行补证。未核实的主体、人员、定价、退款、材料和容量继续限制对应经营动作。技术演练不代替经营签字     |
 | 手机端    | M01–M04 已合并；前端和测试处理 M05 差异，运营安排两类真机及首次使用者，合并前复核最新资金组合                                                                                                       | 原型可并行。导航、权限、报价与资金串行整合。越权、重复提交或无法求助时暂停相关推广                     |
@@ -205,8 +205,8 @@ P2 已合并。P3 的技术验证仅限独占的虚构库。实际收款主体�
 - [x] F19 随 PR296 合并，存量预览、重复升级与只读恢复的隔离证据见独立交接。
 - [x] F20 验证资金与履约组合并复跑 F19。企业和个人分单、授权与助手转交的验证范围见[场景复核](../../planning/shanghai-first-orders/06-mixed-order-check.md)。
 - [x] F20 [移交 P3b](../../handoffs/shanghai-p3a-acceptance.md)，逐项确认有效合同、原执行人及替补、数量、验收段、供价版本和争议的来源。缺项列入内部补录与复核清单，不用对客报价反推应付。
-- [ ] P3b-01–05 先切换逐来源余额、版本和权限。复验 F09、F11–F13、F20 后再写新事实。
-- [ ] P3b-06–09 验申请、同意、批准占额、退付未知、独立核实与更正（T10）。
+- [x] P3b-01–05 先切换逐来源余额、版本和权限。复验 F09、F11–F13、F20 后再写新事实。
+- [x] P3b-06–09 验申请、同意、批准占额、退付未知、独立核实与更正（T10）。
 - [ ] P3b-10–13 补供价和独立验收，分段核供应应付、代收、佣金、争议和实付（T12、T18）。
 - [ ] P3b-14–18 验每日对账、原生入口、恢复和 G2 组合，交接 P3c。
 - [x] P3a 隔离验收逐项核对付款与资源条件，安排、开工和继续执行分别判断。P3b 接入退款与划付后须复验。
@@ -276,7 +276,7 @@ P2 已合并。P3 的技术验证仅限独占的虚构库。实际收款主体�
 
 执行者交付“分支／已核实远端完整SHA／草稿PR／精确HEAD实际测试与CI／
 未完成事项／环境变量与迁移／恢复要求／一页中文小结”；不宣称另一电脑同步。
-P3b-09 待合并，P3b-10 启动条件见本文开头。
+P3b-10 待合并，P3b-11 启动条件见本文开头。
 
 ## 历史进展摘录（截至 2026-12-18）
 

@@ -1,6 +1,7 @@
 # 当前交接索引
 
-- 2026-12-25 [P3b-09 核退后补款与冲正小结](shanghai-p3b-09-refund-corrections-summary.md) · [交接](handoffs/shanghai-p3b-09-refund-corrections.md)。隔离库待合并，含迁移。
+- 2026-12-25 [P3b-10 分段供应应付小结](shanghai-p3b-10-supplier-payable-summary.md) · [交接](handoffs/shanghai-p3b-10-supplier-payable.md)。隔离库待合并，含迁移。
+- 2026-12-25 [P3b-09 核退后补款与冲正小结](shanghai-p3b-09-refund-corrections-summary.md) · [交接](handoffs/shanghai-p3b-09-refund-corrections.md)。#308 已合并，main #1579 财务项重跑后通过。
 - 2026-12-25 [P3b-08 原路退付尝试与核实小结](shanghai-p3b-08-refund-attempts-summary.md) · [交接](handoffs/shanghai-p3b-08-refund-attempts.md)。#307 已合并，main #1574 通过。
 - 2026-12-25 [P3b-07 独立审批与占额小结](shanghai-p3b-07-refund-holds-summary.md) · [交接](handoffs/shanghai-p3b-07-refund-holds.md)。#306 已合并，main #1569 通过。
 - 2026-12-24 [P3b-06 退款方案小结](shanghai-p3b-06-refund-plan-summary.md) · [交接](handoffs/shanghai-p3b-06-refund-plan.md)。#305 已合并，main #1564 通过。

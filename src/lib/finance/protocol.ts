@@ -177,6 +177,7 @@ const staffActions = {
       "propose-refund",
       "approve-refund",
       "reject-refund",
+      "record-service-evidence",
       "propose-payable",
       "approve-payable",
       "dispute-payable",

@@ -78,7 +78,18 @@ export async function quoteOptionsFixture(p: Payload, sharedTeam?: Team) {
   const own = await caseFor(team.id, operator.id);
   const neighbor = await caseFor(team.id, other.id);
   const foreignCase = await caseFor(foreign.id, foreignOperator.id);
-  let version = 0;
+  // Shared-team repeat orders may follow several retired price versions.
+  let version = sharedTeam
+    ? ((
+        await p.find({
+          collection: "catalog-price-versions",
+          where: { team: { equals: sharedTeam.id } },
+          sort: "-version",
+          depth: 0,
+          limit: 1,
+        })
+      ).docs[0]?.version ?? 0)
+    : 0;
   const createPrice = async (changes: Record<string, unknown> = {}, teamID = team.id) => {
     const input = { ...versionDraft("price", teamID) } as Record<string, unknown>;
     delete input.kind;

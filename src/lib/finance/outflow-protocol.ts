@@ -1,5 +1,15 @@
 import { catalogInstant as instant } from "../quote-time.ts";
-import { choice, digest, literal, nullable, record, shape, uuid } from "../quote-v3-fields.ts";
+import {
+  text,
+  integer,
+  choice,
+  digest,
+  literal,
+  nullable,
+  record,
+  shape,
+  uuid,
+} from "../quote-v3-fields.ts";
 import { balance, priceMinor } from "./money.ts";
 import {
   actionKey,
@@ -109,6 +119,28 @@ function payableBasis(raw: unknown) {
   })(raw);
 }
 
+export const serviceProof = shape({
+  agreementRef: uuid,
+  contractVersion: revision,
+  priceVersion: revision,
+  beneficiaryRef: uuid,
+  providerID: id,
+  validFrom: instant,
+  validUntil: instant,
+  currency: amount.currency,
+  unit: choice(["hour", "action"] as const),
+  unitMinor: amount.amountMinor,
+  assignmentID: id,
+  executor: text(200),
+  from: integer(2147483647, 0),
+  to: id,
+  acceptanceRef: uuid,
+  reviewerID: id,
+  acceptedAt: instant,
+  disputeRef: uuid,
+  dispute: choice(["clear", "open"] as const),
+  dueAt: instant,
+});
 const payable = {
   beneficiaryRef: uuid,
   contractVersion: revision,
@@ -167,6 +199,15 @@ const actions = {
   "propose-refund": { ...current, ...proposal },
   "approve-refund": { ...current, ...plan, consentDigest: digest },
   "reject-refund": { ...current, ...plan, reason },
+  "record-service-evidence": {
+    ...staff,
+    ...fresh,
+    ...item,
+    segmentKey: uuid,
+    previousDigest: nullable(digest),
+    proof: serviceProof,
+    attestation: digest,
+  },
   "propose-payable": { ...staff, ...fresh, ...payable },
   "approve-payable": { ...current, ...payable, proposalDigest: digest },
   "dispute-payable": { ...current, ...payable, fromMinor: priceMinor, toMinor: priceMinor, reason },
