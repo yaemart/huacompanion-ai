@@ -12,7 +12,7 @@ import { parseOutflow } from "../../src/lib/finance/outflow-protocol";
 export async function attemptFixture(
   p: Payload,
   db: pg.Client,
-  mode: "single" | "amended" | "working" = "single",
+  mode: "reduce" | "hundred" | "single" | "amended" | "working" = "single",
 ) {
   const f = await holdFixture(p, db, mode);
   const { a, proposer, approver } = f;

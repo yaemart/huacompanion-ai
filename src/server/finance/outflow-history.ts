@@ -80,7 +80,12 @@ type Facts = {
         attempt_key: string | null;
       })
     | null;
-  evidence: { reference: string; content_digest: string; source: string } | null;
+  evidence: {
+    reference: string;
+    content_digest: string;
+    source: string;
+    settlement?: { reference?: string };
+  } | null;
 };
 
 export function signOutflow(
@@ -121,10 +126,8 @@ export async function signedOutflows(ctx: DeliveryContext, caseID: number) {
     const facts: Facts = JSON.parse(body);
     const h = facts.header;
     // Storage-only metadata is sealed with the immutable row. The input protocol stays closed.
-    const { refundRecord, startedAt, refundImpact, ...intent } = h.command as Record<
-      string,
-      unknown
-    >;
+    const { refundRecord, startedAt, refundImpact, recoveryImpact, ...intent } =
+      h.command as Record<string, unknown>;
     const cmd = parseOutflow(intent);
     if (
       refundRecord !== undefined &&
@@ -141,6 +144,11 @@ export async function signedOutflows(ctx: DeliveryContext, caseID: number) {
     if (
       refundImpact !== undefined &&
       (cmd.action !== "verify-outflow" || cmd.hold.kind !== "refund")
+    )
+      return fail(503);
+    if (
+      (recoveryImpact !== undefined) !==
+      (cmd.action === "review-outflow-reversal" && cmd.decision === "approve")
     )
       return fail(503);
     const customer = "expectedCustomerID" in cmd;
@@ -180,6 +188,7 @@ export async function signedOutflows(ctx: DeliveryContext, caseID: number) {
       refundRecord,
       startedAt,
       refundImpact,
+      recoveryImpact,
       event,
       cmd,
       facts,
@@ -243,6 +252,8 @@ export async function sharedOutflowVersions(
         sources = approvals.get(hold.approvalID) ?? fail(503);
         if (hold.kind === "refund") sources = sources.filter((s) => key(s) === hold.allocationKey);
         if (cmd.action === "verify-outflow") verified.set(event, sources);
+      } else if (cmd.action === "review-outflow-reversal" && cmd.decision === "approve") {
+        sources = verified.get(cmd.originalEventID) ?? fail(503);
       } else if (cmd.action === "verify-remittance-return") {
         sources = (verified.get(cmd.originalEventID) ?? fail(503)).filter(
           (s) => key(s) === cmd.allocationKey,
@@ -264,11 +275,20 @@ const stages = {
   "verify-outflow": "verified",
   "fail-outflow": "failed",
 } as const;
-export type PartStage = "approved" | (typeof stages)[keyof typeof stages];
+export type PartStage = "reversed" | "approved" | (typeof stages)[keyof typeof stages];
 
 export function refundStages(rows: SignedOutflow[], approvalID: number) {
   const result = new Map<string, PartStage>();
   for (const { cmd } of rows) {
+    if (cmd.action === "review-outflow-reversal" && cmd.decision === "approve") {
+      const origin = rows.find((r) => r.event === cmd.originalEventID)?.cmd;
+      if (
+        origin?.action === "verify-outflow" &&
+        origin.hold.kind === "refund" &&
+        origin.hold.approvalID === approvalID
+      )
+        result.set(origin.hold.allocationKey, "reversed");
+    }
     if ("hold" in cmd && cmd.hold.kind === "refund" && cmd.hold.approvalID === approvalID)
       result.set(cmd.hold.allocationKey, stages[cmd.action]);
   }

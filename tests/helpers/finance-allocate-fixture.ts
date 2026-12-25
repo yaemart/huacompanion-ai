@@ -21,7 +21,7 @@ export async function allocationFixture(
   direct = false,
   sharedTeam?: Team,
   hourly?: "single" | "siblings" | "supplier",
-  gate?: "split" | "waived" | "deadline" | "zero",
+  gate?: "hundred" | "split" | "waived" | "deadline" | "zero",
 ) {
   const f = await financeTermsFixture(p, db, false, sharedTeam, !!hourly, hourly === "supplier");
   const { actor, independent, caseID, admin, boss, x, lines } = f;
@@ -145,7 +145,14 @@ export async function allocationFixture(
     row.responsibility.execution = { ...row.responsibility.execution, ...provider };
     row.serviceWindow.startsAt = new Date(Date.now() + 15000).toISOString();
   }
-  if (gate) {
+  if (gate === "hundred") {
+    const row = x.body.quote.lines[0];
+    row.adjustment = { unitMinor: 1000, reason: "Fictional fee", customerNote: "Ten hours at ten" };
+    Object.assign(lines[0], {
+      amountMinor: 10000,
+      installments: [{ ...first, amountMinor: 10000 }],
+    });
+  } else if (gate) {
     await p.update({
       collection: "provider-capabilities",
       id: x.f.alternative.id,

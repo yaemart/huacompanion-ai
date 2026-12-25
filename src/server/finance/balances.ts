@@ -135,6 +135,11 @@ export function applyBatch(state: LedgerState, cmd: Allocate, historical = false
   return { items, rootID: payment.rootID };
 }
 
+function overCoverage(r: Schedule[number]) {
+  const excess = r.assigned - r.R - r.H - r.frozen - r.amount;
+  return excess > 0n ? excess : 0n;
+}
+
 function summarize(plan: Terms, payments: Payments, parts: Schedule) {
   const payees = new Map([...plan.lines, ...parts].map((l) => [JSON.stringify(l.payee), l.payee]));
   return Array.from(payees.values(), (payee) => {
@@ -148,7 +153,10 @@ function summarize(plan: Terms, payments: Payments, parts: Schedule) {
     const gap = rows.reduce((s, r) => s + r.gap, 0n);
     const frozen = rows.reduce((s, r) => s + r.frozen, 0n);
     const assigned = rows.reduce((n, r) => n + r.assigned - r.frozen - r.R - r.H, 0n);
-    const excess = unallocated + frozen > gap ? unallocated + frozen - gap : 0n;
+    // A recovery after replenishment belongs to its original installment.
+    // An unrelated shortfall cannot absorb that excess.
+    const recovered = rows.reduce((n, r) => n + overCoverage(r), 0n);
+    const excess = recovered + (unallocated + frozen > gap ? unallocated + frozen - gap : 0n);
     const status = gap > 0n ? (assigned ? "partial" : "unpaid") : excess ? "overpaid" : "paid";
     const total = (purpose: Schedule[number]["purpose"]) =>
       rows
@@ -242,7 +250,7 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
        FROM payload_migrations WHERE name LIKE '%\\_finance\\_%' ORDER BY name DESC LIMIT 1`,
   );
   if (
-    version.rows[0]?.name !== "20261223_210000_finance_outflows" ||
+    version.rows[0]?.name !== "20261225_200000_finance_refund_reversals" ||
     version.rows[0].ready !== true
   )
     return fail(503);
@@ -272,7 +280,14 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
       part.transferable = 0n;
     }
     const pos = source.closed.get(part.installmentID);
-    if (!pos) continue;
+    if (!pos) {
+      part.pendingReview = overCoverage(part);
+      if (part.pendingReview > 0n) {
+        part.free = part.free > part.pendingReview ? part.free - part.pendingReview : 0n;
+        part.transferable = part.free;
+      }
+      continue;
+    }
     // Seal only the cancelled remainder. Later allocations may still satisfy
     // the signed retained obligation, including deferred or partial payments.
     part.amount = BigInt(pos.amount);

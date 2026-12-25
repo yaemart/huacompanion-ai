@@ -1,3 +1,4 @@
+import * as recoveries from "../../src/migrations/20261225_200000_finance_refund_reversals";
 import * as outflows from "../../src/migrations/20261223_210000_finance_outflows";
 import * as reconcileFunds from "../../src/migrations/20261221_120000_finance_reconciliation";
 import * as transferFunds from "../../src/migrations/20261221_080000_finance_transfers";
@@ -42,6 +43,7 @@ export async function downgradeDelivery(db: pg.Client) {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateDownArgs;
   // The allocation detail now references the original item binding.
+  await recoveries.down(adapter);
   await outflows.down(adapter);
   await reconcileFunds.down(adapter);
   await transferFunds.down(adapter);
@@ -72,6 +74,7 @@ export async function verifyDeliveryUpgrade(db: pg.Client) {
     "20261221_080000_finance_transfers",
     "20261221_120000_finance_reconciliation",
     "20261223_210000_finance_outflows",
+    "20261225_200000_finance_refund_reversals",
   ];
   await db.query("BEGIN");
   try {

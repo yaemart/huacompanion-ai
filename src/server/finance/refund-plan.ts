@@ -252,9 +252,11 @@ export async function customerRefunds(ctx: DeliveryContext, caseID: number, cust
         status: approved ? stage(e.allocationKey) : status,
         ...(approved
           ? {
-              heldMinor: ["cancelled", "verified", "failed"].includes(stage(e.allocationKey))
-                ? 0
-                : e.amountMinor,
+              heldMinor: ["approved", "processing", "unknown", "recorded"].includes(
+                stage(e.allocationKey),
+              )
+                ? e.amountMinor
+                : 0,
             }
           : {}),
         amountMinor: e.amountMinor,
