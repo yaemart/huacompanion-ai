@@ -26,6 +26,7 @@ export const financeModes = Object.freeze([
   "finance-refund-attempts",
   "finance-refund-reversal",
   "finance-supplier-payable",
+  "finance-remittance",
 ]);
 
 export function financeRunID() {

@@ -12,16 +12,17 @@ import { parseOutflow } from "../../src/lib/finance/outflow-protocol";
 export async function attemptFixture(
   p: Payload,
   db: pg.Client,
-  mode: "reduce" | "hundred" | "single" | "amended" | "working" = "single",
+  mode: "direct" | "reduce" | "hundred" | "single" | "amended" | "working" = "single",
 ) {
   const f = await holdFixture(p, db, mode);
   const { a, proposer, approver } = f;
+  const offset = mode === "direct" ? 1 : 0;
   const executor = Number(proposer.user.id);
   const reviewer = Number(approver.user.id);
-  await a.grant(executor, "record-outflow", 5);
-  await a.grant(executor, "mark-outflow-unknown", 6);
-  await a.grant(executor, "verify-outflow", 7);
-  const revokeStart = await a.grant(executor, "start-outflow", 8);
+  await a.grant(executor, "record-outflow", 5 + offset);
+  await a.grant(executor, "mark-outflow-unknown", 6 + offset);
+  await a.grant(executor, "verify-outflow", 7 + offset);
+  const revokeStart = await a.grant(executor, "start-outflow", 8 + offset);
   await a.grant(reviewer, "verify-outflow", 2);
   await a.grant(reviewer, "fail-outflow", 3);
   const execute = (cmd: unknown) => refundCommand(p, proposer, cmd);
@@ -57,7 +58,7 @@ export async function attemptFixture(
       ) => {
         const external = {
           channel: "fixture-bank",
-          merchantAccountID: options.account ?? 7,
+          merchantAccountID: options.account ?? (mode === "direct" ? 12 : 7),
           occurredAt: options.at ?? new Date().toISOString(),
           amountMinor: hold.amountMinor,
           currency: hold.currency,
@@ -67,7 +68,7 @@ export async function attemptFixture(
           ...external,
           attemptKey,
           hold,
-          payee: { kind: "company" },
+          payee: mode === "direct" ? a.plan.lines[1].payee : { kind: "company" },
           direction: "outbound",
           outcome: options.failed ? "not-executed" : "settled",
           ...options.patch,
@@ -76,10 +77,10 @@ export async function attemptFixture(
         const contentDigest = createHash("sha256")
           .update(JSON.stringify([reference, settlement]))
           .digest("hex");
-        const proof = { source: "bank", reference, contentDigest };
+        const proof = { source: mode === "direct" ? "provider" : "bank", reference, contentDigest };
         await financeStorage(p, false, async ({ query }) => {
           await query(sql`INSERT INTO finance_payment_evidence(reference,case_id,source,content_digest,settlement)
-       VALUES(${reference},${f.base.caseID},'bank',${contentDigest},${JSON.stringify(settlement)}::jsonb)`);
+       VALUES(${reference},${f.base.caseID},${proof.source},${contentDigest},${JSON.stringify(settlement)}::jsonb)`);
         });
         const record = { ...command("record-outflow", rev), ...external, evidence: proof };
         const verify = {

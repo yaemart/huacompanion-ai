@@ -264,6 +264,11 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
     await ctx.query(sql`SELECT a.source_detail_id FROM finance_allocations a
       JOIN finance_allocation_batches b ON b.id=a.batch_id WHERE b.case_id=${caseID}
       ORDER BY a.source_detail_id FOR UPDATE OF a`);
+    // Transfer credits are allocation sources too. Both refund and remittance
+    // approval take the same locks, including credits without an outflow yet.
+    await ctx.query(sql`SELECT x.credit_key FROM finance_transfer_pairs x
+      JOIN finance_transfer_events t ON t.event_id=x.event_id WHERE t.case_id=${caseID}
+      ORDER BY x.credit_key FOR UPDATE OF x`);
     await ctx.query(
       sql`SELECT id FROM finance_outflows WHERE case_id=${caseID} ORDER BY id FOR UPDATE`,
     );

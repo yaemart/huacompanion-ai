@@ -29,12 +29,20 @@ export async function refundEvidence(
   startedAt: string,
 ) {
   const { hold: h, evidence: e, caseID } = cmd;
-  if (h.kind !== "refund") return fail(403);
+  const paymentKey =
+    h.kind === "refund"
+      ? h.paymentKey
+      : (
+          await ctx.query(sql`SELECT o.command->'basis'->>'paymentKey' AS key
+ FROM finance_payables y JOIN finance_outflows o ON y.event_id=o.event_id
+ WHERE y.payable_id=${h.entries[0].payableID} AND y.kind='remittance' AND y.case_id=${caseID}`)
+        ).rows[0]?.key;
+  if (typeof paymentKey !== "string") return fail(409);
   const { rows } = await ctx.query(sql`SELECT r.channel,r.merchant_account_id,e.settlement,
  (EXTRACT(EPOCH FROM clock_timestamp())*1000)::text AS now
  FROM finance_payer_proofs p JOIN finance_payment_roots r ON r.id=p.root_id
  JOIN finance_payment_evidence e ON e.case_id=${caseID} AND e.reference=${e.reference}
- WHERE p.payment_key=${h.paymentKey} AND e.customer_id IS NULL AND e.source=${e.source}
+ WHERE p.payment_key=${paymentKey} AND e.customer_id IS NULL AND e.source=${e.source}
  AND e.content_digest=${e.contentDigest} AND r.currency=${h.currency} AND r.direction='inbound'`);
   const row = rows[0];
   const proof = row?.settlement as Record<string, unknown> | null;
@@ -123,13 +131,12 @@ export function refundImpact(cmd: Verified, purpose: string) {
 export async function postRefund(ctx: DeliveryContext, cmd: Verified, event: number, ref: string) {
   const { query } = ctx;
   const { caseID, attemptKey, hold: h } = cmd;
-  if (h.kind !== "refund") return fail(403);
   const transaction = await query(sql`INSERT INTO finance_outflow_transactions
  (event_id,case_id,attempt_key,currency,amount_minor,channel,merchant_account_id,direction,normalized,normalization_version,evidence)
  VALUES(${event},${caseID},${attemptKey},${h.currency},${h.amountMinor},${cmd.channel},${cmd.merchantAccountID},
  'outbound',${ref},${referenceVersion},${cmd.evidence.reference}) ON CONFLICT DO NOTHING RETURNING event_id`);
   if (!transaction.rows.length) return fail(409);
-  await postPending(ctx, event, caseID, h.allocationKey);
+  if (h.kind === "refund") await postPending(ctx, event, caseID, h.allocationKey);
 }
 
 export async function postPending(

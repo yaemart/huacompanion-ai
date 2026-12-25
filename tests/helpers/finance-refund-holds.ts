@@ -15,7 +15,17 @@ import { decisionSeal } from "../../src/server/delivery/decision-transaction";
 import { parseOutflow } from "../../src/lib/finance/outflow-protocol";
 import { digestOutflow } from "../../src/lib/finance/digest";
 
-type PaymentMode = "reduce" | "hundred" | "single" | "split" | "siblings" | "amended" | "working";
+type PaymentMode =
+  | "direct"
+  | "mixed"
+  | "collection"
+  | "reduce"
+  | "hundred"
+  | "single"
+  | "split"
+  | "siblings"
+  | "amended"
+  | "working";
 async function initialPayments(p: Payload, db: pg.Client, mode: PaymentMode) {
   const split = mode === "split";
   const siblings = mode === "siblings";
@@ -33,6 +43,41 @@ async function initialPayments(p: Payload, db: pg.Client, mode: PaymentMode) {
       base: past.base,
       revision: 2,
       cut,
+    };
+  }
+  if (mode === "mixed" || mode === "collection" || mode === "direct") {
+    const direct = mode === "direct";
+    const cut =
+      mode === "mixed"
+        ? await (
+            await import("./finance-amendment-fixture")
+          ).amendmentFixture(p, db, 180, true, 100000, undefined, "collection")
+        : undefined;
+    const a =
+      cut?.a ??
+      (await allocationFixture(
+        p,
+        db,
+        direct,
+        undefined,
+        undefined,
+        direct ? "direct-deposit" : "collection",
+      ));
+    const index = direct ? 1 : 2;
+    const amount = a.plan.lines[index].amountMinor;
+    const first = await a.command(await a.pay(amount), a.part(index, 0, amount));
+    await a.send(first);
+    const past = await refundHistory(p, a, first);
+    return {
+      a,
+      first,
+      second: first,
+      past,
+      other: past,
+      installment: direct ? 2 : cut ? 2 : 3,
+      base: past.base,
+      cut,
+      revision: cut ? 1 : null,
     };
   }
   if (mode === "hundred") {
@@ -157,8 +202,8 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
   const approver = { kind: "staff" as const, user: reviewer };
   const proposer = { kind: "staff" as const, user: independent };
   const customer = { kind: "customer" as const, customer: principal };
-  await a.grant(Number(independent.id), "propose-refund", 3);
-  await a.grant(Number(independent.id), "cancel-outflow", 4);
+  await a.grant(Number(independent.id), "propose-refund", mode === "direct" ? 4 : 3);
+  await a.grant(Number(independent.id), "cancel-outflow", mode === "direct" ? 5 : 4);
   const revoke = await a.grant(Number(reviewer.id), "approve-refund", 1);
   const { at } = x.f;
   const base = { ...initial, expectedCaseRevision: await a.f.revision() };
@@ -214,7 +259,13 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
     left: number,
     right: number,
     surplus = false,
-    retainedMinor = mode === "reduce" ? 7000 : mode === "hundred" ? 0 : amended ? 30000 : 20000,
+    retainedMinor = mode === "reduce"
+      ? 7000
+      : mode === "direct" || mode === "mixed" || mode === "hundred" || mode === "collection"
+        ? 0
+        : amended
+          ? 30000
+          : 20000,
     evidenceRef = defaultEvidence,
     aftercareKey = randomUUID(),
   ) => {
@@ -295,7 +346,16 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
                 retainedMinor,
                 refundableFeeMinor: 0,
                 nonRefundableFeeMinor:
-                  mode === "hundred" || mode === "reduce" || amended ? 0 : siblings ? 1 : 10000,
+                  mode === "hundred" ||
+                  mode === "mixed" ||
+                  mode === "collection" ||
+                  mode === "direct" ||
+                  mode === "reduce" ||
+                  amended
+                    ? 0
+                    : siblings
+                      ? 1
+                      : 10000,
                 evidenceRef,
               },
             ]
