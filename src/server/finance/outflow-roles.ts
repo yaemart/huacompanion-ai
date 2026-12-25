@@ -13,6 +13,7 @@ const roles: Record<OutflowCommand["action"], Role> = {
   "propose-refund": "apply",
   "approve-refund": "approve",
   "reject-refund": "approve",
+  "record-service-evidence": "apply",
   "propose-payable": "apply",
   "approve-payable": "approve",
   "adjust-payable": "apply",

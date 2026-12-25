@@ -375,7 +375,8 @@ jobs:
   finance:
     name: Finance isolated PostgreSQL regression
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The full serial PG15 suite reached 30 minutes before adding supplier acceptance.
+    timeout-minutes: 45
     services:
       finance-postgres:
         image: postgres:15

@@ -39,17 +39,25 @@ import { databaseFingerprints } from "./database-fingerprints";
 
 type Order = Awaited<ReturnType<typeof allocationFixture>>;
 
-async function providerExit(p: Payload, db: pg.Client, a: Order, itemID: number) {
+async function providerExit(
+  p: Payload,
+  db: pg.Client,
+  a: Order,
+  itemID: number,
+  amount = 180,
+  replacement?: { lineId: string; row: Order["f"]["x"]["body"]["quote"]["lines"][number] },
+  existingCapacity = false,
+) {
   const { plan, f } = a;
   const { caseID, actor, x } = f;
   const { manager } = x;
   const { team, at } = x.f;
-  const row = x.body.quote.lines[0];
+  const row = replacement?.row ?? x.body.quote.lines[0];
   assert.equal(row.fulfillment, "supplier");
   const target = {
     caseID,
     itemID,
-    lineId: plan.lines[0].lineId,
+    lineId: replacement?.lineId ?? plan.lines[0].lineId,
     quoteID: plan.quoteID,
     quoteRevision: plan.quoteRevision,
     contractFingerprint: plan.contractFingerprint,
@@ -63,26 +71,27 @@ async function providerExit(p: Payload, db: pg.Client, a: Order, itemID: number)
     protocol: "delivery-resources-v1",
     operationKey: randomUUID(),
   });
-  await registerCapacity(p, manager, {
-    protocol: "delivery-capacity-v1",
-    teamID: team.id,
-    expectedActorID: manager.id,
-    operationKey: randomUUID(),
-    subjectType: "provider",
-    subjectID: row.responsibility.execution.id,
-    capacity: 1,
-    startsAt: at(-1),
-    endsAt: at(26),
-    evidence: "Fictional supplier agreement",
-    poolName: "Fictional interpreter",
-    requiredFor: [],
-  });
+  if (!existingCapacity)
+    await registerCapacity(p, manager, {
+      protocol: "delivery-capacity-v1",
+      teamID: team.id,
+      expectedActorID: manager.id,
+      operationKey: randomUUID(),
+      subjectType: "provider",
+      subjectID: row.responsibility.execution.id,
+      capacity: 1,
+      startsAt: at(-1),
+      endsAt: at(26),
+      evidence: "Fictional supplier agreement",
+      poolName: "Fictional interpreter",
+      requiredFor: [],
+    });
   const start = Math.max(Date.now() + 8000, Date.parse(row.serviceWindow.startsAt));
   const startsAt = new Date(start).toISOString();
   await reserveResources(p, manager, {
     ...cmd(1),
     startsAt,
-    endsAt: new Date(start + 10 * 3600000).toISOString(),
+    endsAt: new Date(start + row.quantity * 3600000).toISOString(),
     expiresAt: startsAt,
     location: "Fictional meeting point",
     customerConditions: "Bring ticket",
@@ -92,7 +101,7 @@ async function providerExit(p: Payload, db: pg.Client, a: Order, itemID: number)
     source: "written-provider",
     reference: "Fictional approval",
     validUntil: at(26),
-    executor: "Supplier interpreter",
+    executor: replacement ? "Replacement interpreter" : "Supplier interpreter",
   });
   await db.query(
     "SELECT pg_sleep(greatest(0,extract(epoch FROM $1::timestamptz-clock_timestamp())+0.05))",
@@ -102,19 +111,20 @@ async function providerExit(p: Payload, db: pg.Client, a: Order, itemID: number)
   await recordWork(p, actor, {
     ...cmd(4, actor),
     protocol: "delivery-execution-v1",
-    amount: 180,
+    amount,
     unit: "minute",
-    complete: false,
+    complete: !!replacement,
     performedAt: new Date().toISOString(),
     actionTaken: "Interpretation",
     evidence: "Fictional report",
-    summary: "Three hours",
+    summary: "Completed interpretation",
     goal: "achieved",
   });
+  if (replacement) return 5;
   await releaseResources(p, manager, { ...cmd(5), reason: "Provider cancelled remaining work" });
   const progress = await readCaseProgress(p, manager, caseID);
   const vendor = progress.items.find((i) => i.itemID === itemID)!;
-  assert.deepEqual([vendor.status, vendor.remaining], ["paused", 420]);
+  assert.deepEqual([vendor.status, vendor.remaining], ["paused", row.quantity * 60 - amount]);
   return vendor.revision;
 }
 
@@ -327,7 +337,8 @@ export async function runFinanceJourney(
   p: Payload,
   db: pg.Client,
   beforeReplay?: () => Promise<void>,
-): Promise<void> {
+  deferRestore = false,
+) {
   const old = await historical(p, db);
   const prior = await old.snapshot();
   console.log("PASS FIN03 supplemental consent and legacy confirmation replay", prior);
@@ -533,6 +544,7 @@ export async function runFinanceJourney(
     assert.deepEqual(await databaseFingerprints(db), snapshot);
   };
   await replay();
+  if (deferRestore) return { x, target };
   const restored = await restore(db);
   assert.deepEqual(restored, snapshot);
   await replay();
@@ -544,4 +556,45 @@ export async function runFinanceJourney(
   console.log(
     "Pending FIN05/07/09: external refunds, remittances, commission conflicts, attribution and operating reports",
   );
+  return { x, target };
+}
+
+export async function supplierJourney(
+  p: Payload,
+  db: pg.Client,
+  repeat?: Parameters<typeof amendmentFixture>[7],
+) {
+  const x = await amendmentFixture(
+    p,
+    db,
+    60,
+    true,
+    30000,
+    (a, id) => providerExit(p, db, a, id, 60, undefined, !!repeat),
+    "replacement",
+    repeat,
+  );
+  const change = await x.prepare();
+  await change.approve();
+  await change.send();
+  await change.confirm(await change.command());
+  const state = await x.balances();
+  const target = state.installments.at(-1)!;
+  assert.equal(target.amount, 24000n);
+  const paid = await x.a.pay(24000);
+  await x.a.send({
+    ...(await x.a.command(paid, {
+      ...destination(target),
+      amountMinor: 24000,
+      sourceDetailID: randomUUID(),
+    })),
+    ...version(state),
+  });
+  await providerExit(p, db, x.a, target.itemID!, 120, { lineId: target.lineId, row: x.next });
+  const handoff = await readHandoff(p, x, target);
+  assert.deepEqual(handoff.archivedMinutes, [60, 120]);
+  assert.equal(handoff.remainingMinutes, 0);
+  assert.equal(handoff.to[0], "provider");
+  assert.notEqual(handoff.to[1], handoff.from[1]);
+  return { x, target };
 }

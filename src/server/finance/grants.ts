@@ -19,7 +19,11 @@ export function eligibleForGrant(
   actor: Parameters<typeof isFinance>[0],
   capability: StaffScope["capability"],
 ) {
-  if (capability === "register-payment" || capability === "request-refund-for-case")
+  if (
+    capability === "record-service-evidence" ||
+    capability === "register-payment" ||
+    capability === "request-refund-for-case"
+  )
     return isOperator(actor);
   if (
     [

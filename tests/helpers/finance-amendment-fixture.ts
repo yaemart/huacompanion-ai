@@ -24,15 +24,17 @@ export async function amendmentFixture(
   siblings = false,
   paid = 100000,
   release?: (a: Awaited<ReturnType<typeof allocationFixture>>, itemID: number) => Promise<number>,
-  pricing?: "hundred",
+  pricing?: "hundred" | "replacement",
+  repeat?: { team: import("../../payload-types").Team; providerID: number },
 ) {
   const a = await allocationFixture(
     p,
     db,
     false,
-    undefined,
+    repeat?.team,
     release ? "supplier" : siblings ? "siblings" : "single",
     pricing,
+    repeat?.providerID,
   );
   const { plan, f } = a;
   const { caseID, actor, principal, x } = f;
@@ -117,7 +119,23 @@ export async function amendmentFixture(
   await x.f.retirePrice({ id: first.priceID, revision: 3 });
   const price = await x.f.createPrice({ unit: "per-hour", baseMinor: 12000 });
   const next = structuredClone(first);
-  if (release) {
+  if (pricing === "replacement") {
+    const { assemblyProvider } = await import("./quote-assembly-fixture");
+    const provider = await assemblyProvider(x.f);
+    const capability = await x.f.createCapability(x.f.operator, {
+      subjectType: "provider",
+      staff: null,
+      provider: provider.id,
+      backup: x.f.alternative.id,
+    });
+    next.fulfillment = "supplier";
+    next.capabilityID = capability.id;
+    next.responsibility.execution = {
+      ...next.responsibility.execution,
+      kind: "provider",
+      id: provider.id,
+    };
+  } else if (release) {
     next.fulfillment = "direct";
     next.capabilityID = x.f.alternative.id;
     next.responsibility.execution = {
@@ -128,9 +146,11 @@ export async function amendmentFixture(
     };
   }
   next.priceID = price.id;
-  next.quantity = 7;
+  next.quantity = pricing === "replacement" ? 2 : 7;
   next.clientLineKey = randomUUID();
-  next.serviceWindow.startsAt = at(3);
+  next.serviceWindow.startsAt =
+    pricing === "replacement" ? new Date(Date.now() + 20000).toISOString() : at(3);
+  const replacementAmount = next.quantity * 12000;
   const common = {
     ...source,
     protocol: "delivery-amendment-v1",
@@ -145,9 +165,13 @@ export async function amendmentFixture(
         {
           ...f.lines[0],
           clientLineKey: next.clientLineKey,
-          amountMinor: 84000,
+          amountMinor: replacementAmount,
           installments: [
-            { ...f.lines[0].installments[0], installmentID: randomUUID(), amountMinor: 84000 },
+            {
+              ...f.lines[0].installments[0],
+              installmentID: randomUUID(),
+              amountMinor: replacementAmount,
+            },
           ],
         },
       ],
@@ -274,5 +298,5 @@ export async function amendmentFixture(
     });
     return { key, approval, approve, send, withdraw, read, confirm, command, info };
   };
-  return { a, balances, prepare, draft, input, original, payment, itemID };
+  return { a, balances, prepare, draft, input, original, payment, itemID, next };
 }

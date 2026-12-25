@@ -21,7 +21,8 @@ export async function allocationFixture(
   direct = false,
   sharedTeam?: Team,
   hourly?: "single" | "siblings" | "supplier",
-  gate?: "hundred" | "split" | "waived" | "deadline" | "zero",
+  gate?: "replacement" | "hundred" | "split" | "waived" | "deadline" | "zero",
+  supplierID?: number,
 ) {
   const f = await financeTermsFixture(p, db, false, sharedTeam, !!hourly, hourly === "supplier");
   const { actor, independent, caseID, admin, boss, x, lines } = f;
@@ -127,11 +128,12 @@ export async function allocationFixture(
     lines[0].installments = [{ ...first, amountMinor: 100000 }];
   }
   if (hourly === "supplier") {
+    const supplier = { ...provider, id: supplierID ?? provider.id };
     const row = x.body.quote.lines[0];
     const capability = await x.f.createCapability(x.f.operator, {
       subjectType: "provider",
       staff: null,
-      provider: provider.id,
+      provider: supplier.id,
       backup: x.f.alternative.id,
     });
     await p.update({
@@ -142,10 +144,16 @@ export async function allocationFixture(
     });
     row.capabilityID = capability.id;
     row.fulfillment = "supplier";
-    row.responsibility.execution = { ...row.responsibility.execution, ...provider };
+    row.responsibility.execution = { ...row.responsibility.execution, ...supplier };
     row.serviceWindow.startsAt = new Date(Date.now() + 15000).toISOString();
   }
-  if (gate === "hundred") {
+  if (gate === "replacement") {
+    x.body.quote.lines[0].quantity = 3;
+    Object.assign(lines[0], {
+      amountMinor: 30000,
+      installments: [{ ...first, amountMinor: 30000 }],
+    });
+  } else if (gate === "hundred") {
     const row = x.body.quote.lines[0];
     row.adjustment = { unitMinor: 1000, reason: "Fictional fee", customerNote: "Ten hours at ten" };
     Object.assign(lines[0], {

@@ -1,3 +1,4 @@
+export { payableCommand } from "./payables";
 export { previewRefund, refundCommand } from "./refund-service";
 import { existingDay, submitDay } from "./reconcile";
 import { existingMovement, submitConsent, submitTransfer } from "./transfer";

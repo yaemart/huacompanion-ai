@@ -19,7 +19,11 @@ export async function outflowFacts(ctx: DeliveryContext, event: number) {
  'allocations',(SELECT jsonb_agg(jsonb_build_object('part',to_jsonb(p),'payable',to_jsonb(y)-'due_at','source',to_jsonb(f)) ORDER BY p.payable_id)
  FROM finance_settlement_allocations p LEFT JOIN finance_payables y USING(payable_id)
  LEFT JOIN finance_outflow_sources f ON f.source_key=y.collection_key WHERE p.event_id=o.event_id)
- ) || coalesce((SELECT jsonb_build_object('pending',jsonb_agg(to_jsonb(p) ORDER BY p.purpose,p.source_key,p.rule_version))
+ ) || coalesce((SELECT jsonb_build_object('service',to_jsonb(sg),'payable',to_jsonb(py)-'due_at',
+ 'due',extract(epoch FROM py.due_at)) FROM finance_service_segments sg
+ JOIN finance_payables py ON py.event_id=sg.event_id AND py.segment_key=sg.segment_key
+ WHERE sg.event_id=o.event_id),'{}'::jsonb)
+ || coalesce((SELECT jsonb_build_object('pending',jsonb_agg(to_jsonb(p) ORDER BY p.purpose,p.source_key,p.rule_version))
     FROM finance_outflow_pending p WHERE p.event_id=o.event_id HAVING count(*)>0),'{}'::jsonb))::text AS body FROM finance_outflows o
  LEFT JOIN finance_refunds r ON r.event_id=o.event_id
  LEFT JOIN finance_settlements s ON s.event_id=o.event_id

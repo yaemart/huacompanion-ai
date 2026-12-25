@@ -250,7 +250,7 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
        FROM payload_migrations WHERE name LIKE '%\\_finance\\_%' ORDER BY name DESC LIMIT 1`,
   );
   if (
-    version.rows[0]?.name !== "20261225_200000_finance_refund_reversals" ||
+    version.rows[0]?.name !== "20261225_223000_finance_service_evidence" ||
     version.rows[0].ready !== true
   )
     return fail(503);

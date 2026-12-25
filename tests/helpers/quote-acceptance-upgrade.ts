@@ -45,6 +45,7 @@ export async function quoteAcceptanceUpgrade(p: Payload, db: pg.Client) {
     "20261221_120000_finance_reconciliation",
     "20261223_210000_finance_outflows",
     "20261225_200000_finance_refund_reversals",
+    "20261225_223000_finance_service_evidence",
   ];
   const batch = migrations.filter((m) => names.includes(m.name));
   assert.deepEqual(
