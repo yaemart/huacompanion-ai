@@ -72,8 +72,6 @@ async function origin(ctx: DeliveryContext, itemID: number) {
     blocked,
     supplier,
     version,
-    decision,
-    archived,
   };
 }
 
@@ -83,10 +81,10 @@ async function assigned(
   ctx: DeliveryContext,
   itemID: number,
   o: Awaited<ReturnType<typeof origin>>,
-  proof: Evidence["proof"],
+  { proof, itemRevision }: Evidence,
 ) {
   const { rows } =
-    await ctx.query(sql`SELECT a.reservation_id,a.capability_id,a.details->>'executor' AS executor,
+    await ctx.query(sql`SELECT a.revision,a.reservation_id,a.capability_id,a.details->>'executor' AS executor,
  a.details->>'source' AS source FROM delivery_arrangements a JOIN delivery_resource_events e ON e.arrangement_id=a.id
  WHERE a.item_id=${itemID} AND e.action='work' ORDER BY a.revision`);
   if (rows.length !== o.work.reports.length) return fail(503);
@@ -97,6 +95,8 @@ async function assigned(
     if (start >= proof.to || offset <= proof.from) continue;
     const row = rows[i];
     if (
+      typeof row.revision !== "number" ||
+      row.revision > itemRevision ||
       row.reservation_id !== proof.assignmentID ||
       row.capability_id !== o.ref.capabilityID ||
       row.executor !== proof.executor ||
@@ -132,7 +132,7 @@ export async function verifyService(
   if (
     o.caseID !== caseID ||
     itemKey !== o.lineID ||
-    itemRevision !== o.revision ||
+    (known ? itemRevision > o.revision : itemRevision !== o.revision) ||
     !o.supplier ||
     o.ref.subjectID !== s.providerID ||
     s.currency !== o.source.plan.currency ||
@@ -141,7 +141,7 @@ export async function verifyService(
     s.acceptedAt > o.source.now ||
     s.dueAt < s.acceptedAt ||
     (s.unit === "hour" ? "minute" : "action") !== o.work.unit ||
-    !(await assigned(ctx, itemID, o, s))
+    !(await assigned(ctx, itemID, o, cmd))
   )
     return fail(409);
   const { team } = await service(ctx, caseID);
@@ -173,7 +173,7 @@ export async function serviceBasis(ctx: DeliveryContext, itemID: number, segment
   const record = latestEvidence.get(segmentKey);
   if (!record) return missing("contract", "acceptance");
   const cmd = record.cmd;
-  if (cmd.itemKey !== o.lineID || cmd.itemRevision !== o.revision) return missing("changed");
+  if (cmd.itemKey !== o.lineID || cmd.itemRevision > o.revision) return missing("changed");
   const s = cmd.proof;
   // A fresh segment identifier cannot bypass an unresolved overlapping dispute.
   for (const { cmd: other } of latestEvidence.values()) {
@@ -182,11 +182,11 @@ export async function serviceBasis(ctx: DeliveryContext, itemID: number, segment
       return missing("dispute");
   }
   const amountMinor = await verifyService(ctx, itemID, cmd, o);
+  // The signed record pins the covered reports at their original revision.
+  // Later decisions gate approval above but do not rewrite an accepted interval.
   const basisDigest = decisionSeal(ctx.p, "service-basis-v1", [
     record.input,
     o.version.digest,
-    o.decision ?? null,
-    o.archived ?? null,
     amountMinor,
   ]);
   const acceptanceDigest = decisionSeal(ctx.p, "service-acceptance-reference-v1", [
@@ -206,7 +206,7 @@ export async function serviceBasis(ctx: DeliveryContext, itemID: number, segment
         kind: "service" as const,
         segmentKey,
         itemKey: o.lineID,
-        itemRevision: o.revision,
+        itemRevision: cmd.itemRevision,
         acceptanceDigest,
       },
     },

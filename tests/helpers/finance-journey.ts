@@ -113,7 +113,7 @@ async function providerExit(
     protocol: "delivery-execution-v1",
     amount,
     unit: "minute",
-    complete: !!replacement,
+    complete: !!replacement && amount === row.quantity * 60,
     performedAt: new Date().toISOString(),
     actionTaken: "Interpretation",
     evidence: "Fictional report",
@@ -590,11 +590,40 @@ export async function supplierJourney(
     })),
     ...version(state),
   });
-  await providerExit(p, db, x.a, target.itemID!, 120, { lineId: target.lineId, row: x.next });
-  const handoff = await readHandoff(p, x, target);
-  assert.deepEqual(handoff.archivedMinutes, [60, 120]);
-  assert.equal(handoff.remainingMinutes, 0);
-  assert.equal(handoff.to[0], "provider");
-  assert.notEqual(handoff.to[1], handoff.from[1]);
-  return { x, target };
+  await providerExit(p, db, x.a, target.itemID!, repeat ? 60 : 120, {
+    lineId: target.lineId,
+    row: x.next,
+  });
+  const finish = async () => {
+    const { f, plan } = x.a;
+    if (repeat)
+      await recordWork(p, f.actor, {
+        caseID: f.caseID,
+        itemID: target.itemID!,
+        lineId: target.lineId,
+        quoteID: plan.quoteID,
+        quoteRevision: plan.quoteRevision,
+        contractFingerprint: plan.contractFingerprint,
+        expectedActorID: f.actor.id,
+        expectedCaseRevision: await f.revision(),
+        expectedItemRevision: 5,
+        protocol: "delivery-execution-v1",
+        operationKey: randomUUID(),
+        amount: 60,
+        unit: "minute",
+        complete: true,
+        performedAt: new Date().toISOString(),
+        actionTaken: "Interpretation",
+        evidence: "Additional report",
+        summary: "Second hour",
+        goal: "achieved",
+      });
+    const handoff = await readHandoff(p, x, target);
+    assert.deepEqual(handoff.archivedMinutes, [60, 120]);
+    assert.equal(handoff.remainingMinutes, 0);
+    assert.equal(handoff.to[0], "provider");
+    assert.notEqual(handoff.to[1], handoff.from[1]);
+  };
+  if (!repeat) await finish();
+  return { x, target, finish };
 }

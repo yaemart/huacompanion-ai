@@ -171,7 +171,27 @@ try {
     await f.send(next);
     const two = await cmd(b.itemID, next.segmentKey);
     const other = await f.propose(two);
-    await f.approve(f.approval(two, other.objectID));
+    const { readCustomerDelivery, decideDelivery } =
+      await import("../../src/server/delivery/decisions");
+    const { principal, caseID } = success.x.a.f;
+    const decide = async (choice: "dispute" | "accept") => {
+      const view = await readCustomerDelivery(p, principal, caseID);
+      const item = view.items.find((i) => i.target.itemID === b.itemID)!;
+      assert.ok(item.options.includes(choice));
+      return decideDelivery(p, principal, {
+        ...item.target,
+        protocol: "delivery-decision-v1",
+        operationKey: randomUUID(),
+        choice,
+        explicit: true,
+        ...(choice === "dispute" ? { reason: "Review completed supplier service" } : {}),
+      });
+    };
+    const approval = f.approval(two, other.objectID);
+    assert.equal((await decide("dispute")).status, "disputed");
+    await assert.rejects(f.approve(approval), { status: 409 });
+    assert.equal((await decide("accept")).status, "accepted");
+    await f.approve(approval);
     const rows = await db.query(
       "SELECT beneficiary,amount_minor::int amount,contract_version FROM finance_payables WHERE case_id=$1 ORDER BY payable_id",
       [success.x.a.f.caseID],
@@ -227,6 +247,20 @@ try {
     const last = await offer(rest.segmentKey);
     const receipt = await f2.propose(last);
     await f2.approve(f2.approval(last, receipt.objectID));
+    const extra = await f2.item(true);
+    const started = extra.record({ to: 60 });
+    await f2.send(started);
+    const beforeMore = await basis(extra.itemID, started.segmentKey);
+    assert.equal(beforeMore.status, "verified");
+    const firstHour = f2.proposal(beforeMore.fields);
+    const priorHour = await f2.propose(firstHour);
+    await repeat.finish();
+    const afterMore = await basis(extra.itemID, started.segmentKey);
+    assert.deepEqual(afterMore, beforeMore);
+    await f2.approve(f2.approval(firstHour, priorHour.objectID));
+    console.log(
+      "PASS customer dispute blocks, subsequent acceptance and later work preserve proposed basis",
+    );
     const versions = await db.query(
       "SELECT contract_version,sum(amount_minor)::int amount FROM finance_payables WHERE beneficiary=$1 GROUP BY contract_version ORDER BY contract_version",
       [a.contract.beneficiaryRef],
