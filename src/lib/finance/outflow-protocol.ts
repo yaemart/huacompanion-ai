@@ -114,6 +114,21 @@ export const remittanceAgreement = shape({
   validUntil: instant,
 });
 
+export const commissionAgreement = shape({
+  contractRef: uuid,
+  decisionRef: uuid,
+  previousPayableID: nullable(id),
+  validFrom: instant,
+  validUntil: instant,
+  observationSeconds: integer(2147483647, 0),
+  rounding: choice(["floor", "half-up"] as const),
+  clawback: choice(["recalculate", "full-refund-only"] as const),
+  calculation: (raw: unknown) =>
+    record(raw).kind === "fixed"
+      ? shape({ kind: literal("fixed"), amountMinor: amount.amountMinor })(raw)
+      : shape({ kind: literal("percentage"), basisPoints: integer(10000) })(raw),
+});
+
 function payableBasis(raw: unknown) {
   const kind = record(raw).kind;
   if (kind === "service")
@@ -124,12 +139,14 @@ function payableBasis(raw: unknown) {
     if (!Object.hasOwn(record(raw), "agreement")) return shape(source)(raw);
     return shape({ ...source, agreement: remittanceAgreement })(raw);
   }
-  return shape({
+  const commission = {
     kind: literal("commission"),
     attributionKey: uuid,
     attributionRevision: revision,
     ruleVersion: revision,
-  })(raw);
+  };
+  if (!Object.hasOwn(record(raw), "agreement")) return shape(commission)(raw);
+  return shape({ ...commission, agreement: commissionAgreement })(raw);
 }
 
 export const serviceProof = shape({

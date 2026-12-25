@@ -1,3 +1,4 @@
+import { liveCommission } from "./commission-adjustments";
 import { isDeepStrictEqual as same } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
 import { digestOutflow } from "../../lib/finance/digest";
@@ -193,6 +194,8 @@ export async function reverseOutflow(ctx: DeliveryContext, scope: OutflowScope, 
   const approved = cmd.action === "review-outflow-reversal" && cmd.decision === "approve";
   const metadata = approved && posting ? { recoveryImpact: posting.adjustment } : {};
   const fact = decisionSeal(ctx.p, "refund-recovery-v1", [digestOutflow(cmd), metadata]);
+  const commission =
+    approved && posting?.adjustment.kind === "revenue" ? await liveCommission(ctx, cmd) : undefined;
   return appendOutflow(ctx, scope, cmd, latest, fact, metadata, async (event) => {
     if (!approved || !posting) return;
     const { caseID, currency, amountMinor } = cmd;
@@ -202,6 +205,6 @@ export async function reverseOutflow(ctx: DeliveryContext, scope: OutflowScope, 
  VALUES(${event},${caseID},${currency},${amountMinor},${channel},${account},'inbound',${ref},${referenceVersion},${cmd.evidence.reference})
  ON CONFLICT DO NOTHING RETURNING event_id`);
     if (!result.rows.length) return fail(409);
-    await postPending(ctx, event, caseID, adjustment.sourceKey);
+    await postPending(ctx, event, caseID, adjustment.sourceKey, commission);
   });
 }

@@ -25,6 +25,7 @@ type PaymentMode =
   | "split"
   | "siblings"
   | "amended"
+  | "commission"
   | "working";
 async function initialPayments(p: Payload, db: pg.Client, mode: PaymentMode) {
   const split = mode === "split";
@@ -96,16 +97,32 @@ async function initialPayments(p: Payload, db: pg.Client, mode: PaymentMode) {
       revision: null,
     };
   }
-  if (mode === "working") {
+  if (mode === "working" || mode === "commission") {
     const { gateFixture } = await import("./finance-gate-fixture");
-    const gate = await gateFixture(p, db, "waived");
+    const earned = mode === "commission";
+    const gate = await gateFixture(p, db, earned ? "commission" : "waived");
     const { a } = gate;
-    const booking = await gate.book();
-    const first = await a.command(await a.pay(100000), a.part(0, 0, 100000));
+    const booking = await gate.book(earned ? 8 * 3600000 : 3600000);
+    const amount = earned ? 80000 : 100000;
+    const first = await a.command(await a.pay(amount), a.part(0, 0, amount));
     await a.send(first);
     const past = await refundHistory(p, a, first);
     await booking.wait();
     await gate.start();
+    if (earned) {
+      const { recordWork } = await import("../../src/server/delivery/execution");
+      await recordWork(p, a.f.actor, {
+        ...gate.execution(4),
+        unit: "minute",
+        amount: 480,
+        performedAt: new Date().toISOString(),
+        goal: "achieved",
+        summary: "Completed",
+        complete: true,
+        actionTaken: "Fictional work",
+        evidence: "Private report",
+      });
+    }
     return {
       a,
       first,
@@ -114,7 +131,7 @@ async function initialPayments(p: Payload, db: pg.Client, mode: PaymentMode) {
       other: past,
       installment: 0,
       base: past.base,
-      revision: 4,
+      revision: earned ? 5 : 4,
       gate,
     };
   }
@@ -261,7 +278,11 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
     surplus = false,
     retainedMinor = mode === "reduce"
       ? 7000
-      : mode === "direct" || mode === "mixed" || mode === "hundred" || mode === "collection"
+      : mode === "commission" ||
+          mode === "direct" ||
+          mode === "mixed" ||
+          mode === "hundred" ||
+          mode === "collection"
         ? 0
         : amended
           ? 30000
@@ -346,6 +367,7 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
                 retainedMinor,
                 refundableFeeMinor: 0,
                 nonRefundableFeeMinor:
+                  mode === "commission" ||
                   mode === "hundred" ||
                   mode === "mixed" ||
                   mode === "collection" ||

@@ -22,6 +22,7 @@ export async function allocationFixture(
   sharedTeam?: Team,
   hourly?: "single" | "siblings" | "supplier",
   gate?:
+    | "commission"
     | "direct-deposit"
     | "collection"
     | "replacement"
@@ -181,6 +182,10 @@ export async function allocationFixture(
     const row = x.body.quote.lines[0];
     row.serviceWindow.startsAt = new Date(Date.now() + 12000).toISOString();
     const line = lines[0];
+    if (gate === "commission") {
+      row.quantity = 8;
+      Object.assign(line, { amountMinor: 80000, installments: [{ ...first, amountMinor: 80000 }] });
+    }
     if (gate === "split") {
       line.installments = [
         { ...first, node: "schedule", amountMinor: 30000 },

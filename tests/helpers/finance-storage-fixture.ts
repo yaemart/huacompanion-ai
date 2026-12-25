@@ -1,3 +1,4 @@
+import { down as downCommission } from "../../src/migrations/20261226_073000_finance_commission";
 import { down as downSegments } from "../../src/migrations/20261225_223000_finance_service_evidence";
 import { down as downRecoveries } from "../../src/migrations/20261225_200000_finance_refund_reversals";
 import {
@@ -114,6 +115,13 @@ export async function upgrade(
 ) {
   const steps = [
     [
+      "20261226_073000_finance_commission",
+      (client: pg.Client) =>
+        downCommission({
+          db: { execute: (statement: string) => client.query(statement) },
+        } as unknown as MigrateDownArgs),
+    ],
+    [
       "20261225_223000_finance_service_evidence",
       (client: pg.Client) =>
         downSegments({
@@ -157,7 +165,7 @@ export async function upgrade(
       : identityOnly
         ? 10
         : 11;
-  const selected = steps.slice(0, last + 3);
+  const selected = steps.slice(0, last + 4);
   const names = selected.map(([name]) => name);
   await db.query("BEGIN");
   try {
