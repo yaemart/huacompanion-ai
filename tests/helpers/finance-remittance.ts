@@ -107,16 +107,17 @@ export async function remittanceFixture(
       allocationKey,
     ])
   ).rows[0].payable_id;
-  const prepare = async (amountMinor: number) => {
+  const prepare = async (amountMinor: number, expiresAt = at(1)) => {
     const entries = [{ payableID, payableRevision: 2, allocationRevision, currency, amountMinor }];
     const proposal = {
       ...fresh,
+      ...base,
       operationKey: randomUUID(),
       action: "propose-settlement",
       beneficiaryRef,
       destinationRef,
       entries,
-      expiresAt: at(1),
+      expiresAt,
     };
     const result = await propose(proposal);
     const approval = review(proposal, result.objectID, "approve-settlement");

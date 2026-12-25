@@ -132,7 +132,7 @@ export async function allocationFixture(
     amountMinor: lines[0].amountMinor - 100,
   });
   if (hourly) {
-    const count = hourly === "single" ? 1 : 2;
+    const count = gate === "collection" ? 3 : hourly === "single" ? 1 : 2;
     lines.splice(count);
     x.body.quote.lines.splice(count);
     assert.equal(lines[0].amountMinor, 100000);

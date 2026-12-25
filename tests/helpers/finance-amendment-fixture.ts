@@ -24,7 +24,7 @@ export async function amendmentFixture(
   siblings = false,
   paid = 100000,
   release?: (a: Awaited<ReturnType<typeof allocationFixture>>, itemID: number) => Promise<number>,
-  pricing?: "hundred" | "replacement",
+  pricing?: "collection" | "hundred" | "replacement",
   repeat?: { team: import("../../payload-types").Team; providerID: number },
 ) {
   const a = await allocationFixture(

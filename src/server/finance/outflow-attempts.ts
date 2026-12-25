@@ -51,20 +51,29 @@ async function startable(ctx: DeliveryContext, scope: OutflowScope, cmd: Start) 
 
 // Only the durable start grants a processing slot. Never call a channel here.
 export async function startAttempt(ctx: DeliveryContext, scope: OutflowScope, cmd: Start) {
-  const latest =
+  const { latest, deadline } =
     cmd.hold.kind === "settlement"
-      ? (await remittanceChain(ctx, scope, cmd)).latest
-      : await startable(ctx, scope, cmd);
+      ? await remittanceChain(ctx, scope, cmd)
+      : { latest: await startable(ctx, scope, cmd), deadline: undefined };
   const { hold: h, caseID, attemptKey } = cmd;
   const now = await ctx.query(sql`SELECT extract(epoch FROM clock_timestamp())*1000 AS ms`);
   const metadata = { startedAt: new Date(Number(now.rows[0].ms)).toISOString() };
   const fact = decisionSeal(ctx.p, "attempt-v1", [digestOutflow(cmd), metadata]);
-  return appendOutflow(ctx, scope, cmd, latest, fact, metadata, async (event) => {
-    const { rows } =
-      await ctx.query(sql`INSERT INTO finance_outflow_attempts(event_id,case_id,attempt_key,hold_key,approval_id,currency,amount_minor)
+  return appendOutflow(
+    ctx,
+    scope,
+    cmd,
+    latest,
+    fact,
+    metadata,
+    async (event) => {
+      const { rows } =
+        await ctx.query(sql`INSERT INTO finance_outflow_attempts(event_id,case_id,attempt_key,hold_key,approval_id,currency,amount_minor)
  VALUES(${event},${caseID},${attemptKey},${h.holdKey},${h.approvalID},${h.currency},${h.amountMinor}) ON CONFLICT DO NOTHING RETURNING event_id`);
-    if (!rows.length) return fail(409);
-  });
+      if (!rows.length) return fail(409);
+    },
+    deadline,
+  );
 }
 
 export async function resolveAttempt(ctx: DeliveryContext, scope: OutflowScope, cmd: Resolution) {

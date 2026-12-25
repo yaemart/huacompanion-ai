@@ -17,6 +17,7 @@ import { digestOutflow } from "../../src/lib/finance/digest";
 
 type PaymentMode =
   | "direct"
+  | "mixed"
   | "collection"
   | "reduce"
   | "hundred"
@@ -44,16 +45,24 @@ async function initialPayments(p: Payload, db: pg.Client, mode: PaymentMode) {
       cut,
     };
   }
-  if (mode === "collection" || mode === "direct") {
+  if (mode === "mixed" || mode === "collection" || mode === "direct") {
     const direct = mode === "direct";
-    const a = await allocationFixture(
-      p,
-      db,
-      direct,
-      undefined,
-      undefined,
-      direct ? "direct-deposit" : "collection",
-    );
+    const cut =
+      mode === "mixed"
+        ? await (
+            await import("./finance-amendment-fixture")
+          ).amendmentFixture(p, db, 180, true, 100000, undefined, "collection")
+        : undefined;
+    const a =
+      cut?.a ??
+      (await allocationFixture(
+        p,
+        db,
+        direct,
+        undefined,
+        undefined,
+        direct ? "direct-deposit" : "collection",
+      ));
     const index = direct ? 1 : 2;
     const amount = a.plan.lines[index].amountMinor;
     const first = await a.command(await a.pay(amount), a.part(index, 0, amount));
@@ -65,9 +74,10 @@ async function initialPayments(p: Payload, db: pg.Client, mode: PaymentMode) {
       second: first,
       past,
       other: past,
-      installment: direct ? 2 : 3,
+      installment: direct ? 2 : cut ? 2 : 3,
       base: past.base,
-      revision: null,
+      cut,
+      revision: cut ? 1 : null,
     };
   }
   if (mode === "hundred") {
@@ -251,7 +261,7 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
     surplus = false,
     retainedMinor = mode === "reduce"
       ? 7000
-      : mode === "direct" || mode === "hundred" || mode === "collection"
+      : mode === "direct" || mode === "mixed" || mode === "hundred" || mode === "collection"
         ? 0
         : amended
           ? 30000
@@ -337,6 +347,7 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
                 refundableFeeMinor: 0,
                 nonRefundableFeeMinor:
                   mode === "hundred" ||
+                  mode === "mixed" ||
                   mode === "collection" ||
                   mode === "direct" ||
                   mode === "reduce" ||

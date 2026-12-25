@@ -26,7 +26,12 @@ export type RefundCommand = Extract<
 type Entry = RefundCommand["entries"][number];
 type Payment = LedgerState["payments"][number];
 
-async function paymentSource(ctx: DeliveryContext, state: LedgerState, e: Entry) {
+async function paymentSource(
+  ctx: DeliveryContext,
+  state: LedgerState,
+  e: Entry,
+  requestOnly: boolean,
+) {
   const proof = (
     await ctx.query(
       sql`SELECT root_id,customer_id FROM finance_payer_proofs WHERE payment_key=${e.paymentKey}`,
@@ -60,7 +65,11 @@ async function paymentSource(ctx: DeliveryContext, state: LedgerState, e: Entry)
       part.installmentRevision !== e.installmentRevision ||
       part.sourceVersion !== e.sourceVersion ||
       part.lineId !== e.lineId ||
-      coverage(0n, [{ A: d.amount - d.moved, ...d.outflow }]).free < BigInt(e.amountMinor)
+      // Preserve a signed demand when already-remitted funds must be returned.
+      // No proposal, consent or approval receives this intake-only allowance.
+      coverage(0n, [{ A: d.amount - d.moved, ...d.outflow }]).free +
+        (requestOnly && part.purpose === "collection" ? d.outflow.S : 0n) <
+        BigInt(e.amountMinor)
     )
       return fail(409);
   } else if (
@@ -217,7 +226,15 @@ export async function refundBasis(ctx: DeliveryContext, cmd: RefundCommand) {
   ).rows[0]?.owner_id;
   if (!owner || contract.fingerprint !== cmd.effectiveFingerprint) return fail(409);
   const sources = [];
-  for (const entry of cmd.entries) sources.push(await paymentSource(ctx, state, entry));
+  for (const entry of cmd.entries)
+    sources.push(
+      await paymentSource(
+        ctx,
+        state,
+        entry,
+        cmd.action === "request-refund" || cmd.action === "request-refund-for-case",
+      ),
+    );
   const customerID = sources[0].customerID;
   if (sources.some((s) => s.customerID !== customerID)) return fail(409);
   const lines = [];

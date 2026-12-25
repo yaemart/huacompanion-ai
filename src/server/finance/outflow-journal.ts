@@ -17,6 +17,7 @@ export async function appendOutflow(
   fact: string,
   metadata: object,
   writeParts: (event: number) => Promise<void>,
+  authorityExpiresAt?: string,
 ) {
   if (ctx.readOnly || scope.caseID !== cmd.caseID || scope.action !== cmd.action) return fail(403);
   const { caseID, termsID, actorID, kind } = scope;
@@ -44,12 +45,13 @@ export async function appendOutflow(
  VALUES(${event},${action},${caseID},${termsID},${prior?.object_key ?? randomUUID()},${revision},${prior?.id ?? null},${stored}::jsonb)`);
   await writeParts(event);
   const signature = signOutflow(ctx, cmd, result, event, fact, await outflowFacts(ctx, event));
-  const valid =
-    action === "propose-refund" ||
-    action === "agree-refund" ||
-    action === "approve-refund" ||
-    action === "propose-settlement" ||
-    action === "approve-settlement"
+  const valid = authorityExpiresAt
+    ? sql`clock_timestamp()<${authorityExpiresAt}::timestamptz`
+    : action === "propose-refund" ||
+        action === "agree-refund" ||
+        action === "approve-refund" ||
+        action === "propose-settlement" ||
+        action === "approve-settlement"
       ? sql`clock_timestamp()<${cmd.expiresAt}::timestamptz`
       : sql`true`;
   const receipt =

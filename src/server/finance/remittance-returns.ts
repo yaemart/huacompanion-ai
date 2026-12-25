@@ -1,5 +1,7 @@
 import { isDeepStrictEqual as same } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
+import { coverage } from "../../lib/finance/coverage";
+import { readBalances } from "./balances";
 import { digestOutflow } from "../../lib/finance/digest";
 import { normalizeReference, referenceVersion } from "../../lib/finance/reference";
 import type { OutflowCommand } from "../../lib/finance/types";
@@ -128,4 +130,53 @@ export async function remittanceReturn(
  VALUES(${event},${caseID},${currency},${amountMinor},${channel},${merchantAccountID},'inbound',${ref},${referenceVersion},${evidence.reference})`);
     }
   });
+}
+
+// Internal review by signed refund object, never a new hold or a promise of
+// credit. Two applications for the same source must not be added together.
+export async function remittanceGaps(ctx: DeliveryContext, caseID: number, objectID: number) {
+  const rows = await signedOutflows(ctx, caseID);
+  const request = rows.findLast((r) => r.objectID === objectID);
+  if (!request || !("aftercareKey" in request.cmd)) return fail(404);
+  if (request.cmd.action === "approve-refund" || request.cmd.action === "reject-refund") return [];
+  const state = await readBalances(ctx, caseID);
+  if (state.status !== "known") return fail(503);
+  const result = [];
+  for (const e of request.cmd.entries) {
+    if (e.kind !== "installment") continue;
+    const key = e.allocationKey;
+    const live = state.payments.find((p) => p.details.has(key))?.details.get(key);
+    if (!live || !live.outflow.S) continue;
+    const free = coverage(0n, [{ A: live.amount - live.moved, ...live.outflow }]).free;
+    const gap = BigInt(e.amountMinor) - free;
+    if (gap <= 0n) continue;
+    const approvals = new Map<number, bigint>();
+    for (const row of rows) {
+      if (row.cmd.action !== "approve-settlement") continue;
+      const part = row.facts.allocations?.find((a) => a.source?.source_key === key);
+      if (part) approvals.set(row.event, BigInt(part.part.amount_minor));
+    }
+    const outstanding = new Map<number, bigint>();
+    for (const { cmd, event } of rows) {
+      if (
+        cmd.action === "verify-outflow" &&
+        cmd.hold.kind === "settlement" &&
+        approvals.has(cmd.hold.approvalID)
+      ) {
+        outstanding.set(event, approvals.get(cmd.hold.approvalID)!);
+      } else if (cmd.action === "verify-remittance-return" && cmd.allocationKey === key) {
+        const prior = outstanding.get(cmd.originalEventID) ?? fail(503);
+        outstanding.set(cmd.originalEventID, prior - BigInt(cmd.amountMinor));
+      }
+    }
+    const sources = [...outstanding].filter(([, amount]) => amount > 0n);
+    if (sources.reduce((total, [, amount]) => total + amount, 0n) !== live.outflow.S)
+      return fail(503);
+    result.push({
+      allocationKey: key,
+      amountMinor: gap < live.outflow.S ? gap : live.outflow.S,
+      originalEvents: sources.map(([event]) => event),
+    });
+  }
+  return result;
 }

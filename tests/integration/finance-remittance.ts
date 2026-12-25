@@ -120,12 +120,30 @@ try {
       const id = await attempt.outgoing();
       await check(2000, 0, 0, 8000);
       await assert.rejects(f.prepare(5000, 0), { status: 409 });
+      const demands = await db.query(
+        "SELECT event_id FROM finance_outflows WHERE case_id=$1 AND action='request-refund' ORDER BY event_id",
+        [f.base.caseID],
+      );
+      assert.equal(demands.rowCount, 2);
+      const { remittanceGaps } = await import("../../src/server/finance/remittance-returns");
+      const { financeStorage } = await import("../../src/server/finance/storage");
+      const gaps = (objectID: number) =>
+        financeStorage(p, true, (ctx) => remittanceGaps(ctx, f.base.caseID, objectID));
+      const newRequest = Number(demands.rows[1].event_id);
+      const expected = [
+        { allocationKey: e.allocationKey, amountMinor: 3000n, originalEvents: [id] },
+      ];
+      assert.deepEqual(await gaps(newRequest), expected);
+      assert.deepEqual(await gaps(refund.objectID), expected);
       const wrong = await attempt.returned(id, 3000, 6, { attemptKey: randomUUID() });
       await assert.rejects(r.propose(wrong.record), { status: 409 });
       const back = await attempt.returned(id, 3000);
       await r.propose(back.record);
       await check(2000, 0, 0, 8000);
+      assert.deepEqual(await gaps(newRequest), expected);
       await r.approve(back.verify);
+      assert.deepEqual(await gaps(newRequest), []);
+      assert.deepEqual(await gaps(refund.objectID), []);
       await check(5000, 0, 0, 5000);
       await assert.rejects(r.propose((await attempt.returned(id, 5001, 8)).record), {
         status: 409,
@@ -139,6 +157,41 @@ try {
         "PASS unknown holds, verified beneficiary return restores 30, refund 50, no duplicate debit",
       );
     }
+    const mixed = await holdFixture(p, db, "mixed");
+    const invoice = await mixed.prepare(5000, 0);
+    const fixture = await import("../helpers/finance-remittance");
+    const account = await fixture.remittanceFixture(p, db, mixed, invoice.approval.entries[0]);
+    const expires = new Date(Date.now() + 8000).toISOString();
+    const soon = await account.prepare(1000, expires);
+    await soon.send();
+    await db.query(`CREATE FUNCTION delay_attempt() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN PERFORM pg_sleep(greatest(0,extract(epoch FROM '${expires}'::timestamptz-clock_timestamp()))+0.1); RETURN NEW; END $$;
+      CREATE TRIGGER delay_attempt BEFORE INSERT ON finance_outflow_attempts FOR EACH ROW EXECUTE FUNCTION delay_attempt()`);
+    try {
+      await assert.rejects(account.propose((await soon.attempt()).start), { status: 409 });
+    } finally {
+      await db.query(
+        "DROP TRIGGER delay_attempt ON finance_outflow_attempts; DROP FUNCTION delay_attempt()",
+      );
+    }
+    await soon.cancel();
+    const change = await mixed.cut!.prepare();
+    await change.approve();
+    await change.send();
+    await change.confirm(await change.command());
+    const { source } = await mixed.state();
+    Object.assign(mixed.base, {
+      termsVersion: source.version,
+      termsDigest: source.digest,
+      effectiveFingerprint: source.plan.effectiveFingerprint,
+      expectedCaseRevision: await mixed.a.f.revision(),
+    });
+    const kept = await account.prepare(1000);
+    await kept.send();
+
+    console.log(
+      "PASS expired start rolls back and retained collection survives an unrelated amendment",
+    );
     const { attemptFixture } = await import("../helpers/finance-refund-attempts");
     const rental = await attemptFixture(p, db, "direct");
     const direct = rental.a.plan.lines[1];

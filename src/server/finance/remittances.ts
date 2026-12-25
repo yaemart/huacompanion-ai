@@ -66,6 +66,12 @@ async function collection(ctx: DeliveryContext, cmd: Payable) {
     return fail(409);
   const d = payment.details.get(allocationKey) ?? fail(409);
   const line = state.installments.find((i) => i.installmentID === d.installmentID);
+  // An unrelated amendment may advance the overall plan. Pin the signed
+  // collection line across every version and never revive a closed installment.
+  const index = source.versions.findIndex(
+    (v) => v.version === cmd.termsVersion && v.digest === cmd.termsDigest,
+  );
+  const original = source.versions[index]?.plan.lines.find((l) => l.lineId === line?.lineId);
   if (
     !line ||
     line.purpose !== "collection" ||
@@ -75,7 +81,14 @@ async function collection(ctx: DeliveryContext, cmd: Payable) {
     line.pendingReview ||
     source.closed.has(line.installmentID) ||
     source.cancelled ||
-    source.digest !== cmd.termsDigest ||
+    !original ||
+    source.versions.slice(index + 1).some(
+      (v) =>
+        !same(
+          original,
+          v.plan.lines.find((l) => l.lineId === original.lineId),
+        ),
+    ) ||
     source.now < validFrom ||
     source.now >= validUntil ||
     dueAt >= validUntil ||
@@ -103,14 +116,15 @@ async function collection(ctx: DeliveryContext, cmd: Payable) {
     allocationRevision,
     free,
     now: source.now,
+    validUntil,
   };
 }
 
 export async function remittancePayable(ctx: DeliveryContext, scope: OutflowScope, cmd: Payable) {
   if (scope.payee.kind !== "company") return fail(403);
-  const source = await collection(ctx, cmd);
   const { caseID, contractVersion, currency, beneficiaryRef, dueAt, amountMinor } = cmd;
-  const fact = decisionSeal(ctx.p, "remittance-payable-v1", [digestOutflow(cmd), source.rootID]);
+  const seal = (rootID: number) =>
+    decisionSeal(ctx.p, "remittance-payable-v1", [digestOutflow(cmd), rootID]);
   if (cmd.action === "approve-payable") {
     const prior = (await signedOutflows(ctx, caseID)).findLast((r) => r.objectID === cmd.objectID);
     if (
@@ -118,6 +132,10 @@ export async function remittancePayable(ctx: DeliveryContext, scope: OutflowScop
       prior.cmd.action !== "propose-payable" ||
       prior.input !== cmd.proposalDigest ||
       prior.cmd.basisDigest !== cmd.basisDigest ||
+      prior.cmd.currency !== currency ||
+      prior.cmd.amountMinor !== amountMinor ||
+      prior.cmd.dueAt !== dueAt ||
+      prior.cmd.contractVersion !== contractVersion ||
       !same(prior.cmd.basis, cmd.basis)
     )
       return fail(409);
@@ -127,16 +145,36 @@ export async function remittancePayable(ctx: DeliveryContext, scope: OutflowScop
       { ...scope, capability: "propose-payable" },
       scope.actorID,
     );
-    return appendOutflow(ctx, scope, cmd, prior, fact, {}, async () => {});
+    const source = await collection(ctx, prior.cmd);
+    return appendOutflow(
+      ctx,
+      scope,
+      cmd,
+      prior,
+      seal(source.rootID),
+      {},
+      async () => {},
+      source.validUntil,
+    );
   }
+  const source = await collection(ctx, cmd);
   const key = source.entry.allocationKey;
   const existing = await ctx.query(sql`SELECT 1 FROM finance_payables WHERE collection_key=${key}`);
   if (existing.rows.length) return fail(409);
-  return appendOutflow(ctx, scope, cmd, undefined, fact, {}, async (event) => {
-    await registerSource(ctx, event, caseID, source);
-    await ctx.query(sql`INSERT INTO finance_payables(event_id,case_id,source_key,beneficiary,contract_version,kind,collection_key,due_at,currency,amount_minor)
+  return appendOutflow(
+    ctx,
+    scope,
+    cmd,
+    undefined,
+    seal(source.rootID),
+    {},
+    async (event) => {
+      await registerSource(ctx, event, caseID, source);
+      await ctx.query(sql`INSERT INTO finance_payables(event_id,case_id,source_key,beneficiary,contract_version,kind,collection_key,due_at,currency,amount_minor)
  VALUES(${event},${caseID},${source.agreementRef},${beneficiaryRef},${contractVersion},'remittance',${key},${dueAt}::timestamptz,${currency},${amountMinor})`);
-  });
+    },
+    source.validUntil,
+  );
 }
 
 // This batch admits a single collection allocation. The settlement writer must
@@ -152,6 +190,7 @@ export async function remittanceSource(ctx: DeliveryContext, cmd: Settlement) {
   const approval = history.findLast((r) => r.objectID === proposal?.objectID);
   if (
     !proposal ||
+    proposal.cmd.action !== "propose-payable" ||
     !approval ||
     approval.cmd.action !== "approve-payable" ||
     approval.cmd.proposalDigest !== proposal.input ||
@@ -160,7 +199,7 @@ export async function remittanceSource(ctx: DeliveryContext, cmd: Settlement) {
     approval.cmd.currency !== entry.currency
   )
     return fail(409);
-  const source = await collection(ctx, approval.cmd);
+  const source = await collection(ctx, proposal.cmd);
   if (
     source.destinationRef !== cmd.destinationRef ||
     source.allocationRevision !== entry.allocationRevision ||
@@ -168,7 +207,10 @@ export async function remittanceSource(ctx: DeliveryContext, cmd: Settlement) {
     source.now >= cmd.expiresAt
   )
     return fail(409);
-  return source;
+  return {
+    ...source,
+    deadline: source.validUntil < cmd.expiresAt ? source.validUntil : cmd.expiresAt,
+  };
 }
 
 // The approval event itself is J. Never create a second hold outside the journal.
@@ -214,12 +256,21 @@ export async function reserveRemittance(
       scope.actorID,
     );
   }
-  return appendOutflow(ctx, scope, cmd, prior, fact, {}, async (event) => {
-    await ctx.query(sql`INSERT INTO finance_settlements(event_id,case_id,beneficiary,destination_ref,currency,amount_minor)
+  return appendOutflow(
+    ctx,
+    scope,
+    cmd,
+    prior,
+    fact,
+    {},
+    async (event) => {
+      await ctx.query(sql`INSERT INTO finance_settlements(event_id,case_id,beneficiary,destination_ref,currency,amount_minor)
  VALUES(${event},${caseID},${cmd.beneficiaryRef},${cmd.destinationRef},${currency},${amountMinor})`);
-    await ctx.query(sql`INSERT INTO finance_settlement_allocations(event_id,case_id,beneficiary,currency,amount_minor,payable_id,allocation_revision)
+      await ctx.query(sql`INSERT INTO finance_settlement_allocations(event_id,case_id,beneficiary,currency,amount_minor,payable_id,allocation_revision)
  VALUES(${event},${caseID},${cmd.beneficiaryRef},${currency},${amountMinor},${payableID},${allocationRevision})`);
-  });
+    },
+    source.deadline,
+  );
 }
 
 export async function remittanceChain(
@@ -248,7 +299,8 @@ export async function remittanceChain(
       scope.actorID,
     );
     // J has already consumed capacity. Recheck the live mandate, not a second debit.
-    await remittanceSource(ctx, approval.cmd);
+    const { deadline } = await remittanceSource(ctx, approval.cmd);
+    return { latest, steps, source: undefined, deadline };
   }
   return { latest, steps, source: undefined };
 }
