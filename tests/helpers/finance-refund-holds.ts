@@ -15,10 +15,42 @@ import { decisionSeal } from "../../src/server/delivery/decision-transaction";
 import { parseOutflow } from "../../src/lib/finance/outflow-protocol";
 import { digestOutflow } from "../../src/lib/finance/digest";
 
-type PaymentMode = "single" | "split" | "siblings" | "amended" | "working";
+type PaymentMode = "reduce" | "hundred" | "single" | "split" | "siblings" | "amended" | "working";
 async function initialPayments(p: Payload, db: pg.Client, mode: PaymentMode) {
   const split = mode === "split";
   const siblings = mode === "siblings";
+  if (mode === "reduce") {
+    const { amendmentFixture } = await import("./finance-amendment-fixture");
+    const cut = await amendmentFixture(p, db, 420, false, 10000, undefined, "hundred");
+    const past = await refundHistory(p, cut.a, cut.original);
+    return {
+      a: cut.a,
+      first: cut.original,
+      second: cut.original,
+      past,
+      other: past,
+      installment: 0,
+      base: past.base,
+      revision: 2,
+      cut,
+    };
+  }
+  if (mode === "hundred") {
+    const a = await allocationFixture(p, db, false, undefined, "single", "hundred");
+    const first = await a.command(await a.pay(10000), a.part(0, 0, 10000));
+    await a.send(first);
+    const past = await refundHistory(p, a, first);
+    return {
+      a,
+      first,
+      second: first,
+      past,
+      other: past,
+      installment: 0,
+      base: past.base,
+      revision: null,
+    };
+  }
   if (mode === "working") {
     const { gateFixture } = await import("./finance-gate-fixture");
     const gate = await gateFixture(p, db, "waived");
@@ -110,6 +142,7 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
     installment,
     base: initial,
     revision,
+    cut,
     gate,
   } = await initialPayments(p, db, mode);
   const { caseID, body, independent, boss, principal, x } = a.f;
@@ -181,8 +214,9 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
     left: number,
     right: number,
     surplus = false,
-    retainedMinor = amended ? 30000 : 20000,
+    retainedMinor = mode === "reduce" ? 7000 : mode === "hundred" ? 0 : amended ? 30000 : 20000,
     evidenceRef = defaultEvidence,
+    aftercareKey = randomUUID(),
   ) => {
     const { payments, installments } = await state();
     const line = installments[siblings && right ? 1 : installment];
@@ -220,7 +254,7 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
     const common = {
       ...base,
       entries,
-      aftercareKey: randomUUID(),
+      aftercareKey,
       aftercareRevision: 1,
       refundTermsVersion: 1,
       basisDigest: base.termsDigest,
@@ -260,7 +294,8 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
                 origin: line.lineId,
                 retainedMinor,
                 refundableFeeMinor: 0,
-                nonRefundableFeeMinor: amended ? 0 : siblings ? 1 : 10000,
+                nonRefundableFeeMinor:
+                  mode === "hundred" || mode === "reduce" || amended ? 0 : siblings ? 1 : 10000,
                 evidenceRef,
               },
             ]
@@ -352,5 +387,5 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
       send: () => refundCommand(p, approver, approval),
     };
   };
-  return { a, gate, approver, proposer, prepare, base, overview, state, revoke, withdraw };
+  return { a, gate, cut, approver, proposer, prepare, base, overview, state, revoke, withdraw };
 }

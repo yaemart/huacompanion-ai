@@ -97,7 +97,7 @@ function apply(
   for (const { payment, part, totals, key, amount } of slices) {
     if (payment.pending) return fail(503);
     if (step === "hold") totals[pending] += amount;
-    else if (step === "return") totals.S -= amount;
+    else if (step === "return") totals[paid] -= amount;
     else {
       totals[pending] -= amount;
       if (step === "verify") totals[paid] += amount;
@@ -108,12 +108,12 @@ function apply(
       coverage(0n, [{ A: detail.amount - detail.moved, ...totals }]);
       part[pending] += step === "hold" ? amount : step === "return" ? 0n : -amount;
       if (step === "verify") part[paid] += amount;
-      if (step === "return") part.S -= amount;
+      if (step === "return") part[paid] -= amount;
       refreshCoverage(part);
     } else {
       const surplus = payment.surplus.get(key);
       if (!surplus) return fail(503);
-      if (step === "release") {
+      if (step === "release" || step === "return") {
         surplus.A -= amount;
         payment.unallocated += amount;
         payment.assigned -= amount;
@@ -270,6 +270,7 @@ function checkHold(res: Reservation, hold: Hold) {
 
 export function outflowReplay(ctx: DeliveryContext, state: LedgerState) {
   const holds = new Map<string, Reservation>();
+  const refunded = new Map<number, { slices: Slice[]; original: SignedOutflow }>();
   const remitted = new Map<number, Slice[]>();
   const returns = new Map<string, SignedOutflow>();
   return async (row: SignedOutflow) => {
@@ -339,8 +340,37 @@ export function outflowReplay(ctx: DeliveryContext, state: LedgerState) {
       slice.amount -= BigInt(cmd.amountMinor);
       return;
     }
-    // Later reversal support needs a separate signed compensating event.
-    if (cmd.action === "review-outflow-reversal" && cmd.decision === "approve") return fail(503);
+    if (cmd.action === "review-outflow-reversal" && cmd.decision === "approve") {
+      const entry = refunded.get(cmd.originalEventID) ?? fail(503);
+      const prior = entry.original.cmd;
+      const t = facts.transaction;
+      const proof = facts.evidence?.settlement;
+      if (
+        prior.action !== "verify-outflow" ||
+        entry.original.objectID !== cmd.objectID ||
+        prior.amountMinor !== cmd.amountMinor ||
+        prior.currency !== cmd.currency ||
+        !t ||
+        t.attempt_key !== null ||
+        t.direction !== "inbound" ||
+        t.channel !== prior.channel ||
+        t.merchant_account_id !== prior.merchantAccountID ||
+        t.amount_minor !== cmd.amountMinor ||
+        t.currency !== cmd.currency ||
+        t.normalization_version !== referenceVersion ||
+        !proof?.reference ||
+        t.normalized !== normalizeReference(t.channel, proof.reference) ||
+        !same(row.recoveryImpact, {
+          ...(entry.original.refundImpact as object),
+          direction: "increase",
+          originalEventID: cmd.originalEventID,
+        })
+      )
+        return fail(503);
+      refunded.delete(cmd.originalEventID);
+      apply(entry.slices, event, "refund", "return");
+      return;
+    }
     if (!("hold" in cmd)) return;
     const h = cmd.hold;
     const key = String(h.approvalID) + (h.kind === "refund" ? "/" + h.allocationKey : "");
@@ -409,6 +439,7 @@ export function outflowReplay(ctx: DeliveryContext, state: LedgerState) {
       checkTransaction(row, res.attempt);
       apply(res.slices, event, h.kind, "verify");
       if (h.kind === "settlement") remitted.set(event, res.slices);
+      else refunded.set(event, { slices: res.slices, original: row });
     } else if (cmd.action === "fail-outflow") {
       apply(res.slices, event, h.kind, "release");
     } else return fail(503);

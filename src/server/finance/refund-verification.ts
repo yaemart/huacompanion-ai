@@ -129,8 +129,18 @@ export async function postRefund(ctx: DeliveryContext, cmd: Verified, event: num
  VALUES(${event},${caseID},${attemptKey},${h.currency},${h.amountMinor},${cmd.channel},${cmd.merchantAccountID},
  'outbound',${ref},${referenceVersion},${cmd.evidence.reference}) ON CONFLICT DO NOTHING RETURNING event_id`);
   if (!transaction.rows.length) return fail(409);
+  await postPending(ctx, event, caseID, h.allocationKey);
+}
+
+export async function postPending(
+  ctx: DeliveryContext,
+  event: number,
+  caseID: number,
+  sourceKey: string,
+) {
+  const { query } = ctx;
   // Rule 1 marks the source for review. It never assumes a commission rate or supplier price.
   await query(sql`INSERT INTO finance_outflow_pending(event_id,case_id,purpose,source_key,rule_version)
- SELECT ${event},${caseID},purpose,${h.allocationKey},1 FROM
+ SELECT ${event},${caseID},purpose,${sourceKey},1 FROM
  (VALUES ('commission'),('supplier'),('reconciliation')) AS pending(purpose)`);
 }

@@ -60,7 +60,9 @@ async function sourcePayee(
   chain: SignedOutflow[],
   replay: boolean,
 ) {
-  const hold = "hold" in cmd && cmd.hold.kind === "refund" ? cmd.hold : null;
+  const target = "sourceKey" in cmd ? chain.find((r) => r.event === cmd.originalEventID)?.cmd : cmd;
+  const hold = target && "hold" in target && target.hold.kind === "refund" ? target.hold : null;
+  if ("sourceKey" in cmd && (!hold || target?.action !== "verify-outflow")) return fail(404);
   const refund =
     "aftercareKey" in cmd
       ? cmd

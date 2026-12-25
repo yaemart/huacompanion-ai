@@ -24,6 +24,7 @@ export async function amendmentFixture(
   siblings = false,
   paid = 100000,
   release?: (a: Awaited<ReturnType<typeof allocationFixture>>, itemID: number) => Promise<number>,
+  pricing?: "hundred",
 ) {
   const a = await allocationFixture(
     p,
@@ -31,6 +32,7 @@ export async function amendmentFixture(
     false,
     undefined,
     release ? "supplier" : siblings ? "siblings" : "single",
+    pricing,
   );
   const { plan, f } = a;
   const { caseID, actor, principal, x } = f;
