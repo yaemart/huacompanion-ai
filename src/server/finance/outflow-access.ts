@@ -60,8 +60,13 @@ async function sourcePayee(
   chain: SignedOutflow[],
   replay: boolean,
 ) {
+  const hold = "hold" in cmd && cmd.hold.kind === "refund" ? cmd.hold : null;
   const refund =
-    "aftercareKey" in cmd ? cmd : chain.find((r) => r.cmd.action === "approve-refund")?.cmd;
+    "aftercareKey" in cmd
+      ? cmd
+      : chain.find(
+          (r) => r.cmd.action === "approve-refund" && (!hold || r.event === hold.approvalID),
+        )?.cmd;
   const currency = state.source.plan.currency;
   if (
     ("currency" in cmd && cmd.currency !== currency) ||
@@ -71,7 +76,10 @@ async function sourcePayee(
     return fail(404);
   if (!refund || !("aftercareKey" in refund)) return { kind: "company" as const };
   let payee: OutflowScope["payee"] | undefined;
+  // outflowChain already matched the hold against the signed approval. A released
+  // sibling may since have been reallocated and must not strand this attempt.
   for (const entry of refund.entries) {
+    if (hold && entry.allocationKey !== hold.allocationKey) continue;
     const { rows } = await ctx.query(
       sql`SELECT root_id,payment_id,payer_ref,evidence_event,customer_id FROM finance_payer_proofs WHERE payment_key=${entry.paymentKey}`,
     );

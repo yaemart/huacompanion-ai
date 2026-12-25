@@ -15,13 +15,63 @@ import { decisionSeal } from "../../src/server/delivery/decision-transaction";
 import { parseOutflow } from "../../src/lib/finance/outflow-protocol";
 import { digestOutflow } from "../../src/lib/finance/digest";
 
-export async function holdFixture(
-  p: Payload,
-  db: pg.Client,
-  mode: "single" | "split" | "siblings" = "single",
-) {
-  const siblings = mode === "siblings";
+type PaymentMode = "single" | "split" | "siblings" | "amended" | "working";
+async function initialPayments(p: Payload, db: pg.Client, mode: PaymentMode) {
   const split = mode === "split";
+  const siblings = mode === "siblings";
+  if (mode === "working") {
+    const { gateFixture } = await import("./finance-gate-fixture");
+    const gate = await gateFixture(p, db, "waived");
+    const { a } = gate;
+    const booking = await gate.book();
+    const first = await a.command(await a.pay(100000), a.part(0, 0, 100000));
+    await a.send(first);
+    const past = await refundHistory(p, a, first);
+    await booking.wait();
+    await gate.start();
+    return {
+      a,
+      first,
+      second: first,
+      past,
+      other: past,
+      installment: 0,
+      base: past.base,
+      revision: 4,
+      gate,
+    };
+  }
+  if (mode === "amended") {
+    const { amendmentFixture } = await import("./finance-amendment-fixture");
+    const cut = await amendmentFixture(p, db);
+    const offer = await cut.prepare();
+    await offer.approve();
+    await offer.send();
+    await offer.confirm(await offer.command());
+    const { source } = await cut.balances();
+    const past = await refundHistory(p, cut.a, cut.original);
+    const revision = (
+      await db.query("SELECT max(revision) r FROM delivery_arrangements WHERE item_id=$1", [
+        cut.itemID,
+      ])
+    ).rows[0].r;
+    const base = {
+      ...past.base,
+      termsVersion: source.version,
+      termsDigest: source.digest,
+      effectiveFingerprint: source.plan.effectiveFingerprint,
+    };
+    return {
+      a: cut.a,
+      first: cut.original,
+      second: cut.original,
+      past,
+      other: past,
+      installment: 0,
+      base,
+      revision: revision ?? 1,
+    };
+  }
   const a = await allocationFixture(
     p,
     db,
@@ -31,8 +81,6 @@ export async function holdFixture(
     split ? "split" : undefined,
   );
   const installment = split ? 1 : 0;
-  const { caseID, body, independent, boss, principal, x } = a.f;
-  const expectedCustomerID = body.expectedCustomerID;
   const first = await a.command(await a.pay(60000), a.part(0, installment, 60000));
   await a.send(first);
   const past = await refundHistory(p, a, first, 15000);
@@ -46,6 +94,26 @@ export async function holdFixture(
   );
   await a.send(second);
   const other = await refundHistory(p, a, second);
+
+  return { a, first, second, past, other, installment, base: past.base, revision: null };
+}
+
+export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode = "single") {
+  const siblings = mode === "siblings";
+  const amended = mode === "amended";
+  const {
+    a,
+    first,
+    second,
+    past,
+    other,
+    installment,
+    base: initial,
+    revision,
+    gate,
+  } = await initialPayments(p, db, mode);
+  const { caseID, body, independent, boss, principal, x } = a.f;
+  const expectedCustomerID = body.expectedCustomerID;
   await financeStorage(p, false, async ({ query }) => {
     await query(sql`INSERT INTO finance_payer_proofs(payment_key,root_id,payment_id,payer_ref,evidence_event,customer_id)
  SELECT ${other.paymentKey},r.id,r.payment_id,(p.command->>'payerRef')::uuid,v.event_id,${expectedCustomerID}
@@ -60,7 +128,7 @@ export async function holdFixture(
   await a.grant(Number(independent.id), "cancel-outflow", 4);
   const revoke = await a.grant(Number(reviewer.id), "approve-refund", 1);
   const { at } = x.f;
-  const base = { ...past.base, expectedCaseRevision: await a.f.revision() };
+  const base = { ...initial, expectedCaseRevision: await a.f.revision() };
   const grants = [];
   for (const [grantRevision, capability] of [
     "view-funds",
@@ -113,7 +181,7 @@ export async function holdFixture(
     left: number,
     right: number,
     surplus = false,
-    retainedMinor = 20000,
+    retainedMinor = amended ? 30000 : 20000,
     evidenceRef = defaultEvidence,
   ) => {
     const { payments, installments } = await state();
@@ -124,7 +192,7 @@ export async function holdFixture(
       const e = h.approval.entries[0];
       const payment = payments.find((v) => v.id === (i ? second : first).objectID)!;
       const balanceRevision = payment.revision;
-      return surplus
+      return surplus && i === 1
         ? [
             {
               kind: "overpayment",
@@ -140,6 +208,7 @@ export async function holdFixture(
         : [
             {
               ...e,
+              ...(revision ? { itemKey: e.lineId, itemRevision: revision } : {}),
               amountMinor,
               balanceRevision,
               lineRevision: line.lineRevision,
@@ -185,13 +254,28 @@ export async function holdFixture(
       communication: "Fictional",
       pending: null,
       items: [
-        {
-          origin: surplus ? other.paymentKey : line.lineId,
-          retainedMinor: surplus ? 0 : retainedMinor,
-          refundableFeeMinor: 0,
-          nonRefundableFeeMinor: surplus ? 0 : siblings ? 1 : 10000,
-          evidenceRef,
-        },
+        ...(left || !surplus
+          ? [
+              {
+                origin: line.lineId,
+                retainedMinor,
+                refundableFeeMinor: 0,
+                nonRefundableFeeMinor: amended ? 0 : siblings ? 1 : 10000,
+                evidenceRef,
+              },
+            ]
+          : []),
+        ...(surplus
+          ? [
+              {
+                origin: other.paymentKey,
+                retainedMinor: 0,
+                refundableFeeMinor: 0,
+                nonRefundableFeeMinor: 0,
+                evidenceRef: randomUUID(),
+              },
+            ]
+          : []),
       ],
     };
     const signature = decisionSeal(p, "refund-assessment-v1", [
@@ -268,5 +352,5 @@ export async function holdFixture(
       send: () => refundCommand(p, approver, approval),
     };
   };
-  return { a, approver, proposer, prepare, base, overview, state, revoke, withdraw };
+  return { a, gate, approver, proposer, prepare, base, overview, state, revoke, withdraw };
 }
