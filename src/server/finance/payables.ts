@@ -1,3 +1,4 @@
+import { commissionPayable } from "./commission-payable";
 import { isDeepStrictEqual as same } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
@@ -35,7 +36,9 @@ function parse(
       cmd.action === "record-remittance-return" ||
       cmd.action === "verify-remittance-return" ||
       ((cmd.action === "propose-payable" || cmd.action === "approve-payable") &&
-        (cmd.basis.kind === "service" || cmd.basis.kind === "remittance"))
+        (cmd.basis.kind === "service" ||
+          cmd.basis.kind === "remittance" ||
+          cmd.basis.kind === "commission"))
     )
       return cmd;
   } catch {
@@ -120,6 +123,7 @@ export async function proposePayable(ctx: DeliveryContext, scope: OutflowScope, 
     dueAt,
     basisDigest,
   } = cmd;
+  if (b.kind === "commission") return commissionPayable(ctx, scope, cmd);
   if (b.kind === "remittance") return remittancePayable(ctx, scope, cmd);
   if (b.kind !== "service" || scope.payee.kind !== "company") return fail(403);
   const id = await item(ctx, caseID, b.itemKey);

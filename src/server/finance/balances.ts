@@ -236,6 +236,8 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
          AND to_regclass('public.finance_allocation_batches') IS NOT NULL
          AND to_regclass('public.finance_payment_roots') IS NOT NULL
          AND to_regclass('public.finance_adjustments') IS NOT NULL
+         AND to_regclass('public.finance_commission_events') IS NOT NULL
+         AND to_regclass('public.finance_commission_decision') IS NOT NULL
          AND to_regclass('public.finance_adjustment_audits') IS NOT NULL
          AND to_regclass('public.finance_adjustment_blocks') IS NOT NULL
          AND to_regclass('public.finance_transfer_events') IS NOT NULL
@@ -250,7 +252,7 @@ export async function readBalances(ctx: DeliveryContext, caseID: number, termsID
        FROM payload_migrations WHERE name LIKE '%\\_finance\\_%' ORDER BY name DESC LIMIT 1`,
   );
   if (
-    version.rows[0]?.name !== "20261225_223000_finance_service_evidence" ||
+    version.rows[0]?.name !== "20261226_073000_finance_commission" ||
     version.rows[0].ready !== true
   )
     return fail(503);

@@ -1,3 +1,4 @@
+import type { LiveCommission } from "./commission-adjustments";
 import { isDeepStrictEqual as same } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
 import { normalizeReference, referenceVersion } from "../../lib/finance/reference";
@@ -128,7 +129,13 @@ export function refundImpact(cmd: Verified, purpose: string) {
   };
 }
 
-export async function postRefund(ctx: DeliveryContext, cmd: Verified, event: number, ref: string) {
+export async function postRefund(
+  ctx: DeliveryContext,
+  cmd: Verified,
+  event: number,
+  ref: string,
+  commission?: LiveCommission,
+) {
   const { query } = ctx;
   const { caseID, attemptKey, hold: h } = cmd;
   const transaction = await query(sql`INSERT INTO finance_outflow_transactions
@@ -136,7 +143,7 @@ export async function postRefund(ctx: DeliveryContext, cmd: Verified, event: num
  VALUES(${event},${caseID},${attemptKey},${h.currency},${h.amountMinor},${cmd.channel},${cmd.merchantAccountID},
  'outbound',${ref},${referenceVersion},${cmd.evidence.reference}) ON CONFLICT DO NOTHING RETURNING event_id`);
   if (!transaction.rows.length) return fail(409);
-  if (h.kind === "refund") await postPending(ctx, event, caseID, h.allocationKey);
+  if (h.kind === "refund") await postPending(ctx, event, caseID, h.allocationKey, commission);
 }
 
 export async function postPending(
@@ -144,10 +151,12 @@ export async function postPending(
   event: number,
   caseID: number,
   sourceKey: string,
+  commission?: LiveCommission,
 ) {
   const { query } = ctx;
   // Rule 1 marks the source for review. It never assumes a commission rate or supplier price.
   await query(sql`INSERT INTO finance_outflow_pending(event_id,case_id,purpose,source_key,rule_version)
  SELECT ${event},${caseID},purpose,${sourceKey},1 FROM
  (VALUES ('commission'),('supplier'),('reconciliation')) AS pending(purpose)`);
+  await commission?.(event);
 }

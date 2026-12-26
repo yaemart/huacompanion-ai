@@ -1,3 +1,4 @@
+import { liveCommission } from "./commission-adjustments";
 import { isDeepStrictEqual as same } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
 import { digestOutflow } from "../../lib/finance/digest";
@@ -127,7 +128,10 @@ export async function resolveAttempt(ctx: DeliveryContext, scope: OutflowScope, 
     metadata.refundImpact = refundImpact(cmd, purpose);
   }
   const fact = decisionSeal(ctx.p, "attempt-v1", [digestOutflow(cmd), metadata]);
+  const commission =
+    metadata.refundImpact?.kind === "revenue" ? await liveCommission(ctx, cmd) : undefined;
   return appendOutflow(ctx, scope, cmd, latest, fact, metadata, async (event) => {
-    if (cmd.action === "verify-outflow") await postRefund(ctx, cmd, event, ref ?? fail(503));
+    if (cmd.action === "verify-outflow")
+      await postRefund(ctx, cmd, event, ref ?? fail(503), commission);
   });
 }
