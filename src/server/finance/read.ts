@@ -1,3 +1,4 @@
+import { signedOutflows } from "./outflow-history";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 import { isOperator, isFinance, relationID } from "../../cms/access";
@@ -21,6 +22,9 @@ export type FinanceQuery = {
   limit?: number;
   lineId?: string;
   evidencePaymentID?: number;
+  outflowEvidenceEventID?: number;
+  outflowSearch?: string;
+  beneficiaryRef?: string;
   day?: Day;
 };
 type Ledger = Awaited<ReturnType<typeof readBalances>>;
@@ -70,6 +74,15 @@ export type StaffFundsView = CustomerFundsView & {
     directMinor: string;
     unallocatedMinor: string;
   }[];
+  outflowEvidence?: { eventID: number; reference: string };
+  outflowPage?: Awaited<ReturnType<typeof dailyReport>>["rows"];
+  statement?: {
+    currency: string;
+    businessDate: string;
+    kind: string;
+    direction: string;
+    amountMinor: string;
+  }[];
   evidence?: { paymentID: number; reference: string };
   day?: Awaited<ReturnType<typeof dailyReport>>;
 };
@@ -77,7 +90,19 @@ const id = (x: number) => Number.isSafeInteger(x) && x > 0 && x <= 2147483647;
 function query(raw: FinanceQuery) {
   try {
     const { caseID, limit = 50, offset = 0, lineId, evidencePaymentID, day } = raw;
+    const { outflowSearch, outflowEvidenceEventID, beneficiaryRef } = raw;
+    const modes = [outflowSearch, outflowEvidenceEventID, beneficiaryRef].filter(
+      (x) => x !== undefined,
+    ).length;
     if (
+      modes > 1 ||
+      (modes && !day) ||
+      (outflowEvidenceEventID !== undefined && !id(outflowEvidenceEventID)) ||
+      (outflowSearch !== undefined &&
+        (typeof outflowSearch !== "string" || outflowSearch.length > 64)) ||
+      (beneficiaryRef !== undefined &&
+        (typeof beneficiaryRef !== "string" ||
+          !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(beneficiaryRef))) ||
       !id(caseID) ||
       !id(limit) ||
       limit > 100 ||
@@ -91,7 +116,18 @@ function query(raw: FinanceQuery) {
           evidencePaymentID !== undefined)) ||
       (evidencePaymentID !== undefined && (!id(evidencePaymentID) || day !== undefined)) ||
       Object.keys(raw).some(
-        (k) => !["caseID", "limit", "offset", "lineId", "evidencePaymentID", "day"].includes(k),
+        (k) =>
+          ![
+            "caseID",
+            "limit",
+            "offset",
+            "lineId",
+            "evidencePaymentID",
+            "day",
+            "outflowSearch",
+            "outflowEvidenceEventID",
+            "beneficiaryRef",
+          ].includes(k),
       )
     )
       throw Error();
@@ -101,6 +137,9 @@ function query(raw: FinanceQuery) {
       offset,
       lineId,
       evidencePaymentID,
+      outflowSearch,
+      outflowEvidenceEventID,
+      beneficiaryRef,
       day: day === undefined ? undefined : parseDay(day),
     };
   } catch {
@@ -224,9 +263,19 @@ export async function readFinance(
   raw: FinanceQuery,
   missingScope: "empty" | "not-found" = "empty",
 ): Promise<StaffFundsView> {
-  const { caseID, lineId, offset, limit, evidencePaymentID, day } = query(raw);
+  const {
+    caseID,
+    lineId,
+    offset,
+    limit,
+    evidencePaymentID,
+    day,
+    outflowSearch,
+    outflowEvidenceEventID,
+    beneficiaryRef,
+  } = query(raw);
   return protectedFinance(() =>
-    financeStorage(p, !evidencePaymentID, async (ctx) => {
+    financeStorage(p, !evidencePaymentID && !outflowEvidenceEventID, async (ctx) => {
       const view: StaffFundsView = { caseID, total: 0, installments: [], payments: [], cash: [] };
       const scope = await fundsScope(ctx, user, caseID);
       if (!scope) {
@@ -239,6 +288,63 @@ export async function readFinance(
       const state = await readBalances(ctx, caseID);
       if (evidencePaymentID) {
         view.evidence = await inspect(ctx, user, scope.teamID, caseID, evidencePaymentID, state);
+        return view;
+      }
+      if (day && (outflowSearch !== undefined || outflowEvidenceEventID || beneficiaryRef)) {
+        const report = await dailyReport(ctx, caseID, day, state);
+        const allowed = report.rows.filter((r) => r.eventID !== undefined);
+        if (outflowEvidenceEventID) {
+          const grant = {
+            teamID: scope.teamID,
+            caseID,
+            payee: day.payee,
+            capability: "read-evidence" as const,
+          };
+          const actor = await requireStaffGrant(ctx, user, grant);
+          const eventID = outflowEvidenceEventID;
+          if (!allowed.some((r) => r.eventID === eventID)) return fail(404);
+          const reference =
+            (await signedOutflows(ctx, caseID)).find((r) => r.event === eventID)?.facts.evidence
+              ?.reference ?? fail(404);
+          await ctx.query(sql`INSERT INTO finance_outflow_reads(staff_id,case_id,event_id,evidence)
+ VALUES(${actor.id},${caseID},${eventID},${reference})`);
+          await requireStaffGrant(ctx, user, grant);
+          view.outflowEvidence = { eventID, reference };
+        } else if (beneficiaryRef) {
+          const ids = new Set(
+            (await signedOutflows(ctx, caseID)).flatMap(({ cmd: c, facts: f }) =>
+              c.action === "propose-payable" && c.beneficiaryRef === beneficiaryRef
+                ? [(f.payable ?? f.remittance ?? f.commission)?.payable_id]
+                : [],
+            ),
+          );
+          const items = allowed.flatMap((r) =>
+            r.issues.includes("unverified")
+              ? []
+              : (r.portions ?? [])
+                  .filter((part) => part.payableID && ids.has(part.payableID))
+                  .map((part) => ({
+                    currency: day.currency,
+                    businessDate: day.businessDate,
+                    kind: part.kind,
+                    direction: r.direction,
+                    amountMinor: part.amountMinor,
+                  })),
+          );
+          view.total = items.length;
+          view.statement = items.slice(offset, offset + limit);
+        } else {
+          const term = outflowSearch?.trim().toLowerCase() ?? "";
+          const items = allowed.filter((r) =>
+            [r.sourceKey, r.kind, ...r.issues, ...(r.portions ?? []).map((p) => p.kind)].some((s) =>
+              s?.includes(term),
+            ),
+          );
+          view.total = items.length;
+          view.outflowPage = items.slice(offset, offset + limit);
+        }
+        await dayGrant(ctx, user, caseID, day);
+        await recheckFundsScope(ctx, user, caseID, scope);
         return view;
       }
       const visible = visibleInstallments(state, scope);

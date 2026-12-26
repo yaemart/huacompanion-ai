@@ -1,3 +1,4 @@
+import { outflowDay, type Portion } from "./outflow-day";
 import { createHash } from "node:crypto";
 import { sql } from "@payloadcms/db-postgres";
 import { catalogInstant, quoteLocalTime } from "../../lib/quote-time";
@@ -34,7 +35,8 @@ function pendingKey(channel: string, reference: string) {
   }
 }
 function entry(raw: Record<string, unknown>, d: Day, index: number) {
-  const { reference, amountMinor, occurredAt, status } = raw;
+  const { reference, amountMinor, occurredAt, status, direction = "inbound" } = raw;
+  if (direction !== "inbound" && direction !== "outbound") return fail(503);
   if (
     typeof reference !== "string" ||
     typeof occurredAt !== "string" ||
@@ -47,7 +49,8 @@ function entry(raw: Record<string, unknown>, d: Day, index: number) {
   )
     return fail(503);
   return {
-    key: normalizeReference(d.channel, reference),
+    direction: direction as "inbound" | "outbound",
+    key: direction + ":" + normalizeReference(d.channel, reference),
     amountMinor,
     utc: catalogInstant(occurredAt),
     offset: occurredAt.trim().match(/(Z|[+-]\d\d:?\d\d)$/i)?.[0] ?? fail(503),
@@ -58,6 +61,10 @@ function entry(raw: Record<string, unknown>, d: Day, index: number) {
 type Entry = ReturnType<typeof entry>;
 export type Match = {
   sourceKey: string;
+  direction: "inbound" | "outbound";
+  eventID?: number;
+  kind?: string;
+  portions?: Portion[];
   paymentID: number | null;
   businessDate: string;
   occurredUTC: string;
@@ -112,11 +119,13 @@ export async function dailyReport(ctx: DeliveryContext, caseID: number, d: Day, 
   const keys = rows.map((r) => {
     const cmd = parsePayment(r.command, false);
     if (cmd.action !== "register-payment") return fail(503);
-    return pendingKey(d.channel, cmd.reference);
+    const key = pendingKey(d.channel, cmd.reference);
+    return key ? "inbound:" + key : null;
   });
   const duplicates = new Set<string>();
   const seen = new Set<string>();
-  for (const key of keys)
+  const outgoing = await outflowDay(ctx, { ...d, caseID, state }, 0);
+  for (const key of [...keys, ...outgoing.movements.map((m) => m.key)])
     if (key) {
       if (seen.has(key)) duplicates.add(key);
       seen.add(key);
@@ -178,6 +187,7 @@ export async function dailyReport(ctx: DeliveryContext, caseID: number, d: Day, 
     if (p?.unallocated) issues.push("unallocated");
     const bookedUTC = new Date(String(r.occurred_at)).toISOString();
     matches.push({
+      direction: "inbound",
       sourceKey: "payment:" + r.id,
       paymentID: Number(r.id),
       businessDate: d.businessDate,
@@ -192,12 +202,28 @@ export async function dailyReport(ctx: DeliveryContext, caseID: number, d: Day, 
       hold,
     });
   }
+  for (const { key, match } of outgoing.movements) {
+    const sources = groups.get(key) ?? [];
+    const line = sources.find((s) => !consumed.has(s.index));
+    if (line) {
+      consumed.add(line.index);
+      match.statementMinor = String(line.amountMinor);
+      match.originalOffset = line.offset;
+      if (line.status === "unknown") match.issues.push("unknown");
+      if (match.statementMinor !== match.amountMinor || line.utc !== match.occurredUTC)
+        match.issues.push("mismatch");
+    } else match.issues.push("missing-evidence");
+    if (sources.length > 1 || duplicates.has(key)) match.issues.push("duplicate");
+    match.hold = match.issues.length > 0;
+    matches.push(match);
+  }
   for (const line of bank)
     if (!consumed.has(line.index)) {
       const issues = ["unmatched"];
       if (line.status === "unknown") issues.push("unknown");
       if (groups.get(line.key)!.length > 1) issues.push("duplicate");
       matches.push({
+        direction: line.direction,
         sourceKey: "statement:" + statement.id + ":" + line.index,
         paymentID: null,
         businessDate: d.businessDate,
@@ -220,7 +246,7 @@ export async function dailyReport(ctx: DeliveryContext, caseID: number, d: Day, 
         dueAt: new Date(String(previous.due_at)).toISOString(),
       }
     : null;
-  const cutoffEventID = Math.max(cutoff, last?.eventID ?? 0);
+  const cutoffEventID = Math.max(cutoff, outgoing.cutoff, last?.eventID ?? 0);
   // The signed installments have a payee and a currency, but no merchant account.
   // Keep outstanding obligations separate from the selected day's bank totals.
   const due = state.installments
@@ -237,8 +263,29 @@ export async function dailyReport(ctx: DeliveryContext, caseID: number, d: Day, 
       dueAtSchedule: i.dueAtSchedule,
       gapMinor: String(i.gap),
     }));
-  const sourceDigest = hash([scope, statement.id, bank, cutoffEventID, matches, last, due]);
+  const range = {
+    provider,
+    channel: d.channel,
+    merchantAccountID: d.merchantAccountID,
+    currency: d.currency,
+    businessDate: d.businessDate,
+    timeZone: "Asia/Shanghai",
+  };
+  const outflow = outgoing.summary;
+  const sourceDigest = hash([
+    scope,
+    statement.id,
+    bank,
+    cutoffEventID,
+    matches,
+    last,
+    due,
+    range,
+    outflow,
+  ]);
   return {
+    range,
+    outflow,
     sourceDigest,
     cutoffEventID,
     due,

@@ -277,6 +277,13 @@ try {
     ).rows[0].ref;
     const entries = [
       {
+        direction: "outbound",
+        reference: ref,
+        amountMinor: 199,
+        occurredAt: "2025-01-02T00:15:00+08:00",
+        status: "settled",
+      },
+      {
         reference: ref,
         amountMinor: 199,
         occurredAt: "2025-01-02T00:15:00+08:00",
@@ -298,6 +305,12 @@ try {
       );
       await b.until(
         async () => (await b.evaluate("document.body.innerText.includes('记录不符')")) === true,
+      );
+      assert.equal(
+        await b.evaluate(
+          "document.querySelector('#desk-4 article').innerText.includes('出款渠道记录')",
+        ),
+        true,
       );
       await b.click("确认本版日结并记录差异");
       await b.until(

@@ -13,6 +13,7 @@ export async function assertLedgerVersion(ctx: DeliveryContext): Promise<void> {
   const version = await ctx
     .query(
       sql`SELECT public.finance_ledger_version() AS version,
+        to_regclass('public.finance_outflow_reads') IS NOT NULL AND
         to_regclass('public.finance_commission_events') IS NOT NULL AND to_regclass('public.finance_commission_decision') IS NOT NULL AND
         to_regclass('public.finance_service_predecessor') IS NOT NULL AND to_regclass('public.finance_service_acceptance') IS NOT NULL AND
         to_regclass('public.finance_one_recovery') IS NOT NULL AND to_regclass('public.finance_recovery_source') IS NOT NULL AND
@@ -31,7 +32,7 @@ export async function assertLedgerVersion(ctx: DeliveryContext): Promise<void> {
   if (
     row?.version !== 2 ||
     row.complete !== true ||
-    row.migration !== "20261226_073000_finance_commission"
+    row.migration !== "20261226_143000_finance_outflow_day"
   )
     throw new CrmError("资金账本版本无法核实", 503);
   if (!ctx.readOnly) await ctx.query(sql`SELECT set_config('hua.finance_ledger','2',true)`);

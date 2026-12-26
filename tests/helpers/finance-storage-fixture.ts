@@ -1,3 +1,4 @@
+import { down as downDay } from "../../src/migrations/20261226_143000_finance_outflow_day";
 import { down as downCommission } from "../../src/migrations/20261226_073000_finance_commission";
 import { down as downSegments } from "../../src/migrations/20261225_223000_finance_service_evidence";
 import { down as downRecoveries } from "../../src/migrations/20261225_200000_finance_refund_reversals";
@@ -115,6 +116,13 @@ export async function upgrade(
 ) {
   const steps = [
     [
+      "20261226_143000_finance_outflow_day",
+      (client: pg.Client) =>
+        downDay({
+          db: { execute: (statement: string) => client.query(statement) },
+        } as unknown as MigrateDownArgs),
+    ],
+    [
       "20261226_073000_finance_commission",
       (client: pg.Client) =>
         downCommission({
@@ -165,7 +173,7 @@ export async function upgrade(
       : identityOnly
         ? 10
         : 11;
-  const selected = steps.slice(0, last + 4);
+  const selected = steps.slice(0, last + 5);
   const names = selected.map(([name]) => name);
   await db.query("BEGIN");
   try {
@@ -237,11 +245,9 @@ export async function upgrade(
   migrate();
   assert.deepEqual(await databaseFingerprints(db, old), old);
   const first = await databaseFingerprints(db);
-  assert.equal(
-    first.filter((r) => r.table.startsWith("finance_")).length,
-    30 + outflowTables.length,
-  );
-  for (const name of outflowTables) assert.equal(first.find((r) => r.table === name)?.count, "0");
+  const added = [...outflowTables, "finance_outflow_reads"];
+  assert.equal(first.filter((r) => r.table.startsWith("finance_")).length, 30 + added.length);
+  for (const name of added) assert.equal(first.find((r) => r.table === name)?.count, "0");
   migrate();
   assert.deepEqual(await databaseFingerprints(db), first);
 }

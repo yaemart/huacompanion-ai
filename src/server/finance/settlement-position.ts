@@ -187,5 +187,15 @@ export function project(rows: Row[], id: number, now: string) {
     available: due ? balance.available : 0n,
     refundPending: pending.size > 0,
   };
-  return { source, state, changedAt, reservedAt, disputes, removed, held, paused };
+  return {
+    source,
+    state,
+    net: BigInt(limit) + increases - reductions,
+    changedAt,
+    reservedAt,
+    disputes,
+    removed,
+    held,
+    paused,
+  };
 }

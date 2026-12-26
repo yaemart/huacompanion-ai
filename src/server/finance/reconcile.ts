@@ -66,7 +66,7 @@ export async function reconcile(
   const version = (day.previous?.revision ?? 0) + 1;
   const actor = cmd.expectedActorID;
   const dueAt = new Date(Date.parse(state.source.now) + 86400000).toISOString();
-  const report = JSON.stringify(day);
+  const report = JSON.stringify({ ...day, review: { scope, version, ownerID: actor, dueAt } });
   const input = digestCommand(cmd);
   const fact = hash([scope, day.statementID, previous, report, dueAt]);
   const { rows } =

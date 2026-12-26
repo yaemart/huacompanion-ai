@@ -2,8 +2,15 @@ import { useRef, useState } from "react";
 import type { StaffFundsView } from "../../server/finance/read";
 import type { Day } from "../../server/finance/daily-report";
 import { quoteTimeLabel } from "../../lib/quote-time";
-import { api, amount, payeeName, read, type DeskProps } from "./desk-client";
+import { api, amount, movementLabel, payeeName, read, type DeskProps } from "./desk-client";
 
+const payableStatuses: Record<string, string> = {
+  draft: "草稿",
+  approved: "未到期",
+  due: "到期",
+  settled: "已结清",
+  "partially-settled": "部分结算",
+};
 const issues: Record<string, string> = {
   "invalid-reference": "无效流水号",
   unverified: "未核实",
@@ -13,7 +20,8 @@ const issues: Record<string, string> = {
   mismatch: "记录不符",
   "correction-pending": "待更正",
   unallocated: "尚未分配",
-  unmatched: "无匹配入款",
+  unmatched: "无匹配流水",
+  "outflow-pending": "出款待核",
 };
 type Report = { scope: Day; day: NonNullable<StaffFundsView["day"]> };
 export function Reconcile({ view, signal, submit }: DeskProps) {
@@ -114,8 +122,7 @@ export function Reconcile({ view, signal, submit }: DeskProps) {
           )}
           {report.day.rows.map((r) => (
             <p key={r.sourceKey}>
-              {r.paymentID ? "入款 #" + r.paymentID : "渠道记录 " + r.sourceKey} · 账本{" "}
-              {amount(r.amountMinor, report.scope.currency)}
+              {movementLabel(r)} · 账本 {amount(r.amountMinor, report.scope.currency)}
               {" · "}渠道{" "}
               {r.statementMinor === null ? "缺失" : amount(r.statementMinor, report.scope.currency)}{" "}
               · {r.issues.map((k) => issues[k] ?? "待复核").join("、") || "一致"}
@@ -127,6 +134,41 @@ export function Reconcile({ view, signal, submit }: DeskProps) {
               入账日 {r.bookingDay ?? "未入账"}
             </p>
           ))}
+          <p>
+            截至事件 #{report.day.cutoffEventID} · 当日核实出款{" "}
+            {amount(report.day.outflow.paidMinor, report.scope.currency)} · 冲正及返还入款{" "}
+            {amount(report.day.outflow.returnedMinor, report.scope.currency)}
+          </p>
+          {(report.day.outflow.pending.length > 0 || report.day.outflow.payables.length > 0) && (
+            <details open>
+              <summary>该主体本单的当前出款及应付（不计入当日流水）</summary>
+              {report.day.outflow.pending.map((item) => (
+                <p key={item.eventID}>
+                  {item.kind === "refund" ? "退款" : "结算"} #{item.eventID} ·{" "}
+                  {item.status === "unknown" ? "结果未知" : "处理中"} ·{" "}
+                  {amount(item.amountMinor, item.currency)}
+                </p>
+              ))}
+              {report.day.outflow.payables.map((item) => (
+                <p key={item.payableID}>
+                  {item.kind === "commission"
+                    ? "佣金"
+                    : item.kind === "remittance"
+                      ? "代收划付"
+                      : "供应款"}{" "}
+                  #{item.payableID} · {payableStatuses[item.status] ?? "待复核"} · 到期{" "}
+                  {quoteTimeLabel(item.dueAt)} · 原额{" "}
+                  {amount(item.amountMinor, report.scope.currency)} · 调整后{" "}
+                  {amount(item.netMinor, report.scope.currency)} · 已付{" "}
+                  {amount(item.settledMinor, report.scope.currency)} · 占额{" "}
+                  {amount(item.heldMinor, report.scope.currency)} · 争议冻结{" "}
+                  {amount(item.disputedMinor, report.scope.currency)} · 待追回{" "}
+                  {amount(item.recoveryMinor, report.scope.currency)}
+                  {item.refundPending && " · 退款待核"}
+                </p>
+              ))}
+            </details>
+          )}
           {report.day.due.length > 0 && (
             <details>
               <summary>该收款方在本单的分期缺口（不计入当日流水差异）</summary>
