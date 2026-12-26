@@ -1,3 +1,4 @@
+import { dayRestrictions } from "./day-receipts";
 import { sql } from "@payloadcms/db-postgres";
 import { isDeepStrictEqual as same } from "node:util";
 import { digestOutflow } from "../../lib/finance/digest";
@@ -60,6 +61,7 @@ export async function settlementPosition(ctx: DeliveryContext, caseID: number, p
     !(await serviceReview(ctx, rows, source))
   )
     state.available = 0n;
+  if ((await dayRestrictions(ctx, caseID)).payables.has(payableID)) state.available = 0n;
   return state;
 }
 
@@ -74,11 +76,13 @@ async function validate(
   let deadline = cmd.expiresAt;
   let account: { channel: string; merchantAccountID: number } | undefined;
   const reviews = [];
+  const { payables } = await dayRestrictions(ctx, cmd.caseID);
   if (now >= deadline) return fail(409);
   for (const e of [...cmd.entries].sort((a, b) => a.payableID - b.payableID)) {
     const { source, state, changedAt, reservedAt, held, paused } = project(rows, e.payableID, now);
     const p = source.cmd;
     if (
+      payables.has(e.payableID) ||
       !source.approval ||
       p.dueAt > now ||
       p.beneficiaryRef !== cmd.beneficiaryRef ||

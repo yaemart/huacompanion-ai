@@ -263,7 +263,7 @@ export async function verifyOutflowConstraints(
   for (const statement of [
     "UPDATE finance_payables SET amount_minor=2",
     "DELETE FROM finance_refunds",
-    "TRUNCATE " + outflowTables.join(","),
+    "TRUNCATE " + [...outflowTables, "finance_outflow_reads"].join(","),
   ])
     await assert.rejects(
       probe(() => db.query(statement)),

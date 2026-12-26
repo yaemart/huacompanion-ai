@@ -1,3 +1,5 @@
+import { openAttempts } from "./outflow-day";
+import { signedOutflows } from "./outflow-history";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 import { isDeepStrictEqual } from "node:util";
@@ -238,6 +240,12 @@ export async function readDesk(p: Payload, user: CrmActor, caseID: number) {
         canCorrect: can("request-correction", id) && !pmt.pending && pmt.principal > 0n,
       });
     }
+    const providers = grants.get("reconcile") ?? new Set<number>();
+    const journal = providers.size ? await signedOutflows(ctx, caseID) : [];
+    const openOutflows = [...providers].map((provider) => ({
+      provider,
+      count: openAttempts(journal, ledger, provider).length,
+    }));
     const moves = ledger.status === "known" ? await transfers(ctx, a, ledger) : [];
     if (!isDeepStrictEqual(a, await permissions(ctx, user, caseID))) return fail(403);
     return {
@@ -250,6 +258,7 @@ export async function readDesk(p: Payload, user: CrmActor, caseID: number) {
       terms,
       installments,
       moves,
+      openOutflows,
       reconcile: [...(grants.get("reconcile") ?? [])],
     };
   });

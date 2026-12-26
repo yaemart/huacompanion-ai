@@ -174,7 +174,7 @@ try {
           "finance_payments,finance_payment_reviews,finance_payment_roots,finance_payment_assignments,finance_allocation_batches,finance_allocations," +
           "finance_adjustments,finance_adjustment_audits,finance_adjustment_blocks,finance_amendments,finance_amendment_approvals," +
           "finance_transfer_pairs,finance_transfer_events,finance_payer_proofs,finance_reconciliations,finance_evidence_reads," +
-          outflowTables.join(","),
+          [...outflowTables, "finance_outflow_reads"].join(","),
       ),
       pgError("42501"),
     );

@@ -34,12 +34,23 @@ export function verifyDay(ctx: DeliveryContext, row: Record<string, unknown>, cm
     row.signature !== signFinanceReceipt(ctx, cmd, result, fact, Number(row.id))
   )
     return fail(503);
+  const report = JSON.parse(String(row.report));
+  if (
+    report.outflow &&
+    (report.sourceDigest !== cmd.sourceDigest ||
+      report.cutoffEventID !== cmd.cutoffEventID ||
+      report.review?.scope !== row.scope ||
+      report.review.version !== row.version ||
+      report.review.ownerID !== row.reviewer ||
+      report.review.dueAt !== new Date(String(row.due_at)).toISOString())
+  )
+    return fail(503);
   return result;
 }
 
 // The authorization of the historical reviewer may have expired. Validate the signed facts,
 // without requiring a new session or relying on an unsigned copy of the hold flags.
-export async function dayHolds(ctx: DeliveryContext, caseID: number) {
+export async function dayRestrictions(ctx: DeliveryContext, caseID: number) {
   const { rows } =
     await ctx.query(sql`SELECT b.*,e.id,e.reconciliation_case_id,e.input_digest,e.fact_digest,e.operation_key,s.case_id,
  r.signature,r.revision,r.object_id,r.result_code
@@ -47,7 +58,8 @@ export async function dayHolds(ctx: DeliveryContext, caseID: number) {
  LEFT JOIN finance_statements s ON s.id=b.statement_id LEFT JOIN finance_receipts r ON r.event_id=e.id
  WHERE e.reconciliation_case_id=${caseID} ORDER BY b.scope,b.version DESC`);
   const heads = new Map<string, { event: number; version: number }>();
-  const holds = new Set<number>();
+  const payments = new Set<number>();
+  const payables = new Set<number>();
   for (const row of rows) {
     if (row.case_id !== caseID || !row.command) return fail(503);
     const cmd = parseFinance(row.command);
@@ -59,8 +71,18 @@ export async function dayHolds(ctx: DeliveryContext, caseID: number) {
     heads.set(scope, { event: Number(row.previous), version: Number(row.version) - 1 });
     if (head) continue;
     const result: { rows: Match[] } = JSON.parse(String(row.report));
-    for (const item of result.rows) if (item.hold && item.paymentID) holds.add(item.paymentID);
+    for (const item of result.rows) {
+      if (!item.hold) continue;
+      if (item.paymentID) payments.add(item.paymentID);
+      for (const part of item.portions ?? []) {
+        if (part.paymentID) payments.add(part.paymentID);
+        if (part.payableID) payables.add(part.payableID);
+      }
+    }
   }
   for (const head of heads.values()) if (head.version !== 0 || head.event !== 0) return fail(503);
-  return holds;
+  return { payments, payables };
+}
+export async function dayHolds(ctx: DeliveryContext, caseID: number) {
+  return (await dayRestrictions(ctx, caseID)).payments;
 }

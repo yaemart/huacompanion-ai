@@ -1,3 +1,4 @@
+import * as migration_20261226_143000_finance_outflow_day from "./20261226_143000_finance_outflow_day";
 import * as migration_20261226_073000_finance_commission from "./20261226_073000_finance_commission";
 import * as migration_20261225_223000_finance_service_evidence from "./20261225_223000_finance_service_evidence";
 import * as migration_20261225_200000_finance_refund_reversals from "./20261225_200000_finance_refund_reversals";
@@ -579,6 +580,11 @@ export const migrations = [
     up: migration_20261226_073000_finance_commission.up,
     down: migration_20261226_073000_finance_commission.down,
     name: "20261226_073000_finance_commission",
+  },
+  {
+    up: migration_20261226_143000_finance_outflow_day.up,
+    down: migration_20261226_143000_finance_outflow_day.down,
+    name: "20261226_143000_finance_outflow_day",
   },
 ];
 import * as migration_20261120_110000_subscription_campaign_drafts from "./20261120_110000_subscription_campaign_drafts";

@@ -1,3 +1,4 @@
+import * as outflowDay from "../../src/migrations/20261226_143000_finance_outflow_day";
 import * as commission from "../../src/migrations/20261226_073000_finance_commission";
 import * as segments from "../../src/migrations/20261225_223000_finance_service_evidence";
 import * as recoveries from "../../src/migrations/20261225_200000_finance_refund_reversals";
@@ -45,6 +46,7 @@ export async function downgradeDelivery(db: pg.Client) {
     db: { execute: (statement: string) => db.query(statement) },
   } as unknown as MigrateDownArgs;
   // The allocation detail now references the original item binding.
+  await outflowDay.down(adapter);
   await commission.down(adapter);
   await segments.down(adapter);
   await recoveries.down(adapter);
@@ -81,6 +83,7 @@ export async function verifyDeliveryUpgrade(db: pg.Client) {
     "20261225_200000_finance_refund_reversals",
     "20261225_223000_finance_service_evidence",
     "20261226_073000_finance_commission",
+    "20261226_143000_finance_outflow_day",
   ];
   await db.query("BEGIN");
   try {

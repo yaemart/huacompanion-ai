@@ -108,7 +108,7 @@ type Facts = {
     reference: string;
     content_digest: string;
     source: string;
-    settlement?: { reference?: string };
+    settlement?: { reference?: string; occurredAt?: string };
   } | null;
 };
 

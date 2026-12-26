@@ -164,7 +164,17 @@ FROM service_quotes q WHERE service_case_id=${caseID} AND line_format=3 AND stat
             .filter((i) => activeParts.has(i.installmentID))
             .map((i) => line(i, state)),
         }),
-      ...(state && a.read && { refunds: await customerRefunds(ctx, caseID, customerID) }),
+      ...(state &&
+        a.read && {
+          refunds: (await customerRefunds(ctx, caseID, customerID)).map((refund) => ({
+            ...refund,
+            destinations: refund.destinations.map((d) => ({
+              ...d,
+              verifiedMinor: d.status === "verified" ? d.amountMinor : 0,
+              reversedMinor: d.status === "reversed" ? d.amountMinor : 0,
+            })),
+          })),
+        }),
       ...(state && a.transfer && { transfers: await customerTransfers(ctx, state, customerID) }),
     };
     if (JSON.stringify(a) !== JSON.stringify(await access(ctx, principal, caseID, customerID)))

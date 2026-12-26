@@ -45,6 +45,12 @@ try {
       await db.query("ALTER TABLE missing_parts RENAME TO finance_refund_parts");
     }
     assert.equal(await read(), true);
+    await db.query("ALTER TABLE finance_outflow_reads RENAME TO missing_reads");
+    try {
+      await assert.rejects(read(), { status: 503 });
+    } finally {
+      await db.query("ALTER TABLE missing_reads RENAME TO finance_outflow_reads");
+    }
     const next = "20990101_000000_finance_future";
     await db.query("INSERT INTO payload_migrations(name,batch) VALUES($1,999)", [next]);
     try {
