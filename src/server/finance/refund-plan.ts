@@ -191,10 +191,15 @@ export async function recordRefund(
   return appendRefund(ctx, scope, cmd, plan, row);
 }
 
-export async function customerRefunds(ctx: DeliveryContext, caseID: number, customerID: number) {
+export async function customerRefunds(
+  ctx: DeliveryContext,
+  caseID: number,
+  customerID: number,
+  history?: SignedOutflow[],
+) {
   const latest = new Map<number, SignedOutflow>();
   const revisions = new Map<number, number>();
-  const rows = await signedOutflows(ctx, caseID);
+  const rows = history ?? (await signedOutflows(ctx, caseID));
   for (const row of rows) {
     revisions.set(row.objectID, row.receipt.revision);
     if (row.refundRecord) latest.set(row.objectID, row);

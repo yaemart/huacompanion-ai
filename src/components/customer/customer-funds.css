@@ -32,3 +32,51 @@
   white-space: normal;
   height: auto;
 }
+[data-refunds] {
+  margin-block: 1.5rem;
+}
+[data-refunds] header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+[data-refunds] header span {
+  font-weight: 600;
+  color: #155e54;
+}
+[data-refunds] dl {
+  display: grid;
+  gap: 0.45rem 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+}
+[data-refunds] dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+[data-refunds] dt {
+  font-size: 0.88rem;
+}
+[data-refunds] .refund-line,
+[data-refunds] details {
+  border-block-start: 1px solid #c3d5cf;
+  padding-block: 0.85rem;
+}
+[data-refunds] summary {
+  cursor: pointer;
+  padding-block: 0.55rem;
+  font-weight: 600;
+}
+[data-refunds] :focus-visible {
+  outline: 3px solid #13746a;
+  outline-offset: 3px;
+}
+[data-refunds] form {
+  margin-block: 0.8rem;
+  max-inline-size: 35rem;
+}
+[data-refunds] form button {
+  width: 100%;
+}

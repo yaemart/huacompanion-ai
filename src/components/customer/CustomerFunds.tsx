@@ -2,7 +2,7 @@ import type { CustomerFundsView } from "../../server/finance/customer-overview";
 import type { ReactNode } from "react";
 import { FundsContext, useFunds, useFundsSession, type Identity } from "./funds-session";
 import { amount } from "../finance/desk-client";
-import { FundsActions } from "./FundsActions";
+import { FundsActions, Refunds } from "./FundsActions";
 export { useFunds };
 function Active({ children, ...identity }: Identity & { children: ReactNode }) {
   const session = useFundsSession(identity);
@@ -49,6 +49,9 @@ export function CustomerFunds() {
                 "These terms do not establish receipt of payment.",
               )}
             </p>
+          )}
+          {!session.pending && (
+            <Refunds view={view} zh={zh} submit={session.submit} reload={reload} />
           )}
           {!session.pending && <FundsActions view={view} zh={zh} submit={session.submit} />}
         </div>

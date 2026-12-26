@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { CustomerFundsView } from "../../server/finance/customer-overview";
 import { quoteConfirmationSessionHeader } from "../../lib/quote-v3-types";
+import { randomClientID } from "../../lib/client-id";
 import { rejectedWrite } from "../finance/desk-client";
 const api = "/api/business/customer/finance";
 export type Identity = { caseID: number; customerID: number; zh: boolean };
@@ -23,6 +24,15 @@ export function useFundsSession({ caseID, customerID, zh }: Identity) {
     "已核对回执。付款线索及转用授权均不代表已入账。",
     "Receipt verified. A payment report or transfer consent does not credit your balance.",
   );
+  const verified = (action: string) =>
+    action === "request-refund"
+      ? t("已核对回执，退款申请已登记。", "Receipt verified. Refund requested.")
+      : action === "agree-refund"
+        ? t(
+            "已核对回执，已记录同意，仍需审批。",
+            "Receipt verified. Agreement recorded, subject to approval.",
+          )
+        : success;
   const changed = t(
     "内容或权限已变化，请核对最新计划并重新选择。",
     "Details or access changed. Review the latest plan and select again.",
@@ -71,6 +81,7 @@ export function useFundsSession({ caseID, customerID, zh }: Identity) {
           signal.throwIfAborted();
           if (sessionStorage.getItem(slot) !== raw) throw Error();
           sessionStorage.removeItem(slot);
+          notice = verified(pending.action);
         } catch {
           // Keep the unresolved key. Recheck current access before rendering public terms alone.
           signal.throwIfAborted();
@@ -79,6 +90,8 @@ export function useFundsSession({ caseID, customerID, zh }: Identity) {
           const publicView = {
             ...current,
             coverage: undefined,
+            refunds: undefined,
+            refundSources: undefined,
             transfers: undefined,
             joint: undefined,
             supplement: undefined,
@@ -89,7 +102,6 @@ export function useFundsSession({ caseID, customerID, zh }: Identity) {
         }
         view = await read(signal);
         signal.throwIfAborted();
-        notice = success;
       }
       set({ view, notice });
     } catch {
@@ -103,8 +115,16 @@ export function useFundsSession({ caseID, customerID, zh }: Identity) {
       request.current?.abort();
       set({});
     };
+    const visibility = () => {
+      if (document.hidden) hide();
+      else initial();
+    };
+    window.addEventListener("pagehide", hide);
+    document.addEventListener("visibilitychange", visibility);
     window.addEventListener("blur", hide);
     return () => {
+      window.removeEventListener("pagehide", hide);
+      document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("blur", hide);
       request.current?.abort();
     };
@@ -120,12 +140,15 @@ export function useFundsSession({ caseID, customerID, zh }: Identity) {
       signal.throwIfAborted();
       if (sessionStorage.getItem(slot) || JSON.stringify(view) !== JSON.stringify(latest))
         return refresh(signal, changed);
-      const operationKey = crypto.randomUUID();
+      const operationKey = randomClientID();
       const pending = { action, operationKey };
       const raw = JSON.stringify(pending);
       sessionStorage.setItem(slot, raw);
       const body = {
-        protocol: "finance-v1",
+        protocol:
+          action === "request-refund" || action === "agree-refund"
+            ? "customer-refund-v1"
+            : "finance-v1",
         caseID,
         expectedCustomerID: customerID,
         expectedCaseRevision: view.expectedCaseRevision,
@@ -147,7 +170,7 @@ export function useFundsSession({ caseID, customerID, zh }: Identity) {
       if (sessionStorage.getItem(slot) !== raw) throw Error();
       const ok = r.status === 200 && receipt(result, pending);
       if (ok || rejectedWrite(r.status, result)) sessionStorage.removeItem(slot);
-      if (!signal.aborted) await refresh(signal, ok ? success : changed);
+      if (!signal.aborted) await refresh(signal, ok ? verified(action) : changed);
     } catch {
       if (!signal.aborted) await refresh(signal, unknown);
     }

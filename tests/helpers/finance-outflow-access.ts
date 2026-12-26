@@ -7,8 +7,17 @@ import { financeCommand } from "../../src/server/finance/commands";
 import { allocationFixture } from "./finance-allocate-fixture";
 import { refundHistory } from "./finance-outflow-read";
 
-export async function accessFixture(p: Payload, db: pg.Client) {
-  const a = await allocationFixture(p, db);
+export async function accessFixture(p: Payload, db: pg.Client, label?: string) {
+  const a = await allocationFixture(
+    p,
+    db,
+    false,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    label ? { label } : undefined,
+  );
   const { actor, x, body, caseID, boss } = a.f;
   const { at } = x.f;
   const expectedCustomerID = body.expectedCustomerID;

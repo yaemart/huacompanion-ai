@@ -1,5 +1,5 @@
 import { outflowWork } from "./outflow-work";
-import { customerOverview } from "./customer-overview";
+import { customerOverview, customerRefundCommand } from "./customer-overview";
 import { readDesk, previewCorrection } from "./desk";
 import { isFinance, isOperator } from "../../cms/access";
 import { CrmError } from "../../lib/crm";
@@ -190,7 +190,13 @@ export async function financeHTTP(
                 ? await outflowWork(p, actor.user, body.caseID, body, true)
                 : body,
             )
-          : await customerFundsCommand(p, actor.customer, body);
+          : await customerFundsCommand(
+              p,
+              actor.customer,
+              body?.protocol === "customer-refund-v1"
+                ? await customerRefundCommand(p, actor.customer, body)
+                : body,
+            );
       return Response.json(result, { headers });
     }
     const result =
