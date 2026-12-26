@@ -57,6 +57,7 @@ export function project(rows: Row[], id: number, now: string) {
   let reductions = 0n,
     increases = 0n;
   let allocationRevision = 1;
+  let reservedAt = 0;
   let changedAt = 0;
   const pending = new Set<string>();
   const b = p.basis;
@@ -123,6 +124,7 @@ export function project(rows: Row[], id: number, now: string) {
       const spans = free(limit, allocations(), entry.amountMinor);
       if (amount(spans) !== BigInt(entry.amountMinor)) return fail(503);
       held.set(event, spans);
+      reservedAt = event;
       allocationRevision++;
     }
     if (
@@ -134,6 +136,7 @@ export function project(rows: Row[], id: number, now: string) {
       const spans = held.get(c.hold.approvalID);
       if (!spans) continue;
       held.delete(c.hold.approvalID);
+      reservedAt = event;
       if (c.action === "verify-outflow") paid.set(event, spans);
       allocationRevision++;
     }
@@ -142,6 +145,7 @@ export function project(rows: Row[], id: number, now: string) {
       b.kind === "remittance" &&
       c.allocationKey === b.allocationKey
     ) {
+      reservedAt = event;
       giveBack(paid.get(c.originalEventID) ?? fail(503), c.amountMinor);
       allocationRevision++;
     }
@@ -183,5 +187,5 @@ export function project(rows: Row[], id: number, now: string) {
     available: due ? balance.available : 0n,
     refundPending: pending.size > 0,
   };
-  return { source, state, changedAt, disputes, removed, held, paused };
+  return { source, state, changedAt, reservedAt, disputes, removed, held, paused };
 }

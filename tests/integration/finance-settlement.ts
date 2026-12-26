@@ -278,6 +278,84 @@ try {
     console.log(
       "PASS refund wins vs start; start wins then verified payment produces isolated recovery; same reference rejected",
     );
+    const { holdFixture } = await import("../helpers/finance-refund-holds");
+    const { remittanceFixture } = await import("../helpers/finance-remittance");
+    const { parseOutflow } = await import("../../src/lib/finance/outflow-protocol");
+    const { digestOutflow } = await import("../../src/lib/finance/digest");
+    const queued = await s.prepare(two, 1000);
+    await queued.approve();
+    const waiting = await queued.attempt();
+    const open = second.record({ dispute: "open" });
+    await f.send(open);
+    await assert.rejects(s.prepare(two, 500), { status: 409 });
+    assert.equal((await read(two.id)).available, 0n);
+    await f.send(
+      second.record(
+        { disputeRef: open.proof.disputeRef },
+        open.segmentKey,
+        digestOutflow(parseOutflow(open)),
+      ),
+    );
+    await assert.rejects(s.send(waiting.start), { status: 409 });
+    await s.send(waiting.cancel);
+    assert.equal((await read(two.id)).available, 14000n);
+    for (const account of [8, 7]) {
+      const split = await holdFixture(p, db, "collection", account);
+      const [e1, e2] = (await split.prepare(1000, 1000)).approval.entries;
+      const x = await remittanceFixture(p, db, split, e1, { amount: 5000 });
+      const y = await remittanceFixture(p, db, split, e2, { amount: 5000, linked: x });
+      const batchDesk = await settlementFixture(p, db, split.a, split.base);
+      const combined = {
+        ...batchDesk.request(x.beneficiaryRef, [
+          await batchDesk.entry(x.payableID, 1000),
+          await batchDesk.entry(y.payableID, 1000),
+        ]),
+        destinationRef: x.destinationRef,
+      };
+      if (account === 8) {
+        await assert.rejects(batchDesk.send(combined), { status: 409 });
+        continue;
+      }
+      const sameAccount = await batchDesk.propose(combined);
+      await sameAccount.approve();
+      const transfer = await sameAccount.attempt();
+      await batchDesk.send(transfer.start);
+      const settled = await transfer.proof();
+      await batchDesk.send(settled.record);
+      await batchDesk.review(settled.verify);
+      const line = (await split.state()).installments[3];
+      assert.deepEqual([line.J, line.S, line.free], [0n, 2000n, 8000n]);
+    }
+    const single = await holdFixture(p, db, "collection");
+    const info = (await single.prepare(1000, 0)).approval.entries[0];
+    const expires = new Date(Date.now() + 12000).toISOString();
+    const r = await remittanceFixture(p, db, single, info, { validUntil: expires });
+    const r1 = await r.prepare(4000);
+    const r2 = await r.prepare(4000);
+    await r1.send();
+    await assert.rejects(r2.send(), { status: 409 });
+    const ongoing = await r1.attempt();
+    await r.propose(ongoing.start);
+    await r.propose(ongoing.unknown);
+    await db.query(
+      "SELECT pg_sleep(greatest(0,extract(epoch FROM $1::timestamptz-clock_timestamp()))+0.05)",
+      [expires],
+    );
+    const expired = await financeStorage(p, true, (ctx) =>
+      settlementPosition(ctx, single.base.caseID, r.payableID),
+    );
+    assert.deepEqual([expired.held, expired.available], [4000n, 0n]);
+    await ongoing.outgoing();
+    const afterExpiry = await financeStorage(p, true, (ctx) =>
+      settlementPosition(ctx, single.base.caseID, r.payableID),
+    );
+    assert.deepEqual(
+      [afterExpiry.held, afterExpiry.settled, afterExpiry.available],
+      [0n, 4000n, 0n],
+    );
+    console.log(
+      "PASS later supplier dispute, common remittance account, stale approval and expired projection",
+    );
     await s.revoke();
     await assert.rejects(s.send(pay.proposal), { status: 404 });
     const { restore } = await import("../helpers/finance-storage-fixture");

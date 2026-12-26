@@ -25,6 +25,17 @@
 
 `finance-settlement`、`finance-commission`、`finance-remittance`、`finance-supplier-payable`、`finance-outflow-access`、`finance-outflow-read`、`finance-outflow-storage`、`finance-refund-reversal`、`finance-refund-attempts`、`finance-refund-holds`、`finance-refund-plan`、`finance-allocate`、`finance-corrections`、`finance-amendment`、`finance-transfer`、`finance-gate`、`finance-acceptance`、`finance-storage`、`finance-grants`、`delivery-storage`、`quote-snapshot-acceptance`、`finance-payments`、`finance-restore`。
 
+## 分支复核与修正
+
+独立复核提出四项问题，都先在隔离库复现再修正。
+
+- 应付批准后又录入覆盖该时段的验收争议，原先仍能申请结算，争议解除后旧任务也可启动。现在重验原验收依据，签入交付决定序号和最近一次重叠争议事件。定点使用后补的供应验收争议，未单独模拟客户界面操作。
+- 两笔代收同受益人、同目标账户但原商户账户分别为 7 和 8，原先可以合并、后续却无法用一张出款凭证核实。现在申请、审批、启动均检查原渠道和商户账户。同一账户的两笔各 10 元已验证合并出款，J 归零、S 为 20 元。
+- 代收 100 元，40 元结果未知时协议到期，原先余额查询返回 409。现在仍可核对占额，可新增划付为零。到期后仍能核实已启动的 40 元，实付保留。
+- 两笔各 40 元的旧申请都能使用首次占额前的快照。现在核对申请后的占用、释放、核实及返还事件，第二笔旧申请须重提。保留代收分配本身的版本供原路返还使用。
+
+修正后重跑 `npm run check` 及上述 23 组集成，均退出 0，测试数量和清理结果与前述一致。测试辅助代码同步收紧了目标账户 UUID 的类型。
+
 ## 未开放范围和下一步
 
 使用 Node 24.22.1 与本机 PG15 独占隔离测试库。复用已有表和命令，无新增迁移，无 CMS 或环境变量变更。没有使用真实凭证、发起渠道出款、执行追偿、部署或开放营业。内部计算未接外部页面，T30 的质量复训和门户仍按后续排期。无截图，原始日志仅留在本机忽略目录 `.local/p3b13-*.log`。

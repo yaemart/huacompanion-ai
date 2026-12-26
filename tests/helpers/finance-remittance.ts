@@ -18,41 +18,54 @@ export async function remittanceFixture(
   db: pg.Client,
   f: Fixture,
   e: { paymentKey: string; allocationKey: string; allocationRevision: number },
+  options: {
+    amount?: number;
+    validUntil?: string;
+    linked?: {
+      beneficiaryRef: string;
+      destinationRef: ReturnType<typeof randomUUID>;
+      revoke: () => Promise<unknown>;
+    };
+  } = {},
 ) {
   const { a, proposer, approver, base } = f;
   const { at } = a.f.x.f;
   const applicant = Number(proposer.user.id);
   const manager = Number(approver.user.id);
-  await a.grant(applicant, "propose-payable", 5);
-  await a.grant(applicant, "propose-settlement", 6);
-  await a.grant(applicant, "start-outflow", 7);
-  await a.grant(applicant, "mark-outflow-unknown", 8);
-  await a.grant(applicant, "record-outflow", 9);
-  const revoke = await a.grant(applicant, "record-remittance-return", 10);
+  const grant = async () => {
+    await a.grant(applicant, "propose-payable", 5);
+    await a.grant(applicant, "propose-settlement", 6);
+    await a.grant(applicant, "start-outflow", 7);
+    await a.grant(applicant, "mark-outflow-unknown", 8);
+    await a.grant(applicant, "record-outflow", 9);
+    const revoke = await a.grant(applicant, "record-remittance-return", 10);
 
-  await a.grant(manager, "approve-payable", 2);
-  await a.grant(manager, "approve-settlement", 3);
-  await a.grant(manager, "verify-outflow", 4);
-  await a.grant(manager, "verify-remittance-return", 5);
+    await a.grant(manager, "approve-payable", 2);
+    await a.grant(manager, "approve-settlement", 3);
+    await a.grant(manager, "verify-outflow", 4);
+    await a.grant(manager, "verify-remittance-return", 5);
+    return revoke;
+  };
+  const revoke = options.linked?.revoke ?? (await grant());
   const propose = (c: unknown) => payableCommand(p, proposer, c);
   const approve = (c: unknown) => payableCommand(p, approver, c);
   const fresh = { ...base, expectedActorID: applicant, objectID: null, expectedRevision: 0 };
   const providerID = a.plan.lines[2].beneficiary!.id;
-  const destinationRef = randomUUID(),
-    beneficiaryRef = randomUUID();
+  const destinationRef = options.linked?.destinationRef ?? randomUUID(),
+    beneficiaryRef = options.linked?.beneficiaryRef ?? randomUUID();
   const agreement = {
     agreementRef: randomUUID(),
     providerID,
     destinationRef,
     validFrom: at(-2),
-    validUntil: at(2),
+    validUntil: options.validUntil ?? at(2),
   };
   const { paymentKey, allocationKey, allocationRevision } = e;
   const basis = { kind: "remittance", paymentKey, allocationKey, allocationRevision, agreement };
   const contractVersion = 1,
     currency = "CNY",
     dueAt = at(-1),
-    amountMinor = 10000;
+    amountMinor = options.amount ?? 10000;
   const basisDigest = decisionSeal(p, "remittance-agreement-v1", [
     base.caseID,
     base.termsDigest,
@@ -244,5 +257,5 @@ export async function remittanceFixture(
     };
     return { approval, send, cancel, active, attempt };
   };
-  return { prepare, propose, approve, revoke, destinationRef, beneficiaryRef };
+  return { prepare, propose, approve, revoke, destinationRef, beneficiaryRef, payableID };
 }

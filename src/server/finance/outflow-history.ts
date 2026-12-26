@@ -55,6 +55,7 @@ type Source = {
 type Money = { amount_minor: number; currency: string };
 export type ServiceAmount = { lineId: string; amountMinor: number };
 type Facts = {
+  service?: { item_id: number };
   payable?: Money & { payable_id: number; beneficiary: string; kind: string };
   remittance?: Money & { payable_id: number; beneficiary: string; kind: string };
   commission?: Money & { payable_id: number; beneficiary: string; source_key: string };
@@ -149,8 +150,15 @@ export async function signedOutflows(ctx: DeliveryContext, caseID: number) {
     const facts: Facts = JSON.parse(body);
     const h = facts.header;
     // Storage-only metadata is sealed with the immutable row. The input protocol stays closed.
-    const { refundRecord, startedAt, refundImpact, recoveryImpact, commissionLines, ...intent } =
-      h.command as Record<string, unknown>;
+    const {
+      refundRecord,
+      startedAt,
+      refundImpact,
+      recoveryImpact,
+      commissionLines,
+      serviceReviews,
+      ...intent
+    } = h.command as Record<string, unknown>;
     const cmd = parseOutflow(intent);
     if (
       refundRecord !== undefined &&
@@ -208,6 +216,7 @@ export async function signedOutflows(ctx: DeliveryContext, caseID: number) {
       return fail(503);
     previous.set(h.object_key, h.id);
     result.push({
+      serviceReviews,
       commissionLines: commissionLines as ServiceAmount[] | undefined,
       refundRecord,
       startedAt,

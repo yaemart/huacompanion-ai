@@ -20,7 +20,11 @@ export type RemittanceCommand = Settlement | Extract<OutflowCommand, { action: "
 
 // Authority comes from a separately attested mandate, never from a payment note.
 // readBalances locks the original allocations and replays refunds and remittances together.
-export async function collection(ctx: DeliveryContext, cmd: Payable) {
+export async function collection(
+  ctx: DeliveryContext,
+  cmd: Payable,
+  purpose: "spend" | "view" = "spend",
+) {
   const { basis: b, caseID, beneficiaryRef, contractVersion, amountMinor, currency, dueAt } = cmd;
   if (b.kind !== "remittance" || !("agreement" in b)) return fail(409);
   const { paymentKey, allocationKey, allocationRevision } = b;
@@ -51,7 +55,7 @@ export async function collection(ctx: DeliveryContext, cmd: Payable) {
   if (state.status !== "known") return fail(503);
   const { source } = state;
   const { rows } = await ctx.query(
-    sql`SELECT * FROM finance_payer_proofs WHERE payment_key=${paymentKey}`,
+    sql`SELECT p.*,r.channel,r.merchant_account_id FROM finance_payer_proofs p JOIN finance_payment_roots r ON r.id=p.root_id WHERE p.payment_key=${paymentKey}`,
   );
   const proof = rows[0];
   const payment = state.payments.find((p) => p.rootID === proof?.root_id);
@@ -77,11 +81,17 @@ export async function collection(ctx: DeliveryContext, cmd: Payable) {
     line.purpose !== "collection" ||
     line.beneficiary?.id !== providerID ||
     line.payee.kind !== "company" ||
+    !original ||
+    dueAt >= validUntil ||
+    typeof proof.channel !== "string" ||
+    typeof proof.merchant_account_id !== "number"
+  )
+    return fail(409);
+  const blocked =
     line.blocked ||
     line.pendingReview ||
     source.closed.has(line.installmentID) ||
     source.cancelled ||
-    !original ||
     source.versions.slice(index + 1).some(
       (v) =>
         !same(
@@ -91,18 +101,16 @@ export async function collection(ctx: DeliveryContext, cmd: Payable) {
     ) ||
     source.now < validFrom ||
     source.now >= validUntil ||
-    dueAt >= validUntil ||
     d.revision !== allocationRevision ||
     payment.pending ||
     payment.reconciliationHold ||
     BigInt(amountMinor) > d.amount ||
-    BigInt(amountMinor) > line.amount
-  )
-    return fail(409);
+    BigInt(amountMinor) > line.amount;
   const blocks = await ctx.query(
     sql`SELECT 1 FROM finance_adjustment_blocks WHERE root_id=${payment.rootID} LIMIT 1`,
   );
-  if (blocks.rows.length) return fail(409);
+  const unavailable = blocked || blocks.rows.length > 0;
+  if (unavailable && purpose === "spend") return fail(409);
   const { S, J } = d.outflow;
   const principal = coverage(0n, [{ A: d.amount - d.moved, ...d.outflow }]).free;
   const remaining = BigInt(amountMinor) - S - J;
@@ -114,7 +122,8 @@ export async function collection(ctx: DeliveryContext, cmd: Payable) {
     agreementRef,
     destinationRef,
     allocationRevision,
-    free,
+    free: unavailable ? 0n : free,
+    account: { channel: proof.channel, merchantAccountID: proof.merchant_account_id },
     now: source.now,
     validUntil,
   };

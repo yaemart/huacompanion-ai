@@ -11,6 +11,8 @@ import { appendOutflow } from "./outflow-journal";
 import { fail } from "./receipts";
 import { collection, type RemittanceCommand } from "./remittances";
 import { project } from "./settlement-position";
+import { serviceBasis } from "./service-evidence";
+import { nativeDecisions } from "../delivery/decision-evidence";
 
 type Intent = Extract<OutflowCommand, { action: "propose-settlement" | "approve-settlement" }>;
 
@@ -19,14 +21,45 @@ async function clock(ctx: DeliveryContext) {
   return new Date(Number(rows[0].ms)).toISOString();
 }
 
+// Live acceptance blocks new work. Pin the delivery decision sequence and
+// any later overlapping appeal so a cleared dispute cannot revive old work.
+async function serviceReview(
+  ctx: DeliveryContext,
+  rows: SignedOutflow[],
+  source: ReturnType<typeof project>["source"],
+) {
+  const { basis: b, caseID, basisDigest } = source.cmd;
+  if (b.kind !== "service") return fail(409);
+  const item = source.proposal.facts.service?.item_id ?? fail(503);
+  const live = await serviceBasis(ctx, item, b.segmentKey);
+  if (live.status !== "verified" || live.fields.basisDigest !== basisDigest) return;
+  const original = live.evidence.proof;
+  const dispute = rows.findLast(
+    ({ cmd: c }) =>
+      c.action === "record-service-evidence" &&
+      c.itemKey === b.itemKey &&
+      c.proof.dispute === "open" &&
+      c.proof.from < original.to &&
+      original.from < c.proof.to,
+  );
+  const sequence = (await nativeDecisions(ctx, caseID)).get(item)?.sequence ?? 0;
+  return { item, sequence, appeal: dispute?.event ?? 0 };
+}
+
 // Internal, case-scoped view. No customer or provider route exposes this journal.
 export async function settlementPosition(ctx: DeliveryContext, caseID: number, payableID: number) {
   const rows = await signedOutflows(ctx, caseID);
   const { source, state } = project(rows, payableID, await clock(ctx));
   if (source.cmd.basis.kind === "remittance" && state.available) {
-    const { free } = await collection(ctx, source.cmd);
+    const { free } = await collection(ctx, source.cmd, "view");
     if (free < state.available) state.available = free;
   } else if (state.refundPending) state.available = 0n;
+  if (
+    source.cmd.basis.kind === "service" &&
+    state.available &&
+    !(await serviceReview(ctx, rows, source))
+  )
+    state.available = 0n;
   return state;
 }
 
@@ -39,9 +72,11 @@ async function validate(
 ) {
   const now = await clock(ctx);
   let deadline = cmd.expiresAt;
+  let account: { channel: string; merchantAccountID: number } | undefined;
+  const reviews = [];
   if (now >= deadline) return fail(409);
   for (const e of [...cmd.entries].sort((a, b) => a.payableID - b.payableID)) {
-    const { source, state, changedAt, held, paused } = project(rows, e.payableID, now);
+    const { source, state, changedAt, reservedAt, held, paused } = project(rows, e.payableID, now);
     const p = source.cmd;
     if (
       !source.approval ||
@@ -54,6 +89,7 @@ async function validate(
       return fail(409);
     if (starting === undefined) {
       if (
+        (since !== undefined && reservedAt > since) ||
         e.allocationRevision !== state.allocationRevision ||
         BigInt(e.amountMinor) > state.available
       )
@@ -62,6 +98,8 @@ async function validate(
     if (p.basis.kind === "remittance") {
       // Approval already contributes J. Check the live mandate at start without charging J twice.
       const live = await collection(ctx, p);
+      if (account && !same(account, live.account)) return fail(409);
+      account = live.account;
       if (
         live.destinationRef !== cmd.destinationRef ||
         live.allocationRevision !== e.allocationRevision ||
@@ -70,8 +108,16 @@ async function validate(
         return fail(409);
       if (live.validUntil < deadline) deadline = live.validUntil;
     } else if (state.refundPending) return fail(409);
+    if (p.basis.kind === "service")
+      reviews.push((await serviceReview(ctx, rows, source)) ?? fail(409));
   }
-  return deadline;
+  const serviceReviews = reviews.length ? reviews : undefined;
+  if (
+    since !== undefined &&
+    !same(rows.find((r) => r.event === since)?.serviceReviews, serviceReviews)
+  )
+    return fail(409);
+  return { deadline, serviceReviews };
 }
 
 export async function approveSettlement(
@@ -112,7 +158,7 @@ export async function approveSettlement(
       scope.actorID,
     );
   }
-  const deadline = await validate(ctx, rows, cmd, prior?.event);
+  const { deadline, serviceReviews } = await validate(ctx, rows, cmd, prior?.event);
   const { beneficiaryRef, destinationRef, entries } = cmd;
   const total = entries.reduce((sum, e) => sum + e.amountMinor, 0);
   return appendOutflow(
@@ -121,7 +167,7 @@ export async function approveSettlement(
     cmd,
     prior,
     fact,
-    {},
+    { serviceReviews },
     async (event) => {
       await ctx.query(sql`INSERT INTO finance_settlements(event_id,case_id,beneficiary,destination_ref,currency,amount_minor)
  VALUES(${event},${caseID},${beneficiaryRef},${destinationRef},${entries[0].currency},${total})`);
@@ -158,6 +204,6 @@ export async function settlementChain(
     { ...scope, capability: "approve-settlement" },
     scope.actorID,
   );
-  const deadline = await validate(ctx, rows, approval.cmd, approval.event, approval.event);
+  const { deadline } = await validate(ctx, rows, approval.cmd, approval.event, approval.event);
   return { latest, steps, source: undefined, deadline };
 }
