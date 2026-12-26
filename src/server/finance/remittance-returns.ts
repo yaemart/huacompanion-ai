@@ -44,7 +44,6 @@ export async function remittanceReturn(
   if (
     original?.action !== "verify-outflow" ||
     original.hold.kind !== "settlement" ||
-    original.hold.entries.length !== 1 ||
     channel !== original.channel ||
     merchantAccountID !== original.merchantAccountID ||
     currency !== original.currency ||
@@ -52,15 +51,18 @@ export async function remittanceReturn(
     evidence.source === "provider"
   )
     return fail(409);
-  const entry = original.hold.entries[0];
-  const match =
-    await ctx.query(sql`SELECT 1 FROM finance_payables WHERE payable_id=${entry.payableID}
- AND case_id=${caseID} AND kind='remittance' AND collection_key=${allocationKey} AND beneficiary=${original.hold.beneficiaryRef}`);
-  if (!match.rows.length || allocationRevision !== entry.allocationRevision) return fail(409);
-  let remaining = original.amountMinor;
+  const match = await ctx.query(sql`SELECT payable_id FROM finance_payables
+ WHERE case_id=${caseID} AND kind='remittance' AND collection_key=${allocationKey} AND beneficiary=${original.hold.beneficiaryRef}`);
+  const entry = original.hold.entries.find((e) => e.payableID === match.rows[0]?.payable_id);
+  if (!entry || entry.allocationRevision !== allocationRevision) return fail(409);
+  let remaining = entry.amountMinor;
   for (const row of chain) {
     const c = row.cmd;
-    if (c.action === "verify-remittance-return" && c.originalEventID === originalEventID)
+    if (
+      c.action === "verify-remittance-return" &&
+      c.originalEventID === originalEventID &&
+      c.allocationKey === allocationKey
+    )
       remaining -= c.amountMinor;
   }
   if (amountMinor > remaining) return fail(409);

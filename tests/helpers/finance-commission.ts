@@ -25,6 +25,7 @@ export async function partnerFixture(p: Payload, f: Awaited<ReturnType<typeof at
     basisPoints = 1000,
     contract?: ReturnType<typeof commissionAgreement>,
     beneficiaryRef = randomUUID(),
+    dueAt = at(1),
   ) => {
     const agreement = commissionAgreement({
       decisionRef: randomUUID(),
@@ -47,8 +48,7 @@ export async function partnerFixture(p: Payload, f: Awaited<ReturnType<typeof at
       agreement,
     };
     const contractVersion = 1,
-      currency = "CNY",
-      dueAt = at(1);
+      currency = "CNY";
     const basisDigest = decisionSeal(p, "commission-approval-v1", [
       base.caseID,
       base.termsDigest,

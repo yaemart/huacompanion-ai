@@ -28,9 +28,8 @@ export async function attemptFixture(
   await a.grant(reviewer, "fail-outflow", 3);
   const execute = (cmd: unknown) => refundCommand(p, proposer, cmd);
   const review = (cmd: unknown) => refundCommand(p, approver, cmd);
-  const approve = async (left: number, right: number, surplus = false) => {
+  const prepareAttempt = async (left: number, right: number, surplus = false) => {
     const batch = await f.prepare(left, right, surplus);
-    await batch.send();
     const part = async (i: number) => {
       const { hold, objectID } = await batch.cancel(i);
       const attemptKey = randomUUID();
@@ -101,6 +100,11 @@ export async function attemptFixture(
     };
     return { ...batch, part };
   };
+  const approve = async (left: number, right: number, surplus = false) => {
+    const batch = await prepareAttempt(left, right, surplus);
+    await batch.send();
+    return batch;
+  };
   const check = async (H: number, R = 15000) => {
     const state = await f.state();
     assert.deepEqual([state.installments[0].H, state.installments[0].R], [BigInt(H), BigInt(R)]);
@@ -109,5 +113,5 @@ export async function attemptFixture(
       10000n,
     );
   };
-  return { ...f, execute, review, approve, check, revokeStart, executor, reviewer };
+  return { ...f, execute, review, approve, prepareAttempt, check, revokeStart, executor, reviewer };
 }

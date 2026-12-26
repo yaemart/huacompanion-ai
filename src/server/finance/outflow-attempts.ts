@@ -11,7 +11,7 @@ import type { OutflowScope } from "./outflow-access";
 import { appendOutflow } from "./outflow-journal";
 import { fail } from "./receipts";
 import { recheckRefundStart } from "./refund-basis";
-import { remittanceChain } from "./remittances";
+import { settlementChain } from "./settlements";
 import { refundHoldChain } from "./refund-holds";
 import { consentRights } from "./refund-plan";
 import { postRefund, refundEvidence, refundImpact } from "./refund-verification";
@@ -54,7 +54,7 @@ async function startable(ctx: DeliveryContext, scope: OutflowScope, cmd: Start) 
 export async function startAttempt(ctx: DeliveryContext, scope: OutflowScope, cmd: Start) {
   const { latest, deadline } =
     cmd.hold.kind === "settlement"
-      ? await remittanceChain(ctx, scope, cmd)
+      ? await settlementChain(ctx, scope, cmd)
       : { latest: await startable(ctx, scope, cmd), deadline: undefined };
   const { hold: h, caseID, attemptKey } = cmd;
   const now = await ctx.query(sql`SELECT extract(epoch FROM clock_timestamp())*1000 AS ms`);
@@ -80,7 +80,7 @@ export async function startAttempt(ctx: DeliveryContext, scope: OutflowScope, cm
 export async function resolveAttempt(ctx: DeliveryContext, scope: OutflowScope, cmd: Resolution) {
   const { latest, steps, source } =
     cmd.hold.kind === "settlement"
-      ? await remittanceChain(ctx, scope, cmd)
+      ? await settlementChain(ctx, scope, cmd)
       : await refundHoldChain(ctx, cmd);
   const first = steps[0];
   const last = steps.at(-1);

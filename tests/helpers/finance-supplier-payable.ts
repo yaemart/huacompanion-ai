@@ -103,6 +103,7 @@ export async function supplierFixture(
     return { record, itemID, contract };
   };
   return {
+    base,
     send,
     propose,
     approve,

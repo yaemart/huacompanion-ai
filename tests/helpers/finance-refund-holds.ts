@@ -27,7 +27,12 @@ type PaymentMode =
   | "amended"
   | "commission"
   | "working";
-async function initialPayments(p: Payload, db: pg.Client, mode: PaymentMode) {
+async function initialPayments(
+  p: Payload,
+  db: pg.Client,
+  mode: PaymentMode,
+  secondAccount?: number,
+) {
   const split = mode === "split";
   const siblings = mode === "siblings";
   if (mode === "reduce") {
@@ -65,6 +70,18 @@ async function initialPayments(p: Payload, db: pg.Client, mode: PaymentMode) {
         direct ? "direct-deposit" : "collection",
       ));
     const index = direct ? 1 : 2;
+    if (secondAccount) {
+      const first = await a.command(await a.pay(5000), a.part(index, 0, 5000));
+      await a.send(first);
+      const second = await a.command(
+        await a.pay(5000, undefined, secondAccount),
+        a.part(index, 0, 5000, 2, 2),
+      );
+      await a.send(second);
+      const past = await refundHistory(p, a, first);
+      const other = await refundHistory(p, a, second);
+      return { a, first, second, past, other, installment: 3, base: past.base, revision: null };
+    }
     const amount = a.plan.lines[index].amountMinor;
     const first = await a.command(await a.pay(amount), a.part(index, 0, amount));
     await a.send(first);
@@ -192,7 +209,12 @@ async function initialPayments(p: Payload, db: pg.Client, mode: PaymentMode) {
   return { a, first, second, past, other, installment, base: past.base, revision: null };
 }
 
-export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode = "single") {
+export async function holdFixture(
+  p: Payload,
+  db: pg.Client,
+  mode: PaymentMode = "single",
+  secondAccount?: number,
+) {
   const siblings = mode === "siblings";
   const amended = mode === "amended";
   const {
@@ -206,10 +228,15 @@ export async function holdFixture(p: Payload, db: pg.Client, mode: PaymentMode =
     revision,
     cut,
     gate,
-  } = await initialPayments(p, db, mode);
+  } = await initialPayments(p, db, mode, secondAccount);
   const { caseID, body, independent, boss, principal, x } = a.f;
   const expectedCustomerID = body.expectedCustomerID;
   await financeStorage(p, false, async ({ query }) => {
+    if (secondAccount)
+      await query(sql`INSERT INTO finance_payer_proofs(payment_key,root_id,payment_id,payer_ref,evidence_event,customer_id)
+ SELECT ${past.paymentKey},r.id,r.payment_id,(p.command->>'payerRef')::uuid,v.event_id,${expectedCustomerID}
+ FROM finance_payment_roots r JOIN finance_payments p ON p.id=r.payment_id
+ JOIN finance_payment_reviews v ON v.payment_id=p.id AND v.verified WHERE r.payment_id=${first.objectID}`);
     await query(sql`INSERT INTO finance_payer_proofs(payment_key,root_id,payment_id,payer_ref,evidence_event,customer_id)
  SELECT ${other.paymentKey},r.id,r.payment_id,(p.command->>'payerRef')::uuid,v.event_id,${expectedCustomerID}
  FROM finance_payment_roots r JOIN finance_payments p ON p.id=r.payment_id
