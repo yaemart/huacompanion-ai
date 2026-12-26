@@ -94,6 +94,7 @@ try {
     const cash = await a.pay(200);
     const cmd = await a.command(cash, a.part(0, 0, 60));
     const receipt = await a.send(cmd);
+    assert.ok(!("protocol" in receipt), "expected the original allocation receipt");
     const { readFinanceReceipt } = await import("../../src/server/finance/commands");
     const { financeStorage } = await import("../../src/server/finance/storage");
     const { readBalances } = await import("../../src/server/finance/balances");

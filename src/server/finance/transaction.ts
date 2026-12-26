@@ -16,6 +16,7 @@ import { financeStorage, assertFinanceOwner } from "./storage";
 import { authorizeGrant, appendGrant, grantAdministrator } from "./grants";
 import {
   fail,
+  outflowSource,
   grantCommand,
   recordGrant,
   rejectOtherAction,
@@ -113,27 +114,28 @@ export async function submitGrant(p: Payload, user: CrmActor, cmd: GrantCommand)
   throw new FinanceCommitUnknown();
 }
 
-export async function existingOutflow(
+export async function findOutflowReceipt(
   ctx: DeliveryContext,
   principal: FinancePrincipal,
   key: string,
 ) {
   try {
     const id = await paymentActor(ctx, principal);
-    const { rows } =
-      await ctx.query(sql`SELECT o.case_id,o.event_id FROM finance_events e JOIN finance_outflows o ON e.id=o.event_id
-      WHERE e.actor_kind=${principal.kind} AND e.actor_id=${id} AND e.operation_key=${key}`);
-    if (rows.length !== 1) return fail(404);
-    const receipt = await authorizeOutflowReceipt(
-      ctx,
-      principal,
-      Number(rows[0].case_id),
-      Number(rows[0].event_id),
-    );
-    return safeOutflowReceipt(receipt);
+    const source = await outflowSource(ctx, principal.kind, id, key);
+    if (!source) return null;
+    const receipt = await authorizeOutflowReceipt(ctx, principal, source.caseID, source.eventID);
+    return { ...source, receipt: safeOutflowReceipt(receipt) };
   } catch (error) {
     if (error instanceof CrmError && (error.status === 403 || error.status === 409))
       return fail(404);
     throw error;
   }
+}
+
+export async function existingOutflow(
+  ctx: DeliveryContext,
+  principal: FinancePrincipal,
+  key: string,
+) {
+  return (await findOutflowReceipt(ctx, principal, key))?.receipt ?? fail(404);
 }

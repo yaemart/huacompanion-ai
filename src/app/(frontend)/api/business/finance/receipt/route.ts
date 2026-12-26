@@ -8,3 +8,7 @@ export function POST() {
   return rejectedMethod(true);
 }
 export const HEAD = POST;
+export const PUT = HEAD;
+export const PATCH = HEAD;
+export const DELETE = HEAD;
+export const OPTIONS = HEAD;

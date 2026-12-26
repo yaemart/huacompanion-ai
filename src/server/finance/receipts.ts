@@ -1,3 +1,4 @@
+import { outflowActions } from "../../lib/finance/outflow-protocol";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { sql } from "@payloadcms/db-postgres";
 import type { DeliveryContext } from "../delivery/resource-transaction";
@@ -18,6 +19,27 @@ export function fail(status: number): never {
           : "资金证明不可用",
     status,
   );
+}
+// Locate only the authenticated actor's event. A missing journal for an
+// outflow event cannot be interpreted as a legacy receipt or a fresh request.
+export async function outflowSource(
+  ctx: DeliveryContext,
+  kind: "staff" | "customer",
+  actorID: number,
+  key: string,
+) {
+  const { rows } =
+    await ctx.query(sql`SELECT e.id,e.action,e.input_digest,o.case_id FROM finance_events e
+ LEFT JOIN finance_outflows o ON o.event_id=e.id
+ WHERE e.actor_kind=${kind} AND e.actor_id=${actorID} AND e.operation_key=${key}`);
+  const event = rows[0];
+  if (!event) return null;
+  if (!outflowActions.includes(String(event.action))) {
+    if (event.case_id != null) return fail(503);
+    return null;
+  }
+  if (!event.case_id || rows.length !== 1) return fail(503);
+  return { caseID: Number(event.case_id), eventID: Number(event.id), digest: event.input_digest };
 }
 // A key is shared across commands for one authenticated actor, never across actors.
 export async function rejectOtherAction(

@@ -24,6 +24,7 @@ import { financeStorage } from "./storage";
 import { FinanceCommitUnknown } from "./transaction";
 
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+const digestHeader = "X-Finance-Intent-Digest";
 const evidenceHeader = "X-Finance-Evidence-Payment";
 const error = "资金请求未完成";
 const invalid = (): never => {
@@ -93,7 +94,7 @@ async function intent(request: Request) {
     return invalid();
   const body = await limitedJSON(request, quoteV3StaffBodyLimit);
   // Match the quote transport limit without changing historical command digests.
-  for (const list of [body?.entries, body?.terms?.lines])
+  for (const list of [body?.entries, body?.terms?.lines, body?.hold?.entries])
     if (Array.isArray(list) && list.length > 30) return invalid();
   return body;
 }
@@ -109,6 +110,7 @@ export async function financeHTTP(
     const site = request.headers.get("sec-fetch-site");
     if (site && site !== "same-origin" && site !== "none") throw new CrmError(error, 403);
     if (write || request.headers.has("origin")) checkOrigin(request);
+    if (!receipt && request.headers.has(digestHeader)) return invalid();
     if (request.headers.has(evidenceHeader) && (write || receipt || domain === "customer"))
       return invalid();
     if (!deliveryEnvironmentMatches()) throw new CrmError(error, 503);
@@ -150,8 +152,15 @@ export async function financeHTTP(
       return Response.json(result, { headers });
     }
     if (receipt) {
-      const key = fields(request.url, ["operationKey"]).get("operationKey") ?? invalid();
-      return Response.json(await readFinanceReceipt(p, actor, key), { headers });
+      const params = fields(request.url, ["operationKey", "view"]);
+      const key = params.get("operationKey") ?? invalid();
+      if (params.has("view") && params.get("view") !== "attempt") return invalid();
+      const digest = request.headers.get(digestHeader) ?? undefined;
+      const result = await readFinanceReceipt(p, actor, key, {
+        digest,
+        attempt: params.has("view"),
+      });
+      return Response.json(result, { headers });
     }
     if (write) {
       const body = await intent(request);
