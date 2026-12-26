@@ -135,6 +135,12 @@ try {
       ];
       assert.deepEqual(await gaps(newRequest), expected);
       assert.deepEqual(await gaps(refund.objectID), expected);
+      const { outflowWork } = await import("../../src/server/finance/outflow-work");
+      const queue = await outflowWork(p, f.proposer.user, f.base.caseID);
+      assert.match(JSON.stringify(queue), /"待返还":"3000"/);
+      await f.a.grant(Number(f.a.f.actor.id), "request-refund-for-case", 1);
+      const ownerQueue = await outflowWork(p, f.a.f.actor, f.base.caseID);
+      assert.match(JSON.stringify(ownerQueue), /"可申请":"10000"/);
       const wrong = await attempt.returned(id, 3000, 6, { attemptKey: randomUUID() });
       await assert.rejects(r.propose(wrong.record), { status: 409 });
       const back = await attempt.returned(id, 3000);

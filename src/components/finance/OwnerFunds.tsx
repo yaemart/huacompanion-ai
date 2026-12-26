@@ -1,3 +1,4 @@
+import { OutflowDesk } from "./OutflowDesk";
 import type { FormEvent } from "react";
 import { quoteTime } from "../../lib/quote-time";
 import type { StaffTerms } from "../../server/finance/staff-terms";
@@ -6,10 +7,14 @@ import { nodes } from "./TermApproval";
 import type { Submit } from "./StaffFunds";
 
 export function OwnerFunds({
+  actorID,
+  caseID,
   finance,
   labels,
   submit,
 }: {
+  actorID: number;
+  caseID: number;
   finance: StaffTerms;
   labels: Map<string, string>;
   submit: Submit;
@@ -41,6 +46,7 @@ export function OwnerFunds({
   }
   return (
     <>
+      <OutflowDesk key={actorID + "." + caseID} actorID={actorID} caseID={caseID} />
       {coverage.length > 0 && (
         <section aria-label="履约付款条件">
           <h3>分项付款进度</h3>

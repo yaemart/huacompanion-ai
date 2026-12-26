@@ -129,7 +129,13 @@ export function StaffFunds({
       <fieldset disabled={locked || busy || !!pending}>
         <legend>付款与授权</legend>
         {r && <TermApproval review={r} submit={execute} labels={labels} />}
-        <OwnerFunds finance={finance} labels={labels} submit={execute} />
+        <OwnerFunds
+          actorID={data.actorID}
+          caseID={data.caseID}
+          finance={finance}
+          labels={labels}
+          submit={execute}
+        />
         {finance.supplement && (
           <Supplement
             source={finance.supplement}

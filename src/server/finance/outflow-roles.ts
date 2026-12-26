@@ -145,7 +145,16 @@ export async function independentOutflowRole(
   chain: SignedOutflow[],
 ) {
   if (!("expectedActorID" in cmd)) return;
-  const action = roles[cmd.action];
+  return independentAction(ctx, cmd.expectedActorID, cmd.action, chain);
+}
+
+export async function independentAction(
+  ctx: DeliveryContext,
+  actorID: number,
+  name: OutflowCommand["action"],
+  chain: SignedOutflow[],
+) {
+  const action = roles[name];
   const incompatible: Record<Role, Role[]> = {
     customer: [],
     apply: ["approve", "verify"],
@@ -158,6 +167,6 @@ export async function independentOutflowRole(
     if ("expectedActorID" in prior && incompatible[action].includes(roles[prior.action]))
       people.add(prior.expectedActorID);
   }
-  const person = await financePersonID(ctx, cmd.expectedActorID);
+  const person = await financePersonID(ctx, actorID);
   for (const id of people) if (person === (await financePersonID(ctx, id))) return fail(403);
 }

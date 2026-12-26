@@ -20,7 +20,14 @@ export type AttemptCommand = Extract<OutflowCommand, { attemptKey: string }>;
 type Start = Extract<AttemptCommand, { action: "start-outflow" }>;
 type Resolution = Exclude<AttemptCommand, Start>;
 
-async function startable(ctx: DeliveryContext, scope: OutflowScope, cmd: Start) {
+export async function startable(
+  ctx: DeliveryContext,
+  scope: OutflowScope,
+  cmd: Pick<
+    Start,
+    "caseID" | "objectID" | "expectedRevision" | "hold" | "termsDigest" | "effectiveFingerprint"
+  >,
+) {
   const { latest, steps, plan, approverID, source } = await refundHoldChain(ctx, cmd);
   const { caseID, termsDigest, effectiveFingerprint } = cmd;
   const { basis } = plan;

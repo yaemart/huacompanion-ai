@@ -1,0 +1,71 @@
+.outflow-desk {
+  margin-block: 1.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.outflow-desk header,
+.outflow-desk dl,
+.outflow-desk form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+.outflow-desk header {
+  justify-content: space-between;
+  padding: 0;
+}
+.outflow-desk article {
+  margin-block: 0.8rem;
+  padding: 1rem;
+  border: 1px solid #cbdcd6;
+  border-radius: 0.75rem;
+  background: white;
+  color: #153838;
+}
+.outflow-desk strong {
+  font-size: 0.9rem;
+  color: #126353;
+}
+.outflow-desk p,
+.outflow-desk dt {
+  margin: 0.3rem 0;
+  font-size: 0.9rem;
+  color: #435657;
+}
+.outflow-desk dd {
+  font-weight: 650;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.outflow-desk form {
+  align-items: end;
+  margin-top: 1rem;
+}
+.outflow-desk form label {
+  min-width: 0;
+  flex: 1 1 13rem;
+}
+.outflow-desk form input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  margin-top: 0.3rem;
+}
+.outflow-desk button {
+  min-height: 44px;
+}
+.outflow-desk :focus-visible {
+  outline: 3px solid #126353;
+  outline-offset: 3px;
+}
+@media (max-width: 540px) {
+  .outflow-desk form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .outflow-desk article {
+    padding: 0.75rem;
+  }
+}
