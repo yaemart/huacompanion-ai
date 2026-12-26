@@ -30,28 +30,43 @@ export async function refundEvidence(
   startedAt: string,
 ) {
   const { hold: h, evidence: e, caseID } = cmd;
-  const paymentKey =
-    h.kind === "refund"
-      ? h.paymentKey
-      : (
-          await ctx.query(sql`SELECT o.command->'basis'->>'paymentKey' AS key
- FROM finance_payables y JOIN finance_outflows o ON y.event_id=o.event_id
- WHERE y.payable_id=${h.entries[0].payableID} AND y.kind='remittance' AND y.case_id=${caseID}`)
-        ).rows[0]?.key;
-  if (typeof paymentKey !== "string") return fail(409);
-  const { rows } = await ctx.query(sql`SELECT r.channel,r.merchant_account_id,e.settlement,
- (EXTRACT(EPOCH FROM clock_timestamp())*1000)::text AS now
- FROM finance_payer_proofs p JOIN finance_payment_roots r ON r.id=p.root_id
- JOIN finance_payment_evidence e ON e.case_id=${caseID} AND e.reference=${e.reference}
- WHERE p.payment_key=${paymentKey} AND e.customer_id IS NULL AND e.source=${e.source}
- AND e.content_digest=${e.contentDigest} AND r.currency=${h.currency} AND r.direction='inbound'`);
+  const { rows } = await ctx.query(sql`SELECT e.settlement,
+ (extract(epoch FROM clock_timestamp())*1000)::text AS now
+ FROM finance_payment_evidence e WHERE e.case_id=${caseID} AND e.reference=${e.reference}
+ AND e.customer_id IS NULL AND e.source=${e.source} AND e.content_digest=${e.contentDigest}`);
   const row = rows[0];
   const proof = row?.settlement as Record<string, unknown> | null;
-  const failed = cmd.action === "fail-outflow";
   if (
     !proof ||
-    typeof row.channel !== "string" ||
-    typeof row.merchant_account_id !== "number" ||
+    typeof proof.channel !== "string" ||
+    typeof proof.merchantAccountID !== "number" ||
+    !Number.isSafeInteger(proof.merchantAccountID) ||
+    proof.merchantAccountID <= 0
+  )
+    return fail(409);
+  const channel = proof.channel;
+  const account = proof.merchantAccountID;
+  // Refunds and collection mandates still require the exact original account.
+  // For our own liabilities the private outgoing proof identifies the bank.
+  const keys =
+    h.kind === "refund"
+      ? [h.paymentKey]
+      : (
+          await ctx.query(sql`SELECT o.command->'basis'->>'paymentKey' AS key
+ FROM finance_settlement_allocations a JOIN finance_payables y USING(payable_id)
+ JOIN finance_outflows o ON y.event_id=o.event_id
+ WHERE a.event_id=${h.approvalID} AND y.kind='remittance' AND a.case_id=${caseID}`)
+        ).rows.map((r) => r.key);
+  for (const key of keys) {
+    if (typeof key !== "string") return fail(409);
+    const match =
+      await ctx.query(sql`SELECT 1 FROM finance_payer_proofs p JOIN finance_payment_roots r ON r.id=p.root_id
+ WHERE p.payment_key=${key} AND r.currency=${h.currency} AND r.direction='inbound'
+ AND r.channel=${channel} AND r.merchant_account_id=${account}`);
+    if (!match.rows.length) return fail(409);
+  }
+  const failed = cmd.action === "fail-outflow";
+  if (
     typeof proof.reference !== "string" ||
     typeof proof.occurredAt !== "string" ||
     (scope.payee.kind === "provider") !== (e.source === "provider")
@@ -65,8 +80,6 @@ export async function refundEvidence(
     time > Number(row.now)
   )
     return fail(409);
-  const channel = row.channel;
-  const account = row.merchant_account_id;
   const ref = normalized(channel, proof.reference);
   if (
     !failed &&

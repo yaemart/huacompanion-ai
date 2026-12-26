@@ -55,6 +55,8 @@ type Source = {
 type Money = { amount_minor: number; currency: string };
 export type ServiceAmount = { lineId: string; amountMinor: number };
 type Facts = {
+  payable?: Money & { payable_id: number; beneficiary: string; kind: string };
+  remittance?: Money & { payable_id: number; beneficiary: string; kind: string };
   commission?: Money & { payable_id: number; beneficiary: string; source_key: string };
   changes?: (Money & {
     payable_id: number;

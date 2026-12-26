@@ -20,16 +20,20 @@ import { withTermReceipt } from "./term-receipts";
 import { existingOutflow, prepareFinanceWrite, protectedFinance } from "./transaction";
 import { startAttempt, resolveAttempt, type AttemptCommand } from "./outflow-attempts";
 import { remittanceReturn, type ReturnCommand } from "./remittance-returns";
-import { remittancePayable, reserveRemittance, type RemittanceCommand } from "./remittances";
+import { approveSettlement } from "./settlements";
+import { reviewPayable, type DisputeCommand } from "./payable-disputes";
+import { remittancePayable, type RemittanceCommand } from "./remittances";
 
 type Payable = Extract<OutflowCommand, { action: "propose-payable" | "approve-payable" }>;
 function parse(
   raw: unknown,
-): Payable | Evidence | RemittanceCommand | AttemptCommand | ReturnCommand {
+): Payable | DisputeCommand | Evidence | RemittanceCommand | AttemptCommand | ReturnCommand {
   try {
     const cmd = parseOutflow(raw);
     if (
       cmd.action === "record-service-evidence" ||
+      cmd.action === "dispute-payable" ||
+      cmd.action === "resolve-dispute" ||
       cmd.action === "propose-settlement" ||
       cmd.action === "approve-settlement" ||
       ("hold" in cmd && cmd.hold.kind === "settlement") ||
@@ -230,15 +234,17 @@ export async function payableCommand(p: Payload, principal: FinancePrincipal, ra
       const result =
         cmd.action === "record-service-evidence"
           ? await recordEvidence(ctx, scope, cmd)
-          : "basis" in cmd
-            ? await proposePayable(ctx, scope, cmd)
-            : cmd.action === "start-outflow"
-              ? await startAttempt(ctx, scope, cmd)
-              : "attemptKey" in cmd
-                ? await resolveAttempt(ctx, scope, cmd)
-                : "originalEventID" in cmd
-                  ? await remittanceReturn(ctx, scope, cmd)
-                  : await reserveRemittance(ctx, scope, cmd);
+          : cmd.action === "dispute-payable" || cmd.action === "resolve-dispute"
+            ? await reviewPayable(ctx, scope, cmd)
+            : "basis" in cmd
+              ? await proposePayable(ctx, scope, cmd)
+              : cmd.action === "start-outflow"
+                ? await startAttempt(ctx, scope, cmd)
+                : "attemptKey" in cmd
+                  ? await resolveAttempt(ctx, scope, cmd)
+                  : "originalEventID" in cmd
+                    ? await remittanceReturn(ctx, scope, cmd)
+                    : await approveSettlement(ctx, scope, cmd);
       if (!same(await read(ctx), result)) return fail(503);
       return result;
     }),
