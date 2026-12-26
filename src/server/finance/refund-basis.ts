@@ -26,6 +26,30 @@ export type RefundCommand = Extract<
 type Entry = RefundCommand["entries"][number];
 type Payment = LedgerState["payments"][number];
 
+// Only intake may include already remitted principal. Later steps require returned funds.
+export function refundSourceLimit(
+  state: LedgerState,
+  payment: Payment,
+  key: string,
+  requestOnly: boolean,
+) {
+  const d = payment.details.get(key);
+  if (!d) return 0n;
+  const part = state.installments.find((i) => i.installmentID === d.installmentID);
+  const { free } = coverage(0n, [{ A: d.amount - d.moved, ...d.outflow }]);
+  const ceiling = free + (requestOnly && part?.purpose === "collection" ? d.outflow.S : 0n);
+  const closed = state.source.closed.get(d.installmentID);
+  if (closed) {
+    const origin = closed.sources.find(
+      (s) => s.paymentID === payment.id && s.rootID === payment.rootID,
+    );
+    if (!origin) return 0n;
+    const transferable = available(payment, key, origin.revision, BigInt(origin.retained));
+    return transferable < ceiling ? transferable : ceiling;
+  }
+  return ceiling;
+}
+
 async function paymentSource(
   ctx: DeliveryContext,
   state: LedgerState,
@@ -43,18 +67,6 @@ async function paymentSource(
     return fail(409);
   const d = payment.details.get(e.allocationKey);
   if (e.kind === "installment") {
-    const closed = state.source.closed.get(e.installmentID);
-    if (closed) {
-      const origin = closed.sources.find(
-        (s) => s.paymentID === payment.id && s.rootID === payment.rootID,
-      );
-      if (
-        !origin ||
-        available(payment, e.allocationKey, origin.revision, BigInt(origin.retained)) <
-          BigInt(e.amountMinor)
-      )
-        return fail(409);
-    }
     const part = state.installments.find((i) => i.installmentID === e.installmentID);
     if (
       !d ||
@@ -65,11 +77,7 @@ async function paymentSource(
       part.installmentRevision !== e.installmentRevision ||
       part.sourceVersion !== e.sourceVersion ||
       part.lineId !== e.lineId ||
-      // Preserve a signed demand when already-remitted funds must be returned.
-      // No proposal, consent or approval receives this intake-only allowance.
-      coverage(0n, [{ A: d.amount - d.moved, ...d.outflow }]).free +
-        (requestOnly && part.purpose === "collection" ? d.outflow.S : 0n) <
-        BigInt(e.amountMinor)
+      refundSourceLimit(state, payment, e.allocationKey, requestOnly) < BigInt(e.amountMinor)
     )
       return fail(409);
   } else if (

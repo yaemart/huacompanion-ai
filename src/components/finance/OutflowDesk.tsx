@@ -23,6 +23,7 @@ const statuses: Record<string, string> = {
   unknown: "结果未知，禁止重复执行",
   recorded: "已补证，待核实",
   verified: "已核实",
+  reversed: "已冲正",
   failed: "已确认未执行",
 };
 export function OutflowDesk({ actorID, caseID }: Props) {

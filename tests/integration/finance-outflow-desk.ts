@@ -22,6 +22,18 @@ try {
     const { sql } = await import("@payloadcms/db-postgres");
     const f = await attemptFixture(p, db, "hundred");
     const batch = await f.prepareAttempt(3000, 0);
+    const split = await attemptFixture(p, db, "single");
+    await split.prepareAttempt(10000, 40000);
+    const { outflowWork } = await import("../../src/server/finance/outflow-work");
+    const reviewSplit = async () =>
+      JSON.stringify(await outflowWork(p, split.approver.user, split.base.caseID));
+    const both = await reviewSplit();
+    assert.equal(both.match(/权益行 1 · 原款/g)?.length, 2);
+    assert.doesNotMatch(both, /权益行 2/);
+    assert.match(both, /approve-refund/);
+    await split.withdraw();
+    assert.doesNotMatch(await reviewSplit(), /approve-refund/);
+    console.log("PASS two payments share one entitlement and withdrawn consent blocks approval");
     const { caseID, actor, boss, x } = f.a.f;
     async function login(id: number | string, password = x.f.password) {
       const { email } = await p.findByID({ collection: "staff", id, depth: 0 });
@@ -45,6 +57,8 @@ try {
     assert.match(first.headers.get("cache-control") ?? "", /no-store/);
     const preview = await first.text();
     assert.match(preview, /approve-refund/);
+    assert.match(preview, /已完成.*剩余.*可退费用/);
+    assert.match(preview, /权益行 1 · 原款/);
     assert.doesNotMatch(
       preview,
       /paymentKey|beneficiaryRef|proof|assessment|destinationRef|contentDigest|evidenceRef|personID|signature/i,
@@ -215,6 +229,21 @@ return response;
       assert.equal(await count(caseID, "approve-refund"), oldCount + 1);
       await open(finance, caseID);
       await enter(caseID, "start-outflow", {}, true);
+      await wait("mark-outflow-unknown");
+      await browser(`window.recover=window.fetch;
+window.fetch=async(...args)=>{
+const res=await window.recover(...args);
+if(!String(args[0]).includes("view=attempt"))return res;
+window.fetch=window.recover;
+return Response.json({...await res.json(),status:"reversed"});
+};`);
+      await b.click("查证原尝试");
+      await b.until(
+        async () =>
+          (await browser(
+            "document.querySelector('.outflow-desk')?.innerText.includes('已冲正')",
+          )) === true,
+      );
       await enter(caseID, "mark-outflow-unknown", { reason: "Awaiting bank confirmation" });
       await b.until(
         async () =>
@@ -293,6 +322,22 @@ return response;
         destination: randomUUID(),
         expiresAt: String(until),
       });
+      const submitted = await count(id, "propose-settlement");
+      assert.equal(submitted, 2);
+      await enter(id, "dispute-payable", { from: "3500", to: "4000", reason: "Block proposal" });
+      assert.doesNotMatch(await (await get(id, checker)).text(), /approve-settlement/);
+      const paused = await desk.prepare(account, 500);
+      await paused.approve();
+      await open(issuer, id);
+      await wait("start-outflow");
+      await enter(id, "dispute-payable", { from: "4000", to: "4500", reason: "Pause hold" });
+      const blocked = await (await get(id, issuer)).text();
+      assert.match(blocked, /cancel-outflow/);
+      assert.doesNotMatch(blocked, /start-outflow/);
+      assert.match(blocked, /"净应付":"8000"/);
+      assert.match(blocked, /"争议冻结":"1000"/);
+      assert.match(blocked, /4000, 4500/);
+      console.log("PASS stale settlement hidden and overlapping dispute preserves hold");
       console.log("PASS narrow screen partial settlement, evidence and scoped partial dispute");
       const { supplierJourney } = await import("../helpers/finance-journey");
       const { supplierFixture } = await import("../helpers/finance-supplier-payable");

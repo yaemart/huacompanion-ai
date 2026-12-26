@@ -20,6 +20,15 @@
 
 `finance-staff-ui`、`finance-desk`、`finance-outflow-desk`、`finance-outflow-http`、`finance-http`、`finance-storage`、`finance-identity`、`finance-grants`、`finance-terms`、`finance-confirm`、`finance-payments`、`finance-allocate`、`finance-corrections`、`finance-amendment`、`finance-transfer`、`finance-gate`、`finance-read`、`finance-customer-ui`、`finance-restore`、`finance-acceptance`、`finance-outflow-storage`、`finance-outflow-read`、`finance-outflow-access`、`finance-refund-plan`、`finance-refund-holds`、`finance-refund-attempts`、`finance-refund-reversal`、`finance-supplier-payable`、`finance-remittance`、`finance-commission`、`finance-settlement`、`finance-outflow-day`。
 
+## 分支复核
+
+首版 `fc9cb06` 的 PR CI 8/8，push 财务任务取消，未计为全绿。复核按以下场景补测。
+
+- 同一权益行对应两笔付款。逐笔显示去向并按原权益行列核定费用、完成和剩余量，撤回客户授权后不再展示审批。历史回放中无签认方案的记录仍计入余额，不生成待办。
+- 已划代收 80、来源 100 的退款申请 50 显示待返还 30。改约保留对价和原款限额共同约束申请。只放宽需求登记，审批前仍须先返还。
+- 应付列原额与净额，列出争议区间和实际冻结额。新争议使旧结算失效或暂停执行时保留撤销入口。审批、执行前沿用写端对应的只读条件。已冲正状态可结束回执查询。
+- 新增断言先复现核定信息和待返金额缺失。双付款夹具另复现历史记录缺少可执行方案时工作台不可读。修复后定点复跑通过，包含浏览器模拟返回已冲正状态。原始签认及渠道证明不在前端签发。
+
 ## 下一步
 
 推送提交及两轮 CI 以本批 PR 为准。P3b-16 经用户决定合并且相应 main CI 全过，再从最新主线开 P3b-17 两处客户入口与企业自费隔离。G2、B01–B08 和 P4 保持原门槛。

@@ -231,7 +231,7 @@
 
 ### Task 16: P3b-16 员工处理与财务复核
 
-**文件**　修改 `src/components/finance/{GrantDesk,OwnerFunds,StaffFunds,FinanceDesk}.tsx`，新增同目录 `OutflowDesk.tsx` 与样式。补充 `src/lib/finance/work-actions.ts` 及 `src/server/finance/{outflow-work,outflow-access,outflow-roles,http}.ts`，由服务端投影授权动作并组装命令。测试 `tests/integration/finance-outflow-desk.ts`。
+**文件**　修改 `src/components/finance/{GrantDesk,OwnerFunds,StaffFunds,FinanceDesk}.tsx`，新增同目录 `OutflowDesk.tsx` 与样式。补充 `src/lib/finance/work-actions.ts` 及 `src/server/finance/{outflow-work,outflow-access,outflow-roles,http,refund-basis,refund-holds,outflow-attempts,settlements}.ts`，由服务端投影授权动作并组装命令。测试 `tests/integration/{finance-outflow-desk,finance-remittance}.ts`。
 
 **接口**　复用 14 投影和 15 原键查询，按当笔权限显示申请、补证、批准、执行、核实与异常待办。
 

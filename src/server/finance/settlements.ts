@@ -65,7 +65,7 @@ export async function settlementPosition(ctx: DeliveryContext, caseID: number, p
   return state;
 }
 
-async function validate(
+export async function validateSettlement(
   ctx: DeliveryContext,
   rows: SignedOutflow[],
   cmd: Intent,
@@ -162,7 +162,7 @@ export async function approveSettlement(
       scope.actorID,
     );
   }
-  const { deadline, serviceReviews } = await validate(ctx, rows, cmd, prior?.event);
+  const { deadline, serviceReviews } = await validateSettlement(ctx, rows, cmd, prior?.event);
   const { beneficiaryRef, destinationRef, entries } = cmd;
   const total = entries.reduce((sum, e) => sum + e.amountMinor, 0);
   return appendOutflow(
@@ -187,7 +187,10 @@ export async function approveSettlement(
 export async function settlementChain(
   ctx: DeliveryContext,
   scope: OutflowScope,
-  cmd: Extract<OutflowCommand, { attemptKey: string }>,
+  cmd: Pick<
+    Extract<OutflowCommand, { attemptKey: string }>,
+    "action" | "caseID" | "objectID" | "hold"
+  >,
 ) {
   const rows = await signedOutflows(ctx, cmd.caseID);
   const chain = rows.filter((r) => r.objectID === cmd.objectID);
@@ -208,6 +211,12 @@ export async function settlementChain(
     { ...scope, capability: "approve-settlement" },
     scope.actorID,
   );
-  const { deadline } = await validate(ctx, rows, approval.cmd, approval.event, approval.event);
+  const { deadline } = await validateSettlement(
+    ctx,
+    rows,
+    approval.cmd,
+    approval.event,
+    approval.event,
+  );
   return { latest, steps, source: undefined, deadline };
 }

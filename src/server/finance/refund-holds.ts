@@ -44,7 +44,11 @@ function checkDeductions(rows: SignedOutflow[], plan: RefundPlan) {
   }
 }
 
-export async function reserveRefund(ctx: DeliveryContext, scope: OutflowScope, cmd: Approval) {
+export async function checkRefundApproval(
+  ctx: DeliveryContext,
+  scope: OutflowScope,
+  cmd: Omit<Approval, "operationKey" | "action" | "protocol" | "expectedActorID">,
+) {
   const rows = await signedOutflows(ctx, cmd.caseID);
   const chain = rows.filter((r) => r.objectID === cmd.objectID);
   const consent = chain.at(-1);
@@ -91,6 +95,10 @@ export async function reserveRefund(ctx: DeliveryContext, scope: OutflowScope, c
   )
     return fail(409);
   checkDeductions(rows, plan);
+  return { plan, consent };
+}
+export async function reserveRefund(ctx: DeliveryContext, scope: OutflowScope, cmd: Approval) {
+  const { plan, consent } = await checkRefundApproval(ctx, scope, cmd);
   return appendRefund(
     ctx,
     scope,
@@ -102,7 +110,10 @@ export async function reserveRefund(ctx: DeliveryContext, scope: OutflowScope, c
 
 export async function refundHoldChain(
   ctx: DeliveryContext,
-  cmd: Extract<OutflowCommand, { hold: unknown }>,
+  cmd: Pick<
+    Extract<OutflowCommand, { hold: unknown }>,
+    "caseID" | "objectID" | "expectedRevision" | "hold"
+  >,
 ) {
   const h = cmd.hold;
   if (h.kind !== "refund") return fail(403);

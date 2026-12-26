@@ -5,7 +5,11 @@ import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 import { isDeepStrictEqual as same } from "node:util";
 import { relationID } from "../../cms/access";
-import { coverage } from "../../lib/finance/coverage";
+import { CrmError } from "../../lib/crm";
+import { startable } from "./outflow-attempts";
+import { checkRefundApproval } from "./refund-holds";
+import { remittanceGaps } from "./remittance-returns";
+import { project } from "./settlement-position";
 import { digestOutflow } from "../../lib/finance/digest";
 import { parseOutflow } from "../../lib/finance/outflow-protocol";
 import { workActions, type WorkAction } from "../../lib/finance/work-actions";
@@ -17,13 +21,13 @@ import { decisionSeal } from "../delivery/decision-transaction";
 import { latest } from "../delivery/resources";
 import { readBalances } from "./balances";
 import { service, staffPayees, eligibleForGrant, requireBoundGrant } from "./grants";
-import { sourcePayee } from "./outflow-access";
+import { sourcePayee, type OutflowScope } from "./outflow-access";
 import { signedOutflows, type SignedOutflow } from "./outflow-history";
 import { independentAction } from "./outflow-roles";
 import { fail } from "./receipts";
 import { refundRecord } from "./refund-plan";
-import { refundBasis } from "./refund-basis";
-import { settlementPosition } from "./settlements";
+import { refundBasis, refundSourceLimit } from "./refund-basis";
+import { settlementPosition, validateSettlement, settlementChain } from "./settlements";
 import { allowed } from "./staff-scope";
 import { financeStorage } from "./storage";
 
@@ -134,6 +138,7 @@ export async function outflowWork(
       metrics,
       actions: [],
     });
+    const blocked = new Set<WorkRow>();
     async function add(
       row: WorkRow,
       chain: SignedOutflow[],
@@ -142,6 +147,7 @@ export async function outflowWork(
       fields: string[],
       snapshot: unknown,
       build: Build,
+      check?: (scope: OutflowScope) => Promise<unknown>,
     ) {
       if (!grants.get(action)?.includes(payee)) return;
       if (
@@ -151,6 +157,24 @@ export async function outflowWork(
         }))
       )
         return;
+      if (check) {
+        try {
+          await check({
+            caseID,
+            teamID: scope.team,
+            termsID: source.termsID,
+            actorID,
+            kind: "staff",
+            action,
+            payee: payee ? { kind: "provider", id: payee } : { kind: "company" },
+          });
+        } catch (error) {
+          if (!(error instanceof CrmError) || ![403, 404, 409].includes(error.status)) throw error;
+          row.status = "已暂停 · 请复核依据、授权及争议";
+          blocked.add(row);
+          return;
+        }
+      }
       const last = chain.at(-1);
       const revision = last?.receipt.revision ?? 0;
       const objectID = last?.objectID ?? null;
@@ -171,7 +195,7 @@ export async function outflowWork(
       draft.set(token, { choice, build, revision, objectID });
     }
     const keep = (row: WorkRow) => {
-      if (row.actions.length || row.lookup) tasks.push(row);
+      if (row.actions.length || row.lookup || blocked.has(row)) tasks.push(row);
     };
     async function execution(
       chain: SignedOutflow[],
@@ -198,7 +222,27 @@ export async function outflowWork(
         add(row, chain, payee, action, fields, hold, build);
       if (!last) {
         if (deadline > source.now)
-          await offer("start-outflow", ["attemptKey"], (f) => ({ hold, attemptKey: f.attemptKey }));
+          await add(
+            row,
+            chain,
+            payee,
+            "start-outflow",
+            ["attemptKey"],
+            hold,
+            (f) => ({ hold, attemptKey: f.attemptKey }),
+            async (current) => {
+              const prior = chain.at(-1) ?? fail(503);
+              const target = { caseID, objectID: prior.objectID, hold };
+              if (hold.kind === "settlement")
+                return settlementChain(ctx, current, { ...target, action: "start-outflow" });
+              return startable(ctx, current, {
+                ...target,
+                expectedRevision: prior.receipt.revision,
+                termsDigest: source.digest,
+                effectiveFingerprint: source.plan.effectiveFingerprint,
+              });
+            },
+          );
         else row.status = "已超期";
         await offer("cancel-outflow", ["reason"], (f) => ({ hold, reason: f.reason }));
       } else if (last.action === "record-outflow") {
@@ -361,26 +405,41 @@ export async function outflowWork(
               refundTermsVersion +
               " · 方案 v" +
               planVersion,
-            ...entries.map(
-              (e, i) =>
-                "分项 " +
-                (i + 1) +
+            ...plan.basis.sources.map(({ entry: e, origin }) => {
+              const line = plan.basis.lines.findIndex((l) => l.origin === origin);
+              if (line < 0) return fail(503);
+              return (
+                "权益行 " +
+                (line + 1) +
                 " · 原款 " +
                 mask(e.paymentKey) +
                 " → " +
                 mask(e.destinationRef) +
                 " · " +
                 e.amountMinor +
-                " 最小单位",
-            ),
+                " 最小单位"
+              );
+            }),
             ...plan.lines.map(
-              (l) =>
+              (l, i) =>
+                "权益行 " +
+                (i + 1) +
+                " · " +
                 l.publicNote +
-                " · 最小单位" +
+                " · 已完成 " +
+                l.done +
+                " · 剩余 " +
+                l.remaining +
+                "（" +
+                l.unit +
+                "）" +
+                " · 可退费用 " +
+                (l.refundableFeeMinor ?? "待核定") +
                 " · 保留 " +
                 (l.retainedMinor ?? "待核定") +
                 " · 不退费用 " +
-                (l.nonRefundableFeeMinor ?? "待核定"),
+                (l.nonRefundableFeeMinor ?? "待核定") +
+                "（最小单位）",
             ),
             ...(expiresAt ? ["有效期至 " + expiresAt] : []),
           ],
@@ -391,20 +450,49 @@ export async function outflowWork(
                 l.limitMinor === null
                   ? []
                   : [
-                      ["分项 " + (i + 1) + " 可退上限", String(l.limitMinor)],
-                      ["分项 " + (i + 1) + " 占额", l.heldMinor],
-                      ["分项 " + (i + 1) + " 已退", l.refundedMinor],
+                      ["权益行 " + (i + 1) + " 可退上限", String(l.limitMinor)],
+                      ["权益行 " + (i + 1) + " 占额", l.heldMinor],
+                      ["权益行 " + (i + 1) + " 已退", l.refundedMinor],
                     ],
               ),
             ),
           },
         );
+        if (!expiresAt && grants.get("propose-refund")?.includes(id)) {
+          const gaps = await remittanceGaps(ctx, caseID, last.objectID);
+          if (gaps.length) {
+            row.status = "代收待返还";
+            row.metrics.待返还 = String(gaps.reduce((n, g) => n + g.amountMinor, 0n));
+          }
+        }
         if (expiresAt && expiresAt > source.now) {
           if (agreed)
-            await add(row, chain, id, "approve-refund", [], last.input, () => ({
-              ...fields,
-              consentDigest: last.input,
-            }));
+            await add(
+              row,
+              chain,
+              id,
+              "approve-refund",
+              [],
+              last.input,
+              () => ({
+                ...fields,
+                consentDigest: last.input,
+              }),
+              (current) =>
+                checkRefundApproval(ctx, current, {
+                  ...fields,
+                  planDigest: planDigest ?? fail(503),
+                  expiresAt,
+                  consentDigest: last.input,
+                  caseID,
+                  objectID: last.objectID,
+                  expectedRevision: last.receipt.revision,
+                  termsVersion: source.version,
+                  termsDigest: source.digest,
+                  effectiveFingerprint: source.plan.effectiveFingerprint,
+                  expectedCaseRevision: scope.revision,
+                }),
+            );
           await add(row, chain, id, "reject-refund", ["reason"], last.input, (f) => ({
             ...fields,
             reason: f.reason,
@@ -427,6 +515,9 @@ export async function outflowWork(
       for (const approved of chain) {
         const cmd = approved.cmd;
         if (cmd.action === "approve-refund") {
+          // Historical read-model entries have no actionable plan. Their holds
+          // and verified amounts still count in readBalances.
+          if (!approved.refundRecord) continue;
           const plan = refundRecord(approved);
           for (const [index, e] of cmd.entries.entries()) {
             const hold: Hold = {
@@ -505,10 +596,27 @@ export async function outflowWork(
               [...details, "去向 " + mask(destinationRef), "有效期至 " + expiresAt],
               { 申请: String(amountMinor) },
             );
-            await add(row, chain, 0, "approve-settlement", [], last.input, () => ({
-              ...cmd,
-              proposalDigest: last.input,
-            }));
+            await add(
+              row,
+              chain,
+              0,
+              "approve-settlement",
+              [],
+              last.input,
+              () => ({
+                ...cmd,
+                proposalDigest: last.input,
+              }),
+              async (current) => {
+                await requireBoundGrant(
+                  ctx,
+                  cmd.expectedActorID,
+                  { ...current, capability: "propose-settlement" },
+                  actorID,
+                );
+                return validateSettlement(ctx, rows, cmd, last.event);
+              },
+            );
             keep(row);
           }
         }
@@ -528,6 +636,7 @@ export async function outflowWork(
       )
         return;
       const pos = await settlementPosition(ctx, caseID, payableID);
+      const { net, disputes } = project(rows, payableID, source.now);
       const { available, held, settled, disputed, recovery, payableRevision, allocationRevision } =
         pos;
       const { beneficiaryRef, basis, dueAt, currency, amountMinor } = original;
@@ -536,7 +645,7 @@ export async function outflowWork(
         title + " · 应付 #" + payableID,
         pos.status === "draft"
           ? "待审批"
-          : disputed
+          : disputes.size
             ? "部分争议"
             : available
               ? "可申请结算"
@@ -544,13 +653,18 @@ export async function outflowWork(
         [
           "受益方 " + mask(beneficiaryRef) + " · 合同 v" + original.contractVersion,
           "到期 " + dueAt,
+          ...Array.from(
+            disputes.values(),
+            (d) => "争议区间 [" + d.from + ", " + d.to + ") 最小单位",
+          ),
         ],
         {
-          应付: String(amountMinor),
+          原始应付: String(amountMinor),
+          净应付: String(net),
           可结: String(available),
           占额: String(held),
           实付: String(settled),
-          争议: String(disputed),
+          争议冻结: String(disputed),
           追偿: String(recovery),
         },
       );
@@ -668,8 +782,8 @@ AND payment_id=${payment.id} AND evidence_event=${payment.evidenceEventID} AND p
         const row = card(
           "原款 #" + payment.id + " · " + label,
           "待核定",
-          ["来源可用额是申请上限，最终可退金额以核定方案为准。"],
-          { 来源可用: String(limit), 占额: String(H), 已退: String(R) },
+          ["申请上限包含待返还的代收款。最终可退金额以核定方案为准。"],
+          { 可申请: String(limit), 占额: String(H), 已退: String(R) },
         );
         if (limit > 0n)
           await add(
@@ -721,10 +835,10 @@ AND payment_id=${payment.id} AND evidence_event=${payment.evidenceEventID} AND p
         if (!line) continue;
         const item = source.items.get(lineId) ?? source.closed.get(installmentID)?.itemID;
         const itemRevision = item ? ((await latest(ctx, item))?.revision ?? 1) : null;
-        const { free } = coverage(0n, [{ A: d.amount - d.moved, ...d.outflow }]);
+        const limit = refundSourceLimit(state, payment, allocationKey, true);
         await intake(
           (i.purpose === "collection" ? "代收" : "服务") + " " + mask(installmentID),
-          free,
+          limit,
           d.outflow.H,
           d.outflow.R,
           line.refundTermsVersion,
