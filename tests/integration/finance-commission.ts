@@ -228,6 +228,85 @@ try {
     }
     await partner.revoke();
     await assert.rejects(propose(request), { status: 404 });
+    const { financeStorage } = await import("../../src/server/finance/storage");
+    const { sql } = await import("@payloadcms/db-postgres");
+    const hold = await attemptFixture(p, db, "commission");
+    const team = await partnerFixture(p, hold);
+    const order = team.request();
+    const candidate = await team.propose(order);
+    const decision2 = team.review(order, candidate.objectID);
+    const conflicting = team.request(null, 0, 2000, order.basis.agreement, order.beneficiaryRef);
+    const { commissionBasis } = await import("../../src/server/finance/commission-payable");
+    const { parseOutflow } = await import("../../src/lib/finance/outflow-protocol");
+    const snapshot = await hold.state();
+    const proposed = parseOutflow(order);
+    const reviewed = parseOutflow(decision2);
+    assert.equal(proposed.action, "propose-payable");
+    assert.equal(reviewed.action, "approve-payable");
+    const v = snapshot.source.versions.at(-1)!;
+    const kept = structuredClone(v);
+    kept.version++;
+    kept.digest = "a".repeat(64);
+    const deposit = kept.plan.lines.find((l) => l.purpose === "deposit")!;
+    deposit.publicNote = "Updated deposit only";
+    const updated = { ...reviewed, termsVersion: kept.version, termsDigest: kept.digest };
+    const amended = {
+      ...snapshot,
+      source: { ...snapshot.source, ...kept, versions: [...snapshot.source.versions, kept] },
+    };
+    const unrelated = {
+      ...snapshot.payments[0],
+      amounts: new Map<string, bigint>(),
+      reconciliationHold: true,
+    };
+    const check = (state: typeof snapshot, cmd: typeof reviewed) =>
+      financeStorage(p, true, (ctx) => commissionBasis(ctx, state, cmd, proposed));
+    const originalLines = await check(snapshot, reviewed);
+    assert.deepEqual(await check(amended, updated), originalLines);
+    assert.deepEqual(
+      await check({ ...snapshot, payments: [...snapshot.payments, unrelated] }, reviewed),
+      originalLines,
+    );
+    await assert.rejects(
+      check(
+        {
+          ...snapshot,
+          payments: snapshot.payments.map((p) => ({ ...p, reconciliationHold: true })),
+        },
+        reviewed,
+      ),
+      { status: 409 },
+    );
+    const intermediate = structuredClone(kept);
+    intermediate.plan.lines[0].amountMinor++;
+    const restoredVersion = { ...kept, version: kept.version + 1, digest: "b".repeat(64) };
+    await assert.rejects(
+      check(
+        {
+          ...snapshot,
+          source: {
+            ...snapshot.source,
+            ...restoredVersion,
+            versions: [v, intermediate, restoredVersion],
+          },
+        },
+        { ...reviewed, termsVersion: restoredVersion.version, termsDigest: restoredVersion.digest },
+      ),
+      { status: 409 },
+    );
+    console.log(
+      "PASS unchanged service survives unrelated terms and holds, intervening change rejected",
+    );
+    await assert.rejects(team.propose(conflicting), { status: 409 });
+    const blockedRoot = (await hold.state()).payments[0].rootID;
+    await financeStorage(p, false, async ({ query }) => {
+      await query(
+        sql`INSERT INTO finance_adjustment_blocks(root_id,reason) VALUES(${blockedRoot},'dispute')`,
+      );
+    });
+    await assert.rejects(team.approve(decision2), { status: 409 });
+    assert.deepEqual(await team.status(), { status: "pending" });
+    console.log("PASS approval rechecks service root, original rule cannot be replaced");
     const { restore } = await import("../helpers/finance-storage-fixture");
     await restore(db);
     console.log("PASS role loss, downgrade refusal and PG15 restore");

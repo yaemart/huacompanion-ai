@@ -28,6 +28,16 @@
 
 `finance-commission`、`finance-remittance`、`finance-supplier-payable`、`finance-outflow-access`、`finance-outflow-read`、`finance-outflow-storage`、`finance-refund-reversal`、`finance-refund-attempts`、`finance-refund-holds`、`finance-refund-plan`、`finance-allocate`、`finance-corrections`、`finance-amendment`、`finance-transfer`、`finance-gate`、`finance-acceptance`、`finance-storage`、`finance-grants`、`delivery-storage`、`quote-snapshot-acceptance`、`finance-payments`、`finance-restore`。
 
+## 独立复核与复测
+
+首轮复核发现三项问题，均先复现再修正。
+
+- 服务款在申请后被标为争议，原审批仍成功。现在按计佣行对应的实际分配核对付款根、争议与未知阻塞，审批返回 409。无关付款的对账冻结不再阻塞本行。
+- 只改押金说明也会使审批失效。现按当前条款核权，回查原申请签核，并逐版比较参与计佣的服务行。中途改价再改回也拒绝。此项及无关冻结使用隔离库真实履约数据和内存构造的版本、付款快照测试，未新增完整改约流程用例。
+- 同一合同、合同版本与规则版本可换费率。现检查跨订单签核记录，受益人、币种、有效期、观察期、计费、舍入或冲回规则不一致则拒绝。
+
+修正后定点、上述 22 组集成及 `npm run check` 全部重跑，均退出 0。提交及 CI 以修正后的 PR 记录为准。
+
 ## 后续
 
 提交及云端检查见本批 PR。P3b 已合并 11/18，本批待合并。由用户决定合并、核实该提交 main CI 全过后才开 P3b-13。G2、真实结算、经营签核及营业放行均未完成。

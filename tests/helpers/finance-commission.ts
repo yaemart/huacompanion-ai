@@ -23,13 +23,15 @@ export async function partnerFixture(p: Payload, f: Awaited<ReturnType<typeof at
     previousPayableID: number | null = null,
     observationSeconds = 0,
     basisPoints = 1000,
+    contract?: ReturnType<typeof commissionAgreement>,
+    beneficiaryRef = randomUUID(),
   ) => {
     const agreement = commissionAgreement({
       decisionRef: randomUUID(),
-      contractRef: randomUUID(),
+      contractRef: contract?.contractRef ?? randomUUID(),
       previousPayableID,
-      validFrom: at(-2),
-      validUntil: at(2),
+      validFrom: contract?.validFrom ?? at(-2),
+      validUntil: contract?.validUntil ?? at(2),
       observationSeconds,
       rounding: "half-up",
       clawback: "recalculate",
@@ -44,7 +46,6 @@ export async function partnerFixture(p: Payload, f: Awaited<ReturnType<typeof at
       ruleVersion,
       agreement,
     };
-    const beneficiaryRef = randomUUID();
     const contractVersion = 1,
       currency = "CNY",
       dueAt = at(1);
