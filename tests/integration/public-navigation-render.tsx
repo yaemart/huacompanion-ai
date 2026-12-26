@@ -7,6 +7,7 @@ import {
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { Header } from "../../src/components/Header";
+import { MobileGuestActions } from "../../src/components/mobile/MobilePublic";
 import { PublishedGuides } from "../../src/components/content/PublishedGuides";
 import {
   PublicNavigationProvider,
@@ -161,6 +162,28 @@ function mobile(child: React.ReactNode, intakeOpen = true) {
 }
 const landing = mobile(<PublishedSite locale="en" slug={[]} contents={mobileItems} />);
 assert.match(landing, /Welcome to/);
+assert.match(landing, /No account needed/);
+for (const locale of ["en", "zh"] as const) {
+  for (const textChat of [true, false]) {
+    for (const intake of [true, false]) {
+      const actions = mobile(
+        <SiteProvider
+          value={{ activeLocales: ["en", "zh"], features: { textChat, customerCenter: false } }}
+        >
+          <MobileGuestActions locale={locale} onNavigate={() => {}} />
+        </SiteProvider>,
+        intake,
+      );
+      assert.equal(actions.includes('href="/' + locale + '/request"'), intake);
+      assert.equal(actions.includes(locale === "en" ? "No account needed" : "无需登录"), intake);
+      assert.equal(actions.includes('href="/' + locale + '/support"'), textChat);
+      assert.doesNotMatch(actions, /\/account|\/admin/);
+      if (!textChat && !intake) assert.equal(actions, "");
+    }
+  }
+}
+assert.equal(mobile(<MobileGuestActions locale="fr" onNavigate={() => {}} />), "");
+console.log("PASS mobile guest actions follow language, intake and text chat independently");
 assert.match(landing, /href="\/en\/services\/projects\/published-sh-driving-assistance"/);
 assert.doesNotMatch(landing, /other-language|Cedar Studio|SHA-0316/);
 assert.match(landing, /aria-label="Mobile navigation"/);

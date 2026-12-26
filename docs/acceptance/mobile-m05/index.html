@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>华伴 · M05 现场观察</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font: 16px/1.6 system-ui;
+        margin: 0;
+        background: #f2f5f6;
+        color: #173447;
+      }
+      main {
+        max-width: 1024px;
+        margin: auto;
+        padding: clamp(12px, 3vw, 32px);
+      }
+      header,
+      section,
+      fieldset {
+        margin: 0 0 18px;
+        padding: clamp(14px, 3vw, 24px);
+        background: white;
+        border: 1px solid #d6e2e3;
+        border-radius: 16px;
+      }
+      header {
+        color: #fff;
+        background: #113b48;
+        border: none;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0 0 10px;
+      }
+      h1 {
+        font-size: 1.65rem;
+      }
+      h2,
+      legend {
+        font-weight: 700;
+        font-size: 1.15rem;
+      }
+      legend {
+        background: #d5ede8;
+        padding: 3px 12px;
+        border-radius: 8px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+        gap: 12px;
+      }
+      fieldset,
+      .grid > * {
+        min-width: 0;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+      }
+      input,
+      select,
+      textarea,
+      button {
+        display: block;
+        font: inherit;
+        border-radius: 9px;
+        padding: 10px;
+        min-height: 46px;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        border: 1px solid #799399;
+        background: white;
+        color: inherit;
+        margin-top: 4px;
+      }
+      button {
+        border: none;
+        background: #07695e;
+        color: white;
+        font-weight: bold;
+        cursor: pointer;
+        padding-inline: 18px;
+      }
+      button:disabled {
+        background: #e5edef;
+        color: #4d6474;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid #bc5702;
+        outline-offset: 2px;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin: 12px 0;
+      }
+      #expected {
+        padding: 12px;
+        background: #f2f7f5;
+        border-radius: 8px;
+        margin-top: 12px;
+      }
+      ul,
+      ol {
+        padding-left: 22px;
+      }
+      li {
+        overflow-wrap: anywhere;
+        padding: 6px 0;
+      }
+      #status {
+        color: #873e05;
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>华伴 · M05 现场观察</h1>
+        <p>每人每项记一次。先读情境，让参与者独立操作。给提示前先记下卡点。</p>
+        仅用代号和虚构资料。记录保存在当前浏览器，请导出后放入本机忽略目录。不要记录姓名、联系方式、密码或回执编号。
+      </header>
+      <form id="form">
+        <fieldset>
+          <legend>01　测试条件</legend>
+          <div class="grid">
+            <label
+              >证据类型<select id="kind" required>
+                <option value="">请选择</option>
+                <option>首次使用者</option>
+                <option>真机走查</option>
+                <option>桌面走查</option>
+                <option>模拟视口</option>
+              </select></label
+            >
+            <label
+              >设备与浏览器<select id="device" required>
+                <option value="">请选择</option>
+                <option>iPhone Safari</option>
+                <option>Android Chrome</option>
+                <option>桌面浏览器</option>
+                <option>模拟浏览器</option>
+              </select></label
+            >
+            <label
+              >型号、系统、浏览器版本与视口<input id="version" required maxlength="100"
+            /></label>
+            <label
+              >参与者代号<input
+                id="sample"
+                required
+                maxlength="12"
+                pattern="[A-Za-z0-9-]+"
+                placeholder="如 P01"
+            /></label>
+            <label
+              >角色<select id="role">
+                <option>访客</option>
+                <option>客户</option>
+                <option>运营</option>
+                <option>测试</option>
+                <option>员工</option>
+              </select></label
+            >
+            <label
+              >语言<select id="language">
+                <option>英 → 中 → 英</option>
+                <option>中文</option>
+                <option>English</option>
+              </select></label
+            >
+            <label>网络<input id="network" required value="私人 Wi-Fi" maxlength="60" /></label>
+            <label
+              >受测项目提交<input id="revision" required pattern="[0-9a-f]{7,40}" value="88f447b"
+            /></label>
+            <label
+              >功能开关<input
+                id="flags"
+                required
+                value="咨询、文字客服开，客户中心、AI、邮件关"
+                maxlength="120"
+            /></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>02　独立操作</legend>
+          <label>任务与步骤<select id="task"></select></label>
+          <p id="expected"></p>
+          <div class="actions">
+            <button type="button" id="start">开始计时</button
+            ><button type="button" id="stop" disabled>停止计时</button
+            ><output id="clock" aria-live="off"></output>
+          </div>
+          <div class="grid">
+            <label
+              >结果<select id="result" required>
+                <option value="">请选择</option>
+                <option>独立完成</option>
+                <option>提示后完成</option>
+                <option>未完成</option>
+                <option>未测</option>
+              </select></label
+            >
+            <label
+              >耗时（秒，未计时留空）<input id="seconds" type="number" min="1" step="1"
+            /></label>
+            <label
+              >转人工<select id="handoff">
+                <option>不涉及</option>
+                <option>已送达</option>
+                <option>未找到</option>
+                <option>发送失败</option>
+                <option>重复</option>
+                <option>待核实</option>
+              </select></label
+            >
+          </div>
+          <label
+            >实际步骤、结果、提示或失败位置（未测请写明原因）<textarea
+              id="actual"
+              required
+              maxlength="600"
+            ></textarea>
+          </label>
+          <div class="grid">
+            <label
+              >问题负责人或岗位<input id="owner" maxlength="50" placeholder="无问题可留空"
+            /></label>
+            <label
+              >复测结论<select id="retest">
+                <option>未复测</option>
+                <option>复测通过</option>
+                <option>仍有问题</option>
+                <option>无需复测</option>
+              </select></label
+            >
+          </div>
+          <div class="actions">
+            <button id="save">保存本项</button><span id="status" role="status"></span>
+          </div>
+        </fieldset>
+      </form>
+      <section>
+        <h2>分组结果</h2>
+        <p>
+          按提交、证据、设备、语言和任务分开统计。未测不计入分母，中位数只统计有计时的完成项。原型不计入正式路径。
+        </p>
+        <ul id="report"></ul>
+        <div class="actions">
+          <button id="export" type="button" disabled>导出 JSON</button
+          ><button type="button" id="undo" disabled>撤销上一条</button>
+        </div>
+        <details>
+          <summary>查看逐项记录</summary>
+          <ol id="records"></ol>
+        </details>
+      </section>
+    </main>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const tasks = {
+        扫码连接: [
+          "现场入口",
+          "从系统相机扫码，使用指定浏览器打开虚构任务页。与完成咨询分开记录。",
+        ],
+        查服务与咨询: [
+          "公开页面",
+          "英文首页找上海机场接待，切中文核对后回英文。虚构三人分两晚抵沪，完成咨询并看到一次回执。",
+        ],
+        改期求助: [
+          "公开页面",
+          "第二批改至 18 日。能找到人工、核对后发送，刷新只有一条留言，未直接改写原安排。",
+        ],
+        键盘与纠错: [
+          "公开页面",
+          "放大文字，漏填城市继续，原生键盘打开时能读错、定位、修改并继续，按钮不被遮挡。",
+        ],
+        读屏: [
+          "公开页面",
+          "使用 VoiceOver 或 TalkBack 浏览服务、必填项、错误与回执，朗读内容和焦点顺序正确。",
+        ],
+        弱网与返回: [
+          "公开页面",
+          "用虚构草稿断网、切后台、恢复联网。核实结果后再重试，输入保留且无重复业务结果。",
+        ],
+        原型查单: [
+          "M01 原型",
+          "次日找企业接待与 V2 报价，切个人查看自费租车，再回企业应不可见。仅演练导航。",
+        ],
+        订单及报价: [
+          "客户中心",
+          "仅限已开放测试环境。次日登录查单，核对主体、金额、币种、版本、期限。同意后确认，连点仅一次成功。",
+        ],
+        退出与失效: [
+          "客户中心",
+          "退出、换号、撤权后重开旧链接或切回前台，旧资料不可见，必须重新验权。",
+        ],
+        员工处理: [
+          "员工后台",
+          "已授权的虚构员工处理咨询，内外消息分开。编辑指南，验证错误定位、保存、审核、退出后不可恢复。",
+        ],
+      };
+      const fields = [
+        "kind",
+        "device",
+        "version",
+        "sample",
+        "role",
+        "language",
+        "network",
+        "revision",
+        "flags",
+        "task",
+        "result",
+        "handoff",
+        "actual",
+        "owner",
+        "retest",
+      ];
+      const cache = "hua-m05-observations-v1";
+      let rows = [];
+      let running = null;
+      let ticker;
+      for (const name of Object.keys(tasks)) {
+        const item = document.createElement("option");
+        item.textContent = name;
+        byId("task").append(item);
+      }
+      function explain() {
+        const [scope, expected] = tasks[byId("task").value];
+        byId("expected").textContent = scope + " · " + expected;
+      }
+      byId("task").value = "查服务与咨询";
+      byId("task").onchange = explain;
+      explain();
+      function message(text) {
+        byId("status").textContent = text;
+      }
+      function list(id, values) {
+        byId(id).replaceChildren(
+          ...values.map((value) => {
+            const item = document.createElement("li");
+            item.textContent = value;
+            return item;
+          }),
+        );
+      }
+      function render() {
+        const groups = new Map();
+        for (const row of rows) {
+          const key = [row.revision, row.kind, row.device, row.language, row.scope, row.task].join(
+            " · ",
+          );
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(row);
+        }
+        const summary = [];
+        for (const [key, items] of groups) {
+          const attempts = items.filter((x) => x.result !== "未测");
+          const completed = attempts.filter((x) => x.result !== "未完成");
+          const times = completed
+            .filter((x) => x.seconds !== null)
+            .map((x) => x.seconds)
+            .sort((a, b) => a - b);
+          const n = times.length;
+          const mid = Math.floor(n / 2);
+          const median = n ? (times[mid] + times[Math.floor((n - 1) / 2)]) / 2 : null;
+          const count = attempts.filter((x) => x.result === "独立完成").length;
+          const help = attempts.filter((x) => x.handoff !== "不涉及");
+          const sent = help.filter((x) => x.handoff === "已送达").length;
+          summary.push(
+            key +
+              " ｜ " +
+              (attempts.length
+                ? completed.length +
+                  "/" +
+                  attempts.length +
+                  "，独立 " +
+                  count +
+                  "，中位 " +
+                  (n ? median + " 秒" : "—") +
+                  "，已计时 " +
+                  n
+                : "未测") +
+              (help.length ? "，转人工送达 " + sent + "/" + help.length : "") +
+              "，未测 " +
+              (items.length - attempts.length),
+          );
+        }
+        list("report", summary);
+        list(
+          "records",
+          rows.map((x) =>
+            [
+              x.sample,
+              x.kind,
+              x.device,
+              x.task,
+              x.result,
+              x.actual,
+              x.handoff,
+              x.owner,
+              x.retest,
+            ].join(" · "),
+          ),
+        );
+        byId("export").disabled = byId("undo").disabled = !rows.length;
+      }
+      function persist() {
+        render();
+        try {
+          localStorage.setItem(cache, JSON.stringify(rows));
+          message("当前共 " + rows.length + " 条，已保存在本机。");
+        } catch {
+          message("浏览器未保存，请立即导出。");
+        }
+      }
+      try {
+        rows = JSON.parse(localStorage.getItem(cache) || "[]");
+      } catch {
+        message("无法读取历史记录，请在关闭前导出。");
+      }
+      render();
+      function duration() {
+        return Math.max(1, Math.round((Date.now() - running) / 1000));
+      }
+      byId("start").onclick = () => {
+        running = Date.now();
+        byId("start").disabled = byId("save").disabled = true;
+        byId("stop").disabled = false;
+        byId("clock").textContent = "计时中";
+        ticker = window.setInterval(() => (byId("clock").textContent = duration() + " 秒"), 500);
+      };
+      byId("stop").onclick = () => {
+        byId("seconds").value = duration();
+        window.clearInterval(ticker);
+        running = null;
+        byId("clock").textContent = "已停止";
+        byId("stop").disabled = true;
+        byId("start").disabled = byId("save").disabled = false;
+      };
+      byId("form").onsubmit = (event) => {
+        event.preventDefault();
+        if (running !== null) return;
+        const row = Object.fromEntries(fields.map((id) => [id, byId(id).value.trim()]));
+        const real = ["iPhone Safari", "Android Chrome"].includes(row.device);
+        if (
+          (row.kind === "真机走查" && !real) ||
+          (row.kind === "首次使用者" && !real) ||
+          (row.kind === "模拟视口" && row.device !== "模拟浏览器") ||
+          (row.kind === "桌面走查" && row.device !== "桌面浏览器")
+        )
+          return message("证据与设备不匹配。");
+        if (!row.actual || !row.version || !row.network || !row.flags)
+          return message("请补全测试条件和实际情况。");
+        const seconds =
+          row.result === "未测" || !byId("seconds").value ? null : Number(byId("seconds").value);
+        if (seconds !== null && seconds < 1) return message("请填写实际耗时。");
+        if (row.result === "未完成" && !row.owner) return message("请填写问题负责人。");
+        if (row.task === "改期求助" && row.result !== "未测" && row.handoff === "不涉及")
+          return message("请选择转人工结果。");
+        const [scope, expected] = tasks[row.task];
+        rows.push({ ...row, scope, expected, seconds, recordedAt: new Date().toISOString() });
+        persist();
+        for (const id of ["seconds", "actual", "result", "owner"]) byId(id).value = "";
+        byId("retest").selectedIndex = byId("handoff").selectedIndex = 0;
+        byId("clock").textContent = "";
+      };
+      byId("undo").onclick = () => {
+        if (rows.length && window.confirm("撤销最后一条记录？")) {
+          rows.pop();
+          persist();
+        }
+      };
+      byId("export").onclick = () => {
+        const data = JSON.stringify({ records: rows, summary: byId("report").innerText }, null, 2);
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+        link.download = "m05-" + Date.now() + ".json";
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      };
+    </script>
+  </body>
+</html>
