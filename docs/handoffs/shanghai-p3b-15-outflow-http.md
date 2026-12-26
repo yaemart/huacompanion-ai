@@ -22,6 +22,14 @@
 
 `finance-outflow-http`、`finance-http`、`finance-storage`、`finance-identity`、`finance-grants`、`finance-terms`、`finance-confirm`、`finance-payments`、`finance-allocate`、`finance-corrections`、`finance-amendment`、`finance-transfer`、`finance-gate`、`finance-read`、`finance-staff-ui`、`finance-desk`、`finance-customer-ui`、`finance-restore`、`finance-acceptance`、`finance-outflow-storage`、`finance-outflow-read`、`finance-outflow-access`、`finance-refund-plan`、`finance-refund-holds`、`finance-refund-attempts`、`finance-refund-reversal`、`finance-supplier-payable`、`finance-remittance`、`finance-commission`、`finance-settlement`、`finance-outflow-day`。
 
+## 独立审查与修正
+
+首版 `4978953` 分支与 PR 两轮 CI 各 8/8。独立审查后补入三条真实 HTTP 断言。初跑返回 400、409、409，复现原退款方案缺评估无法重放、退款和结算撤权后先报跨动作冲突。修正后返回 200、404、404，定点退出 0。
+
+- 仅对已签发的同键同文方案，按原员工当前权限核实原事件和回执，再从签名记录取回原评估复核。显式提供的受信评估仍须一致，首次创建不接受浏览器代填评估。
+- 退款和结算先核实原动作当前可读，再检查新动作和原文摘要。仍有权时跨动作返回 409，撤权后统一 404。
+- 修正后重跑上述 31 组，全部退出 0，31 组自有库剩余均为 0。
+
 ## 边界与接续
 
 使用 Node 24.22.1 和本机 PG15 独占随机测试库，未修改环境变量、CMS 映射、实际业务库或数据库结构，无新增迁移。没有连接真实渠道、发起转账、部署或开放营业。未上传截图和原始日志，运行日志留在忽略目录 `.local/p3b15-*.log`。

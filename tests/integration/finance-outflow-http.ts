@@ -203,7 +203,12 @@ try {
     assert.equal((await get(attempt, bound)).status, "recorded");
     await post(root, actual.verify, reviewer);
     assert.equal((await get(attempt, bound)).status, "verified");
+    const different = { ...pending, operationKey: start.operationKey };
+    await post(root, different, staff, 409);
+    const proposalReceipt = await get(root + receipt(batch.proposal.operationKey), staff);
+    const replayProposal = await acceptancePost(root, batch.proposal, staff);
     await f.revokeStart();
+    const revokedRefund = await acceptancePost(root, different, staff);
     await get(lookup, bound, 404);
     await get(attempt, bound, 404);
     await post(root, start, staff, 404);
@@ -279,6 +284,20 @@ try {
       begin.hold.destinationRef,
     ];
     for (const value of privateValues) assert.ok(!cmsText.includes(value));
+    const anotherAction = { ...begin, operationKey: settlement.proposal.operationKey };
+    await post(root, anotherAction, issuer, 409);
+    await desk.revoke();
+    const revokedSettlement = await acceptancePost(root, anotherAction, issuer);
+    assert.deepEqual(
+      [replayProposal.status, revokedRefund.status, revokedSettlement.status],
+      [200, 404, 404],
+    );
+    assert.deepEqual(await response(replayProposal, 200), proposalReceipt);
+    await response(revokedRefund, 404);
+    await response(revokedSettlement, 404);
+    await post(root, { ...batch.proposal, assessment: "PRIVATE" }, staff, 400);
+    await post(root, { ...batch.proposal, operationKey: randomUUID() }, staff, 409);
+    console.log("PASS signed proposal replay and present access before cross-action conflicts");
     await p.update({
       collection: "staff",
       id: desk.actorID,

@@ -27,6 +27,7 @@ export async function outflowSource(
   kind: "staff" | "customer",
   actorID: number,
   key: string,
+  writing: boolean,
 ) {
   const { rows } =
     await ctx.query(sql`SELECT e.id,e.action,e.input_digest,o.case_id FROM finance_events e
@@ -36,6 +37,7 @@ export async function outflowSource(
   if (!event) return null;
   if (!outflowActions.includes(String(event.action))) {
     if (event.case_id != null) return fail(503);
+    if (writing) return fail(409);
     return null;
   }
   if (!event.case_id || rows.length !== 1) return fail(503);
