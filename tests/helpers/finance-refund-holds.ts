@@ -487,6 +487,7 @@ export async function holdFixture(
       consentDigest: digestOutflow(parseOutflow(agree)),
     };
     return {
+      proposal,
       approval,
       objectID,
       cancel,

@@ -13,11 +13,10 @@ import { financePersonID } from "./identity";
 import { authorizeOutflow, type OutflowScope } from "./outflow-access";
 import { signedOutflows } from "./outflow-history";
 import { appendOutflow } from "./outflow-journal";
-import { paymentActor } from "./payment-scope";
 import { fail } from "./receipts";
 import { type Evidence, serviceBasis, verifyService } from "./service-evidence";
 import { withTermReceipt } from "./term-receipts";
-import { existingOutflow, prepareFinanceWrite, protectedFinance } from "./transaction";
+import { findOutflowReceipt, prepareFinanceWrite, protectedFinance } from "./transaction";
 import { startAttempt, resolveAttempt, type AttemptCommand } from "./outflow-attempts";
 import { remittanceReturn, type ReturnCommand } from "./remittance-returns";
 import { approveSettlement } from "./settlements";
@@ -217,15 +216,10 @@ export async function proposePayable(ctx: DeliveryContext, scope: OutflowScope, 
 export async function payableCommand(p: Payload, principal: FinancePrincipal, raw: unknown) {
   const cmd = parse(raw);
   const read = async (ctx: DeliveryContext) => {
-    const actor = await paymentActor(ctx, principal);
-    const { rows } = await ctx.query(sql`SELECT action,input_digest FROM finance_events
- WHERE actor_kind=${principal.kind} AND actor_id=${actor} AND operation_key=${cmd.operationKey}`);
-    if (!rows.length) return null;
-    if (rows[0].action !== cmd.action) return fail(409);
-    const result = await existingOutflow(ctx, principal, cmd.operationKey);
-    if (!("objectID" in result)) return fail(503);
-    if (rows[0].input_digest !== digestOutflow(cmd)) return fail(409);
-    return parseOutflowReceipt(result);
+    const proof = await findOutflowReceipt(ctx, principal, cmd.operationKey, cmd);
+    if (!proof) return null;
+    if (!("objectID" in proof.receipt)) return fail(503);
+    return parseOutflowReceipt(proof.receipt);
   };
   return protectedFinance(() =>
     withTermReceipt(p, read, async (ctx) => {

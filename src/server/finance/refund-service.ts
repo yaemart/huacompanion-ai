@@ -1,21 +1,18 @@
 import { reverseOutflow, previewRecovery, type Reversal } from "./outflow-reversals";
-import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 import { CrmError } from "../../lib/crm";
-import { digestOutflow } from "../../lib/finance/digest";
 import { parseOutflow } from "../../lib/finance/outflow-protocol";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import type { FinancePrincipal } from "./commands";
 import { authorizeOutflow } from "./outflow-access";
 import { signedOutflows } from "./outflow-history";
-import { paymentActor } from "./payment-scope";
 import { fail } from "./receipts";
 import { readAssessment } from "./refund-assessment";
 import { refundBasis, type RefundCommand } from "./refund-basis";
 import { recordRefund, refundRecord } from "./refund-plan";
 import { financeStorage } from "./storage";
 import { withTermReceipt } from "./term-receipts";
-import { existingOutflow, prepareFinanceWrite, protectedFinance } from "./transaction";
+import { findOutflowReceipt, prepareFinanceWrite, protectedFinance } from "./transaction";
 import { reserveRefund, cancelRefund, type HoldCommand } from "./refund-holds";
 import { startAttempt, resolveAttempt, type AttemptCommand } from "./outflow-attempts";
 
@@ -54,19 +51,18 @@ export async function refundCommand(
 ) {
   const cmd = parse(raw);
   const read = async (ctx: DeliveryContext) => {
-    const actor = await paymentActor(ctx, principal);
-    const { rows } = await ctx.query(sql`SELECT id,action,input_digest FROM finance_events
-     WHERE actor_kind=${principal.kind} AND actor_id=${actor} AND operation_key=${cmd.operationKey}`);
-    if (!rows.length) return null;
-    if (rows[0].action !== cmd.action) return fail(409);
-    const result = await existingOutflow(ctx, principal, cmd.operationKey);
-    if (rows[0].input_digest !== digestOutflow(cmd)) return fail(409);
-    const review = readAssessment(ctx, cmd, evidence);
-    if (review) {
-      const row = (await signedOutflows(ctx, cmd.caseID)).find((r) => r.event === rows[0].id);
-      if (!row || refundRecord(row).review?.signature !== review.signature) return fail(409);
-    }
-    return result;
+    const proof = await findOutflowReceipt(ctx, principal, cmd.operationKey, cmd);
+    if (!proof) return null;
+    if (cmd.action === "propose-refund") {
+      // Replay only: recover the original signed assessment, never accept a new
+      // assessment from HTTP. Initial writes still require server attestation.
+      const row =
+        (await signedOutflows(ctx, cmd.caseID)).find((r) => r.event === proof.eventID) ?? fail(503);
+      const stored = refundRecord(row).review ?? fail(503);
+      const review = readAssessment(ctx, cmd, evidence === undefined ? stored : evidence);
+      if (review?.signature !== stored.signature) return fail(409);
+    } else if (evidence !== undefined) return fail(400);
+    return proof.receipt;
   };
   return protectedFinance(() =>
     withTermReceipt(p, read, async (ctx) => {

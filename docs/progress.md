@@ -1,6 +1,7 @@
 ## 当前进度索引
 
-- 2026-12-26 [P3b-14 每日核对和授权查询小结](shanghai-p3b-14-outflow-day-summary.md) · [交接](handoffs/shanghai-p3b-14-outflow-day.md)。隔离库待合并，新增凭证查阅审计迁移。
+- 2026-12-26 [P3b-15 原生接口及提交结果恢复小结](shanghai-p3b-15-outflow-http-summary.md) · [交接](handoffs/shanghai-p3b-15-outflow-http.md)。隔离库待合并，无新增迁移。
+- 2026-12-26 [P3b-14 每日核对和授权查询小结](shanghai-p3b-14-outflow-day-summary.md) · [交接](handoffs/shanghai-p3b-14-outflow-day.md)。#313 已合并，main CI #1604 全过。
 - 2026-12-26 [P3b-13 结算与追偿小结](shanghai-p3b-13-settlement-summary.md) · [交接](handoffs/shanghai-p3b-13-settlement.md)。#312 已合并，main CI #1599 全过。
 - 2026-12-26 [P3b-12 伙伴佣金调整小结](shanghai-p3b-12-commission-summary.md) · [交接](handoffs/shanghai-p3b-12-commission.md)。#311 已合并，main CI #1594 全过。
 - 2026-12-26 [P3b-11 代收划付与退款共用上限小结](shanghai-p3b-11-remittance-summary.md) · [交接](handoffs/shanghai-p3b-11-remittance.md)。#310 已合并，main CI #1589 全过。

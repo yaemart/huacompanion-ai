@@ -7,8 +7,8 @@ import { deliveryEnvironmentMatches } from "../delivery/transaction";
 import { sql } from "@payloadcms/db-postgres";
 import type { Payload } from "payload";
 import { CrmError } from "../../lib/crm";
-import { digestCommand } from "../../lib/finance/digest";
-import type { FinanceCommand, FinanceReceipt } from "../../lib/finance/types";
+import { digestCommand, digestOutflow } from "../../lib/finance/digest";
+import type { FinanceCommand, FinanceReceipt, OutflowCommand } from "../../lib/finance/types";
 import { QuoteV3CommitUnknown } from "../business/quote-v3-transaction";
 import type { CrmActor } from "../crm/access";
 import type { DeliveryContext } from "../delivery/resource-transaction";
@@ -16,6 +16,7 @@ import { financeStorage, assertFinanceOwner } from "./storage";
 import { authorizeGrant, appendGrant, grantAdministrator } from "./grants";
 import {
   fail,
+  outflowSource,
   grantCommand,
   recordGrant,
   rejectOtherAction,
@@ -113,27 +114,33 @@ export async function submitGrant(p: Payload, user: CrmActor, cmd: GrantCommand)
   throw new FinanceCommitUnknown();
 }
 
-export async function existingOutflow(
+export async function findOutflowReceipt(
   ctx: DeliveryContext,
   principal: FinancePrincipal,
   key: string,
+  input?: OutflowCommand,
 ) {
+  const id = await paymentActor(ctx, principal);
+  const source = await outflowSource(ctx, principal.kind, id, key, input !== undefined);
+  if (!source) return null;
+  // Authorize the stored action before disclosing whether a submitted action differs.
+  let receipt;
   try {
-    const id = await paymentActor(ctx, principal);
-    const { rows } =
-      await ctx.query(sql`SELECT o.case_id,o.event_id FROM finance_events e JOIN finance_outflows o ON e.id=o.event_id
-      WHERE e.actor_kind=${principal.kind} AND e.actor_id=${id} AND e.operation_key=${key}`);
-    if (rows.length !== 1) return fail(404);
-    const receipt = await authorizeOutflowReceipt(
-      ctx,
-      principal,
-      Number(rows[0].case_id),
-      Number(rows[0].event_id),
-    );
-    return safeOutflowReceipt(receipt);
+    receipt = await authorizeOutflowReceipt(ctx, principal, source.caseID, source.eventID);
   } catch (error) {
     if (error instanceof CrmError && (error.status === 403 || error.status === 409))
       return fail(404);
     throw error;
   }
+  if (input && (receipt.action !== input.action || source.digest !== digestOutflow(input)))
+    return fail(409);
+  return { ...source, receipt: safeOutflowReceipt(receipt) };
+}
+
+export async function existingOutflow(
+  ctx: DeliveryContext,
+  principal: FinancePrincipal,
+  key: string,
+) {
+  return (await findOutflowReceipt(ctx, principal, key))?.receipt ?? fail(404);
 }

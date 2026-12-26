@@ -300,7 +300,7 @@ export async function sharedOutflowVersions(
   return ticks;
 }
 
-const stages = {
+export const attemptStages = {
   "cancel-outflow": "cancelled",
   "start-outflow": "processing",
   "mark-outflow-unknown": "unknown",
@@ -308,7 +308,8 @@ const stages = {
   "verify-outflow": "verified",
   "fail-outflow": "failed",
 } as const;
-export type PartStage = "reversed" | "approved" | (typeof stages)[keyof typeof stages];
+export type PartStage =
+  "reversed" | "approved" | (typeof attemptStages)[keyof typeof attemptStages];
 
 export function refundStages(rows: SignedOutflow[], approvalID: number) {
   const result = new Map<string, PartStage>();
@@ -323,7 +324,7 @@ export function refundStages(rows: SignedOutflow[], approvalID: number) {
         result.set(origin.hold.allocationKey, "reversed");
     }
     if ("hold" in cmd && cmd.hold.kind === "refund" && cmd.hold.approvalID === approvalID)
-      result.set(cmd.hold.allocationKey, stages[cmd.action]);
+      result.set(cmd.hold.allocationKey, attemptStages[cmd.action]);
   }
   return result;
 }

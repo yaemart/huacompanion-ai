@@ -1,5 +1,6 @@
-export { payableCommand } from "./payables";
-export { previewRefund, refundCommand } from "./refund-service";
+import { payableCommand } from "./payables";
+import { refundCommand } from "./refund-service";
+import { parseOutflow, parseOutflowReceipt } from "../../lib/finance/outflow-protocol";
 import { existingDay, submitDay } from "./reconcile";
 import { existingMovement, submitConsent, submitTransfer } from "./transfer";
 import { existingCorrection, submitCorrection } from "./corrections";
@@ -17,15 +18,30 @@ import {
   customerReceipt,
   financeReceipt,
 } from "../../lib/finance/protocol";
-import type { FinanceReceipt, CustomerReceipt, SafeReceipt } from "../../lib/finance/types";
+import type {
+  FinanceReceipt,
+  CustomerReceipt,
+  SafeReceipt,
+  OutflowReceipt,
+  SafeOutflowReceipt,
+} from "../../lib/finance/types";
+import type { DeliveryContext } from "../delivery/resource-transaction";
 import type { CrmActor } from "../crm/access";
 import type { QuoteV3CustomerPrincipal } from "../customer/quote-v3-auth";
 import { financeStorage } from "./storage";
 
-import { sql } from "@payloadcms/db-postgres";
-import { refundStages, signedOutflows } from "./outflow-history";
+import { attemptStages, refundStages, signedOutflows } from "./outflow-history";
 import { fail } from "./receipts";
-import { existingOutflow, existingGrant, submitGrant, protectedFinance } from "./transaction";
+import {
+  findOutflowReceipt,
+  existingOutflow,
+  existingGrant,
+  submitGrant,
+  protectedFinance,
+} from "./transaction";
+
+export { payableCommand, refundCommand };
+export { previewRefund } from "./refund-service";
 
 export type FinancePrincipal =
   { kind: "staff"; user: CrmActor } | { kind: "customer"; customer: QuoteV3CustomerPrincipal };
@@ -37,11 +53,26 @@ function parse<T>(read: (v: unknown) => T, raw: unknown) {
     throw new CrmError("资金请求无效", 400);
   }
 }
+function isOutflow(raw: unknown) {
+  return (
+    !!raw && typeof raw === "object" && "protocol" in raw && raw.protocol === "finance-outflow-v1"
+  );
+}
 export async function financeCommand(
   p: Payload,
   user: CrmActor,
   raw: unknown,
-): Promise<FinanceReceipt> {
+): Promise<FinanceReceipt | OutflowReceipt> {
+  if (isOutflow(raw)) {
+    const cmd = parse(parseOutflow, raw);
+    if (!("expectedActorID" in cmd)) return fail(403);
+    const principal = { kind: "staff" as const, user };
+    const refund =
+      "aftercareKey" in cmd || "sourceKey" in cmd || ("hold" in cmd && cmd.hold.kind === "refund");
+    return protectedFinance(async () =>
+      parseOutflowReceipt(await (refund ? refundCommand : payableCommand)(p, principal, cmd)),
+    );
+  }
   const cmd = parse(parseFinance, raw);
   return protectedFinance(async () => {
     if (
@@ -65,7 +96,17 @@ export async function customerFundsCommand(
   p: Payload,
   c: QuoteV3CustomerPrincipal,
   raw: unknown,
-): Promise<CustomerReceipt> {
+): Promise<CustomerReceipt | Pick<SafeOutflowReceipt, "action" | "operationKey" | "resultCode">> {
+  if (isOutflow(raw)) {
+    const cmd = parse(parseOutflow, raw);
+    if (!("expectedCustomerID" in cmd)) return fail(403);
+    const { action, operationKey, resultCode } = await refundCommand(
+      p,
+      { kind: "customer", customer: c },
+      cmd,
+    );
+    return { action, operationKey, resultCode };
+  }
   const cmd = parse(parseCustomerFunds, raw);
   if (cmd.action === "submit-payment-evidence")
     return protectedFinance(() => customerPayment(p, { kind: "customer", customer: c }, cmd));
@@ -73,29 +114,64 @@ export async function customerFundsCommand(
   return protectedFinance(() => submitConsent(p, c, cmd));
 }
 
+type Recovery = { digest?: string; attempt?: boolean };
+type OutflowProof = NonNullable<Awaited<ReturnType<typeof findOutflowReceipt>>>;
+async function attemptView(ctx: DeliveryContext, proof: OutflowProof, refundOnly = false) {
+  const { caseID, eventID, receipt } = proof;
+  if (receipt.action !== "start-outflow") return fail(404);
+  const history = await signedOutflows(ctx, caseID);
+  const start = history.find((r) => r.event === eventID)?.cmd;
+  if (start?.action !== "start-outflow") return fail(503);
+  const { attemptKey, hold } = start;
+  if (hold.kind === "refund") {
+    const status = refundStages(history, hold.approvalID).get(hold.allocationKey) ?? fail(503);
+    return { receipt, attemptKey, status };
+  }
+  if (refundOnly) return fail(404);
+  const last = history.findLast(
+    ({ cmd }) => "attemptKey" in cmd && cmd.attemptKey === attemptKey,
+  )?.cmd;
+  if (!last || !("attemptKey" in last)) return fail(503);
+  const status = attemptStages[last.action];
+  return { receipt, attemptKey, status };
+}
+
 export function readFinanceReceipt(
   p: Payload,
   actor: Extract<FinancePrincipal, { kind: "staff" }>,
   key: string,
-): Promise<FinanceReceipt>;
+): Promise<FinanceReceipt | OutflowReceipt>;
 export function readFinanceReceipt(
   p: Payload,
   actor: Extract<FinancePrincipal, { kind: "customer" }>,
   key: string,
-): Promise<CustomerReceipt>;
+): Promise<CustomerReceipt | Pick<SafeOutflowReceipt, "action" | "operationKey" | "resultCode">>;
 export function readFinanceReceipt(
   p: Payload,
   actor: FinancePrincipal,
   key: string,
-): Promise<SafeReceipt>;
+  options?: Recovery,
+): Promise<SafeReceipt | SafeOutflowReceipt | Awaited<ReturnType<typeof attemptView>>>;
 export async function readFinanceReceipt(
   p: Payload,
   actor: FinancePrincipal,
   key: string,
-): Promise<SafeReceipt> {
+  options: Recovery = {},
+) {
   const operationKey = parse(quoteV3UUID, key);
+  if (options.attempt && actor.kind !== "staff") return fail(403);
+  if (options.digest !== undefined && !/^[a-f0-9]{64}$/.test(options.digest)) return fail(400);
   return protectedFinance(() =>
     financeStorage(p, true, async (ctx) => {
+      const proof = await findOutflowReceipt(ctx, actor, operationKey);
+      if (proof) {
+        // A key can locate a receipt. Following an execution also requires the
+        // exact original start intent, never a new or reconstructed instruction.
+        if (options.attempt && options.digest === undefined) return fail(400);
+        if (options.digest !== undefined && options.digest !== proof.digest) return fail(409);
+        return options.attempt ? attemptView(ctx, proof) : proof.receipt;
+      }
+      if (options.attempt || options.digest !== undefined) return fail(404);
       const movement = await existingMovement(ctx, actor, operationKey);
       if (movement)
         return actor.kind === "customer" ? customerReceipt(movement) : financeReceipt(movement);
@@ -118,7 +194,7 @@ export async function readFinanceReceipt(
   );
 }
 
-// Internal receipt lookup only. Outflow mutations remain outside the legacy dispatchers.
+// Domain-specific lookup retained for internal callers.
 export async function readOutflowReceipt(p: Payload, principal: FinancePrincipal, key: string) {
   const operationKey = parse(quoteV3UUID, key);
   return protectedFinance(() =>
@@ -133,19 +209,8 @@ export async function readRefundAttempt(p: Payload, principal: FinancePrincipal,
   if (principal.kind !== "staff") return fail(403);
   return protectedFinance(() =>
     financeStorage(p, true, async (ctx) => {
-      const receipt = await existingOutflow(ctx, principal, operationKey);
-      if (receipt.action !== "start-outflow") return fail(404);
-      const { rows } =
-        await ctx.query(sql`SELECT o.case_id,o.event_id FROM finance_outflows o JOIN finance_events e ON e.id=o.event_id
-    WHERE e.actor_kind='staff' AND e.actor_id=${principal.user.id} AND e.operation_key=${operationKey}`);
-      if (rows.length !== 1) return fail(404);
-      const history = await signedOutflows(ctx, Number(rows[0].case_id));
-      const start = history.find((r) => r.event === rows[0].event_id);
-      const cmd = start?.cmd;
-      if (cmd?.action !== "start-outflow" || cmd.hold.kind !== "refund") return fail(404);
-      const status =
-        refundStages(history, cmd.hold.approvalID).get(cmd.hold.allocationKey) ?? fail(503);
-      return { receipt, attemptKey: cmd.attemptKey, status };
+      const proof = (await findOutflowReceipt(ctx, principal, operationKey)) ?? fail(404);
+      return attemptView(ctx, proof, true);
     }),
   );
 }
