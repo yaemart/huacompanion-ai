@@ -1,3 +1,4 @@
+import { workActions } from "../../lib/finance/work-actions";
 import { useState, type FormEvent } from "react";
 import type { StaffTerms } from "../../server/finance/staff-terms";
 import { quoteTime, quoteTimeLabel } from "../../lib/quote-time";
@@ -12,11 +13,14 @@ const staffActions = {
   "review-correction": "审核更正",
   transfer: "转用资金",
   reconcile: "每日对账",
+  ...workActions,
 };
 const customerActions = {
   "view-funds": "查看资金进度",
   "submit-payment-evidence": "提交付款线索",
   "authorize-transfer": "同意资金转用",
+  "request-refund": "申请退款",
+  "agree-refund": "同意退款方案",
 };
 const titles: Record<string, string> = { ...staffActions, ...customerActions };
 type Scope = NonNullable<StaffTerms["administration"]>;

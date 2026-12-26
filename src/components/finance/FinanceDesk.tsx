@@ -1,4 +1,5 @@
 "use client";
+import { OutflowDesk } from "./OutflowDesk";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { randomClientID } from "../../lib/client-id";
 import type { DeskView } from "../../server/finance/desk";
@@ -80,6 +81,9 @@ export function FinanceDesk({ actorID, caseID }: { actorID?: number; caseID?: nu
               退出登录
             </button>
           </form>
+          {caseID && (
+            <OutflowDesk key={"out." + actorID + "." + caseID} actorID={actorID} caseID={caseID} />
+          )}
           {caseID && <Workspace key={actorID + "." + caseID} actorID={actorID} caseID={caseID} />}
         </>
       )}
@@ -118,7 +122,7 @@ function Workspace({ actorID, caseID }: { actorID: number; caseID: number }) {
         setView({ view: data, signal: controller.signal });
       } catch {
         if (!controller.signal.aborted)
-          setMessage("暂时无法读取，请核对登录身份、服务单编号及当前授权。");
+          setMessage("入款及对账暂时无法读取，请核对登录身份、服务单编号及当前授权。");
       }
     }
     const visibility = () => (document.hidden ? clear() : void load());

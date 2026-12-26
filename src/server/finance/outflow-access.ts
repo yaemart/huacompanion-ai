@@ -53,7 +53,7 @@ async function settlementScope(
   }
 }
 
-async function sourcePayee(
+export async function sourcePayee(
   ctx: DeliveryContext,
   state: LedgerState,
   cmd: OutflowCommand,

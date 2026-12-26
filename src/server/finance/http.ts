@@ -1,3 +1,4 @@
+import { outflowWork } from "./outflow-work";
 import { customerOverview } from "./customer-overview";
 import { readDesk, previewCorrection } from "./desk";
 import { isFinance, isOperator } from "../../cms/access";
@@ -140,10 +141,26 @@ export async function financeHTTP(
       return Response.json(view, { headers });
     }
     if (desk) {
-      if (actor.kind !== "staff" || !isFinance(actor.user)) throw new CrmError(error, 403);
+      if (actor.kind !== "staff") throw new CrmError(error, 403);
+      if (!write && new URL(request.url).searchParams.has("view")) {
+        const params = fields(request.url, ["caseID", "view"]);
+        if (params.get("view") !== "outflows" || request.headers.has(evidenceHeader))
+          return invalid();
+        return Response.json(
+          await outflowWork(p, actor.user, quoteRecoveryID(params.get("caseID"))),
+          { headers },
+        );
+      }
+      const input = write ? await intent(request) : null;
+      if (input?.protocol === "finance-work-v1" && !request.headers.has(evidenceHeader)) {
+        return Response.json(await outflowWork(p, actor.user, input.caseID, input, false), {
+          headers,
+        });
+      }
+      if (!isFinance(actor.user)) throw new CrmError(error, 403);
       if (request.headers.has(evidenceHeader)) return invalid();
       const result = write
-        ? await previewCorrection(p, actor.user, await intent(request))
+        ? await previewCorrection(p, actor.user, input)
         : await readDesk(
             p,
             actor.user,
@@ -166,7 +183,13 @@ export async function financeHTTP(
       const body = await intent(request);
       const result =
         actor.kind === "staff"
-          ? await financeCommand(p, actor.user, body)
+          ? await financeCommand(
+              p,
+              actor.user,
+              body?.protocol === "finance-work-v1"
+                ? await outflowWork(p, actor.user, body.caseID, body, true)
+                : body,
+            )
           : await customerFundsCommand(p, actor.customer, body);
       return Response.json(result, { headers });
     }
