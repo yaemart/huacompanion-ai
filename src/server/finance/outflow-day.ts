@@ -137,8 +137,10 @@ export async function outflowDay(
     const id = (f.payable ?? f.remittance ?? f.commission)?.payable_id;
     if (provider || !id || c.action !== "propose-payable" || c.currency !== currency) return [];
     if (state.status !== "known") return fail(503);
-    const { state: s, source } = project(rows, id, state.source.now);
-    cutoff = Math.max(cutoff, source.latest.event);
+    const { state: s, source, net, changedAt, reservedAt } = project(rows, id, state.source.now);
+    // The settlement and adjustment can be newer than the payable itself,
+    // even when their bank movement belongs to another day.
+    cutoff = Math.max(cutoff, source.latest.event, changedAt, reservedAt);
     return [
       {
         payableID: id,
@@ -146,6 +148,7 @@ export async function outflowDay(
         dueAt: c.dueAt,
         status: s.status,
         amountMinor: String(c.amountMinor),
+        netMinor: String(net),
         settledMinor: String(s.settled),
         heldMinor: String(s.held),
         disputedMinor: String(s.disputed),

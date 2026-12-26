@@ -64,3 +64,18 @@ export function rejectedWrite(status: number, result: unknown) {
     result.error === "资金请求未完成"
   );
 }
+
+const movementNames: Record<string, string> = {
+  refund: "退款出款",
+  settlement: "结算出款",
+  "refund-reversal": "退款冲正入款",
+  "remittance-return": "代收返还入款",
+};
+export function movementLabel(r: import("../../server/finance/daily-report").Match) {
+  const direction = r.direction === "outbound" ? "出款" : "入款";
+  if (r.eventID) {
+    const label = movementNames[r.kind ?? ""] ?? direction;
+    return label + " #" + r.eventID + (r.paymentID ? " · 原付款 #" + r.paymentID : "");
+  }
+  return r.paymentID ? direction + " #" + r.paymentID : direction + "渠道记录 " + r.sourceKey;
+}

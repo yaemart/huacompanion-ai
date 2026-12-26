@@ -215,10 +215,26 @@ try {
     const part = await desk.prepare(commission, 3000);
     await part.approve();
     const attempt = await part.attempt();
+    const past = { ...day, businessDate: "2025-02-01", merchantAccountID: 7 };
+    await statement(order.a.f.caseID, past, []);
+    const snapshot = async () =>
+      (await readFinance(p, clerk, { caseID: order.a.f.caseID, day: past })).day!;
+    const reserved = await snapshot();
+    assert.equal(reserved.outflow.payables[0].heldMinor, "3000");
     await desk.send(attempt.start);
     const proof = await attempt.proof();
     await desk.send(proof.record);
     await desk.review(proof.verify);
+    const paid = await snapshot();
+    const verification = Number(
+      (
+        await db.query("SELECT event_id FROM finance_receipts WHERE operation_key=$1", [
+          proof.verify.operationKey,
+        ])
+      ).rows[0].event_id,
+    );
+    assert.equal(paid.outflow.paidMinor, "0");
+    assert.equal(paid.outflow.payables[0].settledMinor, "3000");
     const id = order.a.f.caseID;
     const { reference, occurredAt, merchantAccountID, amountMinor } = proof.record;
     const scope = {
@@ -290,6 +306,31 @@ try {
     console.log(
       "PASS scoped commission hold and release, no customer fields on anonymous statement",
     );
+    const reduction = await order.approve(5000, 0);
+    const slice = await reduction.part(0);
+    await order.execute(slice.start(4));
+    const evidence = await slice.evidence(5);
+    await order.execute(evidence.record);
+    await order.review(evidence.verify);
+    const adjusted = (await snapshot()).outflow.payables[0];
+    const labels = await import("../../src/components/finance/desk-client");
+    assert.deepEqual(
+      {
+        approved: reserved.cutoffEventID >= attempt.start.hold.approvalID,
+        verified: paid.cutoffEventID >= verification,
+        original: adjusted.amountMinor,
+        net: adjusted.netMinor,
+        refund: labels.movementLabel(line),
+      },
+      {
+        approved: true,
+        verified: true,
+        original: "8000",
+        net: "7500",
+        refund: "退款出款 #" + line.eventID + " · 原付款 #" + line.paymentID,
+      },
+    );
+    console.log("PASS approval and cross-day verification cutoffs, net payable, refund direction");
     const { recoveryFixture } = await import("../helpers/finance-refund-reversal");
     const f = await attemptFixture(p, db, "hundred");
     const batch = await f.approve(3000, 0);
