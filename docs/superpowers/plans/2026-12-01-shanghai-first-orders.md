@@ -1,6 +1,6 @@
 # 上海首批订单分阶段实施计划
 
-**2026-12-23 统一接续入口。** [第 18 章：剩余开发与上线路线图](../../planning/shanghai-first-orders/18-release-roadmap.md)维护最近一周范围映射、候选日历、G0–G5 验收、Codex 可推进事项和 B01–B08 待确认依赖。F01–F20 已合并，G1 隔离验收通过；P3b/P3c、客户与 AI、供应治理和 M05 同时纳入。日历为条件估算，不是营业批准。原批次正文与历史证据保留，旧“下一步”不得作为重做依据。
+**2026-12-27 统一接续入口。** [第 18 章：剩余开发与上线路线图](../../planning/shanghai-first-orders/18-release-roadmap.md)维护最近一周范围映射、候选日历、G0–G5 验收、Codex 可推进事项和 B01–B08 待确认依赖。F01–F20 已合并，P3b 18/18 已合并，G1、G2 隔离验收通过。P3c、客户与 AI、供应治理和 M05 同时纳入。日历为条件估算，不是营业批准。原批次正文与历史证据保留，旧“下一步”不得作为重做依据。
 
 **长期方向。** 依据[华伴 2026–2036 项目总纲](../../tasks/2026-12-20-hua-strategy.md)，面向个人、企业及其授权 AI 智能体提供中国本地服务。上海首单用来验证履约、替补、责任和经营贡献。外部智能体作为新增入口，共用同一订单和账本。
 
@@ -10,7 +10,7 @@
 
 **当前基线。** [#306](https://github.com/yaemart/huacompanion-ai/pull/306) 合入 `76cd2ba`，[main CI #1569](https://github.com/yaemart/huacompanion-ai/actions/runs/51676819222) 8/8 通过。排期 #302 已合并。P2a–P2c 已有隔离技术验收，P3a F01–F20 已合并。手机 M01–M04 已合并，M05／PR291 待验；售前原 50 题已受控离线回归，不能称真实模型验收。[实施位置与合并证据](../../planning/shanghai-first-orders/13-implementation-position.md)
 
-**下一步。** [F20 整单验收](../../handoffs/shanghai-p3a-acceptance.md)已整合 #295 路线图。[P3b 分批计划](2026-12-23-shanghai-p3b-refunds-settlements.md)已合并。[P3b-01 金额计算](../../handoffs/shanghai-p3b-01-settlement-math.md)已合并。[P3b-02 退付协议](../../handoffs/shanghai-p3b-02-outflow-protocol.md)随 #300 合并。[P3b-03 退付存储](../../handoffs/shanghai-p3b-03-outflow-storage.md)随 #301 合并。[P3b-04 退付回放](../../handoffs/shanghai-p3b-04-outflow-read.md)随 #303 合并。[P3b-05 逐动作授权](../../handoffs/shanghai-p3b-05-outflow-access.md)随 #304 合并。[P3b-06 售后申请与同意](../../handoffs/shanghai-p3b-06-refund-plan.md)随 #305 合并。[P3b-07 独立审批和逐笔占额](../../handoffs/shanghai-p3b-07-refund-holds.md)随 #306 合并。[P3b-08 原路退付尝试与核实](../../handoffs/shanghai-p3b-08-refund-attempts.md)随 #307 合并。[P3b-09 核退后补款与冲正](../../handoffs/shanghai-p3b-09-refund-corrections.md)随 #308 合并。[P3b-10 分段供应应付](../../handoffs/shanghai-p3b-10-supplier-payable.md)随 #309 合并。[P3b-11 代收划付与退款共用上限](../../handoffs/shanghai-p3b-11-remittance.md)随 [#310](https://github.com/yaemart/huacompanion-ai/pull/310) 合入 `d9b10f9`，[main CI #1589](https://github.com/yaemart/huacompanion-ai/actions/runs/51859474574) 8/8 通过。[P3b-12 伙伴佣金调整](../../handoffs/shanghai-p3b-12-commission.md)随 [#311](https://github.com/yaemart/huacompanion-ai/pull/311) 合入 `a24e0af`，[main CI #1594](https://github.com/yaemart/huacompanion-ai/actions/runs/51878185966) 8/8 通过。[P3b-13 到期、部分结算、争议与追偿](../../handoffs/shanghai-p3b-13-settlement.md)随 [#312](https://github.com/yaemart/huacompanion-ai/pull/312) 合入 `17ab3a0`，[main CI #1599](https://github.com/yaemart/huacompanion-ai/actions/runs/51899942805) 8/8 通过。[P3b-14 每日核对和授权查询](../../handoffs/shanghai-p3b-14-outflow-day.md)随 [#313](https://github.com/yaemart/huacompanion-ai/pull/313) 合入 `897e823`，[main CI #1604](https://github.com/yaemart/huacompanion-ai/actions/runs/51924279593) 8/8 通过。[P3b-15 原生接口及提交结果恢复](../../handoffs/shanghai-p3b-15-outflow-http.md)随 [#314](https://github.com/yaemart/huacompanion-ai/pull/314) 合入 `720b4ec`，[main CI #1609](https://github.com/yaemart/huacompanion-ai/actions/runs/51947718868) 8/8 通过。[P3b-16 员工处理与财务复核](../../handoffs/shanghai-p3b-16-outflow-desk.md)随 [#315](https://github.com/yaemart/huacompanion-ai/pull/315) 合入 `8361999`，[main CI #1614](https://github.com/yaemart/huacompanion-ai/actions/runs/52016299961) 8/8 通过。[P3b-17 两处客户入口与企业自费隔离](../../handoffs/shanghai-p3b-17-outflow-customer.md)随 [#316](https://github.com/yaemart/huacompanion-ai/pull/316) 合入 `d1f18f9`，[main CI #1619](https://github.com/yaemart/huacompanion-ai/actions/runs/52036718414) 8/8 通过。[P3b-18 组合验收与只读恢复](../../handoffs/shanghai-p3b-18-outflow-acceptance.md)已在隔离库验证，待合并。G2 后再接 P3c 工时贡献和 P4。企业／个人自费／复订、供应商外包及治理、AI 原生接手和手机真机的适用验收依第 18 章分配到原阶段，不全部后置，也不全部设为首单前置。不部署，不改变营业开关。
+**下一步。** [F20 整单验收](../../handoffs/shanghai-p3a-acceptance.md)已整合 #295 路线图。[P3b 分批计划](2026-12-23-shanghai-p3b-refunds-settlements.md)已合并。[P3b-01 金额计算](../../handoffs/shanghai-p3b-01-settlement-math.md)已合并。[P3b-02 退付协议](../../handoffs/shanghai-p3b-02-outflow-protocol.md)随 #300 合并。[P3b-03 退付存储](../../handoffs/shanghai-p3b-03-outflow-storage.md)随 #301 合并。[P3b-04 退付回放](../../handoffs/shanghai-p3b-04-outflow-read.md)随 #303 合并。[P3b-05 逐动作授权](../../handoffs/shanghai-p3b-05-outflow-access.md)随 #304 合并。[P3b-06 售后申请与同意](../../handoffs/shanghai-p3b-06-refund-plan.md)随 #305 合并。[P3b-07 独立审批和逐笔占额](../../handoffs/shanghai-p3b-07-refund-holds.md)随 #306 合并。[P3b-08 原路退付尝试与核实](../../handoffs/shanghai-p3b-08-refund-attempts.md)随 #307 合并。[P3b-09 核退后补款与冲正](../../handoffs/shanghai-p3b-09-refund-corrections.md)随 #308 合并。[P3b-10 分段供应应付](../../handoffs/shanghai-p3b-10-supplier-payable.md)随 #309 合并。[P3b-11 代收划付与退款共用上限](../../handoffs/shanghai-p3b-11-remittance.md)随 [#310](https://github.com/yaemart/huacompanion-ai/pull/310) 合入 `d9b10f9`，[main CI #1589](https://github.com/yaemart/huacompanion-ai/actions/runs/51859474574) 8/8 通过。[P3b-12 伙伴佣金调整](../../handoffs/shanghai-p3b-12-commission.md)随 [#311](https://github.com/yaemart/huacompanion-ai/pull/311) 合入 `a24e0af`，[main CI #1594](https://github.com/yaemart/huacompanion-ai/actions/runs/51878185966) 8/8 通过。[P3b-13 到期、部分结算、争议与追偿](../../handoffs/shanghai-p3b-13-settlement.md)随 [#312](https://github.com/yaemart/huacompanion-ai/pull/312) 合入 `17ab3a0`，[main CI #1599](https://github.com/yaemart/huacompanion-ai/actions/runs/51899942805) 8/8 通过。[P3b-14 每日核对和授权查询](../../handoffs/shanghai-p3b-14-outflow-day.md)随 [#313](https://github.com/yaemart/huacompanion-ai/pull/313) 合入 `897e823`，[main CI #1604](https://github.com/yaemart/huacompanion-ai/actions/runs/51924279593) 8/8 通过。[P3b-15 原生接口及提交结果恢复](../../handoffs/shanghai-p3b-15-outflow-http.md)随 [#314](https://github.com/yaemart/huacompanion-ai/pull/314) 合入 `720b4ec`，[main CI #1609](https://github.com/yaemart/huacompanion-ai/actions/runs/51947718868) 8/8 通过。[P3b-16 员工处理与财务复核](../../handoffs/shanghai-p3b-16-outflow-desk.md)随 [#315](https://github.com/yaemart/huacompanion-ai/pull/315) 合入 `8361999`，[main CI #1614](https://github.com/yaemart/huacompanion-ai/actions/runs/52016299961) 8/8 通过。[P3b-17 两处客户入口与企业自费隔离](../../handoffs/shanghai-p3b-17-outflow-customer.md)随 [#316](https://github.com/yaemart/huacompanion-ai/pull/316) 合入 `d1f18f9`，[main CI #1619](https://github.com/yaemart/huacompanion-ai/actions/runs/52036718414) 8/8 通过。[P3b-18 组合验收与只读恢复](../../handoffs/shanghai-p3b-18-outflow-acceptance.md)随 [#317](https://github.com/yaemart/huacompanion-ai/pull/317) 合入 `725e6a0`，[main CI #1624](https://github.com/yaemart/huacompanion-ai/actions/runs/52083731749) 8/8 通过。P3b 18/18 已合并，G2 隔离验收完成。下一步评审[P3c 分批评审稿](2026-12-27-shanghai-p3c-operating-metrics.md)，G3 通过后再进入 P4。企业／个人自费／复订、供应商外包及治理、AI 原生接手和手机真机的适用验收依第 18 章分配到原阶段，不全部后置，也不全部设为首单前置。不部署，不改变营业开关。
 
 ## 平台化如何接入首单
 
@@ -46,7 +46,7 @@
 
 | 工作线    | 负责角色与近期交付                                                                                                                                                                                  | 何时合并或停止                                                                                         |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 资金开发  | 财务开发依[已接受的 P3 设计](../specs/2026-12-18-shanghai-p3-finance-design.md)和[P3a 分批计划](2026-12-18-shanghai-p3a-funds.md)接续[P3b 分批计划](2026-12-23-shanghai-p3b-refunds-settlements.md) | 一批一个 PR。F01–F20 已合并，P3b-01 至 17 已合并，P3b-18 组合验收待合并                                |
+| 资金开发  | 财务开发依[已接受的 P3 设计](../specs/2026-12-18-shanghai-p3-finance-design.md)和[P3a 分批计划](2026-12-18-shanghai-p3a-funds.md)接续[P3b 分批计划](2026-12-23-shanghai-p3b-refunds-settlements.md) | 一批一个 PR。F01–F20 已合并，P3b 18/18 已合并，G2 通过，P3c 待评审                                     |
 | 客户与 AI | 客服、内容审核和 CRM 负责人按[客户经营方案](../specs/2026-12-18-shanghai-customer-ai-design.md)复核 33、42 题，准备陌生问法与企业演练                                                               | 可并行准备虚构资料、独立测试和差异清单。产品改动另审，权限、报价、客户资料和资金写入由对应主线串行整合 |
 | 经营准备  | 经营负责人按[经营手册 B01–B08](../../planning/shanghai-first-orders/12-operating-manual-working.md)登记核实人、适用产品、依据、批准日期和未决项                                                     | 可并行补证。未核实的主体、人员、定价、退款、材料和容量继续限制对应经营动作。技术演练不代替经营签字     |
 | 手机端    | M01–M04 已合并；前端和测试处理 M05 差异，运营安排两类真机及首次使用者，合并前复核最新资金组合                                                                                                       | 原型可并行。导航、权限、报价与资金串行整合。越权、重复提交或无法求助时暂停相关推广                     |
@@ -185,7 +185,7 @@ src/cms/business/collections.ts、业务中心与对客投影；
 
 ## P3 人工经营账闭环（具备内部整单演练能力）
 
-P2 已合并。P3 的技术验证仅限独占的虚构库。实际收款主体、退款批准规则、成本单价等由 P0 核实后才可用于经营。保留原批次编号和接口，P3a 文件、锁序、测试及迁移以 [F01–F20](2026-12-18-shanghai-p3a-funds.md) 为准。P3b 复用原事务与回执，见[P3b 分批计划](2026-12-23-shanghai-p3b-refunds-settlements.md)。
+P2 已合并。P3 的技术验证仅限独占的虚构库。实际收款主体、退款批准规则、成本单价等由 P0 核实后才可用于经营。保留原批次编号和接口，P3a 文件、锁序、测试及迁移以 [F01–F20](2026-12-18-shanghai-p3a-funds.md) 为准。P3b 复用原事务与回执，见[P3b 分批计划](2026-12-23-shanghai-p3b-refunds-settlements.md)。 P3c 拟按[P3c 分批评审稿](2026-12-27-shanghai-p3c-operating-metrics.md)分 15 批，逐批复核。
 
 - [x] F01–F02 已交付金额、分期、覆盖、命令、摘要和最小回执的纯契约。尚无运行时到账或资金放行证明。
 - [x] F03 已合并。建立 PG15 隔离运行器与追加存储，环境标记匹配但实际库不符须拒绝，验证不可改写、非空降级拒绝和零遗留。保留现有七项 CI 及客服专项入口，另加独立财务作业。
@@ -208,13 +208,14 @@ P2 已合并。P3 的技术验证仅限独占的虚构库。实际收款主体�
 - [x] P3b-01–05 先切换逐来源余额、版本和权限。复验 F09、F11–F13、F20 后再写新事实。
 - [x] P3b-06–09 验申请、同意、批准占额、退付未知、独立核实与更正（T10）。
 - [x] P3b-10–13 补供价和独立验收，分段核供应应付、代收、佣金、争议和实付（T12、T18）。
-- [ ] P3b-14–18 验每日对账、原生入口、恢复和 G2 组合，交接 P3c。
-- [x] P3a 隔离验收逐项核对付款与资源条件，安排、开工和继续执行分别判断。P3b 接入退款与划付后须复验。
+- [x] P3b-14–18 验每日对账、原生入口、恢复和 G2 组合，交接 P3c。
+- [x] P3a 隔离验收逐项核对付款与资源条件，安排、开工和继续执行分别判断。P3b 已在组合验收复验转用与退款互斥、代收划付及分段结算。
 - [ ] P3c实现分段TimeEntry、成本版本与来源键去重，保留未成交售前成本；
       TimeEntry支持inquiry锚点，CostEntry支持channel-period，CostAllocation分配总量不超原项；
       咨询转单不重复计入，测试未成交工时／跨月渠道分摊／重复分配。
       首触来源／归因证据／版本及人工改归因审计，首期伙伴无门户，人工账单核对。
-- [ ] P3b 用 T18 复算原方与替补各自的已验收应付、部分结算和争议，机构直收不生成代付。P3c 用 T19 比较交付方式、服务商质量和内部协调分钟。
+- [x] P3b 用 T18 复算原方与替补各自的已验收应付、部分结算和争议，机构直收不生成代付。
+- [ ] P3c 用 T19 比较交付方式、服务商质量和内部协调分钟。
 - [ ] 报表实现08各指标及完整度：同cohort分母、代收剔除、含自有人工、
       现金与应计分开、多币种不直接相加，T13含虚构算例自动验证。
 - [ ] 跑check、crm、modules、business／workflow／权限／reporting与新资金集成；
@@ -276,7 +277,7 @@ P2 已合并。P3 的技术验证仅限独占的虚构库。实际收款主体�
 
 执行者交付“分支／已核实远端完整SHA／草稿PR／精确HEAD实际测试与CI／
 未完成事项／环境变量与迁移／恢复要求／一页中文小结”；不宣称另一电脑同步。
-P3b-18 待合并，核实合并提交 main CI 后另审 P3c。
+P3b 已收尾，见[收尾交接](../../handoffs/shanghai-p3b-closeout-p3c-plan.md)。评审[P3c 分批评审稿](2026-12-27-shanghai-p3c-operating-metrics.md)后再决定启动 P3c-01。
 
 ## 历史进展摘录（截至 2026-12-18）
 
