@@ -12,6 +12,7 @@ try {
   const p = await getPayload({ config: (await import("../../src/payload.config")).default });
 
   try {
+    const { readOperatingFacts } = await import("../../src/server/finance/operating-facts");
     const { holdFixture } = await import("../helpers/finance-refund-holds");
     const { allocationRace } = await import("../helpers/finance-allocate-fixture");
     const { available } = await import("../../src/server/finance/transfer-balance");
@@ -141,13 +142,28 @@ try {
       await f.a.grant(Number(f.a.f.actor.id), "request-refund-for-case", 1);
       const ownerQueue = await outflowWork(p, f.a.f.actor, f.base.caseID);
       assert.match(JSON.stringify(ownerQueue), /"可申请":"10000"/);
+      const accountant = (await f.a.f.make(randomUUID())).user;
+      await f.a.grant(Number(accountant.id), "reconcile", 1);
+      const outstanding = async () =>
+        (await readOperatingFacts(p, accountant, f.base.caseID)).returns;
+      assert.ok(e.kind === "installment" && "lineId" in e);
+      const outstandingSource = [
+        { originalEvents: [id], amountMinor: "3000", currency: "CNY", lineId: e.lineId },
+      ];
+      const beforeReturn = await outstanding();
       const wrong = await attempt.returned(id, 3000, 6, { attemptKey: randomUUID() });
       await assert.rejects(r.propose(wrong.record), { status: 409 });
       const back = await attempt.returned(id, 3000);
       await r.propose(back.record);
       await check(2000, 0, 0, 8000);
       assert.deepEqual(await gaps(newRequest), expected);
+      const recordedReturn = await outstanding();
       await r.approve(back.verify);
+      const completedReturn = await outstanding();
+      assert.deepEqual(
+        [beforeReturn, recordedReturn, completedReturn],
+        [outstandingSource, outstandingSource, []],
+      );
       assert.deepEqual(await gaps(newRequest), []);
       assert.deepEqual(await gaps(refund.objectID), []);
       await check(5000, 0, 0, 5000);
@@ -224,6 +240,16 @@ try {
       ).rows[0].n,
       0,
     );
+    const reader = (await rental.a.f.make(randomUUID())).user;
+    await rental.a.grant(Number(reader.id), "reconcile", 1);
+    const { correctionFixture } = await import("../helpers/finance-corrections-fixture");
+    await assert.rejects(readOperatingFacts(p, reader, rental.base.caseID));
+    await correctionFixture(p, db, rental.a, rental.a).grant(reader, rental.a, "reconcile");
+    const directFact = (await readOperatingFacts(p, reader, rental.base.caseID)).entries[0];
+    assert.deepEqual(directFact.refundSource?.payee, direct.payee);
+    assert.equal(directFact.refundSource?.lineId, direct.lineId);
+    assert.equal(directFact.refundSource?.purpose, "direct");
+    assert.equal(directFact.refundSource?.depositNoted, true);
     const { directReceiptReview } = await import("../../src/server/finance/remittances");
     assert.equal(directReceiptReview(state, part.hold.allocationKey, direct.payee), "external");
     assert.equal(

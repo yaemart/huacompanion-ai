@@ -1,7 +1,7 @@
 import { isDeepStrictEqual as same } from "node:util";
 import { sql } from "@payloadcms/db-postgres";
 import { coverage } from "../../lib/finance/coverage";
-import { readBalances } from "./balances";
+import { readBalances, type LedgerState } from "./balances";
 import { digestOutflow } from "../../lib/finance/digest";
 import { normalizeReference, referenceVersion } from "../../lib/finance/reference";
 import type { OutflowCommand } from "../../lib/finance/types";
@@ -9,7 +9,7 @@ import { decisionSeal } from "../delivery/decision-transaction";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import { requireBoundGrant } from "./grants";
 import type { OutflowScope } from "./outflow-access";
-import { signedOutflows } from "./outflow-history";
+import { signedOutflows, type SignedOutflow } from "./outflow-history";
 import { appendOutflow } from "./outflow-journal";
 import { fail } from "./receipts";
 
@@ -143,6 +143,16 @@ export async function remittanceGaps(ctx: DeliveryContext, caseID: number, objec
   if (request.cmd.action === "approve-refund" || request.cmd.action === "reject-refund") return [];
   const state = await readBalances(ctx, caseID);
   if (state.status !== "known") return fail(503);
+  return gapsForRequest(rows, state, request);
+}
+
+export function gapsForRequest(rows: SignedOutflow[], state: LedgerState, request: SignedOutflow) {
+  if (
+    !("aftercareKey" in request.cmd) ||
+    request.cmd.action === "approve-refund" ||
+    request.cmd.action === "reject-refund"
+  )
+    return [];
   const result = [];
   for (const e of request.cmd.entries) {
     if (e.kind !== "installment") continue;

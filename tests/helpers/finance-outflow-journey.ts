@@ -76,6 +76,9 @@ async function refundOrTransfer(p: Payload, db: pg.Client, refundFirst: boolean)
     expectedActorID: independent.id,
     consentDigest: digestCommand(parseCustomerFunds(consent)),
   };
+  await allocationFixture(p, db, false, x.f.team);
+  const cursor = await previewFundsUpgrade(p, boss, 1);
+  assert.ok(cursor.next);
   const move = () => a.send(cmd);
   const [win, lose] = refundFirst ? [refund.send, move] : [move, refund.send];
   const [ok, no] = await allocationRace(p)(win, lose);
@@ -84,6 +87,7 @@ async function refundOrTransfer(p: Payload, db: pg.Client, refundFirst: boolean)
   assert.equal((no.error as { status: number }).status, 409);
   assert.deepEqual(await win(), ok.value);
   await assert.rejects(lose(), { status: 409 });
+  await assert.rejects(previewFundsUpgrade(p, boss, 1, cursor.next), { status: 409 });
   const result = await f.state();
   const old = result.installments[0];
   assert.equal(old.retained, 30000n);
@@ -153,6 +157,8 @@ export async function runOutflowJourney(p: Payload, db: pg.Client) {
   await f.review(proof.verify);
   const paid = await read();
   assert.deepEqual(paid.open, []);
+  assert.equal(paid.entries[0].refundSource?.payee.kind, "company");
+  assert.equal(paid.entries[0].refundSource?.purpose, "service");
   assert.deepEqual(
     paid.entries.map((e) => [e.purpose, e.amountMinor]),
     [["refund", "3000"]],

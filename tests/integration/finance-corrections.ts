@@ -80,7 +80,17 @@ try {
     }
     const initial = await request(a, allocated, b);
     await f.denied(() => send({ ...initial, impactDigest: "0".repeat(64) }));
+    const { previewFundsUpgrade } = await import("../../src/server/finance/upgrade-preview");
+    const preview = async () =>
+      (await previewFundsUpgrade(p, f.boss, 100)).rows.filter((r) =>
+        [f.caseID, b.f.caseID].includes(r.caseID),
+      );
+    const beforeCorrection = await preview();
     const freeze = await send(initial);
+    const afterCorrection = await preview();
+    assert.equal(afterCorrection.length, 2);
+    for (const [i, r] of beforeCorrection.entries())
+      assert.notEqual(afterCorrection[i].sourceDigest, r.sourceDigest);
     assert.equal(freeze.revision, 4);
     assert.deepEqual(await send(initial), freeze);
     await f.denied(() => send({ ...initial, reason: "different reason" }));

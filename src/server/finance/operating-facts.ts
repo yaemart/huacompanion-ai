@@ -1,5 +1,12 @@
 import type { Payload } from "payload";
 import type { CrmActor } from "../crm/access";
+import {
+  deliverySources,
+  refundSource,
+  serviceInterval,
+  outstandingReturns,
+  type Segment,
+} from "./operating-sources";
 import { readBalances } from "./balances";
 import { requireStaffGrant } from "./grants";
 import { signedOutflows, type SignedOutflow } from "./outflow-history";
@@ -14,10 +21,16 @@ type Entry = {
   purpose: string;
   version: number;
   currency: string;
-  amountMinor: string;
+  amountMinor: string | null;
+  refundSource?: ReturnType<typeof refundSource>;
   direction: string;
   payableID?: number;
-  portions?: { payableID: number; amountMinor: string }[];
+  portions?: {
+    payableID: number;
+    amountMinor: string;
+    originalEvent?: number;
+    direction?: string;
+  }[];
   originalEvent?: number;
 };
 
@@ -31,7 +44,7 @@ function operatingEntries(rows: SignedOutflow[], now: string) {
   >();
   const obligations = [];
   const pending = [];
-  const segments = new Map<string, number[]>();
+  const segments = new Map<string, Segment[]>();
   const adjustments = new Map<string, Entry>();
   for (const { event, cmd, facts } of rows) {
     if ("attemptKey" in cmd) {
@@ -62,7 +75,7 @@ function operatingEntries(rows: SignedOutflow[], now: string) {
       const version = p.basis.kind === "commission" ? p.basis.ruleVersion : p.contractVersion;
       if (approval && p.basis.kind === "service") {
         const list = segments.get(p.basis.itemKey) ?? [];
-        list.push(id);
+        list.push(serviceInterval(rows, event, p.basis.segmentKey, id));
         segments.set(p.basis.itemKey, list);
       }
       if (approval)
@@ -104,20 +117,24 @@ function operatingEntries(rows: SignedOutflow[], now: string) {
           currency: c.currency,
           amountMinor: "0",
           direction: c.direction,
-          originalEvent: c.trigger_event,
           portions: [],
         };
         adjustments.set(key, entry);
         entries.push(entry);
       }
-      if (
-        entry.currency !== c.currency ||
-        entry.direction !== c.direction ||
-        entry.originalEvent !== c.trigger_event
-      )
-        return fail(503);
-      entry.portions!.push({ payableID: c.payable_id, amountMinor: String(c.amount_minor) });
-      entry.amountMinor = String(BigInt(entry.amountMinor) + BigInt(c.amount_minor));
+      if (entry.currency !== c.currency) return fail(503);
+      entry.portions!.push({
+        payableID: c.payable_id,
+        amountMinor: String(c.amount_minor),
+        originalEvent: c.trigger_event,
+        direction: c.direction,
+      });
+      // Opposite directions remain separate. Never publish a misleading net amount.
+      if (entry.direction !== c.direction) {
+        entry.direction = "mixed";
+        entry.amountMinor = null;
+      } else if (entry.amountMinor !== null)
+        entry.amountMinor = String(BigInt(entry.amountMinor) + BigInt(c.amount_minor));
     }
     const t = facts.transaction;
     if (t) {
@@ -182,32 +199,17 @@ export function readOperatingFacts(p: Payload, user: CrmActor, caseID: number) {
     };
     await check();
     const { segments, ...facts } = operatingEntries(rows, state.source.now);
-    // A delivery may span several instalments. An empty list is missing cost
-    // evidence, never an inferred zero or an entitlement to payment.
-    const delivery = [
-      ...new Map(
-        state.installments.map((part) => {
-          const { lineId, lineRevision, sourceVersion, installmentID, purpose, currency } = part;
-          const itemID = part.itemID ?? state.source.closed.get(installmentID)?.itemID ?? null;
-          const archive = itemID ? state.source.archived.get(itemID) : undefined;
-          const approvedSegments = segments.get(lineId) ?? [];
-          return [
-            sourceVersion + "/" + lineId,
-            {
-              lineId,
-              lineRevision,
-              sourceVersion,
-              itemID,
-              purpose,
-              currency,
-              approvedSegments,
-              archivedAccepted: archive?.accepted ?? null,
-              archivedCancelled: archive?.cancelled ?? null,
-            },
-          ];
-        }),
-      ).values(),
-    ];
+    const { delivery, deposits } = await deliverySources(ctx, state, segments);
+    for (const entry of facts.entries) {
+      if (entry.purpose === "refund" || entry.purpose === "refund-reversal")
+        entry.refundSource = refundSource(
+          rows,
+          state,
+          entry.originalEvent ?? entry.event,
+          deposits,
+        );
+    }
+    const returns = outstandingReturns(rows, state);
     const current = await signedOutflows(ctx, caseID);
     if (
       current.length !== rows.length ||
@@ -216,6 +218,6 @@ export function readOperatingFacts(p: Payload, user: CrmActor, caseID: number) {
       return fail(409);
     await check();
     await authorize({ kind: "company" });
-    return { caseID, delivery, ...facts };
+    return { caseID, delivery, returns, ...facts };
   });
 }

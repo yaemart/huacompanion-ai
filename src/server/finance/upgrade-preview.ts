@@ -90,6 +90,11 @@ FROM service_cases c JOIN inquiries i ON i.id=c.inquiry_id WHERE i.team_id=${sco
  (SELECT to_jsonb(b) FROM finance_term_bindings b WHERE b.quote_id=q.id),
  (SELECT jsonb_agg(jsonb_build_array(to_jsonb(o),r.input_digest,r.fact_digest,r.signature) ORDER BY o.event_id)
  FROM finance_outflows o LEFT JOIN finance_receipts r ON r.event_id=o.event_id WHERE o.case_id=c.id),
+ (SELECT jsonb_agg(jsonb_build_array(to_jsonb(m),r.signature,
+  (SELECT jsonb_agg(to_jsonb(pair) ORDER BY pair.ordinal) FROM finance_transfer_pairs pair WHERE pair.event_id=m.event_id)) ORDER BY m.event_id)
+ FROM finance_transfer_events m LEFT JOIN finance_receipts r USING(event_id) WHERE m.case_id=c.id),
+ (SELECT jsonb_agg(jsonb_build_array(to_jsonb(a),r.signature) ORDER BY a.event_id)
+ FROM finance_adjustments a LEFT JOIN finance_receipts r USING(event_id) WHERE a.case_id=c.id OR a.target_case_id=c.id),
  (SELECT jsonb_agg(to_jsonb(b) ORDER BY b.id) FROM finance_allocation_batches b WHERE b.case_id=c.id),
  (SELECT jsonb_agg(jsonb_build_array(to_jsonb(p),to_jsonb(v),to_jsonb(root)) ORDER BY p.id)
  FROM finance_payments p LEFT JOIN finance_payment_reviews v ON v.payment_id=p.id
