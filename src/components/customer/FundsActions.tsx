@@ -283,6 +283,14 @@ function RefundPlan({ refund: r, view, zh, submit }: Props & { refund: Refund })
                 {l.disputed && t(" · 争议中", " · Disputed")}
               </p>
             )}
+            {l.retainedMinor !== null && l.limitMinor !== null && (
+              <p>
+                {t(
+                  "以下金额按方案核定时计算，已退和已占用不含本笔。",
+                  "At the time of assessment, refunded and held amounts exclude this refund.",
+                )}
+              </p>
+            )}
             {l.retainedMinor !== null && (
               <dl>
                 <div>

@@ -21,6 +21,14 @@
 
 `finance-storage`、`finance-identity`、`finance-grants`、`finance-terms`、`finance-confirm`、`finance-payments`、`finance-allocate`、`finance-corrections`、`finance-amendment`、`finance-transfer`、`finance-gate`、`finance-read`、`finance-http`、`finance-staff-ui`、`finance-desk`、`finance-customer-ui`、`finance-restore`、`finance-acceptance`、`finance-outflow-storage`、`finance-outflow-read`、`finance-outflow-access`、`finance-refund-plan`、`finance-refund-holds`、`finance-refund-attempts`、`finance-refund-reversal`、`finance-supplier-payable`、`finance-remittance`、`finance-commission`、`finance-settlement`、`finance-outflow-day`、`finance-outflow-http`、`finance-outflow-desk`、`finance-outflow-customer`。
 
+## 分支复核与回归
+
+独立复核后补测。初次申请与同意成功后，原选项消失，同键同文重放均返回 409。多付款 100 元核退 30 元后申请剩余 70 元也返回 409。复核时还发现核定时金额与已核实进度同屏容易混淆。以上用例先失败，修正后通过。
+
+- 原操作从签名历史中比对客户、操作键、版本、意图及当前会话与授权，复用既有回执核权。原文只返回原精简回执，换金额、原因或选择仍冲突，申请与同意各写入一次。
+- 多付款复用付款根已登记的来源键，余额版本仍用于并发校验。明确标注核定时的已退和占用金额不含本笔。
+- 在同一笔渠道结果未知的退款上模拟原回执查询断线，失败时隐藏明细，恢复后核对原键并显示渠道待查证，未发新 POST。
+
 ## 边界与下一步
 
 无数据库迁移、持久环境配置或依赖变化。仅本机临时链接原 PG15 测试集群，未复制凭据。无真实渠道、真实客户或对外通知，无附件上传。本地日志忽略，未上传截图或原始报告。独立会话负测不代表已上线企业代表切换。未做 P4 真机或外部试点。

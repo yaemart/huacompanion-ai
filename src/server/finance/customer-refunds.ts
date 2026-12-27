@@ -82,8 +82,20 @@ export async function refundChoices(
   const requests = new Map<string, (key: string, amount: number, reason: string) => object>();
   const agreements = new Map<string, (key: string) => object>();
   const refundSources: Option[] = [];
-  const seal = (key: unknown) =>
-    decisionSeal(ctx.p, "customer-refund-choice-v1", [common, rights, key]);
+  // These fields can be reconstructed from a signed command after its choice
+  // disappears. Bind only the grants relevant to this operation.
+  function seal(revision: number, action: "request-refund" | "agree-refund", key: unknown) {
+    return decisionSeal(ctx.p, "customer-refund-choice-v1", [
+      caseID,
+      customerID,
+      revision,
+      rights.sessionBinding,
+      rights.viewID,
+      action,
+      action === "request-refund" ? rights.request : rights.agree,
+      key,
+    ]);
+  }
   const refunds = prior.map((r) => {
     const destinations = r.destinations.map((d) => ({
       ...d,
@@ -109,7 +121,7 @@ export async function refundChoices(
         planVersion,
         expiresAt,
       } = row.cmd;
-      agreement = seal([row.input, r.planDigest, r.revision]);
+      agreement = seal(source.caseRevision, "agree-refund", [r.objectID, r.planDigest, r.revision]);
       agreements.set(agreement, (operationKey) => ({
         ...common,
         action: "agree-refund",
@@ -194,8 +206,11 @@ AND root_id=${payment.rootID} AND payment_id=${payment.id} AND payer_ref=${payme
           balanceRevision,
           previous,
           source.version,
+          source.digest,
+          detail,
+          String(limit),
         ]);
-        const token = seal([aftercareKey, detail, String(limit)]);
+        const token = seal(source.caseRevision, "request-refund", aftercareKey);
         refundSources.push({
           paymentLabel,
           lineId,
@@ -223,15 +238,19 @@ AND root_id=${payment.rootID} AND payment_id=${payment.id} AND payer_ref=${payme
           };
         });
       }
-      option(payment.unallocated, source.version, null, null, null, {
-        kind: "overpayment",
-        allocationKey: opaqueID(ctx, "customer-refund-surplus-v1", [
-          caseID,
-          paymentKey,
-          balanceRevision,
-        ]),
-        allocationRevision: balanceRevision,
-      });
+      if (payment.unallocated > 0n) {
+        // A root has one surplus source even if the initial registration
+        // came from another entry point. Revisions only guard its balance.
+        const registered = await ctx.query(sql`SELECT source_key FROM finance_outflow_sources
+          WHERE root_id=${payment.rootID} AND case_id=${caseID} AND surplus`);
+        const existing = registered.rows[0]?.source_key;
+        option(payment.unallocated, source.version, null, null, null, {
+          kind: "overpayment",
+          allocationKey:
+            existing ?? opaqueID(ctx, "customer-refund-surplus-v1", [caseID, payment.rootID]),
+          allocationRevision: balanceRevision,
+        });
+      }
       for (const [allocationKey, d] of payment.details) {
         const inst =
           state.installments.find((i) => i.installmentID === d.installmentID) ?? fail(503);
@@ -262,6 +281,38 @@ AND root_id=${payment.rootID} AND payment_id=${payment.id} AND payer_ref=${payme
       }
     }
   async function command(input: ReturnType<typeof refundIntent>) {
+    // Replay an identical intent through the ordinary receipt authorization
+    // path. Never generate a new command from a consumed option.
+    const stored = rows.find(
+      ({ cmd }) =>
+        "expectedCustomerID" in cmd &&
+        cmd.expectedCustomerID === customerID &&
+        cmd.operationKey === input.operationKey,
+    )?.cmd;
+    if (stored) {
+      if (input.expectedCaseRevision !== stored.expectedCaseRevision) return fail(409);
+      if (
+        input.action === "request-refund" &&
+        stored.action === "request-refund" &&
+        stored.entries.length === 1 &&
+        input.amountMinor === stored.entries[0].amountMinor &&
+        input.reason === stored.reason &&
+        input.token === seal(stored.expectedCaseRevision, stored.action, stored.aftercareKey)
+      )
+        return stored;
+      if (
+        input.action === "agree-refund" &&
+        stored.action === "agree-refund" &&
+        input.token ===
+          seal(stored.expectedCaseRevision, stored.action, [
+            stored.objectID,
+            stored.planDigest,
+            stored.expectedRevision,
+          ])
+      )
+        return stored;
+      return fail(409);
+    }
     if (input.expectedCaseRevision !== source.caseRevision) return fail(409);
     const data =
       input.action === "request-refund"

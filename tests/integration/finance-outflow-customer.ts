@@ -118,6 +118,15 @@ try {
     const { digestOutflow } = await import("../../src/lib/finance/digest");
     const { parseOutflow } = await import("../../src/lib/finance/outflow-protocol");
     const { decisionSeal } = await import("../../src/server/delivery/decision-transaction");
+    async function replay(input: { operationKey: string; action: string }) {
+      const res = await acceptancePost(root, input, h);
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), {
+        action: input.action,
+        operationKey: input.operationKey,
+        resultCode: "recorded",
+      });
+    }
     const stale = {
       protocol: "customer-refund-v1",
       action: "request-refund",
@@ -214,6 +223,15 @@ return r;
       await wait(b, "[data-refund-status=requested]");
       assert.equal(await b.evaluate("document.documentElement.scrollWidth<=innerWidth"), true);
       assert.equal((await acceptancePost(root, stale, h)).status, 409);
+      const same = { ...stale, operationKey: JSON.parse(pending).operationKey };
+      await replay(same);
+      for (const payload of [
+        { ...same, reason: "Changed" },
+        { ...same, amountMinor: 29 },
+        { ...same, token: "0".repeat(64) },
+      ]) {
+        assert.equal((await acceptancePost(root, payload, h)).status, 409);
+      }
       assert.equal(await count("request-refund"), 1);
       console.log("PASS narrow keyboard, lost POST, original key only and stale request");
       const saved = await financeStorage(p, true, (ctx) => signedOutflows(ctx, caseID));
@@ -337,12 +355,19 @@ return r;
 window.fetch=async(...args)=>{
 const response=await previous(...args);
 if(args[0]==="/api/business/customer/finance"&&args[1]?.method==="POST"&&response.ok){
+window.accepted=JSON.parse(args[1].body);
 await new Promise(resolve=>window.resume=resolve);
 }
 return response;
 }`);
       await key(peer, agree + " button:enabled");
       await peer.until(async () => (await peer.evaluate("!!window.resume")) === true);
+      const accepted = JSON.parse(String(await peer.evaluate("JSON.stringify(window.accepted)")));
+      await replay(accepted);
+      assert.equal(
+        (await acceptancePost(root, { ...accepted, token: consent.token }, h)).status,
+        409,
+      );
       await peer.evaluate("window.dispatchEvent(new Event('blur'))");
       await peer.until(
         async () => (await peer.evaluate("!document.querySelector('[data-public-plan]')")) === true,
@@ -515,6 +540,31 @@ return response;
       "PASS T25 independent two-hour extension, expiry, refusal, payment review, single charge and report",
     );
     const { attemptFixture } = await import("../helpers/finance-refund-attempts");
+    const surplus = await attemptFixture(p, db);
+    const partial = await surplus.approve(0, 3000, true);
+    const extra = await partial.part(0);
+    await surplus.execute(extra.start(4));
+    const receipt = await extra.evidence(5);
+    await surplus.execute(receipt.record);
+    await surplus.review(receipt.verify);
+    const surplusHeaders = { cookie: surplus.a.f.headers.get("cookie")! };
+    const customer = surplus.a.f.body.expectedCustomerID;
+    const surplusCase = surplus.a.f.caseID;
+    const remaining = await (await get(surplusCase, customer, surplusHeaders)).json();
+    const available = remaining.refundSources.find(
+      (v: { lineId: string | null }) => v.lineId === null,
+    );
+    assert.equal(available.limitMinor, "7000");
+    const next = {
+      ...stale,
+      caseID: surplusCase,
+      expectedCustomerID: customer,
+      expectedCaseRevision: remaining.expectedCaseRevision,
+      token: available.token,
+      amountMinor: 7000,
+      operationKey: randomUUID(),
+    };
+    assert.equal((await acceptancePost(root, next, surplusHeaders)).status, 200);
     const flow = await attemptFixture(p, db, "hundred");
     const batch = await flow.approve(3000, 0);
     const part = await batch.part(0);
@@ -525,8 +575,41 @@ return response;
       await open(b, headers, 1400, "en");
       await wait(b, "[data-refund-status=processing]");
       await flow.execute(part.unknown(5));
+      const original = await financeStorage(
+        p,
+        true,
+        async (ctx) =>
+          (await signedOutflows(ctx, flow.a.f.caseID)).find(
+            (r) => r.cmd.action === "request-refund",
+          )!.cmd,
+      );
+      const pendingKey = JSON.stringify("hua-funds:v1:" + who + ":" + flow.a.f.caseID);
+      const pending = JSON.stringify({
+        action: original.action,
+        operationKey: original.operationKey,
+      });
+      await b.evaluate(`sessionStorage.setItem(${pendingKey},${JSON.stringify(pending)});
+        const realFetch=window.fetch;
+        window.offline=true;
+        window.writes=0;
+        window.fetch=async(...args)=>{
+          if(args[1]?.method==="POST")window.writes++;
+          if(window.offline && String(args[0]).includes("/finance/receipt?"))throw Error("offline");
+          return realFetch(...args);
+        }`);
       await key(b, "[data-refunds] header button");
+      await b.until(
+        async () =>
+          (await b.evaluate(
+            "document.querySelector('[data-customer-funds]')?.innerText.includes('Result unknown')",
+          )) === true,
+      );
+      assert.equal(await b.evaluate("!!document.querySelector('[data-refunds]')"), false);
+      await b.evaluate("window.offline=false");
+      await key(b, "[data-customer-funds]>button");
       await wait(b, "[data-refund-status=unknown]");
+      assert.equal(await b.evaluate("sessionStorage.getItem(" + pendingKey + ")"), null);
+      assert.equal(await b.evaluate("window.writes"), 0);
       assert.equal(
         await b.evaluate("!!document.querySelector('[data-refund-request]')"),
         false,
@@ -542,6 +625,12 @@ return response;
       await flow.review(proof.verify);
       await key(b, "[data-refunds] header button");
       await wait(b, "[data-refund-status=verified]");
+      assert.equal(
+        await b.evaluate(
+          "document.querySelector('[data-refund-status=verified]').innerText.includes('At the time of assessment')",
+        ),
+        true,
+      );
       assert.match(
         String(
           await b.evaluate("document.querySelector('[data-refund-status=verified]').innerText"),
@@ -550,6 +639,9 @@ return response;
       );
       assert.equal(await b.evaluate("document.documentElement.scrollWidth<=innerWidth"), true);
     });
+    console.log(
+      "PASS original requests and agreements replay once, remaining surplus uses registered source, amounts dated",
+    );
     console.log(
       "PASS desktop status checks from processing through channel unknown and independent verification",
     );
