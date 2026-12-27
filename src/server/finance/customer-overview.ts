@@ -11,9 +11,9 @@ import { customerOwnsInquiry } from "../customer/service";
 import { effectiveContract } from "../delivery/effective-contract";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import { readBalances, acceptsPayment } from "./balances";
-import { customerRefunds } from "./refund-plan";
+import { refundChoices, refundIntent } from "./customer-refunds";
 import { customerTransfers } from "./customer-transfers";
-import { requireCustomerGrant } from "./grants";
+import { requireCustomerGrant, customerGrant } from "./grants";
 import { line } from "./read";
 import { fail } from "./receipts";
 import { allowed } from "./staff-scope";
@@ -48,6 +48,8 @@ async function access(
     scoped && !!(await allowed(() => requireCustomerGrant(ctx, principal, caseID, cap)));
   const confirm = scoped && (await can("confirm-quote"));
   const read = await grant("view-funds");
+  const right = async (cap: "agree-refund" | "request-refund" | "view-funds") =>
+    read ? (await allowed(() => customerGrant(ctx, id, caseID, cap)))?.id : undefined;
   return {
     sessionBinding: quoteConfirmationSession(p.secret, {
       id,
@@ -58,6 +60,9 @@ async function access(
     stage: service.stage,
     confirm,
     read,
+    viewID: await right("view-funds"),
+    request: await right("request-refund"),
+    agree: await right("agree-refund"),
     hint: await grant("submit-payment-evidence"),
     transfer: confirm && read && (await grant("authorize-transfer")),
   };
@@ -164,22 +169,28 @@ FROM service_quotes q WHERE service_case_id=${caseID} AND line_format=3 AND stat
             .filter((i) => activeParts.has(i.installmentID))
             .map((i) => line(i, state)),
         }),
-      ...(state &&
-        a.read && {
-          refunds: (await customerRefunds(ctx, caseID, customerID)).map((refund) => ({
-            ...refund,
-            destinations: refund.destinations.map((d) => ({
-              ...d,
-              verifiedMinor: d.status === "verified" ? d.amountMinor : 0,
-              reversedMinor: d.status === "reversed" ? d.amountMinor : 0,
-            })),
-          })),
-        }),
+      ...(state && a.read && (await refundChoices(ctx, state, customerID, a)).publicView),
       ...(state && a.transfer && { transfers: await customerTransfers(ctx, state, customerID) }),
     };
     if (JSON.stringify(a) !== JSON.stringify(await access(ctx, principal, caseID, customerID)))
       return fail(404);
     return view;
+  });
+}
+export async function customerRefundCommand(
+  p: Payload,
+  principal: QuoteV3CustomerPrincipal,
+  raw: unknown,
+) {
+  const input = refundIntent(raw);
+  const { caseID, expectedCustomerID: id } = input;
+  return financeStorage(p, true, async (ctx) => {
+    const rights = await access(ctx, principal, caseID, id);
+    if (!rights.read || !(input.action === "agree-refund" ? rights.agree : rights.request))
+      return fail(403);
+    const state = await readBalances(ctx, caseID);
+    if (state.status !== "known") return fail(409);
+    return (await refundChoices(ctx, state, id, rights)).command(input);
   });
 }
 export type CustomerFundsView = Awaited<ReturnType<typeof customerOverview>>;

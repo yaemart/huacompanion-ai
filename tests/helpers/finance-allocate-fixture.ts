@@ -22,6 +22,7 @@ export async function allocationFixture(
   sharedTeam?: Team,
   hourly?: "single" | "siblings" | "supplier",
   gate?:
+    | "extension"
     | "commission"
     | "direct-deposit"
     | "collection"
@@ -32,6 +33,15 @@ export async function allocationFixture(
     | "deadline"
     | "zero",
   supplierID?: number,
+  scenario?: {
+    label: string;
+    expiresInMs?: number;
+    beforeConfirm?: (
+      f: Awaited<ReturnType<typeof financeTermsFixture>>,
+      command: Record<string, unknown>,
+    ) => Promise<void>;
+    payer?: { id: number; principal: Awaited<ReturnType<typeof financeTermsFixture>>["principal"] };
+  },
 ) {
   const f = await financeTermsFixture(p, db, false, sharedTeam, !!hourly, hourly === "supplier");
   const { actor, independent, caseID, admin, boss, x, lines } = f;
@@ -182,6 +192,10 @@ export async function allocationFixture(
     const row = x.body.quote.lines[0];
     row.serviceWindow.startsAt = new Date(Date.now() + 12000).toISOString();
     const line = lines[0];
+    if (gate === "extension") {
+      row.quantity = 2;
+      Object.assign(line, { amountMinor: 20000, installments: [{ ...first, amountMinor: 20000 }] });
+    }
     if (gate === "commission") {
       row.quantity = 8;
       Object.assign(line, { amountMinor: 80000, installments: [{ ...first, amountMinor: 80000 }] });
@@ -205,7 +219,14 @@ export async function allocationFixture(
       Object.assign(line, { prepayment: "zero-price", amountMinor: 0, installments: [] });
     }
   }
-  const draft = await f.prepare(0);
+  if (scenario) {
+    x.body.quote.title = scenario.label;
+    x.body.quote.lines[0].label = scenario.label;
+  }
+  const draft = await f.prepare(
+    0,
+    scenario?.expiresInMs ? new Date(Date.now() + scenario.expiresInMs).toISOString() : undefined,
+  );
   await draft.send();
   const sent = await draft.row();
   const t = (
@@ -214,8 +235,9 @@ export async function allocationFixture(
       [draft.approval.objectID],
     )
   ).rows[0];
-  await confirmQuoteV3(p, f.principal, {
+  const confirmation = {
     ...f.body,
+    ...(scenario?.payer && { expectedCustomerID: scenario.payer.id }),
     quote: draft.quote,
     key: randomUUID(),
     confirmationVersion: 3,
@@ -224,7 +246,9 @@ export async function allocationFixture(
     expectedQuoteFingerprint: sent.contract_fingerprint,
     jointDigest: draft.approval.jointDigest,
     envelopeDigest: t.envelope,
-  });
+  };
+  await scenario?.beforeConfirm?.(f, confirmation);
+  await confirmQuoteV3(p, scenario?.payer?.principal ?? f.principal, confirmation);
   const plan = parseTerms(t.plan);
   const itemize = async () =>
     itemizeConfirmedQuote(p, actor, {

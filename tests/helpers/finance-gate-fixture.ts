@@ -17,9 +17,19 @@ import { dbTime } from "../../src/server/delivery/capacity";
 export async function gateFixture(
   p: Payload,
   db: pg.Client,
-  mode: "commission" | "split" | "deadline" | "waived" | "zero" = "split",
+  mode: "extension" | "commission" | "split" | "deadline" | "waived" | "zero" = "split",
+  scenario?: Parameters<typeof allocationFixture>[7],
 ) {
-  const a = await allocationFixture(p, db, false, undefined, "siblings", mode);
+  const a = await allocationFixture(
+    p,
+    db,
+    false,
+    undefined,
+    mode === "extension" ? "single" : "siblings",
+    mode,
+    undefined,
+    scenario,
+  );
   const { plan, f } = a;
   const { x, caseID, actor, principal } = f;
   const { team, other, at } = x.f;
