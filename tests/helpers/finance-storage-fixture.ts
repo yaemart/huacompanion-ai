@@ -99,6 +99,19 @@ export async function downgradeOutflows(db: pg.Client) {
   } as unknown as MigrateDownArgs);
 }
 
+export function migrateFinance() {
+  execFileSync(
+    process.execPath,
+    [
+      "--import",
+      "./tests/helpers/customer-acceptance-transport.mjs",
+      "node_modules/payload/bin.js",
+      "migrate",
+    ],
+    { env: { ...process.env, APP_ENV: "migration-test" }, stdio: "inherit", timeout: 120000 },
+  );
+}
+
 export async function upgrade(
   db: pg.Client,
   identityOnly:
@@ -231,17 +244,7 @@ export async function upgrade(
     assert.ok(old.some((r) => r.table === "service_quote_v3_receipts" && Number(r.count) > 0));
     assert.ok(!old.some((r) => r.table.startsWith("finance_")));
   }
-  const migrate = () =>
-    execFileSync(
-      process.execPath,
-      [
-        "--import",
-        "./tests/helpers/customer-acceptance-transport.mjs",
-        "node_modules/payload/bin.js",
-        "migrate",
-      ],
-      { env: { ...process.env, APP_ENV: "migration-test" }, stdio: "inherit", timeout: 120000 },
-    );
+  const migrate = migrateFinance;
   migrate();
   assert.deepEqual(await databaseFingerprints(db, old), old);
   const first = await databaseFingerprints(db);

@@ -15,8 +15,29 @@ import {
 } from "../../scripts/lib/customer-access-restore.mjs";
 import { databaseFingerprints } from "./database-fingerprints";
 
-export type Replay = { old: History; caseID: number; receipt: FinanceReceipt };
-export type RestoreCheck = Replay & { cutoff: number; seal: string; targetOID: number };
+export type Replay = { old: History } & (
+  | { caseID: number; receipt: FinanceReceipt }
+  | { recovery: import("./finance-outflow-recovery").Recovery }
+);
+type Manifest = Replay & {
+  cutoff: number;
+  seal: string;
+  targetOID: number;
+  sourceOID: number;
+  keyVersion: 1;
+};
+export type RestoreCheck = Manifest & { signature: string };
+function manifestSignature(data: Manifest, secret: string) {
+  return createHmac("sha256", secret)
+    .update(JSON.stringify(["finance-restore-check-v1", data]))
+    .digest("hex");
+}
+export function checkManifest(check: RestoreCheck, secret: string) {
+  const { signature, ...data } = check;
+  assert.equal(data.keyVersion, 1);
+  assert.notEqual(data.sourceOID, data.targetOID);
+  assert.equal(signature, manifestSignature(data, secret), "Unverified recovery checklist");
+}
 
 // Include the next serial position (including never-called sequences) and installed guards.
 // Data hashes alone cannot detect a missing FK, disabled trigger or rolled-back sequence.
@@ -90,7 +111,10 @@ export async function verifyFinanceRestore(
   const name = process.env.HUA_FINANCE_RESTORE_DB!;
   assert.match(name, /^hua_crm_test_[a-f0-9]{32}$/);
   assert.equal(runID, process.env.HUA_FINANCE_STORAGE_RUN_ID);
-  assert.equal(process.env.HUA_FINANCE_PURPOSE, "finance-restore");
+  assert.equal(
+    process.env.HUA_FINANCE_PURPOSE,
+    "recovery" in replay ? "finance-outflow-acceptance" : "finance-restore",
+  );
   const targetURL = new URL("/" + name, sourceURL).toString();
   const root = resolve(".local/crm-access-restore-" + runID);
   const input = { root, sourceURL, targetURL, runID };
@@ -106,6 +130,8 @@ export async function verifyFinanceRestore(
     [filename, bytes.length],
   );
   const { downgrade } = await import("./finance-storage-fixture");
+  const sourceOID = (await db.query("SELECT oid FROM pg_database WHERE datname=current_database()"))
+    .rows[0].oid;
   const cutoff = Number((await db.query("SELECT max(id) id FROM finance_events")).rows[0].id);
   assert.ok(cutoff > 0);
   const seal = await inventorySeal(db, p.secret, cutoff);
@@ -133,7 +159,10 @@ export async function verifyFinanceRestore(
   assert.equal(await inventorySeal(db, p.secret, cutoff), seal);
   // Only the fictional source sees this late bank record. The backup must remain locked.
   await afterBackup();
-  assert.equal((await db.query("SELECT id FROM finance_events WHERE id>$1", [cutoff])).rowCount, 1);
+  assert.equal(
+    (await db.query("SELECT id FROM finance_events WHERE id>$1", [cutoff])).rowCount,
+    "recovery" in replay ? 2 : 1,
+  );
   const liveSeal = await inventorySeal(db, p.secret, cutoff);
   assert.notEqual(liveSeal, seal);
   const probe = new pg.Client({ connectionString: targetURL });
@@ -144,6 +173,7 @@ export async function verifyFinanceRestore(
       (await probe.query("SELECT oid FROM pg_database WHERE datname=current_database()")).rows[0]
         .oid,
     );
+    assert.notEqual(sourceOID, targetOID);
     await probe.query("CREATE TABLE f19_probe AS SELECT 1 AS sentinel");
     const occupied = await databaseFingerprints(probe);
     await assert.rejects(restoreCrmAccess(input, proof), /Restore target not empty/);
@@ -164,7 +194,14 @@ export async function verifyFinanceRestore(
   assert.equal(matching.rowCount, 1);
   await db.query(`ALTER DATABASE "${name}" SET default_transaction_read_only TO on`);
   await db.query(`ALTER DATABASE "${name}" SET hua.delivery_owner TO '${runID}'`);
-  const check: RestoreCheck = { ...replay, cutoff, seal, targetOID };
+  assert.equal(
+    (await db.query("SELECT oid FROM pg_database WHERE datname=current_database()")).rows[0].oid,
+    sourceOID,
+  );
+  // The independent copy never observes later bank events. Bind the source
+  // review to its backup instead of trusting an unverified list on stdin.
+  const data: Manifest = { ...replay, cutoff, seal, targetOID, sourceOID, keyVersion: 1 };
+  const check: RestoreCheck = { ...data, signature: manifestSignature(data, p.secret) };
   execFileSync(
     process.execPath,
     [

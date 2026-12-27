@@ -39,7 +39,7 @@ import { databaseFingerprints } from "./database-fingerprints";
 
 type Order = Awaited<ReturnType<typeof allocationFixture>>;
 
-async function providerExit(
+export async function providerExit(
   p: Payload,
   db: pg.Client,
   a: Order,
@@ -273,7 +273,7 @@ function version({ source }: Balance) {
     effectiveFingerprint: source.plan.effectiveFingerprint,
   };
 }
-function destination(part: Part) {
+export function destination(part: Part) {
   const {
     lineId,
     sourceVersion,

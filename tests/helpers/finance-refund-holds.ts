@@ -24,6 +24,7 @@ type PaymentMode =
   | "single"
   | "split"
   | "siblings"
+  | "journey"
   | "amended"
   | "commission"
   | "working";
@@ -152,9 +153,19 @@ async function initialPayments(
       gate,
     };
   }
-  if (mode === "amended") {
+  if (mode === "amended" || mode === "journey") {
     const { amendmentFixture } = await import("./finance-amendment-fixture");
-    const cut = await amendmentFixture(p, db);
+    const { providerExit } = await import("./finance-journey");
+    const cut =
+      mode === "journey"
+        ? await amendmentFixture(p, db, 180, true, 100000, (a, id) => providerExit(p, db, a, id))
+        : await amendmentFixture(p, db);
+    if (mode === "journey") {
+      const offer = await cut.prepare();
+      await offer.approve();
+      await offer.send();
+      await offer.confirm(await offer.command("decline"));
+    }
     const offer = await cut.prepare();
     await offer.approve();
     await offer.send();
@@ -216,7 +227,7 @@ export async function holdFixture(
   secondAccount?: number,
 ) {
   const siblings = mode === "siblings";
-  const amended = mode === "amended";
+  const amended = mode === "amended" || mode === "journey";
   const {
     a,
     first,
