@@ -186,6 +186,24 @@ try {
       ],
     );
     const entries = await changes();
+    const { readOperatingFacts } = await import("../../src/server/finance/operating-facts");
+    const accountant = (await f.a.f.make(randomUUID())).user;
+    await f.a.grant(Number(accountant.id), "reconcile", 1);
+    const readInputs = () => readOperatingFacts(p, accountant, f.base.caseID);
+    const revised = await readInputs();
+    const corrections = revised.entries.filter(
+      (e) => e.purpose === "adjustment" && e.version === 2,
+    );
+    assert.equal(corrections.length, 1);
+    assert.deepEqual(
+      corrections[0].portions,
+      entries.slice(3).map((c) => ({
+        payableID: c.payable_id,
+        originalEvent: c.trigger_event,
+        direction: c.direction,
+        amountMinor: String(c.amount_minor),
+      })),
+    );
     assert.equal(entries.length, 5);
     assert.deepEqual(
       entries.slice(3).map((c) => c.trigger_event),
@@ -208,6 +226,11 @@ try {
     await execute(recovery.request);
     const restored = await review(recovery.review);
     assert.deepEqual(await review(recovery.review), restored);
+    const recovered = (await readInputs()).entries;
+    assert.deepEqual(
+      recovered.find((e) => e.purpose === "refund-reversal")?.refundSource,
+      recovered.find((e) => e.purpose === "refund")?.refundSource,
+    );
     assert.deepEqual(
       (await positions()).map((a) => a.booked),
       [0n, 15999n],

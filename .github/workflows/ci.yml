@@ -375,8 +375,8 @@ jobs:
   finance:
     name: Finance isolated PostgreSQL regression
     runs-on: ubuntu-latest
-    # The full serial PG15 suite reached 30 minutes before adding supplier acceptance.
-    timeout-minutes: 45
+    # Main run 1619 hit 45 minutes twice before adding the combined restore journey.
+    timeout-minutes: 75
     services:
       finance-postgres:
         image: postgres:15
@@ -400,7 +400,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Run isolated finance regressions through the P3a order journey
+      - name: Run isolated finance regressions through P3b recovery and acceptance
         run: node scripts/test-crm.mjs finance
 
   trial-backup:

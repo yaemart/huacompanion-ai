@@ -65,7 +65,7 @@ type Facts = {
     rule_version: number;
     direction: string;
   })[];
-  pending?: { purpose: string; source_key: string }[];
+  pending?: { purpose: string; source_key: string; rule_version: number }[];
   header: {
     event_id: number;
     terms_id: number;

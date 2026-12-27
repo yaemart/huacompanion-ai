@@ -4,18 +4,22 @@ import { readFileSync } from "node:fs";
 import pg from "pg";
 import { assertRestoreRunner } from "../../scripts/lib/customer-access-restore.mjs";
 import { financeRunID } from "../../scripts/lib/finance-target.mjs";
-import { inventorySeal, type RestoreCheck } from "./finance-restore";
+import { checkManifest, inventorySeal, type RestoreCheck } from "./finance-restore";
 
 const { sourceURL, runID } = await assertRestoreRunner({ target: true });
 assert.equal(financeRunID(), runID);
-assert.equal(process.env.HUA_FINANCE_PURPOSE, "finance-restore");
+
 const name = new URL(sourceURL).pathname.slice(1);
 assert.equal(name, process.env.HUA_FINANCE_RESTORE_DB);
 const check: RestoreCheck = JSON.parse(readFileSync(0, "utf8"));
+assert.equal(
+  process.env.HUA_FINANCE_PURPOSE,
+  "recovery" in check ? "finance-outflow-acceptance" : "finance-restore",
+);
 const db = new pg.Client({ connectionString: sourceURL });
 await db.connect();
 try {
-  const identity = async () => {
+  const identity = async (oid = check.targetOID) => {
     const { rows } = await db.query(
       `SELECT d.oid::integer oid,delivery_storage_owner($1) AS delivery,finance_storage_owner($1,2) AS finance,
  current_setting('transaction_read_only') AS ro, (SELECT max(id) FROM finance_events) cutoff,
@@ -26,7 +30,7 @@ try {
     );
     assert.deepEqual(rows, [
       {
-        oid: check.targetOID,
+        oid,
         delivery: true,
         finance: false,
         ro: "on",
@@ -35,6 +39,7 @@ try {
       },
     ]);
   };
+  await assert.rejects(identity(check.sourceOID), assert.AssertionError);
   await identity();
   await assert.rejects(db.query("DELETE FROM finance_events WHERE false"), { code: "25006" });
   // Bind to the copy only after checking physical identity. No finance writer is activated.
@@ -44,6 +49,16 @@ try {
   const { getPayload } = await import("payload");
   const p = await getPayload({ config: (await import("../../src/payload.config")).default });
   try {
+    checkManifest(check, p.secret);
+    assert.throws(
+      () => checkManifest({ ...check, signature: "0".repeat(64) }, p.secret),
+      assert.AssertionError,
+    );
+    if ("recovery" in check)
+      assert.throws(
+        () => checkManifest({ ...check, recovery: { ...check.recovery, checked: [] } }, p.secret),
+        assert.AssertionError,
+      );
     const verifyInventory = async () =>
       assert.equal(
         await inventorySeal(db, p.secret, check.cutoff),
@@ -72,6 +87,20 @@ try {
         sql`SELECT oid::integer oid FROM pg_database WHERE datname=current_database() AND current_setting('transaction_read_only')='on'`,
       );
       assert.equal(actual.rows[0].oid, check.targetOID);
+      if ("recovery" in check) {
+        const { verifyCutoff } = await import("./finance-outflow-recovery");
+        const outstanding = await verifyCutoff(ctx, check.recovery, check.cutoff);
+        assert.deepEqual([...outstanding.values()], [1700]);
+        const fake = { ...ctx, p: { ...p, secret: randomUUID() } as typeof p };
+        const { signedOutflows } = await import("../../src/server/finance/outflow-history");
+        await assert.rejects(signedOutflows(fake, check.recovery.pending[0].caseID), {
+          status: 503,
+        });
+        console.log(
+          "PASS G2 fresh read-only PG15: F20, two unknown holds, one post-cutoff proof, one still blocked",
+        );
+        return;
+      }
       const grants = await ctx.query(sql`SELECT id FROM finance_grants ORDER BY id`);
       for (const row of grants.rows) await verifyGrant(ctx, Number(row.id));
       const approvals =
@@ -148,9 +177,10 @@ try {
     assert.deepEqual(await decideDelivery(p, principal, old.decision), old.result);
     await identity();
     await verifyInventory();
-    console.log(
-      "PASS FIN10 fresh process: old keys, receipts, proof references, 200=60+140, read-only after cutoff",
-    );
+    if (!("recovery" in check))
+      console.log(
+        "PASS FIN10 fresh process: old keys, receipts, proof references, 200=60+140, read-only after cutoff",
+      );
   } finally {
     await p.destroy();
   }

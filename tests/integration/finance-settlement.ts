@@ -84,7 +84,37 @@ try {
     assert.deepEqual(await s.review(bank.verify), verified);
     assert.equal((await read(two.id)).status, "partially-settled");
     assert.equal((await read(two.id)).settled, 10000n);
+    const { readOperatingFacts } = await import("../../src/server/finance/operating-facts");
+    const reader = (await a.f.make(randomUUID())).user;
+    await a.grant(Number(reader.id), "reconcile", 1);
     const file = await s.dispute(two, 10000, 16000);
+    const report = await readOperatingFacts(p, reader, caseID);
+    assert.deepEqual(
+      report.obligations.map((o) => [o.approvedMinor, o.paidMinor, o.disputedMinor]),
+      [
+        ["10000", "0", "0"],
+        ["24000", "10000", "6000"],
+      ],
+    );
+    assert.deepEqual(
+      report.entries.map((e) => [e.purpose, e.amountMinor]),
+      [
+        ["service", "10000"],
+        ["service", "24000"],
+        ["settlement", "10000"],
+      ],
+    );
+    assert.deepEqual(report.entries.at(-1)?.portions, [
+      { payableID: two.id, amountMinor: "10000" },
+    ]);
+    assert.equal(
+      new Set(report.delivery.map((d) => d.sourceVersion + "/" + d.lineId)).size,
+      report.delivery.length,
+    );
+    assert.equal(report.delivery.filter((d) => d.approvedSegments.length > 0).length, 2);
+    console.log(
+      "PASS G2 two supplier cost sources, partial payment, dispute and actual allocations",
+    );
     assert.equal((await read(two.id)).available, 8000n);
     await assert.rejects(s.prepare(two, 8001), { status: 409 });
     const other = await s.prepare(two, 8000);
@@ -272,6 +302,25 @@ try {
     await desk.review(outbound.verify);
     const actual = await desk.read(commission.id);
     assert.deepEqual([actual.settled, actual.recovery, actual.available], [8000n, 500n, 0n]);
+    const reviewer = (await order.a.f.make(randomUUID())).user;
+    await order.a.grant(Number(reviewer.id), "reconcile", 1);
+    await assert.rejects(readOperatingFacts(p, reader, order.a.f.caseID));
+    const inputs = await readOperatingFacts(p, reviewer, order.a.f.caseID);
+    assert.deepEqual(
+      inputs.obligations.map((o) => [o.kind, o.paidMinor, o.recoveryMinor]),
+      [["commission", "8000", "500"]],
+    );
+    assert.deepEqual(
+      inputs.entries.filter((e) => e.purpose === "adjustment").map((e) => e.amountMinor),
+      ["500"],
+    );
+    assert.equal(
+      new Set(
+        inputs.entries.map((e) => e.sourceType + "/" + e.event + "/" + e.purpose + "/" + e.version),
+      ).size,
+      inputs.entries.length,
+    );
+    console.log("PASS G2 paid commission, adjustment and amount to recover remain separate");
     const final = await partner.status();
     assert.equal(final.status, "known");
     assert.equal(final.accounts[0].recoverable, 500n);

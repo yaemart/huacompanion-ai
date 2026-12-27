@@ -242,6 +242,20 @@ try {
     const partial = await f2.propose(first);
     assert.deepEqual(partial, accepted.value);
     await f2.approve(f2.approval(first, partial.objectID));
+    const { readOperatingFacts } = await import("../../src/server/finance/operating-facts");
+    const reader = (await repeat.x.a.f.make(randomUUID())).user;
+    await repeat.x.a.grant(Number(reader.id), "reconcile", 1);
+    const segment = async (id: number) =>
+      (await readOperatingFacts(p, reader, repeat.x.a.f.caseID)).delivery.find(
+        (d) => d.itemID === id,
+      )!;
+    const halfCost = await segment(c.itemID);
+    assert.equal(halfCost.reported, 60);
+    assert.equal(halfCost.uncovered, 30);
+    assert.deepEqual(
+      halfCost.approvedSegments.map((s) => [s.from, s.to]),
+      [[0, 30]],
+    );
     const rest = c.record({ ...renewal, from: 30 });
     await f2.send(rest);
     const last = await offer(rest.segmentKey);
@@ -258,6 +272,9 @@ try {
     const afterMore = await basis(extra.itemID, started.segmentKey);
     assert.deepEqual(afterMore, beforeMore);
     await f2.approve(f2.approval(firstHour, priorHour.objectID));
+    assert.equal((await segment(c.itemID)).uncovered, 0);
+    const later = await segment(extra.itemID);
+    assert.deepEqual([later.reported, later.uncovered], [120, 60]);
     console.log(
       "PASS customer dispute blocks, subsequent acceptance and later work preserve proposed basis",
     );

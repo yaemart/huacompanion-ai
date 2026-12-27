@@ -107,6 +107,7 @@ try {
       itemized?.sourceDigest,
       inventory.find((r) => r.caseID === a.f.caseID)?.sourceDigest,
     );
+    await assert.rejects(preview(p, boss, 1, first.next), { status: 409 });
     const beforeReplay = await databaseFingerprints(db);
     const { confirmQuoteV3 } = await import("../../src/server/customer/quote-v3-confirm");
     assert.equal((await confirmQuoteV3(p, x.principal, x.confirmation)).duplicate, true);
