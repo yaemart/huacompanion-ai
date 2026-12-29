@@ -4,6 +4,8 @@
 
 [2026–2036 项目总纲](docs/tasks/2026-12-20-hua-strategy.md) · [整体开发计划](docs/superpowers/plans/2026-12-01-shanghai-first-orders.md) · [智能体接入与架构评估](docs/planning/shanghai-first-orders/15-agent-access.md) · [一页小结](docs/ai-agent-strategy-summary.md)
 
+**平台经营模式**　[一页看懂客户付款、供应商合作和套餐交付](docs/platform-business-model-summary.md)。优先接入成熟供应商 API，非 API 合作由华伴收款和质保。所有套餐统一付华伴，按项采购或由独立核算的自营团队交付。
+
 **手机端独立设计专项**　先做手机网页与真机验收，再推进可添加到主屏幕的渐进式网页应用（PWA），最后分平台开发 iOS 和 Android App。[一页路线图](docs/mobile-design-program-summary.md) · [第 17 章设计和验收](docs/planning/shanghai-first-orders/17-mobile-design.md)
 
 具体开发进度按[独立交接索引](docs/handoff.md)及已合入的阶段证据核对。下文早期验收和托管说明保留作历史参考。
