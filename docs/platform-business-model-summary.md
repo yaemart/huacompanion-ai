@@ -1,5 +1,7 @@
 # 华伴如何接单、收费和交付
 
+[查看系统差距、下一步开发计划和七个验收样本](planning/shanghai-first-orders/19-platform-business-model.md)
+
 2026-12-29 · [项目总纲](tasks/2026-12-20-hua-strategy.md) · [服务商协作](planning/shanghai-first-orders/14-provider-platform.md)
 
 **华伴经营客户关系、服务标准、调度和质保。** 先把上海三类服务做可靠，再扩展到商务出行、本地生活、跨境医疗协助等场景。优先与成熟供应商合作，条件相当时优先用 API。只有关键能力缺口或质量确有需要时才自营，团队独立核算、自负盈亏。
