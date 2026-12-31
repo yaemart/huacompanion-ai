@@ -1,5 +1,9 @@
 # 平台经营模式与下一步开发计划交接
 
+2026-12-31 · [独立复核处理决定与同单验收样本](../planning/shanghai-first-orders/19-review-decisions.md)。已接受处理建议，实际经营值、执行授权与验收结果另行确认。原需求正文未改。
+
+本次沿用草稿 PR #319，核对时主线仍为 `725e6a0`。Node 24.22.1 下 `npm run check` 退出 0，单测 1,623/1,623 通过，零跳过。ESLint 0 错误、437 条既有警告，类型、格式和 1,846 个源码文件行长通过。复核编号 23 项无重漏，两份文档的 9 个相对链接有效，900 元样例算式核对通过。只更新独立文档，未跑数据库集成或实际订单演练，无环境变量、数据库、代码或开关变动。
+
 2026-12-29 · [一页中文小结](../platform-business-model-summary.md) · [第 19 章与下一步计划](../planning/shanghai-first-orders/19-platform-business-model.md) · [十年总纲](../tasks/2026-12-20-hua-strategy.md)
 
 独立分支 `codex/platform-business-model` 从 #317 后的 `725e6a0b88189209612fb88a6f9a494763146ec6` 建立。原工作区干净。先登记收款、质保、优先采购与独立核算原则，再补实施差距与验收。公共索引及财务阶段状态由 [#318](https://github.com/yaemart/huacompanion-ai/pull/318) 所在主线串行维护。本分支只在 PR 提供交接链接。
