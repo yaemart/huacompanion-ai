@@ -1,5 +1,7 @@
 # 华伴 · Hua Companion
 
+[新开发者与 AI 接手入口](docs/knowledge/README.md) · [开发与验收交接模板](docs/knowledge/templates.md)
+
 **长期定位**　面向全球个人、企业及其授权 AI 智能体的中国本地服务平台。上海先验证落地协助、驾驶资格办理协助和租车协调。现有目录提供机器可读的公开信息，服务安排、合同与资金仍按原业务权限处理。
 
 [2026–2036 项目总纲](docs/tasks/2026-12-20-hua-strategy.md) · [整体开发计划](docs/superpowers/plans/2026-12-01-shanghai-first-orders.md) · [智能体接入与架构评估](docs/planning/shanghai-first-orders/15-agent-access.md) · [一页小结](docs/ai-agent-strategy-summary.md)
@@ -98,7 +100,7 @@ npm run test:trial
 npm run test:migrations
 ```
 
-数据库集成测试必须串行，HTTP 测试还需正在运行的网站；部分会保留虚构记录，绝不指向真实客户库。每项开发提交前运行 check 和相关集成测试，并在 progress 记录实际结果。全部历史回归入口保留在 package.json。
+数据库集成测试必须串行，HTTP 测试还需正在运行的网站；部分会保留虚构记录，绝不指向真实客户库。每项开发提交前运行 check 和相关集成测试，实际结果写入本任务独立交接，progress 只留简短索引。全部历史回归入口保留在 package.json。
 
 安装并启动 Docker Desktop 后：
 
