@@ -43,6 +43,7 @@ CREATE TABLE operating_time.conversions(
  inquiry_id integer PRIMARY KEY REFERENCES public.inquiries(id),
  actor_id integer NOT NULL,grant_version integer NOT NULL CHECK(grant_version>0),
  operation_key uuid NOT NULL,input_digest text NOT NULL,evidence_ref uuid NOT NULL,
+ occurred_at timestamptz NOT NULL,original_time text NOT NULL,
  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),UNIQUE(team_id,actor_id,operation_key),
  FOREIGN KEY(actor_id,team_id) REFERENCES public.finance_roster(staff_id,team_id),
  case_id integer NOT NULL UNIQUE REFERENCES public.service_cases(id),
@@ -63,6 +64,7 @@ CREATE TABLE operating_time.entries(
  id integer PRIMARY KEY DEFAULT nextval('operating_time.timeline'),
  team_id integer NOT NULL,staff_id integer NOT NULL,role text NOT NULL,
  FOREIGN KEY(staff_id,team_id) REFERENCES public.finance_roster(staff_id,team_id),
+ grant_kind text NOT NULL CHECK(grant_kind IN ('inquiry','case')),
  grant_version integer NOT NULL CHECK(grant_version>0),
  operation_key uuid NOT NULL,input_digest text NOT NULL CHECK(input_digest~'^[0-9a-f]{64}$'),
  source_event integer NOT NULL CHECK(source_event>0),revision integer NOT NULL CHECK(revision>0),
@@ -102,6 +104,11 @@ export async function checkTime(tx: DeliveryContext) {
   JOIN pg_trigger t ON t.tgrelid=c.oid JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE n.nspname='operating_time' AND n.nspowner=c.relowner AND c.relowner::regrole::text=${owner}
    AND c.relname=ANY(${"{" + tables.join(",") + "}"}::text[])
+   AND EXISTS(SELECT FROM pg_constraint k
+     WHERE k.conrelid='operating_time.withdrawals'::regclass AND k.contype='f'
+       AND k.convalidated AND NOT k.condeferrable
+       AND pg_get_constraintdef(k.oid)='FOREIGN KEY (grant_id) REFERENCES operating_time.presales_grants(id)'
+       AND NOT EXISTS(SELECT FROM pg_trigger f WHERE f.tgconstraint=k.oid AND f.tgenabled<>'O'))
    AND t.tgenabled='O' AND t.tgfoid='public.finance_storage_guard()'::regprocedure
    AND ((t.tgname='immutable' AND t.tgtype=58)
      OR (c.relname IN ('entries','conversions') AND t.tgname='journal' AND t.tgtype=6))`);

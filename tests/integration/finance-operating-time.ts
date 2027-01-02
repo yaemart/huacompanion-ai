@@ -138,11 +138,20 @@ async function minutesOnce(p: Payload, db: pg.Client) {
   const report = (through?: number) => readLabor(supervisor, read, through);
   assert.equal((await report()).minutes, 0);
   const link = await permission(boss.id, "correct-attribution");
-  const request = { operationKey: randomUUID(), inquiryID, evidenceRef: randomUUID() };
+  const request = {
+    operationKey: randomUUID(),
+    inquiryID,
+    evidenceRef: randomUUID(),
+    occurredAt: "2026-12-30T09:30:00+08:00",
+  };
   await assert.rejects(linkInquiryTime(supervisor, read, request), { status: 403 });
   await assert.rejects(linkInquiryTime(supervisor, link, { ...request, inquiryID: lost.id }), {
     status: 404,
   });
+  await assert.rejects(
+    linkInquiryTime(supervisor, link, { ...request, occurredAt: "2026-12-30T09:30:00" }),
+    { status: 400 },
+  );
   const linked = await linkInquiryTime(supervisor, link, request);
   assert.deepEqual(await linkInquiryTime(supervisor, link, request), linked);
   await assert.rejects(
@@ -157,6 +166,10 @@ async function minutesOnce(p: Payload, db: pg.Client) {
     [segmentKey, original.itemID, caseID, team.id, clientID, payerRef],
   );
   assert.equal((await report()).minutes, 15);
+  const missingBudget = (await report()).segments;
+  assert.deepEqual(missingBudget, [{ segmentKey, minutes: null, budget: 40, variance: null }]);
+  assert.deepEqual((await report(linked.eventID)).segments, []);
+  await assert.rejects(recordTime(ctx, { ...idle, access: write }), { status: 404 });
   const onsite: TimeEntry = {
     ...sales,
     operationKey: randomUUID(),
@@ -171,6 +184,16 @@ async function minutesOnce(p: Payload, db: pg.Client) {
     rework: true,
     evidenceRef: randomUUID(),
   };
+  const trial = { ...onsite, source: { ...onsite.source, event: 10 }, operationKey: randomUUID() };
+  await recordTime(ctx, trial);
+  await recordTime(ctx, {
+    ...trial,
+    operationKey: randomUUID(),
+    expectedVersion: 1,
+    reason: "reverse",
+    minutes: 0,
+  });
+  assert.deepEqual((await report()).segments, missingBudget);
   const saved = await recordTime(ctx, onsite);
   assert.deepEqual(await recordTime(ctx, onsite), saved);
   const first = await report();
@@ -258,12 +281,64 @@ async function minutesOnce(p: Payload, db: pg.Client) {
   await assert.rejects(submit({ role: "admin" }), { status: 404 });
   await assert.rejects(db.query("UPDATE operating_time.rates SET numerator=1"), { code: "42501" });
   await assert.rejects(db.query("DELETE FROM operating_time.entries"), { code: "42501" });
+  const stored = await db.query(
+    "SELECT original_time,occurred_at FROM operating_time.conversions WHERE inquiry_id=$1",
+    [inquiryID],
+  );
+  assert.equal(stored.rows[0].original_time, request.occurredAt);
+  assert.equal(stored.rows[0].occurred_at.toISOString(), "2026-12-30T01:30:00.000Z");
+  await db.query(
+    "ALTER TABLE operating_time.withdrawals DROP CONSTRAINT withdrawals_grant_id_fkey",
+  );
+  try {
+    await assert.rejects(recordTime(ctx, idle), { status: 503 });
+  } finally {
+    await db.query(
+      "ALTER TABLE operating_time.withdrawals ADD FOREIGN KEY(grant_id) REFERENCES operating_time.presales_grants(id)",
+    );
+  }
+  await rate(5, "2026-10-01T00:00:00+08:00", "2026-10-03T00:00:00+08:00", 1000000);
+  const large = (event: number, minutes: number, occurredAt: string) =>
+    submit({
+      source: { ...onsite.source, event },
+      stage: "travel-wait",
+      minutes,
+      occurredAt,
+    });
+  await assert.rejects(large(7, 1001, "2026-10-01T00:00:00+08:00"), { status: 400 });
+  await large(8, 1000, "2026-10-02T00:00:00+08:00");
+  await assert.rejects(large(9, 1, "2026-10-02T16:40:00+08:00"), { status: 400 });
+  assert.equal((await report()).costs.CNY, "1000001500");
+  console.log(
+    "PASS unreported segment, original time, missing FK, individual and grouped cost limits",
+  );
   await db.query("INSERT INTO operating_time.withdrawals(grant_id) VALUES($1)", [
     idle.access.version,
   ]);
   await assert.rejects(recordTime(ctx, idle), { status: 404 });
   await db.query("INSERT INTO operating_access.revocations(grant_id) VALUES($1)", [write.version]);
   await assert.rejects(recordTime(ctx, onsite), { status: 404 });
+  const revokedCorrection: TimeEntry = {
+    ...sales,
+    operationKey: randomUUID(),
+    expectedVersion: 1,
+    reason: "correct",
+    minutes: 16,
+  };
+  const atRevocation = await report();
+  await assert.rejects(recordTime(ctx, revokedCorrection), { status: 404 });
+  await assert.rejects(recordTime(ctx, { ...revokedCorrection, access: write }), { status: 404 });
+  assert.deepEqual(await report(), atRevocation);
+  const replacement = await permission(actor.id, "record-time");
+  const authorized = { ...revokedCorrection, access: replacement };
+  const updated = await recordTime(ctx, authorized);
+  assert.equal(updated.resultVersion, 2);
+  assert.equal((await report()).minutes, atRevocation.minutes + 1);
+  assert.deepEqual(await report(saved.eventID), first);
+  await db.query("UPDATE crm_clients SET owner_id=$1 WHERE id=$2", [boss.id, clientID]);
+  await assert.rejects(recordTime(ctx, authorized), { status: 404 });
+  await assert.rejects(recordTime(ctx, sales), { status: 404 });
+  console.log("PASS converted presales require live case permission and current CRM ownership");
   console.log(
     "PASS corrections, old cutoff, missing or overlapping rates, reversal, replay and revocation",
   );

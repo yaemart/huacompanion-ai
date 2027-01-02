@@ -32,7 +32,14 @@ const shanghai = new Intl.DateTimeFormat("sv-SE", {
 
 // Whole-minute intervals, split at Shanghai midnight and each price boundary.
 // Missing and ambiguous prices stay visible as unpriced minutes.
-export async function freezeMinutes(tx: Tx, role: string, start: number, minutes: number) {
+export async function freezeMinutes(
+  tx: Tx,
+  role: string,
+  start: number,
+  minutes: number,
+  scope: { inquiry: number | null; segment: string | null; previousID: number },
+) {
+  if (!minutes) return [];
   const { rows } = await tx.query(sql`SELECT r.*,r.id AS rate_id FROM operating_time.rates r
     JOIN public.finance_staff_bindings a ON a.staff_id=r.approved_by
     JOIN public.finance_staff_bindings b ON b.staff_id=r.staff_id AND b.person_id<>a.person_id
@@ -50,31 +57,59 @@ export async function freezeMinutes(tx: Tx, role: string, start: number, minutes
     if (previous && previous.day === day && previous.rate_id === selected) previous.minutes++;
     else result.push({ day, minutes: 1, rate_version: chosen?.version ?? null, rate_id: selected });
   }
+  // Validate the same groups used by the report while the person lock is held.
+  // A replacement supersedes the previous revision in full.
+  if (result.some((part) => part.rate_id !== null)) {
+    const { inquiry, segment, previousID } = scope;
+    const used = await tx.query(sql`SELECT d.day::text AS day,d.rate_id,sum(d.minutes)::text AS used
+      FROM operating_time.entries e JOIN operating_time.slices d ON d.event_id=e.id
+      WHERE e.staff_id=${tx.actorID} AND e.team_id=${tx.teamID}
+        AND e.inquiry_id IS NOT DISTINCT FROM ${inquiry}::integer
+        AND e.segment_key IS NOT DISTINCT FROM ${segment}::uuid
+        AND e.id<>${previousID} AND d.rate_id IS NOT NULL
+        AND NOT EXISTS(SELECT FROM operating_time.entries n WHERE n.prior_id=e.id)
+      GROUP BY d.day,d.rate_id`);
+    const totals = new Map<string, bigint>();
+    for (const row of used.rows) totals.set(`${row.day}:${row.rate_id}`, BigInt(String(row.used)));
+    for (const part of result) {
+      if (part.rate_id === null) continue;
+      const key = `${part.day}:${part.rate_id}`;
+      const total = (totals.get(key) ?? 0n) + BigInt(part.minutes);
+      totals.set(key, total);
+      const price = rates.find((r) => r.id === part.rate_id);
+      if (!price) throw new CrmError("工时单价无法核实", 503);
+      try {
+        groupCost([total], price);
+      } catch {
+        throw new CrmError("工时成本超出单项限额", 400);
+      }
+    }
+  }
   return result;
 }
 
 function summarize(rows: Row[]) {
   const groups = new Map<string, { rate: Rate; parts: bigint[] }>();
-  const bySegment = new Map<string, { minutes: number; budget: number | null }>();
+  const bySegment = new Map<string, { minutes: number | null; budget: number | null }>();
   let minutes = 0,
     coordination = 0,
     founder = 0,
     rework = 0,
     gaps = 0;
   for (const row of rows) {
+    const key = String(row.scoped_segment ?? "presales");
+    const budget = row.budget_minutes === null ? null : Number(row.budget_minutes);
+    if (row.minutes === null) {
+      bySegment.set(key, { minutes: null, budget });
+      continue;
+    }
     const part = Number(row.minutes);
     minutes += part;
     if (row.coordination) coordination += part;
     if (row.founder) founder += part;
     if (row.rework) rework += part;
-    const key = String(row.segment_key ?? "presales");
-    if (row.segment_key) {
-      const segment = bySegment.get(key) ?? {
-        minutes: 0,
-        budget: row.budget_minutes === null ? null : Number(row.budget_minutes),
-      };
-      segment.minutes += part;
-      bySegment.set(key, segment);
+    if (row.scoped_segment) {
+      bySegment.set(key, { minutes: (bySegment.get(key)?.minutes ?? 0) + part, budget });
     }
     if (!row.rate_id || row.version !== row.rate_version) {
       gaps += part;
@@ -96,7 +131,9 @@ function summarize(rows: Row[]) {
     minutes,
     budget,
     variance:
-      budget === null ? null : Number(minuteVariance(BigInt(minutes), BigInt(budget)).minutes),
+      budget === null || minutes === null
+        ? null
+        : Number(minuteVariance(BigInt(minutes), BigInt(budget)).minutes),
   }));
   return { minutes, coordination, founder, rework, costs, gaps, segments };
 }
@@ -109,23 +146,31 @@ export async function readLabor(ctx: Context, action: Action, through = 21474836
   if (!Number.isSafeInteger(through) || through < 0 || through > 2147483647)
     throw new CrmError("截止点无效", 400);
   return withOperatingScope(ctx, action, async (tx, s) => {
+    if (s.kind !== "detail") throw new CrmError("需要经营明细权限", 403);
     await checkTime(tx);
-    const { rows } = await tx.query(sql`WITH scoped AS (
-    SELECT e.*,b.budget_minutes FROM operating_time.entries e
-    LEFT JOIN operating_time.segments b ON b.segment_key=e.segment_key AND b.team_id=e.team_id
-     AND b.case_id=${s.caseID} AND b.client_id=${s.clientID} AND b.payer_ref=${s.payerRef} AND b.id<=${through}
+    const { rows } = await tx.query(sql`WITH budgets AS (
+    SELECT segment_key,budget_minutes FROM operating_time.segments
+    WHERE team_id=${s.teamID} AND case_id=${s.caseID} AND client_id=${s.clientID}
+     AND payer_ref=${s.payerRef} AND id<=${through}
+   ), scoped AS (
+    SELECT e.* FROM operating_time.entries e
+    LEFT JOIN budgets b ON b.segment_key=e.segment_key
     LEFT JOIN operating_time.conversions l ON l.inquiry_id=e.inquiry_id AND l.team_id=e.team_id
      AND l.case_id=${s.caseID} AND l.client_id=${s.clientID} AND l.payer_ref=${s.payerRef} AND l.id<=${through}
     JOIN public.service_cases c ON c.id=${s.caseID}
     WHERE e.team_id=${s.teamID} AND e.id<=${through}
       AND (b.segment_key IS NOT NULL OR l.inquiry_id=c.inquiry_id)
       AND NOT EXISTS(SELECT FROM operating_time.entries next WHERE next.prior_id=e.id AND next.id<=${through})
-   )
-   SELECT e.segment_key,e.budget_minutes,e.coordination,e.founder,e.rework,
+   ), priced AS (
+   SELECT e.segment_key,e.id AS event_id,e.coordination,e.founder,e.rework,
     d.day::text,d.minutes,d.rate_version,r.*,r.id AS rate_id
    FROM scoped e JOIN operating_time.slices d ON d.event_id=e.id
    LEFT JOIN operating_time.rates r ON r.id=d.rate_id AND r.team_id=e.team_id
-    AND r.staff_id=e.staff_id AND r.role=e.role ORDER BY e.segment_key,e.id,d.day`);
+    AND r.staff_id=e.staff_id AND r.role=e.role
+   )
+   SELECT p.*,coalesce(p.segment_key,b.segment_key) AS scoped_segment,b.budget_minutes
+   FROM priced p FULL JOIN budgets b ON b.segment_key=p.segment_key
+   ORDER BY scoped_segment,p.event_id,p.day`);
     return summarize(rows);
   });
 }

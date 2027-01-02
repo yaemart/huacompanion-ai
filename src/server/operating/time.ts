@@ -74,6 +74,8 @@ function parse(raw: unknown) {
         v.stage !== "presales"
       )
         return invalid();
+    } else if (anchor.kind === "inquiry") {
+      if (v.stage !== "presales") return invalid();
     } else if (
       anchor.kind !== "segment" ||
       anchor.caseID !== v.access.caseID ||
@@ -103,8 +105,11 @@ async function presales(tx: Tx, ctx: Context, access: ReturnType<typeof lead>) {
    WHERE g.id=${access.version} AND g.inquiry_id=${access.inquiryID}
     AND g.staff_id=${tx.actorID} AND g.team_id=${tx.teamID} FOR UPDATE OF g FOR SHARE OF i`);
   if (!locked.rows.length) throw deny();
+  // Serialize the handover with linkInquiryTime, then read the committed link.
+  await tx.query(sql`SELECT pg_advisory_xact_lock(726292,${access.inquiryID})`);
   const revoked = await tx.query(
-    sql`SELECT FROM operating_time.withdrawals WHERE grant_id=${access.version}`,
+    sql`SELECT FROM operating_time.withdrawals WHERE grant_id=${access.version}
+        UNION ALL SELECT FROM operating_time.conversions WHERE inquiry_id=${access.inquiryID}`,
   );
   if (revoked.rows.length) throw deny();
 }
@@ -132,6 +137,13 @@ async function append(tx: Tx, v: TimeEntry): Promise<Receipt> {
   if (!staff.rows[0].elapsed) throw new CrmError("不能预记工时", 400);
   const inquiry = anchor.kind === "inquiry" ? anchor.inquiryID : null;
   const segment = anchor.kind === "segment" ? anchor.segmentKey : null;
+  if (anchor.kind === "inquiry" && "caseID" in access) {
+    const valid = await query(sql`SELECT FROM operating_time.conversions l
+      JOIN public.service_cases c ON c.id=l.case_id AND c.inquiry_id=l.inquiry_id
+      WHERE l.inquiry_id=${inquiry} AND l.case_id=${access.caseID} AND l.team_id=${teamID}
+        AND l.client_id=${access.clientID} AND l.payer_ref=${access.payerRef}`);
+    if (!valid.rows.length) throw deny();
+  }
   if (anchor.kind === "segment" && "caseID" in access) {
     const valid =
       await query(sql`SELECT FROM operating_time.segments s JOIN public.delivery_bindings b
@@ -174,12 +186,17 @@ async function append(tx: Tx, v: TimeEntry): Promise<Receipt> {
     AND e.occurred_at<${end} AND e.occurred_at+e.minutes*interval '1 minute'>${new Date(start).toISOString()} LIMIT 1`);
     if (overlap.rows.length) throw conflict();
   }
-  const breakdown = await freezeMinutes(tx, role, start, minutes);
+  const breakdown = await freezeMinutes(tx, role, start, minutes, {
+    inquiry,
+    segment,
+    previousID: Number(latest?.id ?? 0),
+  });
+  const grantKind = "caseID" in access ? "case" : "inquiry";
   const revision = expectedVersion + 1;
   const result = await query(sql`INSERT INTO operating_time.entries
- (team_id,staff_id,role,grant_version,operation_key,input_digest,source_event,revision,prior_id,
+ (team_id,staff_id,role,grant_kind,grant_version,operation_key,input_digest,source_event,revision,prior_id,
  inquiry_id,segment_key,occurred_at,original_time,minutes,delta_minutes,stage,coordination,founder,rework,reason,evidence_ref,breakdown)
- VALUES(${teamID},${actorID},${role},${access.version},${operationKey},${digest},${source.event},${revision},${latest?.id ?? null},
+ VALUES(${teamID},${actorID},${role},${grantKind},${access.version},${operationKey},${digest},${source.event},${revision},${latest?.id ?? null},
  ${inquiry},${segment},${new Date(start).toISOString()},${occurredAt},${minutes},${minutes - Number(latest?.minutes ?? 0)},${v.stage},
  ${v.coordination},${v.founder},${v.rework},${v.reason},${v.evidenceRef},${JSON.stringify(breakdown)}::jsonb) RETURNING id`);
   return receipt(v, digest, Number(result.rows[0].id), revision);
@@ -201,7 +218,16 @@ export async function recordTime(ctx: Context, input: TimeEntry): Promise<Receip
   });
 }
 
-const conversion = shape({ operationKey: uuid, inquiryID: id, evidenceRef: uuid });
+const conversion = shape({
+  operationKey: uuid,
+  inquiryID: id,
+  evidenceRef: uuid,
+  occurredAt: (v: unknown) => {
+    if (typeof v !== "string" || v.trim() !== v) return invalid();
+    catalogInstant(v);
+    return v;
+  },
+});
 
 // The order's own inquiry is the only admissible origin. A conversion adds
 // one attribution link; it never copies or updates a minute of work.
@@ -211,23 +237,31 @@ export async function linkInquiryTime(
   raw: ReturnType<typeof conversion>,
 ): Promise<Receipt> {
   if (action.kind !== "correct-attribution") throw new CrmError("需要归因更正权限", 403);
-  const input = conversion(raw);
+  let input;
+  try {
+    input = conversion(raw);
+  } catch {
+    throw new CrmError("转单输入无效", 400);
+  }
   return withOperatingScope(ctx, action, async (tx, s) => {
     await checkTime(tx);
     if (s.kind !== "correct-attribution") throw new CrmError("需要归因更正权限", 403);
     const { operationKey, inquiryID, evidenceRef } = input;
     const { teamID, actorID, caseID, clientID, payerRef, version } = s;
+    await tx.query(sql`SELECT pg_advisory_xact_lock(726292,${inquiryID})`);
     const origin = await tx.query(
-      sql`SELECT FROM service_cases WHERE id=${caseID} AND inquiry_id=${inquiryID}`,
+      sql`SELECT FROM public.service_cases c JOIN public.inquiries i ON i.id=c.inquiry_id
+      WHERE c.id=${caseID} AND c.inquiry_id=${inquiryID}
+      AND clock_timestamp()>=${catalogInstant(input.occurredAt)}::timestamptz`,
     );
     if (!origin.rows.length) throw deny();
     const inputDigest = createHash("sha256")
       .update(JSON.stringify([s, input]))
       .digest("hex");
     const inserted = await tx.query(sql`INSERT INTO operating_time.conversions
-    (inquiry_id,case_id,team_id,client_id,payer_ref,actor_id,grant_version,operation_key,input_digest,evidence_ref)
+    (inquiry_id,case_id,team_id,client_id,payer_ref,actor_id,grant_version,operation_key,input_digest,evidence_ref,occurred_at,original_time)
     VALUES(${inquiryID},${caseID},${teamID},${clientID},${payerRef},${actorID},${version},
-      ${operationKey},${inputDigest},${evidenceRef}) ON CONFLICT DO NOTHING RETURNING id`);
+      ${operationKey},${inputDigest},${evidenceRef},${catalogInstant(input.occurredAt)},${input.occurredAt}) ON CONFLICT DO NOTHING RETURNING id`);
     if (inserted.rows.length)
       return { operationKey, inputDigest, eventID: Number(inserted.rows[0].id), resultVersion: 1 };
     const prior = await tx.query(sql`SELECT id FROM operating_time.conversions
