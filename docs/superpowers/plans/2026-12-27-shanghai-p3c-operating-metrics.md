@@ -10,7 +10,7 @@
 
 **Spec:** [P3 设计第 8、9 节](../specs/2026-12-18-shanghai-p3-finance-design.md) · [08 指标字典](../../planning/shanghai-first-orders/08-metrics.md) · [10 验收](../../planning/shanghai-first-orders/10-migration-acceptance.md) · [18 路线图 G3](../../planning/shanghai-first-orders/18-release-roadmap.md)
 
-**2027-01-02 第三批实施。** [P3b 收尾](../../handoffs/shanghai-p3b-closeout-p3c-plan.md)与本计划已随 #318 合并。第 01 批[交接](../../handoffs/shanghai-p3c-01-operating-basis.md)随 #321 合并，主线 #1638 通过。第 02 批[交接](../../handoffs/shanghai-p3c-02-operating-storage.md)随 #322 合并，主线 #1643 通过。第 03 批[交接](../../handoffs/shanghai-p3c-03-operating-access.md)记录动作授权验证。勾选表示本分支已执行，合并与主线验收单独记录。04–15 尚未实施，未批准真实经营。
+**2027-01-02 第四批实施。** [P3b 收尾](../../handoffs/shanghai-p3b-closeout-p3c-plan.md)与本计划已随 #318 合并。第 01 批[交接](../../handoffs/shanghai-p3c-01-operating-basis.md)随 #321 合并，主线 #1638 通过。第 02 批[交接](../../handoffs/shanghai-p3c-02-operating-storage.md)随 #322 合并，主线 #1643 通过。第 03 批[交接](../../handoffs/shanghai-p3c-03-operating-access.md)随 #323 合并，主线 #1648 通过。第 04 批[交接](../../handoffs/shanghai-p3c-04-operating-time.md)记录工时与费率验证。勾选表示本分支已执行，合并与主线验收单独记录。05–15 尚未实施，未批准真实经营。
 
 | 顺序  | 交付物                         | 经营问题与进入下一组的条件                                   |
 | ----- | ------------------------------ | ------------------------------------------------------------ |
@@ -102,15 +102,15 @@
 
 **接口**　依赖 01 的 costOf、03 的 requireOperatingScope。提供 `recordTime(ctx: Context, input: TimeEntry): Promise<Receipt>`。
 
-- [ ] 写用例 `minutesOnce`。未成交 20 分钟保留。另一咨询售前 15 转单并补现场 45 后共 60 分钟。外部报工 180 分钟不自动变为内部人工。跨费率日、重叠、更正与重试逐项验。
+- [x] 写用例 `minutesOnce`。未成交 20 分钟保留。另一咨询售前 15 转单并补现场 45 后共 60 分钟。外部报工 180 分钟不自动变为内部人工。跨费率日、重叠、更正与重试逐项验。
 
-- [ ] 执行 `node scripts/test-crm.mjs finance-operating-time`，确认因缺少 `recordTime` 或上述断言失败。
+- [x] 执行 `node scripts/test-crm.mjs finance-operating-time`，确认因缺少 `recordTime` 或上述断言失败。
 
-- [ ] TimeEntry 绑定人员、自然日、咨询或单段、分钟、角色和适用版本。分售前、准备、交通等待、现场、售后，另标协调、创始人和返工子集。按日补录，跨日拆开。转单建立关联，原分钟不复制。锁定历史单价，按段对比预算。
+- [x] TimeEntry 绑定人员、自然日、咨询或单段、分钟、角色和适用版本。分售前、准备、交通等待、现场、售后，另标协调、创始人和返工子集。按日补录，跨日拆开。转单建立关联，原分钟不复制。锁定历史单价，按段对比预算。
 
-- [ ] 重跑 `node scripts/test-crm.mjs finance-operating-time`，另跑 `node scripts/test-crm.mjs delivery`，逐条核对断言及退出码 0。
+- [x] 重跑 `node scripts/test-crm.mjs finance-operating-time`，另跑 `node scripts/test-crm.mjs delivery`，逐条核对断言及退出码 0。
 
-- [ ] 完成共用检查与交接，提交主题 `P3c-04 真实内部工时与成本版本`。
+- [x] 完成共用检查与交接，提交主题 `P3c-04 真实内部工时与成本版本`。
 
 ### Task 5: P3c-05 · 实际费用及包含关系
 

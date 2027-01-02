@@ -12,7 +12,8 @@ export function requireStorageRehearsal() {
 export function migrationOwner() {
   if (
     process.env.HUA_FINANCE_PURPOSE !== "finance-operating-storage" &&
-    process.env.HUA_FINANCE_PURPOSE !== "finance-operating-access"
+    process.env.HUA_FINANCE_PURPOSE !== "finance-operating-access" &&
+    process.env.HUA_FINANCE_PURPOSE !== "finance-operating-time"
   ) {
     throw new CrmError("经营存储未开放", 503);
   }
