@@ -20,17 +20,30 @@ const link = `
   input_digest text NOT NULL,
   FOREIGN KEY(event_id,${identity}) REFERENCES operating.events(id,${identity})`;
 
+// Capture definitions once, at creation, never from an existing schema on
+// re-upgrade. Compare by name/definition rather than database-local OIDs.
+const protections = `SELECT jsonb_agg(item ORDER BY item) FROM (
+  SELECT jsonb_build_array(c.relname,k.conname,pg_get_constraintdef(k.oid),k.convalidated) AS item
+    FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid
+    WHERE k.connamespace='operating'::regnamespace AND k.contype IN ('p','u','f')
+  UNION ALL
+  SELECT jsonb_build_array(c.relname,t.tgname,pg_get_triggerdef(t.oid),t.tgenabled)
+    FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
+    WHERE c.relnamespace='operating'::regnamespace AND NOT t.tgisinternal
+) definitions`;
+
 export const schemaV1 = `
 CREATE TABLE operating.release (
   singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
-  version integer NOT NULL, writable boolean NOT NULL
+  version integer NOT NULL, writable boolean NOT NULL, protections jsonb NOT NULL
 );
-INSERT INTO operating.release(version,writable) VALUES (1,true);
+
 
 CREATE TABLE operating.events (
   id serial PRIMARY KEY,
   team_id integer NOT NULL REFERENCES public.teams(id),
-  actor_id integer NOT NULL REFERENCES public.staff(id),
+  actor_id integer NOT NULL,
+  FOREIGN KEY(actor_id,team_id) REFERENCES public.finance_roster(staff_id,team_id),
   operation_key uuid NOT NULL,
   input_digest text NOT NULL CHECK(input_digest ~ '^[a-f0-9]{64}$'),
   source_type text NOT NULL CHECK(source_type='finance-outflow'),
@@ -67,7 +80,10 @@ BEGIN
     WHERE c.id=NEW.case_id AND i.team_id=NEW.team_id FOR SHARE OF c,i;
   IF NOT FOUND THEN RAISE EXCEPTION 'Operating case mismatch' USING ERRCODE='23503'; END IF;
   PERFORM 1 FROM public.finance_outflows o JOIN public.finance_events e ON e.id=o.event_id
-    WHERE o.event_id=NEW.source_event AND o.case_id=NEW.case_id
+    JOIN public.finance_terms f ON f.id=o.terms_id AND f.case_id=o.case_id
+    WHERE EXISTS (SELECT FROM public.service_quote_catalog_links l WHERE l.quote_id=f.quote_id
+      HAVING bool_and(l.team_id=NEW.team_id))
+      AND o.event_id=NEW.source_event AND o.case_id=NEW.case_id
       AND o.action=NEW.purpose AND o.revision=NEW.source_version AND e.occurred_at<=NEW.cutoff;
   IF NOT FOUND THEN RAISE EXCEPTION 'Operating source mismatch' USING ERRCODE='23503'; END IF;
   RETURN NEW;
@@ -81,6 +97,7 @@ CREATE TRIGGER operating_append BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE
   ON operating.${table} FOR EACH STATEMENT EXECUTE FUNCTION public.finance_storage_guard();`,
   )
   .join("\n")}
+INSERT INTO operating.release(version,writable,protections) VALUES (1,true,(${protections}));
 `;
 
 export async function checkOperatingVersion(ctx: DeliveryContext, writing: boolean) {
@@ -88,16 +105,11 @@ export async function checkOperatingVersion(ctx: DeliveryContext, writing: boole
   const { rows } = await ctx.query(sql`SELECT version,writable FROM operating.release
     WHERE singleton AND (SELECT nspowner::regrole::text FROM pg_namespace WHERE nspname='operating')=${owner}
     AND EXISTS(SELECT FROM pg_roles WHERE rolname=${owner} AND NOT rolcanlogin AND NOT rolsuper)
-    AND (SELECT count(*) FROM pg_constraint
-      WHERE connamespace='operating'::regnamespace AND contype='f' AND convalidated)=7
-    AND NOT EXISTS(SELECT FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
-      WHERE c.relnamespace='operating'::regnamespace AND t.tgisinternal AND t.tgenabled<>'O')
-    AND (SELECT count(*) FROM pg_class c JOIN pg_trigger t ON t.tgrelid=c.oid
-      WHERE c.relnamespace='operating'::regnamespace AND c.relowner::regrole::text=${owner}
-      AND c.relname IN ('events','receipts','audit') AND t.tgenabled='O'
-      AND t.tgname='operating_append' AND t.tgfoid='public.finance_storage_guard()'::regprocedure)=3
-    AND EXISTS(SELECT FROM pg_trigger WHERE tgrelid='operating.events'::regclass
-      AND tgname='operating_scope' AND tgenabled='O' AND tgfoid='operating.scope_guard()'::regprocedure)
+    AND protections=(${sql.raw(protections)})
+    AND NOT EXISTS(SELECT FROM pg_trigger t JOIN pg_constraint k ON k.oid=t.tgconstraint
+      WHERE k.connamespace='operating'::regnamespace AND t.tgenabled<>'O')
+    AND (SELECT count(*) FROM pg_class WHERE relnamespace='operating'::regnamespace
+      AND relowner::regrole::text=${owner} AND relname IN ('release','events','receipts','audit'))=4
     ${writing ? sql`FOR SHARE` : sql``}`);
   if (rows.length !== 1 || rows[0].version !== 1 || (writing && rows[0].writable !== true)) {
     throw new CrmError("经营存储版本或写入状态无法核实", 503);

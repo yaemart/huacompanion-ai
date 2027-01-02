@@ -144,6 +144,41 @@ async function upgradeTwice(p: Payload, db: pg.Client) {
     await db.query("ALTER TABLE operating.audit DROP CONSTRAINT simulated_failure");
   }
   assert.deepEqual(await snapshot(), { e: 0, r: 0, a: 0 });
+  const signature = (
+    await db.query("SELECT signature FROM finance_receipts WHERE event_id=$1", [row.event_id])
+  ).rows[0].signature;
+  const setSignature = async (value: string) => {
+    await db.query("ALTER TABLE finance_receipts DISABLE TRIGGER finance_append");
+    try {
+      const result = await db.query("UPDATE finance_receipts SET signature=$1 WHERE event_id=$2", [
+        value,
+        row.event_id,
+      ]);
+      assert.equal(result.rowCount, 1);
+    } finally {
+      await db.query("ALTER TABLE finance_receipts ENABLE TRIGGER finance_append");
+    }
+  };
+  const failures: string[] = [];
+  const mustReject = async (
+    name: string,
+    operation: Promise<unknown>,
+    expected: number | string,
+  ) => {
+    try {
+      await operation;
+      failures.push(name);
+    } catch (error) {
+      if (typeof expected === "string") databaseFailure("23503", expected)(error);
+      else assert.ok(error instanceof Error && "status" in error && error.status === expected);
+    }
+  };
+  await setSignature("0".repeat(64));
+  try {
+    await mustReject("bad signature on first write", append(entry), 503);
+  } finally {
+    await setSignature(signature);
+  }
   const saved = await append(entry);
   assert.equal(saved.operationKey, entry.operationKey);
   assert.deepEqual(await append(entry), saved);
@@ -192,6 +227,49 @@ async function upgradeTwice(p: Payload, db: pg.Client) {
   }
   assert.deepEqual(await append(entry), saved);
   assert.deepEqual(await receipts(), original);
+  await setSignature("0".repeat(64));
+  try {
+    await mustReject("bad signature on replay", append(entry), 503);
+  } finally {
+    await setSignature(signature);
+  }
+  const transfer = async (team: number) => {
+    const result = await db.query(
+      "UPDATE inquiries SET team_id=$1 WHERE id=(SELECT inquiry_id FROM service_cases WHERE id=$2)",
+      [team, caseID],
+    );
+    assert.equal(result.rowCount, 1);
+  };
+  await transfer(other.f.x.f.team.id);
+  try {
+    await mustReject(
+      "transferred case",
+      withOperatingTx({ p, user: other.f.boss }, (tx) =>
+        appendOperating(tx, { ...entry, operationKey: randomUUID() }),
+      ),
+      "Operating source mismatch",
+    );
+  } finally {
+    await transfer(x.f.team.id);
+  }
+  await db.query(`DO $$
+    DECLARE source_key text;
+    BEGIN
+      SELECT conname INTO STRICT source_key FROM pg_constraint
+        WHERE conrelid='operating.events'::regclass AND contype='u'
+          AND pg_get_constraintdef(oid) LIKE 'UNIQUE (team_id, source_type,%';
+      EXECUTE format('ALTER TABLE operating.events DROP CONSTRAINT %I',source_key);
+    END $$`);
+  await mustReject("upgrade without source key", migrate(), 503);
+  await mustReject(
+    "write without source key",
+    append({ ...entry, operationKey: randomUUID() }),
+    503,
+  );
+  assert.deepEqual(failures, []);
+  assert.deepEqual(await snapshot(), { e: 1, r: 1, a: 1 });
+  assert.deepEqual(await receipts(), original);
+  console.log("PASS transferred case, damaged signatures and missing source constraint");
   console.log("PASS operating scope, audit rollback, replay, append-only and read-only fallback");
 }
 

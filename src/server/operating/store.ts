@@ -9,6 +9,7 @@ import { digest, integer, shape, uuid } from "../../lib/quote-v3-fields";
 import type { CrmActor } from "../crm/access";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import { grantAdministrator, service } from "../finance/grants";
+import { signedOutflows } from "../finance/outflow-history";
 import { financeStorage } from "../finance/storage";
 import { checkOperatingVersion } from "./schema";
 
@@ -71,6 +72,10 @@ export async function appendOperating(tx: Tx, raw: Entry): Promise<Receipt> {
     throw new CrmError("经营来源或截止点不符", 400);
   }
   await service(tx, anchor.caseID, tx.teamID);
+  const verified = await signedOutflows(tx, anchor.caseID);
+  if (!verified.some((fact) => fact.event === source.event)) {
+    throw new CrmError("经营来源无法核实", 503);
+  }
   const inputDigest = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const { query, actorID, teamID } = tx;
   const previous =

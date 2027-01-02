@@ -18,7 +18,7 @@ export async function upgradeOperating(tx: DeliveryContext) {
     const role = sql.identifier(owner);
     await tx.query(sql`CREATE SCHEMA operating AUTHORIZATION ${role}`);
     await tx.query(
-      sql`GRANT REFERENCES ON public.teams,public.staff,public.finance_outflows TO ${role}`,
+      sql`GRANT REFERENCES ON public.teams,public.finance_roster,public.finance_outflows TO ${role}`,
     );
     await tx.query(sql`SET LOCAL ROLE ${role}`);
     await tx.query(sql.raw(schemaV1));
