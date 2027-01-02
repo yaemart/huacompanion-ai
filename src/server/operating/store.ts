@@ -11,7 +11,7 @@ import type { DeliveryContext } from "../delivery/resource-transaction";
 import { grantAdministrator, service } from "../finance/grants";
 import { signedOutflows } from "../finance/outflow-history";
 import { financeStorage } from "../finance/storage";
-import { checkOperatingVersion } from "./schema";
+import { checkOperatingVersion, requireStorageRehearsal } from "./schema";
 
 export type Context = { p: Payload; user: CrmActor; readOnly?: boolean };
 export type Tx = DeliveryContext & { teamID: number; actorID: number };
@@ -26,6 +26,7 @@ export type Receipt = {
 // Storage rehearsal only. No client route or delegation to other actors.
 // Per-action operating grants are a separate release.
 export async function withOperatingTx<T>(ctx: Context, run: (tx: Tx) => Promise<T>): Promise<T> {
+  requireStorageRehearsal();
   const { p, user, readOnly = false } = ctx;
   return financeStorage(p, readOnly, async (db) => {
     await checkOperatingVersion(db, !readOnly);
@@ -64,6 +65,7 @@ const parseEntry = shape({
 // Only source references are stored. No amounts, customer details or changes
 // to the source ledger. New anchor types require their own ownership checks.
 export async function appendOperating(tx: Tx, raw: Entry): Promise<Receipt> {
+  requireStorageRehearsal();
   if (tx.readOnly) throw new CrmError("经营盘点只读", 403);
   const input = parseEntry(raw);
   const { operationKey, source, anchor, cut } = input;

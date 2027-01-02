@@ -2,7 +2,7 @@ import { sql } from "@payloadcms/db-postgres";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 import { assertFinanceOwner } from "../finance/storage";
 import { previewFundsUpgrade } from "../finance/upgrade-preview";
-import { checkOperatingVersion, migrationOwner, schemaV1 } from "./schema";
+import { checkOperatingVersion, migrationOwner, requireStorageRehearsal, schemaV1 } from "./schema";
 import type { Context } from "./store";
 
 // Only the isolated runner supplies the non-login DDL owner. Run inside
@@ -30,6 +30,7 @@ export async function upgradeOperating(tx: DeliveryContext) {
 // Reuse the ledger's signed, actor-bound high-water mark and source digest.
 // A signed transaction does not establish that labor or costs are complete.
 export async function previewOperatingUpgrade(ctx: Context, limit: number, cursor?: unknown) {
+  requireStorageRehearsal();
   migrationOwner();
   const page = await previewFundsUpgrade(ctx.p, ctx.user, limit, cursor);
   return {

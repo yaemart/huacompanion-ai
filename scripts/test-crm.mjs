@@ -241,7 +241,9 @@ const financeDatabases = new Map();
 const restoreName = "hua_crm_test_" + randomUUID().replaceAll("-", "");
 let before;
 const financeRun = financeSuite ? randomBytes(16).toString("hex") : "";
-const migrationRole = mode === "finance-operating-storage" ? "hua_op_" + financeRun : null;
+const migrationRole = ["finance-operating-storage", "finance-operating-access"].includes(mode)
+  ? "hua_op_" + financeRun
+  : null;
 let migrationRoleOID;
 async function inventory() {
   return (
