@@ -34,6 +34,7 @@ export const financeModes = Object.freeze([
   "finance-outflow-desk",
   "finance-outflow-customer",
   "finance-outflow-acceptance",
+  "finance-operating-storage",
 ]);
 
 export function financeRunID() {

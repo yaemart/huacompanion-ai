@@ -1,6 +1,7 @@
 # 当前交接索引
 
-- 2027-01-02 [P3c-01 计算口径小结](shanghai-p3c-01-operating-basis-summary.md) · [交接](handoffs/shanghai-p3c-01-operating-basis.md)。#318 已合并，主线 #1635 通过。首批纯计算待合并。
+- 2027-01-02 [P3c-02 经营存储小结](shanghai-p3c-02-operating-storage-summary.md) · [交接](handoffs/shanghai-p3c-02-operating-storage.md)。#321 已合并，主线 #1638 通过。隔离升级待合并。
+- 2027-01-02 [P3c-01 计算口径小结](shanghai-p3c-01-operating-basis-summary.md) · [交接](handoffs/shanghai-p3c-01-operating-basis.md)。#318 已合并，主线 #1635 通过。首批纯计算已合并至 #321。
 - 2026-12-27 [P3b 收尾与 P3c 规划小结](shanghai-p3b-closeout-p3c-plan-summary.md) · [交接](handoffs/shanghai-p3b-closeout-p3c-plan.md)。G2 隔离验收完成，P3c 15 批待评审。
 - 2026-12-27 [P3b-18 组合验收与只读恢复小结](shanghai-p3b-18-outflow-acceptance-summary.md) · [交接](handoffs/shanghai-p3b-18-outflow-acceptance.md)。#317 已合并，main CI #1624 全过。
 - 2026-12-27 [P3b-17 两处客户入口与企业自费隔离小结](shanghai-p3b-17-outflow-customer-summary.md) · [交接](handoffs/shanghai-p3b-17-outflow-customer.md)。#316 已合并，main CI #1619 全过。

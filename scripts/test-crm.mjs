@@ -241,6 +241,8 @@ const financeDatabases = new Map();
 const restoreName = "hua_crm_test_" + randomUUID().replaceAll("-", "");
 let before;
 const financeRun = financeSuite ? randomBytes(16).toString("hex") : "";
+const migrationRole = mode === "finance-operating-storage" ? "hua_op_" + financeRun : null;
+let migrationRoleOID;
 async function inventory() {
   return (
     await admin.query(
@@ -266,6 +268,15 @@ async function cleanupFinance() {
     if (current?.oid !== oid || !current.tagged)
       throw Error("Refusing cleanup after finance ownership change");
     await admin.query(`DROP DATABASE "${database}" WITH (FORCE)`);
+  }
+  if (migrationRole && migrationRoleOID) {
+    const { rows } = await admin.query(
+      "SELECT oid FROM pg_roles WHERE rolname=$1 AND NOT rolcanlogin AND NOT rolsuper",
+      [migrationRole],
+    );
+    if (rows[0]?.oid !== migrationRoleOID) throw Error("Operating migration role changed");
+    await admin.query(`DROP ROLE "${migrationRole}"`);
+    console.log("Operating migration role removed");
   }
   const after = await inventory();
   const remaining = after.filter(
@@ -305,6 +316,12 @@ try {
     await admin.query(`ALTER DATABASE "${name}" SET hua.finance_owner TO '${financeRun}'`);
     // A restore must preserve facts without inheriting the runner's write authority.
     await createFinanceDatabase(restoreName);
+    if (migrationRole) {
+      await admin.query(`CREATE ROLE "${migrationRole}" NOLOGIN NOINHERIT`);
+      migrationRoleOID = (
+        await admin.query("SELECT oid FROM pg_roles WHERE rolname=$1", [migrationRole])
+      ).rows[0].oid;
+    }
   } else {
     await admin.query(`CREATE DATABASE "${name}"`);
     created = true;
