@@ -10,7 +10,7 @@
 
 **Spec:** [P3 设计第 8、9 节](../specs/2026-12-18-shanghai-p3-finance-design.md) · [08 指标字典](../../planning/shanghai-first-orders/08-metrics.md) · [10 验收](../../planning/shanghai-first-orders/10-migration-acceptance.md) · [18 路线图 G3](../../planning/shanghai-first-orders/18-release-roadmap.md)
 
-**2027-01-02 首批实施。** [P3b 收尾](../../handoffs/shanghai-p3b-closeout-p3c-plan.md)与本计划已随 #318 合并。第 01 批[交接](../../handoffs/shanghai-p3c-01-operating-basis.md)记录开发验证。勾选表示本分支已执行，合并与主线验收单独记录。02–15 尚未实施，未批准真实经营。
+**2027-01-02 第二批实施。** [P3b 收尾](../../handoffs/shanghai-p3b-closeout-p3c-plan.md)与本计划已随 #318 合并。第 01 批[交接](../../handoffs/shanghai-p3c-01-operating-basis.md)随 #321 合并，主线 #1638 通过。第 02 批[交接](../../handoffs/shanghai-p3c-02-operating-storage.md)记录隔离升级验证。勾选表示本分支已执行，合并与主线验收单独记录。03–15 尚未实施，未批准真实经营。
 
 | 顺序  | 交付物                         | 经营问题与进入下一组的条件                                   |
 | ----- | ------------------------------ | ------------------------------------------------------------ |
@@ -70,15 +70,15 @@
 
 **接口**　依赖 01 的 Source、Anchor、Cut。提供 `withOperatingTx<T>(ctx: Context, run: (tx: Tx) => Promise<T>): Promise<T>`。
 
-- [ ] 写用例 `upgradeTwice`。空库和已含 P3b 的库各升两次，旧回执摘要不变。跨主体引用、异文重放和审计失败写入均失败，断点续跑无重复。
+- [x] 写用例 `upgradeTwice`。空库和已含 P3b 的库各升两次，旧回执摘要不变。跨主体引用、异文重放和审计失败写入均失败，断点续跑无重复。
 
-- [ ] 执行 `node scripts/test-crm.mjs finance-operating-storage`，确认因缺少 `withOperatingTx<T>` 或上述断言失败。
+- [x] 执行 `node scripts/test-crm.mjs finance-operating-storage`，确认因缺少 `withOperatingTx<T>` 或上述断言失败。
 
-- [ ] 使用独立命名空间、迁移账号和只追加事件表。建立主体范围外键、来源唯一约束、回执、审计和截止版本。按主键上界只读盘点旧数据，缺证列缺口。提供升级、只读回退与恢复步骤，避免改动原资金版本。
+- [x] 使用独立命名空间、迁移账号和只追加事件表。建立主体范围外键、来源唯一约束、回执、审计和截止版本。按主键上界只读盘点旧数据，缺证列缺口。提供升级、只读回退与恢复步骤，避免改动原资金版本。
 
-- [ ] 重跑 `node scripts/test-crm.mjs finance-operating-storage`，另跑 `node scripts/test-crm.mjs finance-storage`，逐条核对断言及退出码 0。
+- [x] 重跑 `node scripts/test-crm.mjs finance-operating-storage`，另跑 `node scripts/test-crm.mjs finance-storage`，逐条核对断言及退出码 0。
 
-- [ ] 完成共用检查与交接，提交主题 `P3c-02 经营记录、版本与隔离升级`。
+- [x] 完成共用检查与交接，提交主题 `P3c-02 经营记录、版本与隔离升级`。
 
 ### Task 3: P3c-03 · 补录、复核与查看权限
 
