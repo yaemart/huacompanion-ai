@@ -1,6 +1,7 @@
 # 当前交接索引
 
-- 2027-01-02 [P3c-04 工时与成本小结](shanghai-p3c-04-operating-time-summary.md) · [交接](handoffs/shanghai-p3c-04-operating-time.md)。#323 已合并，主线 #1648 通过。工时与费率版本待合并。
+- 2027-01-02 [P3c-05 费用与包含关系小结](shanghai-p3c-05-operating-cost-summary.md) · [交接](handoffs/shanghai-p3c-05-operating-cost.md)。#324 已合并，主线 #1653 通过。实际费用与包含关系待合并。
+- 2027-01-02 [P3c-04 工时与成本小结](shanghai-p3c-04-operating-time-summary.md) · [交接](handoffs/shanghai-p3c-04-operating-time.md)。#323 已合并，主线 #1648 通过。工时与费率版本已随 #324 合并。
 - 2027-01-02 [P3c-03 经营权限小结](shanghai-p3c-03-operating-access-summary.md) · [交接](handoffs/shanghai-p3c-03-operating-access.md)。#322 已合并，主线 #1643 通过。动作授权已随 #323 合并。
 - 2027-01-02 [P3c-02 经营存储小结](shanghai-p3c-02-operating-storage-summary.md) · [交接](handoffs/shanghai-p3c-02-operating-storage.md)。#321 已合并，主线 #1638 通过。隔离升级已随 #322 合并。
 - 2027-01-02 [P3c-01 计算口径小结](shanghai-p3c-01-operating-basis-summary.md) · [交接](handoffs/shanghai-p3c-01-operating-basis.md)。#318 已合并，主线 #1635 通过。首批纯计算已合并至 #321。

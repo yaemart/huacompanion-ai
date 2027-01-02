@@ -10,7 +10,7 @@
 
 **Spec:** [P3 设计第 8、9 节](../specs/2026-12-18-shanghai-p3-finance-design.md) · [08 指标字典](../../planning/shanghai-first-orders/08-metrics.md) · [10 验收](../../planning/shanghai-first-orders/10-migration-acceptance.md) · [18 路线图 G3](../../planning/shanghai-first-orders/18-release-roadmap.md)
 
-**2027-01-02 第四批实施。** [P3b 收尾](../../handoffs/shanghai-p3b-closeout-p3c-plan.md)与本计划已随 #318 合并。第 01 批[交接](../../handoffs/shanghai-p3c-01-operating-basis.md)随 #321 合并，主线 #1638 通过。第 02 批[交接](../../handoffs/shanghai-p3c-02-operating-storage.md)随 #322 合并，主线 #1643 通过。第 03 批[交接](../../handoffs/shanghai-p3c-03-operating-access.md)随 #323 合并，主线 #1648 通过。第 04 批[交接](../../handoffs/shanghai-p3c-04-operating-time.md)记录工时与费率验证。勾选表示本分支已执行，合并与主线验收单独记录。05–15 尚未实施，未批准真实经营。
+**2027-01-02 第五批实施。** [P3b 收尾](../../handoffs/shanghai-p3b-closeout-p3c-plan.md)与本计划已随 #318 合并。第 01 批[交接](../../handoffs/shanghai-p3c-01-operating-basis.md)随 #321 合并，主线 #1638 通过。第 02 批[交接](../../handoffs/shanghai-p3c-02-operating-storage.md)随 #322 合并，主线 #1643 通过。第 03 批[交接](../../handoffs/shanghai-p3c-03-operating-access.md)随 #323 合并，主线 #1648 通过。第 04 批[交接](../../handoffs/shanghai-p3c-04-operating-time.md)随 #324 合并，主线 #1653 通过。第 05 批[交接](../../handoffs/shanghai-p3c-05-operating-cost.md)记录费用与包含关系验证。勾选表示本分支已执行，合并与主线验收单独记录。06–15 尚未实施，未批准真实经营。
 
 | 顺序  | 交付物                         | 经营问题与进入下一组的条件                                   |
 | ----- | ------------------------------ | ------------------------------------------------------------ |
@@ -118,15 +118,15 @@
 
 **接口**　依赖 02 的来源约束、03 的复核权、04 的人工来源。提供 `recordCost(ctx: Context, input: CostEntry): Promise<Receipt>`。
 
-- [ ] 写用例 `coveredFee`。供应价中已含交通费不得再扣。一次模型调用重复上报只记一次，实际收费的第二次重试另记。渠道内含佣金、免费调用、人工接管、缺账单和期间固定费分别核对。
+- [x] 写用例 `coveredFee`。供应价中已含交通费不得再扣。一次模型调用重复上报只记一次，实际收费的第二次重试另记。渠道内含佣金、免费调用、人工接管、缺账单和期间固定费分别核对。
 
-- [ ] 执行 `node scripts/test-crm.mjs finance-operating-cost`，确认因缺少 `recordCost` 或上述断言失败。
+- [x] 执行 `node scripts/test-crm.mjs finance-operating-cost`，确认因缺少 `recordCost` 或上述断言失败。
 
-- [ ] CostEntry 记录原始票项、承担方、发生日、渠道期间或订单锚点、币种、金额、费用类别及已含子项。来源键防重放，跨类别按同一凭据行及覆盖金额防重复。供应和佣金待 08 对应，手填只作核对依据。模型仅留计费事件、模型版本和可核实用量。
+- [x] CostEntry 记录原始票项、承担方、发生日、渠道期间或订单锚点、币种、金额、费用类别及已含子项。来源键防重放，跨类别按同一凭据行及覆盖金额防重复。供应和佣金待 08 对应，手填只作核对依据。模型仅留计费事件、模型版本和可核实用量。
 
-- [ ] 重跑 `node scripts/test-crm.mjs finance-operating-cost`，逐条核对断言及退出码 0。
+- [x] 重跑 `node scripts/test-crm.mjs finance-operating-cost`，逐条核对断言及退出码 0。
 
-- [ ] 完成共用检查与交接，提交主题 `P3c-05 实际费用及包含关系`。
+- [x] 完成共用检查与交接，提交主题 `P3c-05 实际费用及包含关系`。
 
 ### Task 6: P3c-06 · 未成交成本和跨月分摊
 
