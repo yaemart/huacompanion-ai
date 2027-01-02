@@ -10,7 +10,7 @@
 
 **Spec:** [P3 设计第 8、9 节](../specs/2026-12-18-shanghai-p3-finance-design.md) · [08 指标字典](../../planning/shanghai-first-orders/08-metrics.md) · [10 验收](../../planning/shanghai-first-orders/10-migration-acceptance.md) · [18 路线图 G3](../../planning/shanghai-first-orders/18-release-roadmap.md)
 
-**2026-12-27 评审稿 · 0/15。** [P3b 收尾](../../handoffs/shanghai-p3b-closeout-p3c-plan.md)已核实 #317 和 main CI #1624。以下是建议实施顺序、文件与验收约定，所有新增命令、测试、接口和数据表均待实现。计划合并、启动首批、逐批合并和经营批准分别记录。当前没有 P3c 代码。
+**2027-01-02 首批实施。** [P3b 收尾](../../handoffs/shanghai-p3b-closeout-p3c-plan.md)与本计划已随 #318 合并。第 01 批[交接](../../handoffs/shanghai-p3c-01-operating-basis.md)记录开发验证。勾选表示本分支已执行，合并与主线验收单独记录。02–15 尚未实施，未批准真实经营。
 
 | 顺序  | 交付物                         | 经营问题与进入下一组的条件                                   |
 | ----- | ------------------------------ | ------------------------------------------------------------ |
@@ -54,15 +54,15 @@
 
 **接口**　依赖 [08 指标字典](../../planning/shanghai-first-orders/08-metrics.md)与资金金额边界。提供 `costOf(minutes: bigint, rate: Rate | null): Result<Money>`。
 
-- [ ] 写用例 `rateBoundary`。60 分钟 × 每分钟 25 分得 1500 分。缺单价返回待核，预算零不算偏差率。验费率变更前后、负分钟、超限单项和大额合计不丢位。
+- [x] 写用例 `rateBoundary`。60 分钟 × 每分钟 25 分得 1500 分。缺单价返回待核，预算零不算偏差率。验费率变更前后、负分钟、超限单项和大额合计不丢位。
 
-- [ ] 执行 `node --experimental-strip-types --test tests/operating-basis.test.ts`，确认因缺少 `costOf` 或上述断言失败。
+- [x] 执行 `node --experimental-strip-types --test tests/operating-basis.test.ts`，确认因缺少 `costOf` 或上述断言失败。
 
-- [ ] 实现币种、来源、锚点和金额校验。Rate 保存版本、每分钟有理数价格、舍入规则与生效区间。按批准粒度统一舍入，禁止随意拆行改变成本。总价、折扣、费用、工时与计费单位分列。
+- [x] 实现币种、来源、锚点和金额校验。Rate 保存版本、每分钟有理数价格、舍入规则与生效区间。按批准粒度统一舍入，禁止随意拆行改变成本。总价、折扣、费用、工时与计费单位分列。
 
-- [ ] 重跑 `node --experimental-strip-types --test tests/operating-basis.test.ts`，逐条核对断言及退出码 0。
+- [x] 重跑 `node --experimental-strip-types --test tests/operating-basis.test.ts`，逐条核对断言及退出码 0。
 
-- [ ] 完成共用检查与交接，提交主题 `P3c-01 冻结计算口径与来源标识`。
+- [x] 完成共用检查与交接，提交主题 `P3c-01 冻结计算口径与来源标识`。
 
 ### Task 2: P3c-02 · 经营记录、版本与隔离升级
 
