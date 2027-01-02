@@ -37,6 +37,7 @@ export const financeModes = Object.freeze([
   "finance-operating-storage",
   "finance-operating-access",
   "finance-operating-time",
+  "finance-operating-cost",
 ]);
 
 export function financeRunID() {

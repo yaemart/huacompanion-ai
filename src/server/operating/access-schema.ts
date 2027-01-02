@@ -18,7 +18,8 @@ export const capabilities = [
 function accessOwner() {
   if (
     process.env.HUA_FINANCE_PURPOSE !== "finance-operating-access" &&
-    process.env.HUA_FINANCE_PURPOSE !== "finance-operating-time"
+    process.env.HUA_FINANCE_PURPOSE !== "finance-operating-time" &&
+    process.env.HUA_FINANCE_PURPOSE !== "finance-operating-cost"
   )
     throw new CrmError("经营授权未开放", 503);
   return migrationOwner();

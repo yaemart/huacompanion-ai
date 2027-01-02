@@ -245,6 +245,7 @@ const migrationRole = [
   "finance-operating-storage",
   "finance-operating-access",
   "finance-operating-time",
+  "finance-operating-cost",
 ].includes(mode)
   ? "hua_op_" + financeRun
   : null;

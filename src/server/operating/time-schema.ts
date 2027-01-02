@@ -5,7 +5,10 @@ import { upgradeOperatingAccess } from "./access-schema";
 import { migrationOwner } from "./schema";
 
 function timeOwner() {
-  if (process.env.HUA_FINANCE_PURPOSE !== "finance-operating-time")
+  if (
+    process.env.HUA_FINANCE_PURPOSE !== "finance-operating-time" &&
+    process.env.HUA_FINANCE_PURPOSE !== "finance-operating-cost"
+  )
     throw new CrmError("经营工时未开放", 503);
   return migrationOwner();
 }
