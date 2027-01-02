@@ -10,6 +10,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## 多电脑开发与交接
 
+跨会话或换人先读[项目接手入口](docs/knowledge/README.md)，确认资料分级与本次授权。
+
 - 使用 `.nvmrc` 的 Node 24.22.1（`nvm install && nvm use`），不通过 npm 安装 Node 运行时。`npm run dev` 保留 Next Fast Refresh、关闭 Payload HMR；修改 CMS 配置、字段、集合或权限配置后须重启开发进程，避免映射重载期间的数据库并发错误。
 
 - 源码使用 Prettier（100 字符目标行宽）与 ESLint；一行一条语句，不压缩函数。源码行最长 200 字符，文案如需例外须在实施记录列明并显式调整检查，不能静默跳过。
@@ -25,7 +27,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 使用 `.nvmrc` 指定的 Node.js 版本和 `npm ci` 安装锁定依赖。每台电脑使用自己的 `.env` 与本地测试数据库；数据结构变化须附带迁移或明确的本地处理说明。
 - `.env`、`.local`、数据库备份、上传文件和真实密钥不进入 Git。不要通过网盘同步 `.git` 或运行中的数据库目录。
 - 开发完成或换电脑前，运行相关检查，更新交接记录，提交并推送任务分支。通过 `git fetch origin` 后比较 `HEAD` 与对应 `origin/<分支>`，确认提交一致；工作区干净不等于已推送。
-- 顺序任务以前一步PR合并后再从最新main开下一步，不再叠加PR；合并始终由用户决定。当前PR19作为既有成果的唯一整合入口，合并后核对包含关系再关闭PR1–18。
+- 顺序任务以前一步PR合并后再从最新main开下一步，不再叠加PR；合并始终由用户决定。PR19 是当时既有成果的唯一整合入口，已合入 d49af6e。PR1–18 仍须核对包含关系后再关闭。
 - 每阶段交付一页中文小结；截图和原始报告不再提交Git，使用PR附件或已核实的CI产物链接。未上传时明确说明，保留本机忽略归档。
 - 任务尽早建立面向 `main` 的草稿 PR；PR 的后续推送自动运行 CI。检查通过、复核后再合并，不自动将未验证代码推入 `main`。
 - 最终交接消息说明分支、已确认推送的提交编号、PR、实际测试结果、未完成事项，以及环境变量/数据库变更；不得声称另一台电脑已同步或云端 CI 已通过，除非实际验证。
