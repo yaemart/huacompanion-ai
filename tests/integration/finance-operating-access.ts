@@ -63,11 +63,16 @@ async function selfPayScope(p: Payload, db: pg.Client) {
   const first = await subject(a, "company", 100);
   const second = await subject(await another("Fictional company B"), "company", 200);
   const personal = await subject(await another("Fictional individual"), "individual", 300);
-  const grant = async (id: number | string, kind: Capability, target = first): Promise<Action> => {
+  const grant = async (
+    id: number | string,
+    kind: Capability,
+    target = first,
+    financeGrantID: number | null = null,
+  ): Promise<Action> => {
     const result = await db.query(
-      `INSERT INTO operating_access.grants(staff_id,team_id,case_id,client_id,payer_ref,action)
-   VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
-      [id, team.id, target.caseID, target.clientID, target.payerRef, kind],
+      `INSERT INTO operating_access.grants(staff_id,team_id,case_id,client_id,payer_ref,action,finance_grant_id)
+   VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+      [id, team.id, target.caseID, target.clientID, target.payerRef, kind, financeGrantID],
     );
     return { kind, ...target, version: Number(result.rows[0].id) };
   };
@@ -113,6 +118,7 @@ async function selfPayScope(p: Payload, db: pg.Client) {
     "PASS selfPayScope same contact, two companies and private payer, scope before count and sum",
   );
   const self = await grant(actor.id, "record-time");
+  await assert.rejects(use(ctx, self), { status: 404 });
   assert.equal(await use({ p, user: actor }, self), actor.id);
   await assert.rejects(use({ p, user: actor }, { ...self, staffID: boss.id } as Action), {
     status: 400,
@@ -171,12 +177,77 @@ async function selfPayScope(p: Payload, db: pg.Client) {
   console.log(
     "PASS CRM reassignment, supplier staff, read-only mode and storage rehearsal isolation",
   );
-  const finance = await grant(independent.id, "reconcile");
-  await assert.rejects(use({ p, user: independent }, finance), { status: 403 });
+  const write = await grant(boss.id, "record-expense");
+  await withOperatingScope(ctx, write, async () => {
+    await db.query("BEGIN");
+    try {
+      await db.query("SET LOCAL lock_timeout='300ms'");
+      await assert.rejects(revoke(write), { code: "55P03" });
+    } finally {
+      await db.query("ROLLBACK");
+    }
+  });
+  // Reverse the order. The writer must see the revocation committed
+  // while it waited for the grant, before its callback gets control.
+  await db.query("BEGIN");
+  await revoke(write);
+  let writes = 0;
+  const pending = withOperatingScope(ctx, write, async () => {
+    writes++;
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  let waiting = false;
+  try {
+    const until = Date.now() + 10000;
+    while (!waiting && Date.now() < until && !writes) {
+      const blocked = await db.query(`SELECT EXISTS(SELECT FROM pg_stat_activity
+        WHERE datname=current_database() AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`);
+      waiting = blocked.rows[0].waiting;
+      if (!waiting) await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  } finally {
+    await db.query("COMMIT");
+  }
+  const denied = await pending;
+  assert.ok(waiting);
+  assert.ok(denied instanceof Error && "status" in denied && denied.status === 404);
+  assert.equal(writes, 0);
+  console.log("PASS writer locks permission and committed revocation prevents the next write");
+  const financeCtx = { p, user: independent };
+  const financeGrant = async (kind: "reconcile" | "export") => {
+    const result = await db.query(
+      `SELECT g.id FROM finance_grants g JOIN finance_staff_bindings b ON b.id=g.binding_id
+      WHERE b.staff_id=$1 AND g.case_id=$2 AND g.command->>'capability'='reconcile'
+      AND NOT EXISTS(SELECT FROM finance_grants r WHERE r.revokes=g.id)`,
+      [independent.id, first.caseID],
+    );
+    assert.equal(result.rowCount, 1);
+    return grant(independent.id, kind, first, result.rows[0].id);
+  };
+  const missing = await grant(independent.id, "reconcile");
+  const unboundExport = await grant(independent.id, "export");
+  await assert.rejects(use(financeCtx, missing), { status: 403 });
   const withdraw = await a.grant(Number(independent.id), "reconcile", 3);
-  assert.equal(await use({ p, user: independent }, finance), independent.id);
+  await assert.rejects(use(financeCtx, missing), { status: 403 });
+  await assert.rejects(use(financeCtx, unboundExport), { status: 403 });
+  const finance = await financeGrant("reconcile");
+  const download = await financeGrant("export");
+  assert.equal(await use(financeCtx, finance), independent.id);
+  assert.equal(await use(financeCtx, download), independent.id);
   await withdraw();
-  await assert.rejects(use({ p, user: independent }, finance), { status: 403 });
+  await assert.rejects(use(financeCtx, finance), { status: 403 });
+  await assert.rejects(use(financeCtx, download), { status: 403 });
+  const withdrawAgain = await a.grant(Number(independent.id), "reconcile", 5);
+  for (const previous of [finance, download]) {
+    await assert.rejects(use(financeCtx, previous), { status: 403 });
+  }
+  for (const kind of ["reconcile", "export"] as const) {
+    assert.equal(await use(financeCtx, await financeGrant(kind)), independent.id);
+  }
+  await withdrawAgain();
+  console.log("PASS reissuing finance authority does not restore an old operating request");
   const authorPerson = (
     await db.query("SELECT person_id FROM finance_staff_bindings WHERE staff_id=$1", [
       independent.id,

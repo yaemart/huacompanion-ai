@@ -85,7 +85,18 @@ export async function requireOperatingScope(tx: Tx, ctx: Context, action: Action
   if (!canAct(actor, kind) || ((tx.readOnly || ctx.readOnly) && !readAction(kind)))
     throw forbidden();
 
-  const { rows } = await tx.query(sql`SELECT b.person_id FROM operating_access.grants g
+  // The immediate revocation FK takes KEY SHARE on this row. A writer
+  // holds UPDATE until commit, then checks revocations in a new READ
+  // COMMITTED statement in case another connection won the lock first.
+  if (!tx.readOnly) {
+    const locked = await tx.query(sql`SELECT id FROM operating_access.grants
+      WHERE id=${version} AND staff_id=${actorID} AND team_id=${teamID}
+       AND case_id=${caseID} AND client_id=${clientID} AND payer_ref=${payerRef} AND action=${kind}
+      FOR UPDATE`);
+    if (locked.rows.length !== 1) throw unavailable();
+  }
+  const { rows } =
+    await tx.query(sql`SELECT b.person_id,g.finance_grant_id FROM operating_access.grants g
  JOIN public.finance_roster r ON r.staff_id=g.staff_id AND r.team_id=g.team_id AND r.provider_id IS NULL
  JOIN public.finance_staff_bindings b ON b.staff_id=r.staff_id AND b.person_id=r.person_id AND b.roster_ref=r.roster_ref
  JOIN public.service_cases c ON c.id=g.case_id
@@ -111,12 +122,15 @@ export async function requireOperatingScope(tx: Tx, ctx: Context, action: Action
     if (author === rows[0].person_id || worker === rows[0].person_id) throw forbidden();
   }
   let financeGrantID: number | null = null;
-  // A finance projection additionally requires the signed company grant.
+  // Reissuing a finance grant cannot silently revive an older operating grant.
+  const pinned = rows[0].finance_grant_id;
   if (
+    pinned !== null ||
     kind === "reconcile" ||
     (!isManager(actor) && kind !== "record-time") ||
     (kind === "export" && !isAdmin(actor))
   ) {
+    if (!isFinance(actor) || pinned === null) throw forbidden();
     const grant = await requireBoundGrant(tx, actorID, {
       caseID,
       teamID,
@@ -124,6 +138,7 @@ export async function requireOperatingScope(tx: Tx, ctx: Context, action: Action
       capability: "reconcile",
     });
     financeGrantID = id(grant.result.objectID);
+    if (financeGrantID !== pinned) throw forbidden();
   }
   return Object.freeze({ ...input, actorID, teamID, financeGrantID });
 }

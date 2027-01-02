@@ -28,6 +28,7 @@ const definition = `
 CREATE TABLE operating_access.grants(
  id serial PRIMARY KEY,
  staff_id integer NOT NULL, team_id integer NOT NULL,
+ finance_grant_id integer REFERENCES public.finance_grants(id),
  case_id integer NOT NULL REFERENCES public.service_cases(id),
  client_id integer NOT NULL REFERENCES public.crm_clients(id),
  payer_ref uuid NOT NULL,
@@ -62,6 +63,11 @@ export async function checkAccessSchema(tx: DeliveryContext) {
    WHERE n.nspname='operating_access' AND n.nspowner=c.relowner AND c.relowner::regrole::text=${owner}
     AND c.relname IN ('grants','revocations','review_sources')
     AND t.tgname='immutable' AND t.tgenabled='O' AND t.tgtype=58
+    AND EXISTS(SELECT FROM pg_constraint k
+     WHERE k.conrelid='operating_access.revocations'::regclass AND k.contype='f'
+       AND k.convalidated AND NOT k.condeferrable
+       AND pg_get_constraintdef(k.oid)='FOREIGN KEY (grant_id) REFERENCES operating_access.grants(id)'
+       AND NOT EXISTS(SELECT FROM pg_trigger f WHERE f.tgconstraint=k.oid AND f.tgenabled<>'O'))
     AND t.tgfoid='public.finance_storage_guard()'::regprocedure`);
   if (rows[0]?.n !== 3) throw new CrmError("经营授权存储无法核实", 503);
 }
@@ -72,7 +78,9 @@ export async function upgradeOperatingAccess(tx: DeliveryContext) {
   const { rows } = await tx.query(sql`SELECT to_regnamespace('operating_access') IS NULL AS fresh`);
   if (rows[0].fresh) {
     await tx.query(sql`CREATE SCHEMA operating_access AUTHORIZATION ${role}`);
-    await tx.query(sql`GRANT REFERENCES ON public.service_cases,public.crm_clients TO ${role}`);
+    await tx.query(
+      sql`GRANT REFERENCES ON public.service_cases,public.crm_clients,public.finance_grants TO ${role}`,
+    );
     await tx.query(sql`SET LOCAL ROLE ${role}`);
     await tx.query(sql.raw(definition));
     await tx.query(sql`RESET ROLE`);
