@@ -2,9 +2,11 @@
 
 2026-12-27 · [完整路线图](planning/shanghai-first-orders/18-release-roadmap.md) · [实施证据](planning/shanghai-first-orders/13-implementation-position.md) · [交接](handoffs/shanghai-release-calendar-1224.md) · [收尾及新计划](shanghai-p3b-closeout-p3c-plan-summary.md)
 
-**G1、G2 隔离验收已完成，P3b 18/18 已合并。** P3c 的 15 批安排待审，真实收退未开放。上海首批考虑落地与接机协助、驾驶资格办理协助和租车协调。
+**G1、G2 隔离验收已完成，P3b 18/18 已合并。** P3c 分批计划已合并，[第 01 批](shanghai-p3c-01-operating-basis-summary.md)开始实施，真实收退未开放。上海首批考虑落地与接机协助、驾驶资格办理协助和租车协调。
 
-| 候选日期         | 交付与判断依据                                       |
+**2027-01-02 更新。** 下表仅保留历史估计。原试营业候选窗口已撤回，P3c 前三批后重估。
+
+| 原候选日期       | 交付与判断依据                                       |
 | ---------------- | ---------------------------------------------------- |
 | 2026/12/27–12/31 | 评审 P3c，获准后 01–03 口径、存储与权限              |
 | 2027/1/1–1/10    | 04–07 实际工时、成本、分摊和归因                     |
