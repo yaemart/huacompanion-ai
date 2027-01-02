@@ -3,8 +3,17 @@ import { financeRunID } from "../../../scripts/lib/finance-target.mjs";
 import { CrmError } from "../../lib/crm";
 import type { DeliveryContext } from "../delivery/resource-transaction";
 
-export function migrationOwner() {
+export function requireStorageRehearsal() {
   if (process.env.HUA_FINANCE_PURPOSE !== "finance-operating-storage") {
+    throw new CrmError("经营操作需要独立授权", 403);
+  }
+}
+
+export function migrationOwner() {
+  if (
+    process.env.HUA_FINANCE_PURPOSE !== "finance-operating-storage" &&
+    process.env.HUA_FINANCE_PURPOSE !== "finance-operating-access"
+  ) {
     throw new CrmError("经营存储未开放", 503);
   }
   return "hua_op_" + financeRunID();

@@ -10,7 +10,7 @@
 
 **Spec:** [P3 设计第 8、9 节](../specs/2026-12-18-shanghai-p3-finance-design.md) · [08 指标字典](../../planning/shanghai-first-orders/08-metrics.md) · [10 验收](../../planning/shanghai-first-orders/10-migration-acceptance.md) · [18 路线图 G3](../../planning/shanghai-first-orders/18-release-roadmap.md)
 
-**2027-01-02 第二批实施。** [P3b 收尾](../../handoffs/shanghai-p3b-closeout-p3c-plan.md)与本计划已随 #318 合并。第 01 批[交接](../../handoffs/shanghai-p3c-01-operating-basis.md)随 #321 合并，主线 #1638 通过。第 02 批[交接](../../handoffs/shanghai-p3c-02-operating-storage.md)记录隔离升级验证。勾选表示本分支已执行，合并与主线验收单独记录。03–15 尚未实施，未批准真实经营。
+**2027-01-02 第三批实施。** [P3b 收尾](../../handoffs/shanghai-p3b-closeout-p3c-plan.md)与本计划已随 #318 合并。第 01 批[交接](../../handoffs/shanghai-p3c-01-operating-basis.md)随 #321 合并，主线 #1638 通过。第 02 批[交接](../../handoffs/shanghai-p3c-02-operating-storage.md)随 #322 合并，主线 #1643 通过。第 03 批[交接](../../handoffs/shanghai-p3c-03-operating-access.md)记录动作授权验证。勾选表示本分支已执行，合并与主线验收单独记录。04–15 尚未实施，未批准真实经营。
 
 | 顺序  | 交付物                         | 经营问题与进入下一组的条件                                   |
 | ----- | ------------------------------ | ------------------------------------------------------------ |
@@ -86,15 +86,15 @@
 
 **接口**　依赖 02 的 Context、Tx 和既有 CRM 可见范围。提供 `requireOperatingScope(tx: Tx, ctx: Context, action: Action): Promise<Scope>`。
 
-- [ ] 写用例 `selfPayScope`。同一联系人在甲、乙两企业及个人单分别付款。仅甲范围不能读另两单的存在、行数或金额。补录者不能审批本人费率，撤权后旧请求拒绝。
+- [x] 写用例 `selfPayScope`。同一联系人在甲、乙两企业及个人单分别付款。仅甲范围不能读另两单的存在、行数或金额。补录者不能审批本人费率，撤权后旧请求拒绝。
 
-- [ ] 执行 `node scripts/test-crm.mjs finance-operating-access`，确认因缺少 `requireOperatingScope` 或上述断言失败。
+- [x] 执行 `node scripts/test-crm.mjs finance-operating-access`，确认因缺少 `requireOperatingScope` 或上述断言失败。
 
-- [ ] 区分本人录时、费用补录、独立批准、财务核对、归因更正、汇总、明细及导出。按服务单与付款主体取权限交集，查询前及返回前重验。客户、伙伴、外部助手无内部入口。
+- [x] 区分本人录时、费用补录、独立批准、财务核对、归因更正、汇总、明细及导出。按服务单与付款主体取权限交集，查询前及返回前重验。客户、伙伴、外部助手无内部入口。
 
-- [ ] 重跑 `node scripts/test-crm.mjs finance-operating-access`，另跑 `node scripts/test-crm.mjs finance-grants`，逐条核对断言及退出码 0。
+- [x] 重跑 `node scripts/test-crm.mjs finance-operating-access`，另跑 `node scripts/test-crm.mjs finance-grants`，逐条核对断言及退出码 0。
 
-- [ ] 完成共用检查与交接，提交主题 `P3c-03 补录、复核与查看权限`。
+- [x] 完成共用检查与交接，提交主题 `P3c-03 补录、复核与查看权限`。
 
 ### Task 4: P3c-04 · 真实内部工时与成本版本
 
