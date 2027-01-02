@@ -152,7 +152,8 @@ async function coveredFee(p: Payload, db: pg.Client) {
   await assert.rejects(submit({ ...first, operationKey: randomUUID() }), { status: 409 });
   await submit(await register(model(5, "25", "billed")));
   await submit(await register(model(6, "0", "free")));
-  await submit(await register(model(7, null, "missing")));
+  const missing = await register(model(7, null, "missing"));
+  const original = await submit(missing);
   const charges = await report();
   assert.equal(charges.direct.CNY, "3049");
   assert.equal(charges.free, 1);
@@ -203,13 +204,13 @@ async function coveredFee(p: Payload, db: pg.Client) {
   const handoff = await register(make(10, "handoff", null, { timeID: minutes.eventID }));
   await assert.rejects(submit(handoff), { status: 404 });
   const { linkInquiryTime } = await import("../../src/server/operating/time");
-  await linkInquiryTime(ctx, await grant("correct-attribution"), {
+  const linked = await linkInquiryTime(ctx, await grant("correct-attribution"), {
     operationKey: randomUUID(),
     inquiryID,
     occurredAt: "2026-12-29T01:00:00Z",
     evidenceRef: randomUUID(),
   });
-  await submit(handoff);
+  const handoffReceipt = await submit(handoff);
   assert.equal((await report()).handoffs, 1);
   assert.deepEqual((await report()).direct, charges.direct);
   console.log("PASS handoff requires attributed minutes and never adds another labor charge");
@@ -248,6 +249,99 @@ async function coveredFee(p: Payload, db: pg.Client) {
     periodWrite.version,
   ]);
   await assert.rejects(submit(campaign), { status: 404 });
+  const dollars = await register(make(14, "third-party", "80", { currency: "USD" }));
+  await submit(dollars);
+  const currencyConflict = await register(
+    make(15, "supplier", "80", { includes: [included(dollars, "50")] }),
+  );
+  await assert.rejects(submit(currencyConflict), { status: 404 });
+  await submit(await register(make(16, "transport", "200", { bearer: "customer" })));
+  assert.deepEqual((await report()).direct, { CNY: "3049", USD: "80" });
+  await assert.rejects(submit({ ...dollars, evidenceRef: randomUUID() }), { status: 409 });
+  const timeVersion = Number(
+    (
+      await db.query(
+        `INSERT INTO operating_access.grants(staff_id,team_id,case_id,client_id,payer_ref,action)
+ VALUES($1,$2,$3,$4,$5,'record-time') RETURNING id`,
+        [actor.id, team.id, caseID, clientID, payerRef],
+      )
+    ).rows[0].id,
+  );
+  await recordTime(
+    { p, user: actor },
+    {
+      operationKey: randomUUID(),
+      access: { ...access, kind: "record-time", version: timeVersion },
+      source: { sourceType: "internal-time", event: 100, purpose: "labor", version: 1 },
+      anchor: { kind: "inquiry", inquiryID },
+      expectedVersion: 1,
+      occurredAt: "2026-12-28T02:00:00Z",
+      minutes: 0,
+      role: "operations",
+      stage: "presales",
+      coordination: false,
+      founder: false,
+      rework: false,
+      reason: "reverse",
+      evidenceRef: randomUUID(),
+    },
+  );
+  const current = await report();
+  const old = await readCosts(ctx, detail, handoffReceipt.eventID, linked.eventID);
+  await db.query("UPDATE staff SET active=false WHERE id=$1", [x.f.manager.id]);
+  assert.deepEqual(await submit(first), attempt);
+  assert.equal((await reverse(first)).resultVersion, 2);
+  await assert.rejects(submit({ ...first, operationKey: randomUUID(), expectedVersion: 2 }), {
+    status: 404,
+  });
+  await db.query("UPDATE staff SET active=true WHERE id=$1", [x.f.manager.id]);
+  assert.equal(current.handoffs, 0);
+  assert.equal(current.handoffGaps, 1);
+  assert.equal(current.pending, 3);
+  assert.equal(old.handoffs, 1);
+  assert.equal(old.handoffGaps, 0);
+  assert.equal((await readCosts(ctx, detail, handoffReceipt.eventID, minutes.eventID)).handoffs, 0);
+  const bill = {
+    ...missing,
+    source: { ...missing.source, version: 2 },
+    operationKey: randomUUID(),
+    expectedVersion: 2,
+    fact: {
+      ...missing.fact,
+      amountMinor: "45",
+      model: { ...missing.fact.model!, status: "billed" as const },
+    },
+  };
+  await reverse(missing);
+  await assert.rejects(submit(bill), { status: 404 });
+  const index = (
+    await db.query("SELECT pg_get_indexdef('operating_cost.billing_event'::regclass) AS ddl")
+  ).rows[0].ddl;
+  await db.query("DROP INDEX operating_cost.billing_event");
+  try {
+    await assert.rejects(report(), { status: 503 });
+  } finally {
+    await db.query(index);
+  }
+  await db.query(
+    `INSERT INTO operating_cost.bill_proofs(team_id,source_event,amount_minor,approved_by,evidence_ref)
+   VALUES($1,$2,45,$3,$4)`,
+    [team.id, missing.source.event, x.f.manager.id, randomUUID()],
+  );
+  await assert.rejects(submit({ ...bill, fact: { ...bill.fact, amountMinor: "46" } }), {
+    status: 404,
+  });
+  const replacement = await submit(bill);
+  assert.equal(replacement.resultVersion, 3);
+  await assert.rejects(submit({ ...bill, operationKey: randomUUID() }), { status: 409 });
+  assert.deepEqual(await submit(bill), replacement);
+  assert.equal((await report()).missing, 0);
+  assert.equal((await report()).direct.CNY, "3069");
+  assert.equal((await report(original.eventID)).missing, 1);
+  assert.equal((await report(original.eventID)).direct.CNY, "3049");
+  console.log(
+    "PASS former reviewer, separate time cutoff, model correction and billing protection",
+  );
   await db.query("INSERT INTO operating_access.revocations(grant_id) VALUES($1)", [access.version]);
   await assert.rejects(submit(first), { status: 404 });
   console.log("PASS channel includes commission, period-only fixed expense, revoked replay denied");

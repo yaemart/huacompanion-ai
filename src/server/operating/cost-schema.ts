@@ -9,9 +9,12 @@ function costOwner() {
     throw new CrmError("经营费用未开放", 503);
   return migrationOwner();
 }
-const tables = ["period_grants", "withdrawals", "lines", "events"];
+const tables = ["period_grants", "withdrawals", "lines", "bill_proofs", "events", "protections"];
 // Period access and reviewed invoice lines are independently provisioned
 // fixtures. The command cannot grant itself access or attest its own prices.
+const indexes = `SELECT jsonb_agg(pg_get_indexdef(i.indexrelid) ORDER BY c.relname)
+ FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid
+ WHERE c.relnamespace='operating_cost'::regnamespace AND i.indisunique AND i.indisvalid AND i.indisready`;
 const ddl = `
 CREATE TABLE operating_cost.period_grants(
  id serial PRIMARY KEY,team_id integer NOT NULL,staff_id integer NOT NULL,
@@ -30,7 +33,18 @@ CREATE TABLE operating_cost.lines(
 );
 CREATE UNIQUE INDEX billing_event ON operating_cost.lines(team_id,((fact->'model'->>'billingRef')::uuid));
 CREATE UNIQUE INDEX handoff_event ON operating_cost.lines(team_id,((fact->>'timeID')::integer));
+CREATE TABLE operating_cost.bill_proofs(
+ team_id integer NOT NULL,source_event integer NOT NULL,approved_by integer NOT NULL,
+ evidence_ref uuid NOT NULL,amount_minor bigint NOT NULL CHECK(amount_minor BETWEEN 0 AND 1000000000),
+ PRIMARY KEY(team_id,source_event),UNIQUE(team_id,evidence_ref),
+ FOREIGN KEY(team_id,source_event) REFERENCES operating_cost.lines(team_id,source_event),
+ FOREIGN KEY(approved_by,team_id) REFERENCES public.finance_roster(staff_id,team_id)
+);
+CREATE TABLE operating_cost.protections(
+ singleton boolean PRIMARY KEY CHECK(singleton), definitions jsonb NOT NULL
+);
 CREATE TABLE operating_cost.events(
+ source_version integer NOT NULL CHECK(source_version IN (1,2)),fact jsonb NOT NULL,
  id serial PRIMARY KEY,team_id integer NOT NULL,actor_id integer NOT NULL,
  grant_version integer NOT NULL CHECK(grant_version>0),
  operation_key uuid NOT NULL,input_digest text NOT NULL CHECK(input_digest~'^[0-9a-f]{64}$'),
@@ -43,6 +57,7 @@ CREATE TABLE operating_cost.events(
  FOREIGN KEY(actor_id,team_id) REFERENCES public.finance_roster(staff_id,team_id),
  UNIQUE(team_id,source_event,revision),UNIQUE(team_id,actor_id,operation_key)
 );
+INSERT INTO operating_cost.protections VALUES(true,(${indexes}));
 ${tables
   .map(
     (table) => `CREATE TRIGGER immutable BEFORE UPDATE OR DELETE OR TRUNCATE
@@ -61,6 +76,7 @@ export async function checkCost(tx: DeliveryContext) {
  AND c.relname=ANY(${"{" + tables.join(",") + "}"}::text[])
  AND t.tgenabled='O' AND t.tgfoid='public.finance_storage_guard()'::regprocedure
  AND ((t.tgname='immutable' AND t.tgtype=58) OR (c.relname='events' AND t.tgname='journal' AND t.tgtype=6))
+ AND EXISTS(SELECT FROM operating_cost.protections WHERE singleton AND definitions=(${sql.raw(indexes)}))
  AND EXISTS(SELECT FROM pg_constraint k WHERE k.conrelid='operating_cost.withdrawals'::regclass
  AND k.contype='f' AND k.convalidated AND NOT k.condeferrable
  AND pg_get_constraintdef(k.oid)='FOREIGN KEY (grant_id) REFERENCES operating_cost.period_grants(id)'

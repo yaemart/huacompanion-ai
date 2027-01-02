@@ -29,7 +29,8 @@ function parse(raw: unknown) {
     if (
       source.sourceType !== "expense-line" ||
       source.purpose !== "cost" ||
-      source.version !== 1 ||
+      (source.version !== 1 &&
+        (source.version !== 2 || !fact.model || fact.model.status === "missing")) ||
       source.event > 2147483647
     )
       return invalid();
@@ -55,17 +56,30 @@ function parse(raw: unknown) {
   }
 }
 
-async function active(tx: Tx, scope: string, through: number) {
-  const result = await tx.query(sql`SELECT l.fact FROM operating_cost.events e
+async function active(tx: Tx, scope: string, through: number, timeThrough = 2147483647) {
+  const result = await tx.query(sql`SELECT e.fact,
+    (e.fact->>'timeID' IS NULL OR EXISTS (
+      SELECT FROM operating_time.entries t
+      LEFT JOIN operating_time.conversions conv ON conv.inquiry_id=t.inquiry_id AND conv.team_id=t.team_id AND conv.id<=${timeThrough}
+      LEFT JOIN operating_time.segments b ON b.segment_key=t.segment_key AND b.team_id=t.team_id AND b.id<=${timeThrough}
+      JOIN public.service_cases c ON c.id=(l.scope->>'caseID')::integer
+      WHERE t.id=(e.fact->>'timeID')::integer AND t.id<=${timeThrough} AND t.team_id=e.team_id
+      AND (t.segment_key IS NOT NULL OR conv.inquiry_id=c.inquiry_id)
+      AND coalesce(b.case_id,conv.case_id)=c.id AND coalesce(b.client_id,conv.client_id)=(l.scope->>'clientID')::integer
+      AND coalesce(b.payer_ref,conv.payer_ref)=(l.scope->>'payerRef')::uuid
+      AND NOT EXISTS(SELECT FROM operating_time.entries n WHERE n.source_event=t.source_event
+       AND n.team_id=t.team_id AND n.minutes=0 AND n.id<=${timeThrough})
+    )) AS valid_time FROM operating_cost.events e
  JOIN operating_cost.lines l ON l.team_id=e.team_id AND l.source_event=e.source_event
  WHERE e.team_id=${tx.teamID} AND l.scope=${scope}::jsonb AND e.id<=${through} AND e.reason='record'
  AND NOT EXISTS(SELECT FROM operating_cost.events n WHERE n.prior_id=e.id AND n.id<=${through})`);
-  return result.rows.map((r) => parseFact(r.fact));
+  const facts = result.rows.filter((r) => r.valid_time).map((r) => parseFact(r.fact));
+  return { facts, handoffGaps: result.rows.length - facts.length };
 }
 
 async function validateCoverage(tx: Tx, scope: string, fact: Fact) {
   if (!fact.includes.length) return;
-  const used = coverage(await active(tx, scope, 2147483647));
+  const used = coverage((await active(tx, scope, 2147483647)).facts);
   const { rows } = await tx.query(sql`SELECT fact FROM operating_cost.lines
  WHERE team_id=${tx.teamID} AND scope=${scope}::jsonb
  AND line_ref=ANY(${"{" + fact.includes.map((i) => i.lineRef).join(",") + "}"}::uuid[])`);
@@ -113,13 +127,20 @@ export async function recordCost(ctx: Context, input: CostEntry): Promise<Receip
     const inputDigest = createHash("sha256").update(JSON.stringify(v)).digest("hex");
     // Serialize source and child claims across all scopes of the same entity.
     await query(sql`SELECT pg_advisory_xact_lock(726293,${teamID})`);
-    const proof = await query(sql`SELECT FROM operating_cost.lines l
- JOIN public.finance_staff_bindings a ON a.staff_id=l.approved_by
- JOIN public.finance_staff_bindings b ON b.staff_id=${actorID} AND b.person_id<>a.person_id
- JOIN public.staff s ON s.id=a.staff_id AND s.team_id=l.team_id AND s.active AND s.role::text IN ('manager','admin')
- WHERE l.team_id=${teamID} AND l.source_event=${source.event} AND l.scope=${scope}::jsonb
- AND l.fact=${JSON.stringify(fact)}::jsonb AND clock_timestamp()>=${catalogInstant(fact.occurredAt)}::timestamptz FOR SHARE OF s`);
-    if (!proof.rows.length) throw unavailable();
+    // A replacement bill can resolve only the amount and status of the
+    // original missing invoice. All other fields remain bound to that line.
+    const supplemented = source.version === 2;
+    const original = supplemented
+      ? { ...fact, model: { ...fact.model, status: "missing" }, amountMinor: null }
+      : fact;
+    const proof = await query(sql`SELECT l.approved_by,p.approved_by AS reviewer,p.amount_minor
+      FROM operating_cost.lines l
+      LEFT JOIN operating_cost.bill_proofs p ON p.team_id=l.team_id AND p.source_event=l.source_event
+      WHERE l.team_id=${teamID} AND l.source_event=${source.event} AND l.scope=${scope}::jsonb
+      AND l.fact=${JSON.stringify(original)}::jsonb AND clock_timestamp()>=${catalogInstant(fact.occurredAt)}::timestamptz`);
+    const line = proof.rows[0];
+    if (!line || (supplemented && String(line.amount_minor) !== fact.amountMinor))
+      throw unavailable();
     const prior = await query(sql`SELECT id,input_digest,revision FROM operating_cost.events
  WHERE team_id=${teamID} AND actor_id=${actorID} AND operation_key=${operationKey}`);
     if (prior.rows.length) {
@@ -133,31 +154,51 @@ export async function recordCost(ctx: Context, input: CostEntry): Promise<Receip
       };
     }
     const latest = (
-      await query(sql`SELECT id,revision FROM operating_cost.events
+      await query(sql`SELECT id,revision,source_version FROM operating_cost.events
  WHERE team_id=${teamID} AND source_event=${source.event} ORDER BY revision DESC LIMIT 1 FOR UPDATE`)
     ).rows[0];
     if (
       (latest?.revision ?? 0) !== expectedVersion ||
+      (reason === "reverse" && latest?.source_version !== source.version) ||
+      source.version < Number(latest?.source_version ?? 1) ||
+      (supplemented && !latest) ||
       (reason === "record") !== (expectedVersion % 2 === 0)
     )
       throw conflict();
     if (reason === "record") {
+      // Only a new posting needs a live reviewer. Reversals and receipt
+      // replays still require the caller's current, exact expense scope.
+      const approved = await query(sql`SELECT FROM public.finance_staff_bindings a
+       JOIN public.finance_staff_bindings b ON b.staff_id=${actorID} AND b.person_id<>a.person_id
+       JOIN public.staff s ON s.id=a.staff_id AND s.team_id=${teamID} AND s.active AND s.role::text IN ('manager','admin')
+       WHERE a.staff_id=${supplemented ? line.reviewer : line.approved_by} FOR SHARE OF s`);
+      if (!approved.rows.length) throw unavailable();
       await requireHandoff(tx, v);
       await validateCoverage(tx, scope, fact);
     }
     const resultVersion = expectedVersion + 1;
     const result = await query(sql`INSERT INTO operating_cost.events
- (team_id,actor_id,grant_version,operation_key,input_digest,source_event,revision,prior_id,reason,evidence_ref,occurred_at)
- VALUES(${teamID},${actorID},${v.access.version},${operationKey},${inputDigest},${source.event},${resultVersion},
+ (source_version,fact,team_id,actor_id,grant_version,operation_key,input_digest,source_event,revision,prior_id,reason,evidence_ref,occurred_at)
+ VALUES(${source.version},${JSON.stringify(fact)}::jsonb,
+ ${teamID},${actorID},${v.access.version},${operationKey},${inputDigest},${source.event},${resultVersion},
  ${latest?.id ?? null},${reason},${v.evidenceRef},${catalogInstant(fact.occurredAt)}) RETURNING id`);
     return { operationKey, inputDigest, resultVersion, eventID: Number(result.rows[0].id) };
   });
 }
 
-export async function readCosts(ctx: Context, access: CostScope, through = 2147483647) {
-  if (!Number.isSafeInteger(through) || through < 0 || through > 2147483647)
+export async function readCosts(
+  ctx: Context,
+  access: CostScope,
+  through = 2147483647,
+  timeThrough = 2147483647,
+) {
+  if (
+    ![through, timeThrough].every((id) => Number.isSafeInteger(id) && id >= 0 && id <= 2147483647)
+  )
     throw new CrmError("费用截止点无效", 400);
-  return withCostScope(ctx, access, "detail", async (tx, scope) =>
-    summarizeCosts(await active(tx, scope, through)),
-  );
+  return withCostScope(ctx, access, "detail", async (tx, scope) => {
+    const { facts, handoffGaps } = await active(tx, scope, through, timeThrough);
+    const totals = summarizeCosts(facts);
+    return { ...totals, handoffGaps, pending: totals.pending + handoffGaps };
+  });
 }
