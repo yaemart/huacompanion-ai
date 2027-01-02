@@ -22,7 +22,8 @@ const messages: Record<Locale, Record<string, string>> = {
     human: "转人工／留言",
     ai: "AI 接待",
     waiting: "您已申请人工回复。工作人员不一定在线，请稍后回到这里查看回复。",
-    unavailable: "目前无法使用 AI 回复。您可以留言或提交需求，工作人员会跟进。",
+    unavailable:
+      "可直接给人工留言，无需登录。稍后用本浏览器回到这里查看回复。当前没有 AI 自动回复。",
     request: "整理并确认服务需求",
     business: "展会与商务",
     housekeeping: "家政与居家服务",
@@ -64,7 +65,7 @@ const messages: Record<Locale, Record<string, string>> = {
     waiting:
       "You have asked for a reply from our team. Staff may not be online now. Return to this conversation later to check for a reply.",
     unavailable:
-      "AI replies are currently unavailable. You can leave a message or submit a request for our team to follow up.",
+      "Leave a message for our team without signing in. Return here in this browser to check for a reply. AI replies are off for now.",
     request: "Review and confirm a service request",
     business: "Exhibitions & business",
     housekeeping: "Housekeeping",

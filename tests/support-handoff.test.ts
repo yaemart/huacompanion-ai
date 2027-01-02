@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { handoffSummary, requestsHumanSupport } from "../src/lib/support-handoff.ts";
+import { supportText } from "../src/lib/support-copy.ts";
+
+test("the AI-off notice starts with the available guest action and tells visitors where to return", () => {
+  assert.match(supportText("en", "unavailable"), /^Leave a message.*this browser.*AI/);
+  assert.match(supportText("zh", "unavailable"), /^可直接给人工留言.*本浏览器.*AI/);
+});
 
 test("explicit chat handover or withdrawal is distinct from general staffing questions", () => {
   for (const text of [

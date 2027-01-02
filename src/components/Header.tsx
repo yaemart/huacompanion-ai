@@ -1,5 +1,5 @@
 "use client";
-import { MobileNav } from "./mobile/MobilePublic";
+import { MobileGuestActions, MobileNav } from "./mobile/MobilePublic";
 import { EnquiryLink, usePublicNavigation } from "./PublicNavigation";
 import { isPublishedDestination } from "../lib/public-navigation";
 import { toolLocales } from "@/lib/visa-search";
@@ -64,6 +64,7 @@ export function Header({
           {open ? "✕" : "☰"}
         </button>
         <nav id="main-nav" className={open ? "nav open" : "nav"} aria-label={c("Main navigation")}>
+          {open && <MobileGuestActions locale={locale} onNavigate={() => setOpen(false)} />}
           {toolLocales(activeLocales, !!visaChecker).some((code) => code === locale) && (
             <Link
               href={`/${locale}/tools/china-visa-free-checker`}

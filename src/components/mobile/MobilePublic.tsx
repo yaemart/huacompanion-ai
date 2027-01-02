@@ -43,6 +43,36 @@ function subscribeHash(update: () => void) {
   window.addEventListener("hashchange", update);
   return () => window.removeEventListener("hashchange", update);
 }
+export function MobileGuestActions({
+  locale,
+  onNavigate,
+}: {
+  locale: Locale;
+  onNavigate: () => void;
+}) {
+  const data = usePublicNavigation();
+  const { features } = useSiteConfig();
+  if (!data || (locale !== "en" && locale !== "zh")) return null;
+  const zh = locale === "zh";
+  const open = data.intakeOpen !== false;
+  if (!open && !features.textChat) return null;
+  return (
+    <div className="mobile-guest-actions">
+      {open && (
+        <Link href={`/${locale}/request`} prefetch={false} onClick={onNavigate}>
+          {zh ? "提交咨询" : "Send an enquiry"}
+          <small>{zh ? "无需登录" : "No account needed"}</small>
+        </Link>
+      )}
+      {features.textChat && (
+        <Link href={`/${locale}/support`} prefetch={false} onClick={onNavigate}>
+          {zh ? "联系人工" : "Human support"}
+        </Link>
+      )}
+    </div>
+  );
+}
+
 export function MobileNav({ locale }: { locale: Locale }) {
   const path = usePathname();
   const hash = useSyncExternalStore(
@@ -173,7 +203,7 @@ export function MobileHome({ locale, items }: { locale: "en" | "zh"; items: Shor
       )}
       {open ? (
         <Link className="mobile-enquire" href={base + "/request"}>
-          <span>{zh ? "行程咨询" : "Plan your visit"}</span>
+          <span>{zh ? "行程咨询 · 无需登录" : "No account needed"}</span>
           <strong>{zh ? "告诉我们您的安排" : "Tell us about your trip"}</strong>
           <small>{zh ? "时间和费用需另行核实" : "Timing and fees are confirmed separately"}</small>
           <Icon name="arrow" size={34} />
